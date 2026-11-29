@@ -36,7 +36,13 @@ from src.clips_scorebug import (
     align_game_all_players,
     ensure_scorebug_scans,
 )
-from src.clips_vlm_fallback import DEFAULT_VLM_MODEL, refine_clips_with_vlm_fallback
+from src.clips_vlm_fallback import (
+    DEFAULT_VLM_MODEL,
+    PROTECTED_ALIGN_METHODS,
+    refine_clips_with_vlm_fallback,
+)
+
+_VLM_METHODS: frozenset[str] = frozenset({"vlm_fallback", "vlm_cv_refined"})
 from src.db import DEFAULT_DB_PATH, get_db_connection, init_db
 from src.export_clips_json import DEFAULT_CLIPS_OUTPUT_PATH, export_clips_json
 from src.match_events import fetch_and_parse_matches
@@ -119,8 +125,9 @@ def store_player_clips_to_db(
     conn: sqlite3.Connection,
     clips_by_match: dict[int, list[dict[str, Any]]],
     preserve_higher_confidence: bool = True,
+    allow_vlm_rollback: bool = False,
 ) -> int:
-    """將對齊結果冪等寫入 SQLite player_video_clips（保留既有流水號 id；預設不降級覆寫較高信心度）。"""
+    """將對齊結果冪等寫入 SQLite player_video_clips（保護既有錨點不被 VLM 蓋掉；支援 --reset-vlm 回退）。"""
     total = 0
     with conn:
         for match_id, clist in clips_by_match.items():
@@ -183,12 +190,20 @@ def store_player_clips_to_db(
                 if preserve_higher_confidence and align_method not in ("manual", "manual_override"):
                     old = existing_by_key.get(k)
                     if old is not None and old[0] == vid:
-                        is_vlm_upgrade = (
-                            align_method in ("vlm_fallback", "vlm_cv_refined")
-                            and old[2] not in ("dual_track", "manual", "manual_override", "vlm_cv_refined")
-                        )
-                        if not is_vlm_upgrade and _CONF_RANK.get(conf, 0) < _CONF_RANK.get(old[3], 0):
+                        # 硬保護：VLM 永遠不能覆寫既有 ASR/Scorebug 高可信方法
+                        if align_method in _VLM_METHODS and old[2] in PROTECTED_ALIGN_METHODS:
                             vid, start_sec, align_method, conf = old
+                        elif allow_vlm_rollback and old[2] in _VLM_METHODS and align_method not in _VLM_METHODS:
+                            # 允許以軌道 A/B 重算結果回退舊版 VLM
+                            pass
+                        else:
+                            is_vlm_upgrade = (
+                                align_method in _VLM_METHODS
+                                and old[2] not in PROTECTED_ALIGN_METHODS
+                                and old[2] != "vlm_cv_refined"
+                            )
+                            if not is_vlm_upgrade and _CONF_RANK.get(conf, 0) < _CONF_RANK.get(old[3], 0):
+                                vid, start_sec, align_method, conf = old
 
                 conn.execute(
                     """
@@ -332,6 +347,7 @@ async def run_clips_pipeline(
     vlm_mode: str = "blind_only",
     vlm_model: str = DEFAULT_VLM_MODEL,
     vlm_opencv_refine: bool = True,
+    reset_vlm: bool = False,
     parse_only: bool = False,
     align_only: bool = False,
     refresh_html: bool = False,
@@ -426,7 +442,12 @@ async def run_clips_pipeline(
         # 5. 人工覆寫與入庫
         print("\n>>> [5/6] 套用人工覆寫並寫入 player_video_clips...", flush=True)
         ov_cnt = apply_manual_overrides(clips_by_match)
-        stored_cnt = store_player_clips_to_db(conn, clips_by_match, preserve_higher_confidence=not force_asr)
+        stored_cnt = store_player_clips_to_db(
+            conn,
+            clips_by_match,
+            preserve_higher_confidence=not force_asr,
+            allow_vlm_rollback=reset_vlm,
+        )
         print(f"  - 入庫完成：共 {stored_cnt} 筆 (含人工覆寫 {ov_cnt} 筆)", flush=True)
     finally:
         conn.close()
@@ -468,6 +489,11 @@ def main() -> None:
         action="store_true",
         help="停用軌道 C VLM 定位後的 OpenCV 局部 ±2~5 秒微調",
     )
+    parser.add_argument(
+        "--reset-vlm",
+        action="store_true",
+        help="允許以軌道 A/B 重算結果回退覆蓋資料庫中既有的 VLM 片段",
+    )
     parser.add_argument("--parse-only", action="store_true", help="不連網抓 myscore.games")
     parser.add_argument("--align-only", action="store_true", help="僅使用既有本地快取重新對齊")
     parser.add_argument("--refresh-html", action="store_true", help="強制重新下載範圍內單場 HTML 快取")
@@ -491,6 +517,7 @@ def main() -> None:
             vlm_mode=args.vlm_mode,
             vlm_model=args.vlm_model,
             vlm_opencv_refine=not args.no_vlm_opencv_refine,
+            reset_vlm=args.reset_vlm,
             parse_only=args.parse_only,
             align_only=args.align_only,
             refresh_html=args.refresh_html,

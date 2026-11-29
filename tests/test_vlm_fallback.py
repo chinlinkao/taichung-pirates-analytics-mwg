@@ -16,10 +16,16 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
+from src.clips_pipeline import store_player_clips_to_db
 from src.clips_scorebug import align_game_all_players, clean_scorebug_timeline
 from src.clips_vlm_fallback import (
+    DEFAULT_VLM_MODEL,
     PROMPT_VERSION,
+    STRONG_VLM_MODEL,
+    _apply_vlm_alignment_to_clips,
+    _build_vlm_prompt,
     build_contact_sheets,
+    compute_grid_hit_rate,
     detect_blind_windows,
     parse_vlm_response_json,
     refine_clips_with_vlm_fallback,
@@ -300,6 +306,384 @@ class TestVlmFallback(unittest.TestCase):
             refined, did_ref = refine_event_sec_with_opencv(vid_path, est, (0, 26))
             self.assertLessEqual(abs(refined - est), 5)
             self.assertTrue(0 <= refined <= 26)
+
+    def test_fine_pass_merges_only_target_cluster_without_overwriting_coarse(self) -> None:
+        """驗證 R1：細掃 Prompt 僅含緊湊群組，未掃事件保留粗掃結果且寫入 pass_type='coarse_and_fine'。"""
+        conn = sqlite3.connect(":memory:")
+        conn.execute(
+            "CREATE TABLE video_scorebug_segments (video_id TEXT, inning INTEGER, half_side TEXT, start_sec INTEGER, end_sec INTEGER, sample_count INTEGER, is_interpolated INTEGER)"
+        )
+        conn.execute("INSERT INTO video_scorebug_segments VALUES ('vid_r1', 1, 'TOP', 0, 120, 0, 1)")
+
+        game = {
+            "match_id": 901,
+            "away_team": "客隊",
+            "home_team": "主隊",
+            "youtube_videos": [{"video_id": "vid_r1", "duration_sec": 120}],
+            "half_innings": [
+                {
+                    "half_label": "1局上",
+                    "inning": 1,
+                    "half_side": "TOP",
+                    "events": [
+                        {"event_index": 2, "is_plate_appearance": True, "text": "一棒安打"},
+                        {"event_index": 3, "is_plate_appearance": True, "text": "二棒滾地"},
+                        {"event_index": 4, "is_plate_appearance": True, "text": "三棒飛球"},
+                    ],
+                }
+            ],
+        }
+        clips = [
+            {
+                "match_id": 901,
+                "player_uid": f"P{i}_2016-01",
+                "video_id": "vid_r1",
+                "clip_type": "batting",
+                "inning": 1,
+                "half_side": "TOP",
+                "half_label": "1局上",
+                "event_index": i,
+                "start_sec": 10,
+                "align_method": "bracket_interp",
+                "confidence": "low",
+            }
+            for i in (2, 3, 4)
+        ]
+
+        prompts_seen: list[str] = []
+
+        def fake_caller(sheets, prompt, model, api_key):
+            prompts_seen.append(prompt)
+            if len(prompts_seen) == 1:
+                return json.dumps(
+                    {
+                        "game_start_sec": 10,
+                        "half_boundaries": [{"half_label": "1局上", "start_sec": 10, "end_sec": 115}],
+                        "events": [
+                            {"half_label": "1局上", "event_index": 2, "start_sec": 10, "end_sec": 22, "needs_fine_scan": False},
+                            {"half_label": "1局上", "event_index": 3, "start_sec": 20, "end_sec": 30, "needs_fine_scan": True},
+                            {"half_label": "1局上", "event_index": 4, "start_sec": 100, "end_sec": 112, "needs_fine_scan": False},
+                        ],
+                    }
+                ), DEFAULT_VLM_MODEL
+            # 細掃：僅應收到 event 2 與 3（因 <35s 緊湊），絕不應包含 event 4
+            return json.dumps(
+                {
+                    "events": [
+                        {"half_label": "1局上", "event_index": 2, "start_sec": 12, "end_sec": 18},
+                        {"half_label": "1局上", "event_index": 3, "start_sec": 24, "end_sec": 32},
+                    ]
+                }
+            ), DEFAULT_VLM_MODEL
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp = Path(tmpdir)
+            vid_path = tmp / "vid_r1.mp4"
+            _create_synthetic_video(vid_path, duration_sec=20, fps=5)
+            with mock.patch("src.clips_vlm_fallback._download_blind_section", return_value=vid_path):
+                stats = refine_clips_with_vlm_fallback(
+                    [game],
+                    {901: clips},
+                    conn,
+                    use_opencv_refine=False,
+                    cache_dir=tmp / "cache",
+                    tmp_dir=tmp / "media",
+                    vlm_caller=fake_caller,
+                )
+
+            self.assertEqual(stats["vlm_calls"], 2)
+            self.assertEqual(len(prompts_seen), 2)
+            self.assertIn("event_index=3", prompts_seen[1])
+            self.assertNotIn("event_index=4", prompts_seen[1])
+
+            cached = json.loads((tmp / "cache" / "vid_r1.json").read_text(encoding="utf-8"))
+            wdata = cached["windows"][f"0_120_{PROMPT_VERSION}"]
+            self.assertEqual(wdata["pass_type"], "coarse_and_fine")
+            by_idx = {e["event_index"]: e["start_sec"] for e in wdata["events"]}
+            self.assertEqual(by_idx[2], 12)
+            self.assertEqual(by_idx[3], 24)
+            self.assertEqual(by_idx[4], 100)  # 未掃事件保留粗掃結果
+
+    def test_detect_blind_windows_splits_reliable_sb_and_ignores_interp_truncation(self) -> None:
+        """驗證 R2/R3：可靠 SB 半局獨立鎖定不合併；插值鄰局不提前截斷視窗。"""
+        conn = sqlite3.connect(":memory:")
+        conn.execute(
+            "CREATE TABLE video_scorebug_segments (video_id TEXT, inning INTEGER, half_side TEXT, start_sec INTEGER, end_sec INTEGER, sample_count INTEGER, is_interpolated INTEGER)"
+        )
+        conn.executemany(
+            "INSERT INTO video_scorebug_segments VALUES (?, ?, ?, ?, ?, ?, ?)",
+            [
+                ("vid_r2", 1, "TOP", 90, 260, 0, 1),     # no_sb 盲區
+                ("vid_r2", 1, "BOT", 260, 1200, 0, 1),   # 插值非盲區（因有 dual_track）
+                ("vid_r2", 2, "TOP", 1200, 1700, 90, 0), # 可靠 SB 但內部 low_ratio > 0.5 -> sb_bounded 獨立視窗
+                ("vid_r2", 2, "BOT", 1700, 2100, 80, 0), # 可靠 SB 且無 low -> 略過
+            ],
+        )
+        game = {
+            "match_id": 902,
+            "away_team": "客",
+            "home_team": "主",
+            "youtube_videos": [{"video_id": "vid_r2", "duration_sec": 2200}],
+            "half_innings": [
+                {"half_label": "1局上", "inning": 1, "half_side": "TOP", "events": [{"event_index": 1, "text": "a"}]},
+                {"half_label": "1局下", "inning": 1, "half_side": "BOT", "events": [{"event_index": 1, "text": "b"}]},
+                {"half_label": "2局上", "inning": 2, "half_side": "TOP", "events": [{"event_index": 1, "text": "c"}]},
+                {"half_label": "2局下", "inning": 2, "half_side": "BOT", "events": [{"event_index": 1, "text": "d"}]},
+            ],
+        }
+        clips = [
+            {"video_id": "vid_r2", "half_label": "1局上", "clip_type": "batting", "align_method": "bracket_interp", "confidence": "low", "event_index": 1, "start_sec": 100},
+            {"video_id": "vid_r2", "half_label": "1局下", "clip_type": "batting", "align_method": "dual_track", "confidence": "high", "event_index": 1, "start_sec": 500},
+            {"video_id": "vid_r2", "half_label": "2局上", "clip_type": "fielding", "align_method": "scorebug_anchor_interp", "confidence": "low", "event_index": 1, "start_sec": 1300},
+            {"video_id": "vid_r2", "half_label": "2局上", "clip_type": "fielding", "align_method": "scorebug_anchor_interp", "confidence": "low", "event_index": 2, "start_sec": 1400},
+            {"video_id": "vid_r2", "half_label": "2局下", "clip_type": "batting", "align_method": "scorebug_anchor", "confidence": "high", "event_index": 1, "start_sec": 1800},
+        ]
+        windows = detect_blind_windows(game, clips, conn=conn)
+        self.assertEqual(len(windows), 2)
+        # 1局上視窗不被 1局下插值(260)截死，而是延伸參考 1局下 dual_track(500+15=515)
+        self.assertEqual(windows[0]["half_labels"], ["1局上"])
+        self.assertEqual(windows[0]["win_start"], 0)
+        self.assertEqual(windows[0]["win_end"], 515)
+        # 2局上獨立鎖定於自身 SB 1200~1700 ± 15s
+        self.assertEqual(windows[1]["half_labels"], ["2局上"])
+        self.assertEqual(windows[1]["win_start"], 1185)
+        self.assertEqual(windows[1]["win_end"], 1715)
+
+    def test_apply_vlm_guards_protect_methods_whitelist_sb_and_monotonicity(self) -> None:
+        """驗證 R4：保護既定方法、視窗白名單（#253）、可靠 SB 邊界與錨點單調性 5 道閘門。"""
+        seg_map = {
+            ("vid_g", "1局上"): {"start_sec": 160, "end_sec": 450, "sample_count": 70, "is_interpolated": False},
+            ("vid_g", "1局下"): {"start_sec": 452, "end_sec": 836, "sample_count": 90, "is_interpolated": False},
+            ("vid_g", "4局上"): {"start_sec": 3450, "end_sec": 3880, "sample_count": 100, "is_interpolated": False},
+            ("vid_g", "4局下"): {"start_sec": 3884, "end_sec": 4364, "sample_count": 120, "is_interpolated": False},
+        }
+        clips = [
+            # 1. scorebug_half_start 屬於 1局上（非白名單），必須保留 159s（模擬 #253）
+            {"video_id": "vid_g", "inning": 1, "half_side": "TOP", "half_label": "1局上", "event_index": 1, "clip_type": "pitching", "start_sec": 159, "align_method": "scorebug_half_start", "confidence": "high"},
+            # 2. scorebug_anchor 受保護不被 VLM 覆寫
+            {"video_id": "vid_g", "inning": 1, "half_side": "BOT", "half_label": "1局下", "event_index": 2, "clip_type": "batting", "start_sec": 500, "align_method": "scorebug_anchor", "confidence": "high"},
+            # 3. 1局下未保護錨點 ev4：VLM 若在錨點 500s 之前(470s)則拒絕單調性倒置
+            {"video_id": "vid_g", "inning": 1, "half_side": "BOT", "half_label": "1局下", "event_index": 4, "clip_type": "batting", "start_sec": 550, "align_method": "bracket_interp", "confidence": "low"},
+            # 4. 4局下 ev1：掉進他局可靠 SB 4局上(3710s)必須拒絕
+            {"video_id": "vid_g", "inning": 4, "half_side": "BOT", "half_label": "4局下", "event_index": 1, "clip_type": "batting", "start_sec": 3950, "align_method": "bracket_interp", "confidence": "low"},
+            # 5. 1局下 ev6：合規事件(620s)應正常升級
+            {"video_id": "vid_g", "inning": 1, "half_side": "BOT", "half_label": "1局下", "event_index": 6, "clip_type": "batting", "start_sec": 650, "align_method": "bracket_interp", "confidence": "low"},
+        ]
+        vlm_result = {
+            "half_boundaries": {
+                "1局上": {"start_sec": 442, "end_sec": 452},  # 非視窗半局幻覺
+                "1局下": {"start_sec": 452, "end_sec": 836},
+                "4局下": {"start_sec": 3710, "end_sec": 4300},
+            },
+            "events": [
+                {"half_label": "1局上", "event_index": 1, "start_sec": 442, "end_sec": 452, "matched_by_vlm": True},
+                {"half_label": "1局下", "event_index": 2, "start_sec": 700, "end_sec": 720, "matched_by_vlm": True},
+                {"half_label": "1局下", "event_index": 4, "start_sec": 470, "end_sec": 485, "matched_by_vlm": True},
+                {"half_label": "4局下", "event_index": 1, "start_sec": 3710, "end_sec": 3730, "matched_by_vlm": True},
+                {"half_label": "1局下", "event_index": 6, "start_sec": 622, "end_sec": 640, "matched_by_vlm": True},
+            ],
+        }
+        upgraded = _apply_vlm_alignment_to_clips(
+            clips,
+            vid="vid_g",
+            vlm_result=vlm_result,
+            use_opencv_refine=False,
+            window_half_labels={"1局下", "4局下"},
+            seg_map=seg_map,
+        )
+        self.assertEqual(upgraded, 1)
+        self.assertEqual(clips[0]["start_sec"], 159)
+        self.assertEqual(clips[1]["start_sec"], 500)
+        self.assertEqual(clips[2]["start_sec"], 550)
+        self.assertEqual(clips[3]["start_sec"], 3950)
+        self.assertEqual(clips[4]["start_sec"], 620)
+        self.assertEqual(clips[4]["align_method"], "vlm_fallback")
+        self.assertEqual(clips[4]["confidence"], "high")
+
+    def test_parse_vlm_omitted_events_do_not_pile_and_keep_original_clip(self) -> None:
+        """驗證 R5：VLM 缺漏事件不以 prev_t 填補堆疊，且寫回時保留原片段。"""
+        raw = json.dumps(
+            {
+                "half_boundaries": [{"half_label": "1局上", "start_sec": 100, "end_sec": 400}],
+                "events": [{"half_label": "1局上", "event_index": 2, "start_sec": 150, "end_sec": 165}],
+            }
+        )
+        expected = [
+            {"half_label": "1局上", "event_index": 2},
+            {"half_label": "1局上", "event_index": 4},
+        ]
+        parsed = parse_vlm_response_json(raw, win_start=0, win_end=500, expected_events=expected)
+        ev2, ev4 = parsed["events"]
+        self.assertTrue(ev2["matched_by_vlm"])
+        self.assertEqual(ev2["start_sec"], 150)
+        self.assertFalse(ev4["matched_by_vlm"])
+        self.assertIsNone(ev4["start_sec"])
+
+        clips = [
+            {"video_id": "v", "inning": 1, "half_side": "TOP", "half_label": "1局上", "event_index": 2, "clip_type": "batting", "start_sec": 10, "align_method": "bracket_interp", "confidence": "low"},
+            {"video_id": "v", "inning": 1, "half_side": "TOP", "half_label": "1局上", "event_index": 4, "clip_type": "batting", "start_sec": 350, "align_method": "bracket_interp", "confidence": "low"},
+        ]
+        upgraded = _apply_vlm_alignment_to_clips(clips, vid="v", vlm_result=parsed, use_opencv_refine=False)
+        self.assertEqual(upgraded, 1)
+        self.assertEqual(clips[0]["start_sec"], 148)
+        self.assertEqual(clips[1]["start_sec"], 350)  # 保留原值不擠在 148s
+
+    def test_prompt_no_136_bias_and_filters_whisper_hallucination(self) -> None:
+        """驗證 R6：Prompt 無寫死 136、含可靠 SB 與錨點上下文，並過濾 Whisper 靜音幻覺句。"""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tdir = Path(tmpdir)
+            (tdir / "vid_p.json").write_text(
+                json.dumps(
+                    {
+                        "segments": [
+                            {"start": 100.0, "text": "常見詞彙１一局上、二局下、三振、換投。"},
+                            {"start": 270.0, "text": "一局上半海盜隊進攻第一棒站上打擊區"},
+                        ]
+                    },
+                    ensure_ascii=False,
+                ),
+                encoding="utf-8",
+            )
+            game = {"away_team": "小海盜", "home_team": "健行"}
+            win = {
+                "video_id": "vid_p",
+                "win_start": 0,
+                "win_end": 400,
+                "prev_anchor_sec": None,
+                "next_anchor_sec": 410,
+                "halves": [{"half_label": "1局上"}],
+                "sb_bounds_by_half": {"1局上": (250, 390)},
+                "known_anchors": [{"half_label": "1局上", "event_index": 2, "start_sec": 280, "align_method": "dual_track"}],
+            }
+            prompt = _build_vlm_prompt(
+                game,
+                win,
+                [{"half_label": "1局上", "event_index": 4, "is_plate_appearance": True, "event_text": "安打"}],
+                transcript_dir=tdir,
+            )
+            self.assertNotIn("136", prompt)
+            self.assertIn("250s ~ 390s", prompt)
+            self.assertIn("event_index=2 已鎖定於 280s", prompt)
+            self.assertIn("第一棒站上打擊區", prompt)
+            self.assertNotIn("常見詞彙", prompt)
+
+    def test_coarse_low_grid_hit_rate_auto_escalates_and_db_protection(self) -> None:
+        """驗證 P2 取樣點吻合率、低吻合率自動升階 STRONG_VLM_MODEL 與 DB 保護/回退邏輯。"""
+        self.assertAlmostEqual(
+            compute_grid_hit_rate(
+                [
+                    {"start_sec": 100, "matched_by_vlm": True},
+                    {"start_sec": 111, "matched_by_vlm": True},
+                    {"start_sec": 115, "matched_by_vlm": True},
+                ],
+                [100, 110, 120],
+            ),
+            2 / 3,
+        )
+
+        # 低吻合率觸發升階
+        conn = sqlite3.connect(":memory:")
+        conn.execute(
+            "CREATE TABLE video_scorebug_segments (video_id TEXT, inning INTEGER, half_side TEXT, start_sec INTEGER, end_sec INTEGER, sample_count INTEGER, is_interpolated INTEGER)"
+        )
+        conn.execute("INSERT INTO video_scorebug_segments VALUES ('vid_esc', 1, 'TOP', 0, 120, 0, 1)")
+        game = {
+            "match_id": 903,
+            "away_team": "A",
+            "home_team": "B",
+            "youtube_videos": [{"video_id": "vid_esc", "duration_sec": 120}],
+            "half_innings": [
+                {
+                    "half_label": "1局上",
+                    "inning": 1,
+                    "half_side": "TOP",
+                    "events": [
+                        {"event_index": 2, "is_plate_appearance": True, "text": "e2"},
+                        {"event_index": 3, "is_plate_appearance": True, "text": "e3"},
+                        {"event_index": 4, "is_plate_appearance": True, "text": "e4"},
+                    ],
+                }
+            ],
+        }
+        clips = [
+            {"match_id": 903, "player_uid": f"P{i}", "video_id": "vid_esc", "clip_type": "batting", "inning": 1, "half_side": "TOP", "half_label": "1局上", "event_index": i, "start_sec": 5, "align_method": "bracket_interp", "confidence": "low"}
+            for i in (2, 3, 4)
+        ]
+        models_called: list[str] = []
+
+        def esc_caller(sheets, prompt, model, api_key):
+            models_called.append(model)
+            if model == DEFAULT_VLM_MODEL:
+                # 均不落在 10k 抽幀格點上 (hit_rate=0.0 < 0.5)
+                return json.dumps(
+                    {
+                        "events": [
+                            {"half_label": "1局上", "event_index": 2, "start_sec": 15, "end_sec": 55},
+                            {"half_label": "1局上", "event_index": 3, "start_sec": 55, "end_sec": 95},
+                            {"half_label": "1局上", "event_index": 4, "start_sec": 95, "end_sec": 115},
+                        ]
+                    }
+                ), DEFAULT_VLM_MODEL
+            return json.dumps(
+                {
+                    "events": [
+                        {"half_label": "1局上", "event_index": 2, "start_sec": 20, "end_sec": 60},
+                        {"half_label": "1局上", "event_index": 3, "start_sec": 60, "end_sec": 100},
+                        {"half_label": "1局上", "event_index": 4, "start_sec": 100, "end_sec": 118},
+                    ]
+                }
+            ), STRONG_VLM_MODEL
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp = Path(tmpdir)
+            vid_path = tmp / "vid_esc.mp4"
+            _create_synthetic_video(vid_path, duration_sec=20, fps=5)
+            with mock.patch("src.clips_vlm_fallback._download_blind_section", return_value=vid_path):
+                refine_clips_with_vlm_fallback(
+                    [game],
+                    {903: clips},
+                    conn,
+                    use_opencv_refine=False,
+                    cache_dir=tmp / "cache",
+                    tmp_dir=tmp / "media",
+                    vlm_caller=esc_caller,
+                )
+            self.assertEqual(models_called, [DEFAULT_VLM_MODEL, STRONG_VLM_MODEL])
+            wdata = json.loads((tmp / "cache" / "vid_esc.json").read_text(encoding="utf-8"))["windows"][f"0_120_{PROMPT_VERSION}"]
+            self.assertTrue(wdata["escalated_model"])
+            self.assertEqual(wdata["actual_model"], STRONG_VLM_MODEL)
+
+        # DB 硬保護與 --reset-vlm 回退測試
+        db_conn = sqlite3.connect(":memory:")
+        db_conn.execute(
+            """
+            CREATE TABLE player_video_clips (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                match_id INTEGER, player_uid TEXT, video_id TEXT, clip_type TEXT,
+                inning INTEGER, half_side TEXT, event_index INTEGER,
+                label_short TEXT, event_detail TEXT, start_sec INTEGER,
+                align_method TEXT, confidence TEXT,
+                UNIQUE(match_id, player_uid, clip_type, inning, half_side, event_index)
+            )
+            """
+        )
+        db_conn.execute(
+            "INSERT INTO player_video_clips (match_id, player_uid, video_id, clip_type, inning, half_side, event_index, label_short, event_detail, start_sec, align_method, confidence) "
+            "VALUES (1, 'P1', 'V1', 'batting', 1, 'TOP', 1, '安打', 'd', 400, 'dual_track', 'high')"
+        )
+        db_conn.execute(
+            "INSERT INTO player_video_clips (match_id, player_uid, video_id, clip_type, inning, half_side, event_index, label_short, event_detail, start_sec, align_method, confidence) "
+            "VALUES (1, 'P2', 'V1', 'batting', 1, 'TOP', 2, '三振', 'd', 120, 'vlm_cv_refined', 'high')"
+        )
+        new_rows = [
+            {"player_uid": "P1", "clip_type": "batting", "inning": 1, "half_side": "TOP", "event_index": 1, "video_id": "V1", "label_short": "安打", "event_detail": "d", "start_sec": 100, "align_method": "vlm_cv_refined", "confidence": "high"},
+            {"player_uid": "P2", "clip_type": "batting", "inning": 1, "half_side": "TOP", "event_index": 2, "video_id": "V1", "label_short": "三振", "event_detail": "d", "start_sec": 350, "align_method": "scorebug_anchor_interp", "confidence": "low"},
+        ]
+        store_player_clips_to_db(db_conn, {1: new_rows}, preserve_higher_confidence=True, allow_vlm_rollback=True)
+        r1 = db_conn.execute("SELECT start_sec, align_method FROM player_video_clips WHERE player_uid='P1'").fetchone()
+        r2 = db_conn.execute("SELECT start_sec, align_method FROM player_video_clips WHERE player_uid='P2'").fetchone()
+        self.assertEqual(r1, (400, "dual_track"))               # VLM 不可覆寫 dual_track
+        self.assertEqual(r2, (350, "scorebug_anchor_interp"))   # allow_vlm_rollback=True 可回退舊 VLM
 
 
 if __name__ == "__main__":
