@@ -99,7 +99,11 @@ _CN_INNING_MAP = {
     "6": 6,
     "7": 7,
 }
-_HALF_CUE_RE = re.compile(r"(?:第)?([一二三四五六七1-7])\s*局\s*(?:的)?\s*([上下])(?:半)?")
+_HALF_CUE_RE = re.compile(r"(?:第)?([一二三四五六七1-7])\s*(?:局\s*(?:的)?\s*([上下])(?:半)?|句\s*([上下])半)")
+_EXPLICIT_JERSEY_RE = re.compile(
+    r"(?:背號|背後|會好|肥豪|廢號|身穿)\s*(?:是|為)?\s*(\d{1,2})\s*號?"
+    r"|(?<![0-9一二三四五六七八九第])(\d{1,2})\s*號"
+)
 _HALF_END_CUES = (
     "結束",
     "三人出局",
@@ -324,8 +328,10 @@ def build_player_matcher(
         "last_char": last_char,
         "first_py": first_py,
         "last_py": last_py,
+        "first_initial": first_py,
         "last_prefix2": last_prefix2,
         "last_initial": last_initial,
+        "jersey_number": (str(jersey_number).strip() if jersey_number is not None else ""),
         "jersey_variants": jersey_vars,
         "batting_order": batting_order,
         "order_variants": order_vars,
@@ -342,6 +348,29 @@ def _apply_context_score(text: str, char_pos: int, base_score: int, matcher: dic
     if any(kw in ctx8 for kw in _PA_NEGATIVE_CUES):
         score -= 35
     return score
+
+
+def _has_conflicting_explicit_jersey(text: str, char_pos: int, matcher: dict[str, Any]) -> bool:
+    """檢查命中姓名鄰近文字是否明確播報其他背號，避免跨隊同音球員誤配。"""
+    target_jersey = str(matcher.get("jersey_number") or "").strip()
+    if not target_jersey:
+        return False
+    try:
+        target_norm = str(int(target_jersey))
+    except ValueError:
+        target_norm = target_jersey
+
+    win = text[max(0, char_pos - 12) : min(len(text), char_pos + 8)]
+    found_nums: set[str] = set()
+    for m in _EXPLICIT_JERSEY_RE.finditer(win):
+        raw_num = m.group(1) or m.group(2)
+        if not raw_num:
+            continue
+        try:
+            found_nums.add(str(int(raw_num)))
+        except ValueError:
+            found_nums.add(raw_num.strip())
+    return bool(found_nums) and (target_norm not in found_nums)
 
 
 def _find_player_matches_in_text(text: str, matcher: dict[str, Any]) -> list[dict[str, Any]]:
@@ -367,6 +396,8 @@ def _find_player_matches_in_text(text: str, matcher: dict[str, Any]) -> list[dic
                 if char_pys[j] == last_py:
                     cpos = cjk_indices[i]
                     sc = _apply_context_score(text, cpos, 100, matcher)
+                    if _has_conflicting_explicit_jersey(text, cpos, matcher):
+                        sc -= 70
                     if sc >= 55:
                         candidates.append({"char_pos": cpos, "reason": "name_pinyin", "score": sc})
                         seen_pos.add(cpos)
@@ -401,6 +432,8 @@ def _find_player_matches_in_text(text: str, matcher: dict[str, Any]) -> list[dic
             if not has_bat_ctx:
                 continue
             sc = _apply_context_score(text, cpos, 85, matcher)
+            if _has_conflicting_explicit_jersey(text, cpos, matcher):
+                sc -= 70
             if sc >= 55:
                 candidates.append({"char_pos": cpos, "reason": "name_fuzzy", "score": sc})
                 seen_pos.add(cpos)
@@ -549,7 +582,8 @@ def _extract_half_cues_from_segments(
             inn = _CN_INNING_MAP.get(m.group(1))
             if inn is None:
                 continue
-            side = "TOP" if m.group(2) == "上" else "BOT"
+            side_ch = m.group(2) or m.group(3)
+            side = "TOP" if side_ch == "上" else "BOT"
             if (side, inn) not in expected_set:
                 continue
 
@@ -661,6 +695,101 @@ def _detect_lineup_intro_end_sec(
     return span[1] if span is not None else None
 
 
+_DEFENSE_ROLE_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
+    ("P", re.compile(r"(?:先發|新發)[投頭]手?")),
+    ("C", re.compile(r"[捕補]手")),
+    ("1B", re.compile(r"(?:一|1)\s*[壘來][手首]?")),
+    ("2B", re.compile(r"(?:二|2)\s*[壘來][手首]?")),
+    ("3B", re.compile(r"(?:三|3)\s*[壘來雷][手首]?")),
+    ("SS", re.compile(r"[游油][擊急雞]手?")),
+    ("LF", re.compile(r"左\s*[外萬][野言元]手?")),
+    ("CF", re.compile(r"中\s*[外萬][野言元]手?")),
+    ("RF", re.compile(r"(?:右|幼)\s*[外萬][野言元]手?")),
+)
+
+
+def _detect_all_intro_spans(
+    transcript_segments: list[dict[str, Any]],
+    lineup_matchers: Optional[list[dict[str, Any]]],
+    duration_sec: int,
+) -> list[tuple[int, int]]:
+    """偵測賽前／一局先發打序與守備陣容介紹區間，供打席 DP 排除避免名單唱名誤鎖。"""
+    spans: list[tuple[int, int]] = []
+    pre_span = _detect_lineup_intro_span_sec(transcript_segments, lineup_matchers, duration_sec)
+    if pre_span is not None:
+        spans.append(pre_span)
+
+    if not transcript_segments:
+        return spans
+
+    eff_dur = float(duration_sec) if duration_sec > 0 else float(transcript_segments[-1].get("end") or 0.0)
+    limit_sec = eff_dur * 0.65 if eff_dur > 0 else 3000.0
+
+    # 萃取前 65% 片段的守備角色與棒次/陣容旗標
+    parsed_segs: list[tuple[float, float, set[str], bool]] = []
+    for seg in transcript_segments:
+        st = float(seg.get("start", 0.0))
+        if st > limit_sec:
+            break
+        txt = str(seg.get("text") or "").strip()
+        if not txt or _is_prompt_hallucination(txt):
+            continue
+        en = float(seg.get("end", st))
+        roles = {role for role, pat in _DEFENSE_ROLE_PATTERNS if pat.search(txt)}
+        has_order_or_header = bool(_LINEUP_ORDER_RE.search(txt)) or any(
+            k in txt for k in ("先發守備", "新發生被", "守備陣容", "先發名單", "守備整容")
+        )
+        parsed_segs.append((st, en, roles, has_order_or_header))
+
+    n_ps = len(parsed_segs)
+    i = 0
+    while i < n_ps:
+        st0, en0, r0, h0 = parsed_segs[i]
+        if not r0 and not h0:
+            i += 1
+            continue
+        win_roles: set[str] = set(r0)
+        max_end = en0
+        last_hit = i
+        j = i + 1
+        while j < n_ps and parsed_segs[j][0] - st0 <= 45.0:
+            if parsed_segs[j][2] or parsed_segs[j][3]:
+                win_roles |= parsed_segs[j][2]
+                max_end = max(max_end, parsed_segs[j][1])
+                last_hit = j
+            j += 1
+        if len(win_roles) >= 4:
+            # 往前納入緊鄰（<=15s）連續唱棒次／背號段（如對手 7~9 棒接海盜守備陣容）
+            ext_start = st0
+            k = i - 1
+            while k >= 0 and ext_start - parsed_segs[k][1] <= 15.0:
+                if parsed_segs[k][3] or parsed_segs[k][2]:
+                    ext_start = min(ext_start, parsed_segs[k][0])
+                    k -= 1
+                else:
+                    # 容許中間夾 1~2 句連續背號/人名（如「7號張藝琪」「林俊諺」）
+                    if ext_start - parsed_segs[k][0] <= 10.0:
+                        ext_start = min(ext_start, parsed_segs[k][0])
+                        k -= 1
+                    else:
+                        break
+            spans.append((int(round(ext_start)), int(round(max_end))))
+            i = last_hit + 1
+            continue
+        i += 1
+
+    if len(spans) <= 1:
+        return spans
+    spans.sort()
+    merged: list[tuple[int, int]] = [spans[0]]
+    for s, e in spans[1:]:
+        if s <= merged[-1][1] + 5:
+            merged[-1] = (merged[-1][0], max(merged[-1][1], e))
+        else:
+            merged.append((s, e))
+    return merged
+
+
 def infer_half_segments_from_transcript(
     transcript_segments: list[dict[str, Any]],
     expected_halves: list[tuple[str, int]],
@@ -684,7 +813,7 @@ def infer_half_segments_from_transcript(
 
     expected_set = set(expected_halves)
     raw_cues = _extract_half_cues_from_segments(valid_segs, expected_set)
-    if expected_halves[0] == ("TOP", 1) and duration_sec >= 2400:
+    if expected_halves[0] == ("TOP", 1) and duration_sec >= 900:
         half_idx_map = {h: idx for idx, h in enumerate(expected_halves)}
         raw_cues = [
             c
@@ -706,13 +835,23 @@ def infer_half_segments_from_transcript(
             lineup_intro_end = intro_end
     pa_counts = pa_counts_by_label or {}
 
-    # 依半局分組並去重 (15 秒內同類保留最高分)
+    # 依半局分組並抑制早於同局強 START 逾 180 秒之孤立過早 END 誤聽
     cues_by_half: dict[tuple[str, int], list[dict[str, Any]]] = {}
     for c in raw_cues:
         if lineup_intro_end is not None and c["t"] < lineup_intro_end - 10:
             c = {**c, "score": c["score"] - 60.0}
         key = (c["half_side"], c["inning"])
         cues_by_half.setdefault(key, []).append(c)
+
+    for key, clist in cues_by_half.items():
+        strong_starts = [c for c in clist if c["kind"] == "START" and c["score"] >= 90.0]
+        if not strong_starts:
+            continue
+        max_start_t = max(c["t"] for c in strong_starts)
+        earliest_start_t = min(c["t"] for c in strong_starts)
+        for idx_c, c in enumerate(clist):
+            if c["kind"] == "END" and c["t"] < max_start_t - 180 and c["t"] < earliest_start_t:
+                clist[idx_c] = {**c, "score": c["score"] - 65.0}
 
     options_per_half: list[list[dict[str, Any]]] = []
     for side, inn in expected_halves:
@@ -1463,6 +1602,7 @@ def _solve_batting_dp(
     asr_mode: str,
     effective_pre_roll: float,
     matched_segments_for_db: list[dict[str, Any]],
+    intro_spans: Optional[list[tuple[int, int]]] = None,
 ) -> int:
     """以半局全局動態規劃（DP）為打席序列找最高總分的單調遞增語音對齊組合。"""
     group.sort(key=lambda x: x["event_index"])
@@ -1501,6 +1641,8 @@ def _solve_batting_dp(
             if _is_prompt_hallucination(str(s.get("text") or "")):
                 continue
             s_start = float(s["start"])
+            if intro_spans and any(sp_s - 2 <= s_start <= sp_e + 2 for sp_s, sp_e in intro_spans):
+                continue
             if matcher:
                 for m in _find_player_matches_in_text(s["text"], matcher):
                     exact_sec = _resolve_match_timestamp(s, m["char_pos"])
@@ -2037,11 +2179,20 @@ def _refine_clips_for_single_game(
 
     matched_segments_for_db: list[dict[str, Any]] = []
     upgraded = 0
+    dur_by_vid = {
+        str(v["video_id"]): int(v.get("duration_sec") or 0)
+        for v in g.get("youtube_videos", [])
+    }
+    intro_spans_by_vid: dict[str, list[tuple[int, int]]] = {}
 
     for (vid, hlabel), group in batting_by_vid_half.items():
         segs = transcripts_by_vid.get(vid, {}).get("segments", [])
         if not segs:
             continue
+        if vid not in intro_spans_by_vid:
+            intro_spans_by_vid[vid] = _detect_all_intro_spans(
+                segs, all_matchers, dur_by_vid.get(vid, 0)
+            )
         h_start = int(group[0]["half_start_sec"])
         h_end = int(group[0]["half_end_sec"])
         if asr_mode == "speech_pa":
@@ -2064,6 +2215,7 @@ def _refine_clips_for_single_game(
             asr_mode=asr_mode,
             effective_pre_roll=effective_pre_roll,
             matched_segments_for_db=matched_segments_for_db,
+            intro_spans=intro_spans_by_vid[vid],
         )
 
     upgraded += _refine_pitching_clips(

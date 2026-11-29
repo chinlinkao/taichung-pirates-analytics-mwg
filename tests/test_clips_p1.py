@@ -10,13 +10,15 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from src.clips_asr import (
+    _detect_all_intro_spans,
     _extract_opponent_batter_from_fielding,
+    _find_player_matches_in_text,
     _refine_fielding_clips,
     _refine_pitching_clips,
     _solve_batting_dp,
     build_player_matcher,
 )
-from src.clips_pipeline import store_player_clips_to_db
+from src.clips_pipeline import _sanitize_match_clips_monotonicity, store_player_clips_to_db
 from src.clips_scorebug import _partition_halves_across_videos, align_game_all_players
 
 
@@ -399,6 +401,105 @@ class TestClipsP1(unittest.TestCase):
         self.assertEqual(rows[1], (100, "dual_track", "high"))
         self.assertEqual(rows[2], (220, "scorebug_anchor_interp", "medium"))
         self.assertEqual(rows[3], (310, "dual_track", "high"))
+
+    def test_defense_intro_span_and_explicit_jersey_conflict_filtering(self) -> None:
+        """先發守備陣容介紹段應被打席 DP 排除，且明確背號不符者應拒絕跨隊同音誤配。"""
+        m_lin = build_player_matcher("林〇晏_2017-11", "林〇晏", "49", batting_order="6")
+        m_tsai = build_player_matcher("蔡〇睿_2017-12", "蔡〇睿", "7", batting_order="9")
+        # 1) 明確背號衝突：對手「22號蔡全瑞」不可配對給背號 7 的「蔡〇睿」
+        cands = _find_player_matches_in_text("現在上來打擊會好22號的蔡全瑞", m_tsai)
+        self.assertEqual(cands, [])
+
+        # 2) 先發守備陣容介紹段 [415..460s] 應被排除，讓 DP 命中真實打席 [116s]
+        segs = [
+            {"start": 116.0, "end": 122.0, "text": "現在輪到49號林俊諺打擊選到四壞球保送"},
+            {"start": 415.0, "end": 417.0, "text": "第七棒張藝琪"},
+            {"start": 417.6, "end": 419.0, "text": "林俊諺"},
+            {"start": 421.0, "end": 423.0, "text": "第九棒的中成恩"},
+            {"start": 427.0, "end": 433.0, "text": "先發投手16號鄭凱威搭配捕手55號"},
+            {"start": 437.0, "end": 442.0, "text": "一壘手莊浩博，二壘手49號林俊諺"},
+            {"start": 445.0, "end": 452.0, "text": "三壘手戴翼紅，游擊手蔡洪宇，中外野手林瑞靜"},
+        ]
+        spans = _detect_all_intro_spans(segs, [m_lin], duration_sec=1853)
+        self.assertTrue(any(s <= 417 <= e for s, e in spans))
+
+        clips = [
+            {
+                "player_uid": "林〇晏_2017-11",
+                "clip_type": "batting",
+                "inning": 1,
+                "half_side": "TOP",
+                "event_index": 13,
+                "label_short": "四壞保送",
+                "event_detail": "林〇晏獲得四壞球保送上壘",
+                "start_sec": 350,
+                "align_method": "asr_half_interp",
+                "confidence": "low",
+            }
+        ]
+        _solve_batting_dp(
+            clips,
+            segs,
+            {"林〇晏_2017-11": m_lin},
+            [m_lin],
+            "ArSHEORs5n0",
+            0,
+            465,
+            60,
+            450,
+            "targeted",
+            1.0,
+            [],
+            intro_spans=spans,
+        )
+        self.assertLessEqual(clips[0]["start_sec"], 125)
+
+    def test_sanitize_monotonicity_and_db_rejects_outdated_inversion(self) -> None:
+        """離群跨局倒置錨點應被淨化重插，且 preserve_higher_confidence 不得保留造成 >30s 倒置的過時 high。"""
+        # 1) _sanitize_match_clips_monotonicity：ev#16 錯配到 1 局上 298s，落在 2上(1000..1850) 外且與前後錨點倒置
+        clist = [
+            {"clip_type": "batting", "video_id": "v1", "inning": 2, "half_side": "TOP", "event_index": 2, "start_sec": 1074, "half_start_sec": 1000, "half_end_sec": 1850, "align_method": "dual_track", "confidence": "high"},
+            {"clip_type": "batting", "video_id": "v1", "inning": 2, "half_side": "TOP", "event_index": 5, "start_sec": 1177, "half_start_sec": 1000, "half_end_sec": 1850, "align_method": "dual_track", "confidence": "high"},
+            {"clip_type": "batting", "video_id": "v1", "inning": 2, "half_side": "TOP", "event_index": 16, "start_sec": 298, "half_start_sec": 1000, "half_end_sec": 1850, "align_method": "dual_track", "confidence": "high"},
+            {"clip_type": "batting", "video_id": "v1", "inning": 2, "half_side": "TOP", "event_index": 19, "start_sec": 1600, "half_start_sec": 1000, "half_end_sec": 1850, "align_method": "dual_track", "confidence": "high"},
+        ]
+        san_cnt = _sanitize_match_clips_monotonicity(clist)
+        self.assertEqual(san_cnt, 1)
+        self.assertEqual(clist[2]["align_method"], "dual_track_bracket")
+        self.assertEqual(clist[2]["confidence"], "medium")
+        self.assertTrue(1177 < clist[2]["start_sec"] < 1600)
+
+        # 2) DB 保留過時 high 若越界或造成倒置應自動放棄
+        conn = sqlite3.connect(":memory:")
+        conn.execute(
+            """
+            CREATE TABLE player_video_clips (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                match_id INTEGER NOT NULL, player_uid TEXT NOT NULL, video_id TEXT NOT NULL,
+                clip_type TEXT NOT NULL, inning INTEGER NOT NULL, half_side TEXT NOT NULL,
+                event_index INTEGER NOT NULL, label_short TEXT NOT NULL, event_detail TEXT NOT NULL,
+                start_sec INTEGER NOT NULL, align_method TEXT NOT NULL, confidence TEXT NOT NULL,
+                UNIQUE(match_id, player_uid, clip_type, inning, half_side, event_index)
+            )
+            """
+        )
+        conn.executemany(
+            "INSERT INTO player_video_clips (match_id, player_uid, video_id, clip_type, inning, half_side, event_index, label_short, event_detail, start_sec, align_method, confidence) VALUES (93, ?, 'v1', 'batting', 1, 'TOP', ?, '一安', 'd', ?, 'dual_track', 'high')",
+            [("p1", 1, 100), ("p2", 2, 900), ("p3", 3, 250)],
+        )
+        new_rows = [
+            {"player_uid": "p1", "video_id": "v1", "clip_type": "batting", "inning": 1, "half_side": "TOP", "event_index": 1, "label_short": "一安", "event_detail": "d", "start_sec": 105, "half_start_sec": 50, "half_end_sec": 350, "align_method": "asr_half_interp", "confidence": "medium"},
+            {"player_uid": "p2", "video_id": "v1", "clip_type": "batting", "inning": 1, "half_side": "TOP", "event_index": 2, "label_short": "一安", "event_detail": "d", "start_sec": 180, "half_start_sec": 50, "half_end_sec": 350, "align_method": "asr_half_interp", "confidence": "medium"},
+            {"player_uid": "p3", "video_id": "v1", "clip_type": "batting", "inning": 1, "half_side": "TOP", "event_index": 3, "label_short": "一安", "event_detail": "d", "start_sec": 260, "half_start_sec": 50, "half_end_sec": 350, "align_method": "asr_half_interp", "confidence": "medium"},
+        ]
+        store_player_clips_to_db(conn, {93: new_rows}, preserve_higher_confidence=True)
+        got = {
+            r[0]: r[1]
+            for r in conn.execute("SELECT event_index, start_sec FROM player_video_clips WHERE match_id=93").fetchall()
+        }
+        self.assertEqual(got[1], 100)  # 在半局內且不倒置 -> 保留
+        self.assertEqual(got[2], 180)  # 原 900s 超出 [50,350] 且倒置 -> 改用新 180s
+        self.assertEqual(got[3], 250)  # 250 >= 180 且在半局內 -> 保留
 
 
 if __name__ == "__main__":

@@ -121,13 +121,140 @@ def apply_manual_overrides(
 _CONF_RANK: dict[str, int] = {"low": 0, "medium": 1, "high": 2}
 
 
+def _clip_seq_key(c: dict[str, Any]) -> tuple[int, int, int]:
+    return (int(c["inning"]), 0 if str(c["half_side"]) == "TOP" else 1, int(c["event_index"]))
+
+
+def _sanitize_match_clips_monotonicity(clips: list[dict[str, Any]]) -> int:
+    """淨化單場打席之全局時序單調性：剔除跨半局或 >30s 倒置的離群 dual_track 並重新夾擠內插。"""
+    sanitized = 0
+    batting_by_vid: dict[str, list[dict[str, Any]]] = {}
+    for c in clips:
+        if c.get("clip_type") == "batting" and c.get("video_id"):
+            batting_by_vid.setdefault(str(c["video_id"]), []).append(c)
+
+    for vid, b_list in batting_by_vid.items():
+        b_list.sort(key=_clip_seq_key)
+        n = len(b_list)
+        if n < 2:
+            continue
+
+        outliers: set[int] = set()
+        # 1. 半局邊界明顯越界檢查 (±45s)
+        for idx, c in enumerate(b_list):
+            if c.get("align_method") not in ("dual_track", "dual_track_bracket"):
+                continue
+            hs = c.get("half_start_sec")
+            he = c.get("half_end_sec")
+            if hs is not None and he is not None and int(he) > int(hs):
+                st = int(c["start_sec"])
+                if st < int(hs) - 45 or st > int(he) + 45:
+                    outliers.add(idx)
+
+        # 2. 對其餘 dual_track 錨點求最大時序一致子序列 (容許 15s 微小前滾)
+        anchor_idxs = [
+            idx
+            for idx, c in enumerate(b_list)
+            if idx not in outliers and c.get("align_method") == "dual_track"
+        ]
+        if len(anchor_idxs) >= 2:
+            m = len(anchor_idxs)
+            dp_len = [1] * m
+            prev_i = [-1] * m
+            for i in range(m):
+                si = int(b_list[anchor_idxs[i]]["start_sec"])
+                for p in range(i):
+                    sp = int(b_list[anchor_idxs[p]]["start_sec"])
+                    if si >= sp - 15 and dp_len[p] + 1 > dp_len[i]:
+                        dp_len[i] = dp_len[p] + 1
+                        prev_i[i] = p
+            best_i = max(range(m), key=lambda k: (dp_len[k], k))
+            keep_anchor_pos: set[int] = set()
+            cur = best_i
+            while cur != -1:
+                keep_anchor_pos.add(anchor_idxs[cur])
+                cur = prev_i[cur]
+
+            # 僅當與最長鏈發生 >30s 矛盾時才剔除離群點
+            kept_sorted = sorted(keep_anchor_pos)
+            for a_idx in anchor_idxs:
+                if a_idx in keep_anchor_pos:
+                    continue
+                st = int(b_list[a_idx]["start_sec"])
+                prev_k = [k for k in kept_sorted if k < a_idx]
+                next_k = [k for k in kept_sorted if k > a_idx]
+                bad_prev = prev_k and st < int(b_list[prev_k[-1]]["start_sec"]) - 30
+                bad_next = next_k and st > int(b_list[next_k[0]]["start_sec"]) + 30
+                if bad_prev or bad_next:
+                    outliers.add(a_idx)
+
+        # 也檢查因先前半局邊界已被剔除或錯置之夾擠/內插點與有效錨點矛盾
+        valid_anchors = {
+            idx
+            for idx, c in enumerate(b_list)
+            if idx not in outliers and c.get("align_method") == "dual_track"
+        }
+        for idx, c in enumerate(b_list):
+            if idx in outliers or idx in valid_anchors:
+                continue
+            if c.get("align_method") in ("manual", "manual_override"):
+                continue
+            st = int(c["start_sec"])
+            prev_va = [k for k in valid_anchors if k < idx]
+            next_va = [k for k in valid_anchors if k > idx]
+            if (prev_va and st < int(b_list[max(prev_va)]["start_sec"]) - 30) or (
+                next_va and st > int(b_list[min(next_va)]["start_sec"]) + 30
+            ):
+                outliers.add(idx)
+
+        if not outliers:
+            continue
+
+        # 對所有 outliers 依同半局有效錨點／半局邊界重新內插
+        by_half: dict[str, list[int]] = {}
+        for idx, c in enumerate(b_list):
+            hl = f"{c['inning']}局{'上' if c['half_side'] == 'TOP' else '下'}"
+            by_half.setdefault(hl, []).append(idx)
+
+        for hl, idxs in by_half.items():
+            if not any(i in outliers for i in idxs):
+                continue
+            good_pos = [pos for pos, gi in enumerate(idxs) if gi not in outliers and b_list[gi].get("align_method") == "dual_track"]
+            hs = int(b_list[idxs[0]].get("half_start_sec") or 0)
+            he = int(b_list[idxs[0]].get("half_end_sec") or hs + 60)
+            for pos, gi in enumerate(idxs):
+                if gi not in outliers:
+                    continue
+                c = b_list[gi]
+                left_g = [gp for gp in good_pos if gp < pos]
+                right_g = [gp for gp in good_pos if gp > pos]
+                if left_g and right_g:
+                    lp, rp = left_g[-1], right_g[0]
+                    ls = int(b_list[idxs[lp]]["start_sec"])
+                    rs = int(b_list[idxs[rp]]["start_sec"])
+                    if rs >= ls + 10:
+                        c["start_sec"] = max(0, int(round(ls + (rs - ls) * ((pos - lp) / (rp - lp)))))
+                        c["align_method"] = "dual_track_bracket"
+                        c["confidence"] = "medium"
+                        sanitized += 1
+                        continue
+                # 退回半局線性分配
+                span = max(30, he - hs)
+                c["start_sec"] = max(0, int(round(hs + span * (pos / max(1, len(idxs))))))
+                c["align_method"] = "asr_half_interp" if hs > 0 or he > 60 else "bracket_interp"
+                c["confidence"] = "low"
+                sanitized += 1
+
+    return sanitized
+
+
 def store_player_clips_to_db(
     conn: sqlite3.Connection,
     clips_by_match: dict[int, list[dict[str, Any]]],
     preserve_higher_confidence: bool = True,
     allow_vlm_rollback: bool = False,
 ) -> int:
-    """將對齊結果冪等寫入 SQLite player_video_clips（保護既有錨點不被 VLM 蓋掉；支援 --reset-vlm 回退）。"""
+    """將對齊結果冪等寫入 SQLite player_video_clips（保留既有高可信度，同時阻斷跨版本半局越界／倒置殘留）。"""
     total = 0
     with conn:
         for match_id, clist in clips_by_match.items():
@@ -174,6 +301,7 @@ def store_player_clips_to_db(
                     stale_ids,
                 )
 
+            resolved: list[dict[str, Any]] = []
             for c in clist:
                 k = (
                     str(c["player_uid"]),
@@ -182,19 +310,22 @@ def store_player_clips_to_db(
                     str(c["half_side"]),
                     int(c["event_index"]),
                 )
-                vid = str(c["video_id"])
-                start_sec = int(c["start_sec"])
-                align_method = str(c["align_method"])
-                conf = str(c["confidence"])
+                orig_tuple = (
+                    str(c["video_id"]),
+                    int(c["start_sec"]),
+                    str(c["align_method"]),
+                    str(c["confidence"]),
+                )
+                vid, start_sec, align_method, conf = orig_tuple
+                used_old = False
 
                 if preserve_higher_confidence and align_method not in ("manual", "manual_override"):
                     old = existing_by_key.get(k)
                     if old is not None and old[0] == vid:
-                        # 硬保護：VLM 永遠不能覆寫既有 ASR/Scorebug 高可信方法
                         if align_method in _VLM_METHODS and old[2] in PROTECTED_ALIGN_METHODS:
                             vid, start_sec, align_method, conf = old
+                            used_old = True
                         elif allow_vlm_rollback and old[2] in _VLM_METHODS and align_method not in _VLM_METHODS:
-                            # 允許以軌道 A/B 重算結果回退舊版 VLM
                             pass
                         else:
                             is_vlm_upgrade = (
@@ -203,8 +334,90 @@ def store_player_clips_to_db(
                                 and old[2] != "vlm_cv_refined"
                             )
                             if not is_vlm_upgrade and _CONF_RANK.get(conf, 0) < _CONF_RANK.get(old[3], 0):
-                                vid, start_sec, align_method, conf = old
+                                # 規則 A：舊定位不得超出當次重算之半局邊界 ±45s
+                                hs = c.get("half_start_sec")
+                                he = c.get("half_end_sec")
+                                in_half_bounds = True
+                                if (
+                                    old[2] not in ("manual", "manual_override")
+                                    and hs is not None
+                                    and he is not None
+                                    and int(he) > int(hs)
+                                ):
+                                    if old[1] < int(hs) - 45 or old[1] > int(he) + 45:
+                                        in_half_bounds = False
+                                if in_half_bounds:
+                                    vid, start_sec, align_method, conf = old
+                                    used_old = True
 
+                resolved.append(
+                    {
+                        "clip": c,
+                        "vid": vid,
+                        "start_sec": start_sec,
+                        "align_method": align_method,
+                        "conf": conf,
+                        "orig": orig_tuple,
+                        "used_old": used_old,
+                    }
+                )
+
+            # 規則 B：檢查同影片打席單調性，若保留舊高信心殘留造成 >30s 倒置則撤銷保留
+            bat_by_vid: dict[str, list[dict[str, Any]]] = {}
+            for item in resolved:
+                if item["clip"].get("clip_type") == "batting":
+                    bat_by_vid.setdefault(item["vid"], []).append(item)
+
+            for b_vid, items in bat_by_vid.items():
+                items.sort(key=lambda it: _clip_seq_key(it["clip"]))
+                changed = True
+                while changed:
+                    changed = False
+                    for pos, it in enumerate(items):
+                        if not it["used_old"] or it["align_method"] in ("manual", "manual_override"):
+                            continue
+                        # 硬保護：VLM 結果絕對不可因其他低信心片段而撤銷既有的非 VLM 保護錨點
+                        if it["orig"][2] in _VLM_METHODS and it["align_method"] in PROTECTED_ALIGN_METHODS:
+                            continue
+                        cur_t = int(it["start_sec"])
+                        orig_t = int(it["orig"][1])
+                        trusted_prev = [
+                            int(items[p]["start_sec"])
+                            for p in range(pos)
+                            if _CONF_RANK.get(items[p]["conf"], 0) >= 1
+                        ]
+                        trusted_next = [
+                            int(items[q]["start_sec"])
+                            for q in range(pos + 1, len(items))
+                            if _CONF_RANK.get(items[q]["conf"], 0) >= 1
+                        ]
+                        prev_t = max(trusted_prev, default=None)
+                        next_t = min(trusted_next, default=None)
+                        breaks_prev = prev_t is not None and cur_t < prev_t - 30
+                        breaks_next = next_t is not None and cur_t > next_t + 30
+                        if breaks_prev or breaks_next:
+                            orig_ok = (prev_t is None or orig_t >= prev_t - 30) and (
+                                next_t is None or orig_t <= next_t + 30
+                            )
+                            # 若新結果更單調或不比舊值更衝突，則放棄過時舊值
+                            old_err = (max(0, prev_t - cur_t) if breaks_prev else 0) + (
+                                max(0, cur_t - next_t) if breaks_next else 0
+                            )
+                            new_err = (
+                                (max(0, prev_t - orig_t) if (prev_t is not None and orig_t < prev_t - 30) else 0)
+                                + (max(0, orig_t - next_t) if (next_t is not None and orig_t > next_t + 30) else 0)
+                            )
+                            if orig_ok or new_err < old_err:
+                                it["vid"], it["start_sec"], it["align_method"], it["conf"] = it["orig"]
+                                it["used_old"] = False
+                                changed = True
+
+            for it in resolved:
+                c = it["clip"]
+                vid = it["vid"]
+                start_sec = it["start_sec"]
+                align_method = it["align_method"]
+                conf = it["conf"]
                 conn.execute(
                     """
                     INSERT INTO player_video_clips (
@@ -439,8 +652,9 @@ async def run_clips_pipeline(
             flush=True,
         )
 
-        # 5. 人工覆寫與入庫
-        print("\n>>> [5/6] 套用人工覆寫並寫入 player_video_clips...", flush=True)
+        # 5. 全局單調性淨化、人工覆寫與入庫
+        print("\n>>> [5/6] 執行單調性淨化、套用人工覆寫並寫入 player_video_clips...", flush=True)
+        san_cnt = sum(_sanitize_match_clips_monotonicity(clist) for clist in clips_by_match.values())
         ov_cnt = apply_manual_overrides(clips_by_match)
         stored_cnt = store_player_clips_to_db(
             conn,
@@ -448,7 +662,7 @@ async def run_clips_pipeline(
             preserve_higher_confidence=not force_asr,
             allow_vlm_rollback=reset_vlm,
         )
-        print(f"  - 入庫完成：共 {stored_cnt} 筆 (含人工覆寫 {ov_cnt} 筆)", flush=True)
+        print(f"  - 入庫完成：共 {stored_cnt} 筆 (單調性淨化 {san_cnt} 筆，人工覆寫 {ov_cnt} 筆)", flush=True)
     finally:
         conn.close()
         shutil.rmtree(TMP_MEDIA_DIR, ignore_errors=True)

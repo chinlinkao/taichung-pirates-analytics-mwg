@@ -489,6 +489,112 @@ def _part_sort_num(part_label: Optional[str]) -> int:
     return int(m.group(1)) if m else 99
 
 
+def _resolve_delayed_reupload_bindings(
+    event_bindings: dict[str, list[dict[str, Any]]],
+    report_rows: list[dict[str, Any]],
+    unbind_pairs: set[tuple[str, str]],
+) -> int:
+    """以賽後 2~7 天內補傳之同標題完整版影片（>=2400s 且 >=1.5 倍）自動取代殘缺直播短檔。"""
+    row_by_vid: dict[str, dict[str, Any]] = {
+        r["video"]["video_id"]: r for r in report_rows if r.get("video")
+    }
+    bound_vids: set[str] = {
+        b["video"]["video_id"]
+        for blist in event_bindings.values()
+        for b in blist
+    }
+
+    # 依正規化標題索引未配對之候選補傳長片
+    candidates_by_norm: dict[str, list[dict[str, Any]]] = {}
+    for rr in report_rows:
+        if rr.get("status") != "unmatched":
+            continue
+        v = rr["video"]
+        vid = v["video_id"]
+        if vid in bound_vids or v.get("part_label") or not v.get("broadcast_date_iso"):
+            continue
+        dur = int(v.get("duration_sec") or 0)
+        if dur < 2400:
+            continue
+        norm_title = _norm_basic(v.get("title", ""))
+        if not norm_title:
+            continue
+        candidates_by_norm.setdefault(norm_title, []).append(v)
+
+    if not candidates_by_norm:
+        return 0
+
+    replaced = 0
+    for ev_key, blist in event_bindings.items():
+        for b in blist:
+            if b.get("source") != "auto":
+                continue
+            old_v = b["video"]
+            if old_v.get("part_label") or not old_v.get("broadcast_date_iso"):
+                continue
+            old_vid = old_v["video_id"]
+            old_dur = int(old_v.get("duration_sec") or 0)
+            old_norm = _norm_basic(old_v.get("title", ""))
+            cands = candidates_by_norm.get(old_norm)
+            if not cands:
+                continue
+
+            try:
+                old_date = date.fromisoformat(old_v["broadcast_date_iso"])
+            except ValueError:
+                continue
+
+            valid_cands: list[tuple[int, int, dict[str, Any]]] = []
+            for cv in cands:
+                cvid = cv["video_id"]
+                if cvid in bound_vids:
+                    continue
+                if (cvid, ev_key) in unbind_pairs or (cvid, "") in unbind_pairs:
+                    continue
+                cdur = int(cv.get("duration_sec") or 0)
+                if cdur < old_dur * 1.5:
+                    continue
+                try:
+                    cdate = date.fromisoformat(cv["broadcast_date_iso"])
+                except ValueError:
+                    continue
+                day_diff = (cdate - old_date).days
+                if 1 < day_diff <= 7:
+                    valid_cands.append((cdur, day_diff, cv))
+
+            if not valid_cands:
+                continue
+
+            valid_cands.sort(key=lambda item: item[0], reverse=True)
+            cand_dur, day_diff, cand_v = valid_cands[0]
+            cand_vid = cand_v["video_id"]
+
+            old_row = row_by_vid.get(old_vid)
+            cand_row = row_by_vid.get(cand_vid)
+            ev_obj = old_row.get("event") if old_row else None
+
+            b["video"] = cand_v
+            b["confidence"] = 98.0
+            bound_vids.add(cand_vid)
+
+            if cand_row is not None:
+                cand_row["status"] = "matched"
+                cand_row["confidence"] = 98.0
+                cand_row["event"] = ev_obj
+                cand_row["note"] = (
+                    f"補傳完整版取代短檔 {old_vid} ({old_dur}s->{cand_dur}s, +{day_diff}天)"
+                )
+            if old_row is not None:
+                old_row["status"] = "replaced_short"
+                old_row["note"] = (
+                    f"已被補傳完整版 {cand_vid} 取代 ({old_dur}s->{cand_dur}s)"
+                )
+
+            replaced += 1
+
+    return replaced
+
+
 def match_and_store_videos(
     db_path: Path | str = DEFAULT_DB_PATH,
     cache_path: Path | str = DEFAULT_YT_CACHE_PATH,
@@ -656,6 +762,12 @@ def match_and_store_videos(
                         "note": note,
                     }
                 )
+
+            reupload_replaced = _resolve_delayed_reupload_bindings(
+                event_bindings, report_rows, unbind_pairs
+            )
+            if reupload_replaced:
+                print(f"  - 偵測並以補傳完整版取代殘缺短檔: {reupload_replaced} 場", flush=True)
 
             # 套用人工強制綁定 (bind)
             manual_bound_count = 0

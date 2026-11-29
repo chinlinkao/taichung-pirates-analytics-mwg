@@ -358,6 +358,32 @@ class TestAsrHalfAnchor(unittest.TestCase):
         self.assertGreater(res[0]["end_sec"], 400)
         self.assertGreater(res[2]["start_sec"], 1200)
 
+    def test_short_video_homophone_half_and_premature_end_suppression(self) -> None:
+        """短片中『一句下半』應辨識為 1局下，且早於強 START 之孤立 END (412s 二局上班結束) 應被抑制。"""
+        segs = _pad_segments(
+            [
+                {"start": 115.0, "end": 120.0, "text": "獲得四壞球保送"},
+                {"start": 412.0, "end": 414.5, "text": "二局上班：結束，台中小海盜攻下7分"},
+                {"start": 592.0, "end": 596.0, "text": "一句下半進行小牛的進攻"},
+                {"start": 1000.0, "end": 1005.0, "text": "二局上半、台中小海盜的進攻"},
+                {"start": 1480.0, "end": 1485.0, "text": "來到三局上半"},
+            ]
+        )
+        expected = [
+            ("TOP", 1),
+            ("BOT", 1),
+            ("TOP", 2),
+            ("BOT", 2),
+            ("TOP", 3),
+            ("BOT", 3),
+        ]
+        res = infer_half_segments_from_transcript(segs, expected, duration_sec=1853)
+        self.assertIsNotNone(res)
+        assert res is not None
+        # 1下應鎖定在 592s（一句下半），2上應鎖定在 1000s 而非 412s
+        self.assertGreaterEqual(res[1]["start_sec"], 550)
+        self.assertGreaterEqual(res[2]["start_sec"], 950)
+
 
 if __name__ == "__main__":
     unittest.main()
