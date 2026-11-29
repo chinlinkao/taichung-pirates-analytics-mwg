@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-11-28T09:26:23Z",
+  "updated_at": "2026-11-29T01:41:22Z",
   "videos": {
     "-Onb2HuiG6M": {
       "video_id": "-Onb2HuiG6M",
@@ -128,6 +128,22 @@
       "part_label": null,
       "is_match_video": 0,
       "fetched_at": "2026-11-25T06:15:28Z"
+    },
+    "2_l3YjUJ2gU": {
+      "video_id": "2_l3YjUJ2gU",
+      "channel_id": "UCZBmgBnKf1GOFEGq1tMdJcg",
+      "channel_handle": "@就是棒-臺中桃園高雄",
+      "source_tab": "streams",
+      "title": "【臺中U12 小聯盟】G23 台中小海盜白 vs 健行小牛",
+      "url": "https://www.youtube.com/watch?v=2_l3YjUJ2gU",
+      "duration_sec": null,
+      "is_live_content": 1,
+      "broadcast_start_utc": null,
+      "broadcast_date_iso": null,
+      "broadcast_time": null,
+      "part_label": null,
+      "is_match_video": 1,
+      "fetched_at": "2026-11-29T01:41:22Z"
     },
     "2cvrxPZ4V7M": {
       "video_id": "2cvrxPZ4V7M",
@@ -1205,17 +1221,17 @@
       "video_id": "H_RKBVPEom0",
       "channel_id": "UCZBmgBnKf1GOFEGq1tMdJcg",
       "channel_handle": "@就是棒-臺中桃園高雄",
-      "source_tab": "streams",
+      "source_tab": "search",
       "title": "【臺中U10 大聯盟】G18 台中小海盜 vs 東海河馬",
       "url": "https://www.youtube.com/watch?v=H_RKBVPEom0",
-      "duration_sec": 5106,
+      "duration_sec": 5113,
       "is_live_content": 1,
       "broadcast_start_utc": null,
       "broadcast_date_iso": null,
       "broadcast_time": null,
       "part_label": null,
       "is_match_video": 1,
-      "fetched_at": "2026-11-28T09:26:23Z"
+      "fetched_at": "2026-11-29T01:41:22Z"
     },
     "Hco8zfeR49E": {
       "video_id": "Hco8zfeR49E",
@@ -2096,6 +2112,22 @@
       "part_label": null,
       "is_match_video": 1,
       "fetched_at": "2026-11-25T06:15:28Z"
+    },
+    "UVYn987PHRM": {
+      "video_id": "UVYn987PHRM",
+      "channel_id": "UCPV6fPtF1DjGid4uxduEgYA",
+      "channel_handle": "@justbestgames6021",
+      "source_tab": "videos",
+      "title": "【臺中U15】G18 MVP #88(台中海盜)&G19 MVP #28(台中海盜)",
+      "url": "https://www.youtube.com/watch?v=UVYn987PHRM",
+      "duration_sec": 83,
+      "is_live_content": null,
+      "broadcast_start_utc": null,
+      "broadcast_date_iso": null,
+      "broadcast_time": null,
+      "part_label": null,
+      "is_match_video": 0,
+      "fetched_at": "2026-11-29T01:41:22Z"
     },
     "V8Snj7_Qe6c": {
       "video_id": "V8Snj7_Qe6c",
@@ -4277,17 +4309,17 @@
       "video_id": "xZyohkNu7sA",
       "channel_id": "UCZBmgBnKf1GOFEGq1tMdJcg",
       "channel_handle": "@就是棒-臺中桃園高雄",
-      "source_tab": "streams",
+      "source_tab": "search",
       "title": "【臺中U10 大聯盟】G16 台中小海盜 vs 台中道奇Major",
       "url": "https://www.youtube.com/watch?v=xZyohkNu7sA",
-      "duration_sec": 5547,
+      "duration_sec": 5551,
       "is_live_content": 1,
       "broadcast_start_utc": null,
       "broadcast_date_iso": null,
       "broadcast_time": null,
       "part_label": null,
       "is_match_video": 1,
-      "fetched_at": "2026-11-28T09:26:23Z"
+      "fetched_at": "2026-11-29T01:41:22Z"
     },
     "xfu0r8bxRSk": {
       "video_id": "xfu0r8bxRSk",
