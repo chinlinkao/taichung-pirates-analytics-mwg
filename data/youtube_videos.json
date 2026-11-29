@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-11-29T01:41:22Z",
+  "updated_at": "2026-11-29T09:25:23Z",
   "videos": {
     "-Onb2HuiG6M": {
       "video_id": "-Onb2HuiG6M",
@@ -136,14 +136,14 @@
       "source_tab": "streams",
       "title": "【臺中U12 小聯盟】G23 台中小海盜白 vs 健行小牛",
       "url": "https://www.youtube.com/watch?v=2_l3YjUJ2gU",
-      "duration_sec": null,
+      "duration_sec": 5228,
       "is_live_content": 1,
       "broadcast_start_utc": null,
       "broadcast_date_iso": null,
       "broadcast_time": null,
       "part_label": null,
       "is_match_video": 1,
-      "fetched_at": "2026-11-29T01:41:22Z"
+      "fetched_at": "2026-11-29T09:25:23Z"
     },
     "2cvrxPZ4V7M": {
       "video_id": "2cvrxPZ4V7M",
@@ -1231,7 +1231,7 @@
       "broadcast_time": null,
       "part_label": null,
       "is_match_video": 1,
-      "fetched_at": "2026-11-29T01:41:22Z"
+      "fetched_at": "2026-11-29T09:25:23Z"
     },
     "Hco8zfeR49E": {
       "video_id": "Hco8zfeR49E",
@@ -2720,6 +2720,22 @@
       "part_label": null,
       "is_match_video": 1,
       "fetched_at": "2026-11-25T06:22:01Z"
+    },
+    "cVum6X7Neco": {
+      "video_id": "cVum6X7Neco",
+      "channel_id": "UCZBmgBnKf1GOFEGq1tMdJcg",
+      "channel_handle": "@就是棒-臺中桃園高雄",
+      "source_tab": "streams",
+      "title": "【臺中U12 小聯盟】G25 台中擊速王牌 vs 台中小海盜白",
+      "url": "https://www.youtube.com/watch?v=cVum6X7Neco",
+      "duration_sec": 4831,
+      "is_live_content": 1,
+      "broadcast_start_utc": null,
+      "broadcast_date_iso": null,
+      "broadcast_time": null,
+      "part_label": null,
+      "is_match_video": 1,
+      "fetched_at": "2026-11-29T09:25:23Z"
     },
     "cecmjtlJv8E": {
       "video_id": "cecmjtlJv8E",
@@ -4319,7 +4335,7 @@
       "broadcast_time": null,
       "part_label": null,
       "is_match_video": 1,
-      "fetched_at": "2026-11-29T01:41:22Z"
+      "fetched_at": "2026-11-29T09:25:23Z"
     },
     "xfu0r8bxRSk": {
       "video_id": "xfu0r8bxRSk",
