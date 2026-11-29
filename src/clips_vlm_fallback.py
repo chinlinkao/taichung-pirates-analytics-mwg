@@ -51,6 +51,7 @@ PROTECTED_ALIGN_METHODS: frozenset[str] = frozenset(
         "scorebug_anchor",
         "scorebug_half_start",
         "scorebug_reliever_entry",
+        "pre_broadcast",
         "manual",
         "manual_override",
     }

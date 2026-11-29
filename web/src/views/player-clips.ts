@@ -101,6 +101,8 @@ function formatConfidenceTitle(clip: PlayerClipItem): string {
           ? "視覺九宮格 AI 盲區定位（VLM Fallback）"
           : clip.align_method === "dual_track_bracket"
             ? "雙軌夾擠精修"
+          : clip.align_method === "pre_broadcast"
+            ? "影片開播前已結束，暫指片頭（未收錄於轉播影像）"
             : clip.align_method === "manual"
               ? "人工微調校準"
               : clip.confidence === "high"
@@ -138,14 +140,19 @@ function renderClipListCell(
     a.target = "_blank";
     a.rel = "noopener noreferrer";
     a.title = formatConfidenceTitle(clip);
+    const isPreBroadcast = clip.align_method === "pre_broadcast";
     a.setAttribute(
       "aria-label",
-      `${clip.half_label} ${clip.label_short}，從 ${clip.time_display} 開始播放（開啟新分頁）`
+      isPreBroadcast
+        ? `${clip.half_label} ${clip.label_short}，此打席於影片開播前已結束，暫從片頭開始播放（開啟新分頁）`
+        : `${clip.half_label} ${clip.label_short}，從 ${clip.time_display} 開始播放（開啟新分頁）`
     );
 
     const textSpan = document.createElement("span");
     const dualMark = clip.align_method === "dual_track" ? " ✦" : "";
-    textSpan.textContent = `${clip.half_label} ${clip.label_short} (${clip.time_display})${dualMark}`;
+    textSpan.textContent = isPreBroadcast
+      ? `${clip.half_label} ${clip.label_short} (開播前・暫指片頭)`
+      : `${clip.half_label} ${clip.label_short} (${clip.time_display})${dualMark}`;
 
     a.append(createPlayIconSvg(), textSpan);
     wrap.append(a);

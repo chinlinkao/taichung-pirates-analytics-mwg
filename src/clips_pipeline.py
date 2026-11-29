@@ -322,7 +322,10 @@ def store_player_clips_to_db(
                 if preserve_higher_confidence and align_method not in ("manual", "manual_override"):
                     old = existing_by_key.get(k)
                     if old is not None and old[0] == vid:
-                        if align_method in _VLM_METHODS and old[2] in PROTECTED_ALIGN_METHODS:
+                        if align_method == "pre_broadcast" and old[2] not in ("manual", "manual_override"):
+                            # 開播前已結束之漏錄標記允許直接覆寫非人工紀錄
+                            pass
+                        elif align_method in _VLM_METHODS and old[2] in PROTECTED_ALIGN_METHODS:
                             vid, start_sec, align_method, conf = old
                             used_old = True
                         elif allow_vlm_rollback and old[2] in _VLM_METHODS and align_method not in _VLM_METHODS:

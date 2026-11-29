@@ -104,6 +104,7 @@ _EXPLICIT_JERSEY_RE = re.compile(
     r"(?:背號|背後|會好|肥豪|廢號|身穿)\s*(?:是|為)?\s*(\d{1,2})\s*號?"
     r"|(?<![0-9一二三四五六七八九第])(\d{1,2})\s*號"
 )
+_SPLIT_TENS_PREFIX_RE = re.compile(r"[1-9]0\s*[、,，.\s]+$")
 _HALF_END_CUES = (
     "結束",
     "三人出局",
@@ -366,6 +367,17 @@ def _has_conflicting_explicit_jersey(text: str, char_pos: int, matcher: dict[str
         raw_num = m.group(1) or m.group(2)
         if not raw_num:
             continue
+        # 排除如「90、16號」十位整數＋頓號斷裂造成的前段數字誤認
+        if m.group(1) is None:
+            pref = win[max(0, m.start() - 6) : m.start()]
+            if _SPLIT_TENS_PREFIX_RE.search(pref):
+                continue
+        else:
+            # group(1) 有前綴詞時，仍檢查數字本身前方（例如「背號90、16號」內 90、 在前）
+            num_start = m.start(1)
+            pref = win[max(0, num_start - 6) : num_start]
+            if _SPLIT_TENS_PREFIX_RE.search(pref):
+                continue
         try:
             found_nums.add(str(int(raw_num)))
         except ValueError:
@@ -408,6 +420,10 @@ def _find_player_matches_in_text(text: str, matcher: dict[str, Any]) -> list[dic
         pat = rf"(?:背號(?:是|為)?\s*{re.escape(jv)}|{re.escape(jv)}\s*號|身穿\s*{re.escape(jv)})"
         for m in re.finditer(pat, text):
             cpos = m.start()
+            # 過濾如「背號90、16號」斷裂誤判為「16號」
+            jv_idx = text.find(str(jv), cpos, m.end())
+            if jv_idx >= 0 and _SPLIT_TENS_PREFIX_RE.search(text[max(0, jv_idx - 6) : jv_idx]):
+                continue
             sc = _apply_context_score(text, cpos, 90, matcher)
             if sc >= 55 and cpos not in seen_pos:
                 candidates.append({"char_pos": cpos, "reason": "jersey", "score": sc})
@@ -1711,14 +1727,16 @@ def _solve_batting_dp(
         for k, ci in enumerate(cands_per_pa[i]):
             for p in range(i):
                 gap_idx = i - p
+                min_gap = 8.0 * gap_idx if gap_idx <= 2 else 30.0 * gap_idx
                 for pk, cp in enumerate(cands_per_pa[p]):
-                    if ci["est_start"] < cp["est_start"] + 8.0 * gap_idx:
+                    if ci["est_start"] < cp["est_start"] + min_gap:
                         continue
                     if not ci["is_fixed"] and not cp["is_fixed"]:
                         if ci["exact_sec"] < cp["exact_sec"] + 2.0:
                             continue
                     avg_gap = (ci["est_start"] - cp["est_start"]) / gap_idx
-                    gap_bonus = 5.0 if 15.0 <= avg_gap <= 180.0 else 0.0
+                    min_bonus_avg = 25.0 if gap_idx >= 2 else 15.0
+                    gap_bonus = 5.0 if min_bonus_avg <= avg_gap <= 180.0 else 0.0
                     cand_total = dp[p][pk] + ci["node_score"] + gap_bonus
                     if cand_total > dp[i][k]:
                         dp[i][k] = cand_total
@@ -1771,7 +1789,7 @@ def _solve_batting_dp(
                 }
             )
 
-    # 雙軌夾擠內插：僅對夾在兩筆精準錨點中間的未命中打席升級為 medium (dual_track_bracket)
+    # 雙軌夾擠內插：僅對夾在兩筆精準錨點中間且平均時間合理 (>=28s/PA) 之未命中打席升級為 medium
     anchor_indices = [
         i
         for i, c in enumerate(group)
@@ -1781,20 +1799,40 @@ def _solve_batting_dp(
         for pos_idx in range(len(anchor_indices) - 1):
             p = anchor_indices[pos_idx]
             q = anchor_indices[pos_idx + 1]
-            if q - p <= 1:
+            step_cnt = q - p
+            if step_cnt <= 1:
                 continue
             sp = int(group[p]["start_sec"])
             sq = int(group[q]["start_sec"])
-            if sq <= sp + 10:
+            span = sq - sp
+            if span <= 10 or (step_cnt >= 2 and (span / step_cnt) < 28.0):
                 continue
             for mid_i in range(p + 1, q):
                 mc = group[mid_i]
                 if mc["align_method"] == "dual_track" or mc["confidence"] == "high":
                     continue
-                interp_sec = max(0, int(round(sp + (sq - sp) * ((mid_i - p) / (q - p)))))
+                interp_sec = max(0, int(round(sp + span * ((mid_i - p) / step_cnt))))
                 mc["start_sec"] = interp_sec
                 mc["align_method"] = "dual_track_bracket"
                 mc["confidence"] = "medium"
+
+    # 晚開播前段漏錄偵測：1上開頭前 3+ 打席未命中且物理上不可能塞入首錨點之前時，標示為 pre_broadcast
+    if (
+        group[0].get("inning") == 1
+        and group[0].get("half_side") == "TOP"
+        and eff_start <= 90
+        and len(anchor_indices) >= 2
+    ):
+        first_a = anchor_indices[0]
+        first_sec = int(group[first_a]["start_sec"])
+        if first_a >= 3 and first_sec < first_a * 32:
+            for pre_i in range(first_a):
+                pc = group[pre_i]
+                if pc.get("align_method") in ("dual_track", "manual", "manual_override"):
+                    continue
+                pc["start_sec"] = 0
+                pc["align_method"] = "pre_broadcast"
+                pc["confidence"] = "low"
 
     return upgraded
 

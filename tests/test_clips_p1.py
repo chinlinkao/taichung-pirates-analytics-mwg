@@ -501,6 +501,66 @@ class TestClipsP1(unittest.TestCase):
         self.assertEqual(got[2], 180)  # 原 900s 超出 [50,350] 且倒置 -> 改用新 180s
         self.assertEqual(got[3], 250)  # 250 >= 180 且在半局內 -> 保留
 
+    def test_late_broadcast_pre_broadcast_and_split_jersey_guard(self) -> None:
+        """修正兩位數背號斷裂誤判、DP 跳棒物理間距門檻、及開播前漏錄標記 pre_broadcast。"""
+        # 1) 「90、16號」斷裂不得誤配給背號 16
+        m_16 = build_player_matcher("鄭〇威_2016-01", "鄭〇威", "16", batting_order="2")
+        self.assertEqual(
+            _find_player_matches_in_text("現在輪到打擊背號90、16號的財富", m_16),
+            [],
+        )
+
+        # 2) 模擬 byGVxbjddJA 1上：11打席中前7棒於開播前已結束，僅後4棒在影片中
+        m1 = build_player_matcher("許〇士_2017-01", "許〇士", "55", batting_order="1")
+        m8 = build_player_matcher("林〇晏_2017-11", "林〇晏", "49", batting_order="8")
+        m9 = build_player_matcher("蔡〇宇_2017-06", "蔡〇宇", "96", batting_order="9")
+        # 其餘打者建 dummy matcher
+        matchers = {
+            "許〇士_2017-01": m1,
+            "鄭〇威_2016-01": m_16,
+            "戴〇紘_2015-06": build_player_matcher("戴〇紘_2015-06", "戴〇紘", "97", batting_order="3"),
+            "莊〇博_2015-02": build_player_matcher("莊〇博_2015-02", "莊〇博", "14", batting_order="4"),
+            "林〇靚_2015-12": build_player_matcher("林〇靚_2015-12", "林〇靚", "18", batting_order="5"),
+            "黃〇翰_2016-08": build_player_matcher("黃〇翰_2016-08", "黃〇翰", "60", batting_order="6"),
+            "蔡〇宇_2015-11": build_player_matcher("蔡〇宇_2015-11", "蔡〇宇", "66", batting_order="7"),
+            "林〇晏_2017-11": m8,
+            "蔡〇宇_2017-06": m9,
+        }
+        group = [
+            {"player_uid": "許〇士_2017-01", "clip_type": "batting", "inning": 1, "half_side": "TOP", "event_index": 2, "label_short": "四壞保送", "event_detail": "許〇士獲得四壞球保送", "start_sec": 90, "align_method": "asr_half_interp", "confidence": "low"},
+            {"player_uid": "鄭〇威_2016-01", "clip_type": "batting", "inning": 1, "half_side": "TOP", "event_index": 3, "label_short": "一壘安打", "event_detail": "鄭〇威擊出一壘安打", "start_sec": 120, "align_method": "asr_half_interp", "confidence": "low"},
+            {"player_uid": "戴〇紘_2015-06", "clip_type": "batting", "inning": 1, "half_side": "TOP", "event_index": 4, "label_short": "一壘安打", "event_detail": "戴〇紘擊出一壘安打", "start_sec": 150, "align_method": "asr_half_interp", "confidence": "low"},
+            {"player_uid": "莊〇博_2015-02", "clip_type": "batting", "inning": 1, "half_side": "TOP", "event_index": 6, "label_short": "一壘安打", "event_detail": "莊〇博擊出一壘安打", "start_sec": 180, "align_method": "asr_half_interp", "confidence": "low"},
+            {"player_uid": "林〇靚_2015-12", "clip_type": "batting", "inning": 1, "half_side": "TOP", "event_index": 8, "label_short": "三振", "event_detail": "林〇靚遭到三振", "start_sec": 210, "align_method": "asr_half_interp", "confidence": "low"},
+            {"player_uid": "黃〇翰_2016-08", "clip_type": "batting", "inning": 1, "half_side": "TOP", "event_index": 10, "label_short": "游擊飛球", "event_detail": "黃〇翰飛球出局", "start_sec": 240, "align_method": "asr_half_interp", "confidence": "low"},
+            {"player_uid": "蔡〇宇_2015-11", "clip_type": "batting", "inning": 1, "half_side": "TOP", "event_index": 11, "label_short": "一壘安打", "event_detail": "蔡〇宇擊出一壘安打", "start_sec": 270, "align_method": "asr_half_interp", "confidence": "low"},
+            {"player_uid": "林〇晏_2017-11", "clip_type": "batting", "inning": 1, "half_side": "TOP", "event_index": 13, "label_short": "四壞保送", "event_detail": "林〇晏獲得四壞球保送", "start_sec": 300, "align_method": "asr_half_interp", "confidence": "low"},
+            {"player_uid": "蔡〇宇_2017-06", "clip_type": "batting", "inning": 1, "half_side": "TOP", "event_index": 14, "label_short": "一壘安打", "event_detail": "蔡〇宇擊出一壘安打", "start_sec": 330, "align_method": "asr_half_interp", "confidence": "low"},
+            {"player_uid": "許〇士_2017-01", "clip_type": "batting", "inning": 1, "half_side": "TOP", "event_index": 17, "label_short": "二壘安打", "event_detail": "許〇士擊出二壘安打", "start_sec": 360, "align_method": "asr_half_interp", "confidence": "low"},
+            {"player_uid": "鄭〇威_2016-01", "clip_type": "batting", "inning": 1, "half_side": "TOP", "event_index": 20, "label_short": "三振", "event_detail": "鄭〇威遭到三振", "start_sec": 390, "align_method": "asr_half_interp", "confidence": "low"},
+        ]
+        win_segs = [
+            {"start": 115.6, "end": 134.4, "text": "獲得了四壞球保送上壘"},
+            {"start": 135.8, "end": 141.6, "text": "輪到的打擊背號90、16號的財富"},
+            {"start": 196.2, "end": 200.0, "text": "背後55號的是剛式"},
+            {"start": 309.4, "end": 313.0, "text": "北號16號的前八二棒鎮凱威"},
+        ]
+        _solve_batting_dp(
+            group, win_segs, matchers, list(matchers.values()),
+            "byGVxbjddJA", 0, 420, 60, 410, "targeted", 1.0, []
+        )
+        # 前 7 棒全數標記 pre_broadcast / low / 0s（含蔡〇宇_2015-11）
+        for g_item in group[:7]:
+            self.assertEqual(g_item["align_method"], "pre_broadcast")
+            self.assertEqual(g_item["confidence"], "low")
+            self.assertEqual(g_item["start_sec"], 0)
+        # ev#13, #17, #20 為 dual_track；ev#14 夾擠為 dual_track_bracket / medium
+        self.assertEqual(group[7]["align_method"], "dual_track")
+        self.assertEqual(group[8]["align_method"], "dual_track_bracket")
+        self.assertEqual(group[8]["confidence"], "medium")
+        self.assertEqual(group[9]["align_method"], "dual_track")
+        self.assertEqual(group[10]["align_method"], "dual_track")
+
 
 if __name__ == "__main__":
     unittest.main()

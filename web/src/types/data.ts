@@ -32,6 +32,7 @@ export type ClipAlignMethod =
   | "scorebug_anchor_interp"
   | "scorebug_half_interp"
   | "bracket_interp"
+  | "pre_broadcast"
   | "manual";
 
 export interface PlayerClipItem {
