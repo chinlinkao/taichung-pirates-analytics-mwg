@@ -26,6 +26,7 @@ from pypinyin import Style, lazy_pinyin
 DEFAULT_TRANSCRIPT_DIR = Path("data/transcripts")
 TMP_MEDIA_DIR = Path("data/tmp_clips_media")
 RESULT_PRE_ROLL_SEC = 18.0
+_MANUAL_ALIGN_METHODS: frozenset[str] = frozenset({"manual", "manual_override"})
 
 _CN_DIGITS = ["零", "一", "二", "三", "四", "五", "六", "七", "八", "九"]
 _PA_POSITIVE_CUES = (
@@ -1627,25 +1628,53 @@ def _solve_batting_dp(
         return 0
 
     half_span = max(60.0, float(h_end - h_start))
+    manual_anchors: list[tuple[int, float]] = [
+        (idx, float(c["start_sec"]))
+        for idx, c in enumerate(group)
+        if c.get("align_method") in _MANUAL_ALIGN_METHODS and c.get("start_sec") is not None
+    ]
     cands_per_pa: list[list[dict[str, Any]]] = []
 
     for idx_c, c in enumerate(group):
-        is_speech_pa_batting = asr_mode == "speech_pa"
-        if not is_speech_pa_batting and c["confidence"] == "high":
+        if c.get("align_method") in _MANUAL_ALIGN_METHODS:
             fixed_t = float(c["start_sec"])
             cands_per_pa.append(
                 [
                     {
                         "est_start": fixed_t,
                         "exact_sec": fixed_t,
-                        "node_score": 1000.0,
+                        "node_score": 1_000_000.0,
                         "is_fixed": True,
+                        "is_manual": True,
                         "is_result": False,
                         "seg": None,
                     }
                 ]
             )
             continue
+
+        is_speech_pa_batting = asr_mode == "speech_pa"
+        if not is_speech_pa_batting and c["confidence"] == "high":
+            fixed_t = float(c["start_sec"])
+            conflicts_manual = any(
+                (idx_c < m_i and fixed_t >= m_t) or (idx_c > m_i and fixed_t <= m_t)
+                for m_i, m_t in manual_anchors
+            )
+            if not conflicts_manual:
+                cands_per_pa.append(
+                    [
+                        {
+                            "est_start": fixed_t,
+                            "exact_sec": fixed_t,
+                            "node_score": 1000.0,
+                            "is_fixed": True,
+                            "is_manual": False,
+                            "is_result": False,
+                            "seg": None,
+                        }
+                    ]
+                )
+                continue
 
         matcher = matchers_by_uid.get(c["player_uid"])
         raw_cands: list[dict[str, Any]] = []
@@ -1665,12 +1694,18 @@ def _solve_batting_dp(
                     if not (eff_start - 5 <= exact_sec <= eff_end + 15):
                         continue
                     est_start = max(0.0, exact_sec - effective_pre_roll)
+                    if any(
+                        (idx_c < m_i and est_start >= m_t) or (idx_c > m_i and est_start <= m_t)
+                        for m_i, m_t in manual_anchors
+                    ):
+                        continue
                     raw_cands.append(
                         {
                             "est_start": est_start,
                             "exact_sec": exact_sec,
                             "raw_score": float(m["score"]),
                             "is_fixed": False,
+                            "is_manual": False,
                             "is_result": False,
                             "seg": s,
                         }
@@ -1679,16 +1714,21 @@ def _solve_batting_dp(
             res_m = _find_pa_result_matches(s["text"], c.get("label_short", ""), c.get("event_detail", ""))
             if res_m and (eff_start - 5 <= s_start <= eff_end + 15):
                 est_start = max(float(max(0, eff_start)), s_start - RESULT_PRE_ROLL_SEC)
-                raw_cands.append(
-                    {
-                        "est_start": est_start,
-                        "exact_sec": s_start,
-                        "raw_score": float(res_m["score"]),
-                        "is_fixed": False,
-                        "is_result": True,
-                        "seg": s,
-                    }
-                )
+                if not any(
+                    (idx_c < m_i and est_start >= m_t) or (idx_c > m_i and est_start <= m_t)
+                    for m_i, m_t in manual_anchors
+                ):
+                    raw_cands.append(
+                        {
+                            "est_start": est_start,
+                            "exact_sec": s_start,
+                            "raw_score": float(res_m["score"]),
+                            "is_fixed": False,
+                            "is_manual": False,
+                            "is_result": True,
+                            "seg": s,
+                        }
+                    )
 
         # 去重：4 秒內僅保留分數較高者
         raw_cands.sort(key=lambda x: (-x["raw_score"], x["est_start"]))
@@ -1727,8 +1767,9 @@ def _solve_batting_dp(
         for k, ci in enumerate(cands_per_pa[i]):
             for p in range(i):
                 gap_idx = i - p
-                min_gap = 8.0 * gap_idx if gap_idx <= 2 else 30.0 * gap_idx
+                base_min_gap = 8.0 * gap_idx if gap_idx <= 2 else 30.0 * gap_idx
                 for pk, cp in enumerate(cands_per_pa[p]):
+                    min_gap = 0.0 if (ci.get("is_manual") and cp.get("is_manual")) else base_min_gap
                     if ci["est_start"] < cp["est_start"] + min_gap:
                         continue
                     if not ci["is_fixed"] and not cp["is_fixed"]:
@@ -1762,7 +1803,7 @@ def _solve_batting_dp(
     for i, c in enumerate(group):
         chosen = selected.get(i)
         if chosen is None or chosen["is_fixed"]:
-            if c["confidence"] == "high":
+            if c.get("align_method") in _MANUAL_ALIGN_METHODS or c["confidence"] == "high":
                 prev_assigned_start = max(prev_assigned_start, int(c["start_sec"]))
             continue
 
@@ -1789,11 +1830,13 @@ def _solve_batting_dp(
                 }
             )
 
-    # 雙軌夾擠內插：僅對夾在兩筆精準錨點中間且平均時間合理 (>=28s/PA) 之未命中打席升級為 medium
+    # 雙軌夾擠內插：將 manual / manual_override 與 dual_track 一併作為硬錨點，維持單調遞增
     anchor_indices = [
         i
         for i, c in enumerate(group)
-        if c["align_method"] == "dual_track" or (i in selected and selected[i]["is_fixed"])
+        if c.get("align_method") in _MANUAL_ALIGN_METHODS
+        or c["align_method"] == "dual_track"
+        or (i in selected and selected[i]["is_fixed"])
     ]
     if len(anchor_indices) >= 2:
         for pos_idx in range(len(anchor_indices) - 1):
@@ -1805,16 +1848,28 @@ def _solve_batting_dp(
             sp = int(group[p]["start_sec"])
             sq = int(group[q]["start_sec"])
             span = sq - sp
-            if span <= 10 or (step_cnt >= 2 and (span / step_cnt) < 28.0):
+            involves_manual = (
+                group[p].get("align_method") in _MANUAL_ALIGN_METHODS
+                or group[q].get("align_method") in _MANUAL_ALIGN_METHODS
+            )
+            can_upgrade_bracket = span > 10 and (step_cnt < 2 or (span / step_cnt) >= 28.0)
+            if not can_upgrade_bracket and not (involves_manual and span > 0):
                 continue
             for mid_i in range(p + 1, q):
                 mc = group[mid_i]
-                if mc["align_method"] == "dual_track" or mc["confidence"] == "high":
+                if (
+                    mc.get("align_method") in _MANUAL_ALIGN_METHODS
+                    or mc["align_method"] == "dual_track"
+                    or mc["confidence"] == "high"
+                ):
                     continue
                 interp_sec = max(0, int(round(sp + span * ((mid_i - p) / step_cnt))))
+                if span >= step_cnt:
+                    interp_sec = max(sp + (mid_i - p), min(sq - (q - mid_i), interp_sec))
                 mc["start_sec"] = interp_sec
-                mc["align_method"] = "dual_track_bracket"
-                mc["confidence"] = "medium"
+                if can_upgrade_bracket:
+                    mc["align_method"] = "dual_track_bracket"
+                    mc["confidence"] = "medium"
 
     # 晚開播前段漏錄偵測：1上開頭前 3+ 打席未命中且物理上不可能塞入首錨點之前時，標示為 pre_broadcast
     if (
@@ -1833,6 +1888,42 @@ def _solve_batting_dp(
                 pc["start_sec"] = 0
                 pc["align_method"] = "pre_broadcast"
                 pc["confidence"] = "low"
+
+    # 若半局含有人工硬錨點，將首錨點之前與末錨點之後未鎖定打席一併依新邊界線性重插
+    if manual_anchors and anchor_indices:
+        first_a = anchor_indices[0]
+        if first_a > 0:
+            first_sec = int(group[first_a]["start_sec"])
+            eff_hs = h_start if h_start <= first_sec - first_a else max(0, first_sec - first_a * 30)
+            for pos in range(first_a):
+                mc = group[pos]
+                if (
+                    mc.get("align_method") in _MANUAL_ALIGN_METHODS
+                    or mc.get("align_method") in ("dual_track", "pre_broadcast", "scorebug_anchor")
+                    or mc.get("confidence") == "high"
+                ):
+                    continue
+                interp_sec = max(0, int(round(eff_hs + (first_sec - eff_hs) * (pos / first_a))))
+                mc["start_sec"] = min(max(0, first_sec - (first_a - pos)), interp_sec)
+
+        last_a = anchor_indices[-1]
+        if last_a < n_pa - 1:
+            last_sec = int(group[last_a]["start_sec"])
+            rem = n_pa - last_a
+            eff_he = h_end if h_end >= last_sec + rem else last_sec + rem * 35
+            for pos in range(last_a + 1, n_pa):
+                mc = group[pos]
+                if (
+                    mc.get("align_method") in _MANUAL_ALIGN_METHODS
+                    or mc.get("align_method") in ("dual_track", "pre_broadcast", "scorebug_anchor")
+                    or mc.get("confidence") == "high"
+                ):
+                    continue
+                interp_sec = max(
+                    last_sec + (pos - last_a),
+                    int(round(last_sec + (eff_he - last_sec) * ((pos - last_a) / rem))),
+                )
+                mc["start_sec"] = interp_sec
 
     return upgraded
 
@@ -1866,7 +1957,7 @@ def _refine_pitching_clips(
         half_span = max(60.0, float(h_end - h_start))
 
         for pc in p_group:
-            if pc["confidence"] == "high":
+            if pc.get("align_method") in _MANUAL_ALIGN_METHODS or pc["confidence"] == "high":
                 min_pitch_sec = max(min_pitch_sec, float(pc["start_sec"]) + 8.0)
                 continue
             matcher = matchers_by_uid.get(pc["player_uid"])
@@ -1980,15 +2071,20 @@ def _refine_fielding_clips(
 
         for idx_e, ev_idx in enumerate(ev_list):
             ev_clips = by_ev_idx[ev_idx]
-            non_high_clips = [c for c in ev_clips if c["confidence"] != "high"]
-            if not non_high_clips:
-                fixed_t = float(ev_clips[0]["start_sec"])
+            manual_clips = [c for c in ev_clips if c.get("align_method") in _MANUAL_ALIGN_METHODS]
+            non_high_clips = [
+                c
+                for c in ev_clips
+                if c.get("align_method") not in _MANUAL_ALIGN_METHODS and c["confidence"] != "high"
+            ]
+            if manual_clips or not non_high_clips:
+                fixed_t = float(manual_clips[0]["start_sec"] if manual_clips else ev_clips[0]["start_sec"])
                 cands_per_ev.append(
                     [
                         {
                             "start_sec": fixed_t,
                             "exact_sec": fixed_t,
-                            "node_score": 1000.0,
+                            "node_score": 1_000_000.0 if manual_clips else 1000.0,
                             "is_fixed": True,
                             "seg": None,
                         }
@@ -2146,7 +2242,11 @@ def _refine_fielding_clips(
             if chosen is None or chosen["is_fixed"]:
                 continue
             ev_clips = by_ev_idx[ev_idx]
-            non_high_clips = [c for c in ev_clips if c["confidence"] != "high"]
+            non_high_clips = [
+                c
+                for c in ev_clips
+                if c.get("align_method") not in _MANUAL_ALIGN_METHODS and c["confidence"] != "high"
+            ]
             if not non_high_clips:
                 continue
             new_start = max(0, int(round(chosen["start_sec"])))
@@ -2224,10 +2324,11 @@ def _refine_clips_for_single_game(
     intro_spans_by_vid: dict[str, list[tuple[int, int]]] = {}
 
     for (vid, hlabel), group in batting_by_vid_half.items():
+        has_manual = any(c.get("align_method") in _MANUAL_ALIGN_METHODS for c in group)
         segs = transcripts_by_vid.get(vid, {}).get("segments", [])
-        if not segs:
+        if not segs and not has_manual:
             continue
-        if vid not in intro_spans_by_vid:
+        if segs and vid not in intro_spans_by_vid:
             intro_spans_by_vid[vid] = _detect_all_intro_spans(
                 segs, all_matchers, dur_by_vid.get(vid, 0)
             )
@@ -2238,7 +2339,7 @@ def _refine_clips_for_single_game(
         else:
             eff_start, eff_end = (max(0, h_start - 15), h_end + 15)
         win_segs = [s for s in segs if eff_start <= float(s["start"]) <= eff_end]
-        if not win_segs:
+        if not win_segs and not has_manual:
             continue
         upgraded += _solve_batting_dp(
             group=group,
@@ -2253,7 +2354,7 @@ def _refine_clips_for_single_game(
             asr_mode=asr_mode,
             effective_pre_roll=effective_pre_roll,
             matched_segments_for_db=matched_segments_for_db,
-            intro_spans=intro_spans_by_vid[vid],
+            intro_spans=intro_spans_by_vid.get(vid),
         )
 
     upgraded += _refine_pitching_clips(

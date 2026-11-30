@@ -20,10 +20,12 @@ from src.clips_pipeline import store_player_clips_to_db
 from src.clips_scorebug import align_game_all_players, clean_scorebug_timeline
 from src.clips_vlm_fallback import (
     DEFAULT_VLM_MODEL,
+    FALLBACK_VLM_MODELS,
     PROMPT_VERSION,
     STRONG_VLM_MODEL,
     _apply_vlm_alignment_to_clips,
     _build_vlm_prompt,
+    _load_gemini_api_key,
     build_contact_sheets,
     compute_grid_hit_rate,
     detect_blind_windows,
@@ -684,6 +686,163 @@ class TestVlmFallback(unittest.TestCase):
         r2 = db_conn.execute("SELECT start_sec, align_method FROM player_video_clips WHERE player_uid='P2'").fetchone()
         self.assertEqual(r1, (400, "dual_track"))               # VLM 不可覆寫 dual_track
         self.assertEqual(r2, (350, "scorebug_anchor_interp"))   # allow_vlm_rollback=True 可回退舊 VLM
+
+    def test_contact_sheet_burnin_overlay_grid_lines_and_v3_prompt(self) -> None:
+        """Task 2：驗證九宮格左上角 [#格號 | 秒數] 烙印、亮黃分隔線、Prompt 指示與 v2 快取相容性。"""
+        self.assertEqual(PROMPT_VERSION, "v3")
+        for model_id in (DEFAULT_VLM_MODEL, STRONG_VLM_MODEL, *FALLBACK_VLM_MODELS):
+            self.assertFalse(model_id.startswith("gemini-2.5-"))
+            self.assertFalse(model_id.startswith("gemini-1.5-"))
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp = Path(tmpdir)
+            vid_path = tmp / "synth_overlay.mp4"
+            _create_synthetic_video(vid_path, duration_sec=26, fps=10)
+
+            # 1) 預設尺寸九宮格：維持 1278x720，且格界與左上角標籤框呈現亮黃與黑底
+            sheets = build_contact_sheets(
+                vid_path, [0, 3, 6, 9, 12, 15, 18, 21, 24], tmp / "sheets_std", prefix="std"
+            )
+            self.assertEqual(len(sheets), 1)
+            img = cv2.imread(str(sheets[0]["path"]))
+            self.assertIsNotNone(img)
+            self.assertEqual(img.shape[:2], (720, 1278))
+
+            # 分隔線位置 (y=240, 480, x=426, 852) 應為亮黃色 BGR (B < 60, G > 200, R > 200)
+            for b, g, r in (
+                img[240, 100],
+                img[480, 700],
+                img[100, 426],
+                img[500, 852],
+            ):
+                self.assertLess(int(b), 60)
+                self.assertGreater(int(g), 200)
+                self.assertGreater(int(r), 200)
+
+            # 第 1 格左上角烙印區同時存在黑底與黃字像素
+            top_left = img[4:34, 4:190]
+            has_black_bg = bool(
+                np.any((top_left[:, :, 0] < 35) & (top_left[:, :, 1] < 35) & (top_left[:, :, 2] < 35))
+            )
+            has_yellow_fg = bool(
+                np.any((top_left[:, :, 0] < 70) & (top_left[:, :, 1] > 190) & (top_left[:, :, 2] > 190))
+            )
+            self.assertTrue(has_black_bg)
+            self.assertTrue(has_yellow_fg)
+
+            # 2) 小尺寸 tile_w=160, tile_h=90 不拋維度例外
+            small_sheets = build_contact_sheets(
+                vid_path, [0, 5, 10], tmp / "sheets_small", prefix="sm", tile_w=160, tile_h=90
+            )
+            self.assertEqual(len(small_sheets), 1)
+            small_img = cv2.imread(str(small_sheets[0]["path"]))
+            self.assertIsNotNone(small_img)
+            self.assertEqual(small_img.shape[:2], (270, 480))
+
+            # 3) Prompt 同步驗證（粗掃與細掃）
+            game = {"away_team": "小海盜", "home_team": "仁美"}
+            win = {
+                "video_id": "vid_overlay",
+                "win_start": 700,
+                "win_end": 800,
+                "prev_anchor_sec": 690,
+                "next_anchor_sec": 810,
+                "halves": [{"half_label": "3局上"}],
+            }
+            events = [{"half_label": "3局上", "event_index": 1, "is_plate_appearance": True, "event_text": "安打"}]
+            coarse_prompt = _build_vlm_prompt(game, win, events, is_fine_pass=False, transcript_dir=tmp)
+            fine_prompt = _build_vlm_prompt(game, win, events, is_fine_pass=True, transcript_dir=tmp)
+            for pr in (coarse_prompt, fine_prompt):
+                self.assertIn("#格號 | 秒數", pr)
+                self.assertIn("直接讀取該格左上角烙印的格號與秒數回傳，切勿自行推算格子順序", pr)
+                self.assertNotIn("136", pr)
+
+            # 4) 向後相容既有 *_v2 快取
+            conn = sqlite3.connect(":memory:")
+            conn.execute(
+                "CREATE TABLE video_scorebug_segments (video_id TEXT, inning INTEGER, half_side TEXT, start_sec INTEGER, end_sec INTEGER, sample_count INTEGER, is_interpolated INTEGER)"
+            )
+            conn.execute("INSERT INTO video_scorebug_segments VALUES ('vid_v2', 1, 'TOP', 90, 300, 0, 1)")
+            v2_game = {
+                "match_id": 904,
+                "away_team": "A",
+                "home_team": "B",
+                "youtube_videos": [{"video_id": "vid_v2", "duration_sec": 900}],
+                "half_innings": [
+                    {"half_label": "1局上", "inning": 1, "half_side": "TOP", "events": [{"event_index": 2, "is_plate_appearance": True, "text": "安打"}]}
+                ],
+            }
+            v2_clips = [
+                {
+                    "match_id": 904,
+                    "player_uid": "P1",
+                    "video_id": "vid_v2",
+                    "clip_type": "batting",
+                    "inning": 1,
+                    "half_side": "TOP",
+                    "half_label": "1局上",
+                    "event_index": 2,
+                    "start_sec": 50,
+                    "align_method": "bracket_interp",
+                    "confidence": "low",
+                }
+            ]
+            cache_dir = tmp / "vlm_cache"
+            cache_dir.mkdir(parents=True, exist_ok=True)
+            (cache_dir / "vid_v2.json").write_text(
+                json.dumps(
+                    {
+                        "video_id": "vid_v2",
+                        "windows": {
+                            "0_900_v2": {
+                                "game_start_sec": 140,
+                                "half_boundaries": {"1局上": {"start_sec": 140, "end_sec": 300}},
+                                "events": [
+                                    {
+                                        "half_label": "1局上",
+                                        "event_index": 2,
+                                        "start_sec": 140,
+                                        "end_sec": 160,
+                                        "matched_by_vlm": True,
+                                        "opencv_refined": False,
+                                    }
+                                ],
+                            }
+                        },
+                    }
+                ),
+                encoding="utf-8",
+            )
+            with mock.patch("src.clips_vlm_fallback._load_gemini_api_key", return_value=None):
+                stats = refine_clips_with_vlm_fallback(
+                    [v2_game],
+                    {904: v2_clips},
+                    conn,
+                    vlm_mode="blind_only",
+                    cache_dir=cache_dir,
+                    tmp_dir=tmp / "media",
+                )
+            self.assertEqual(stats["cache_hits"], 1)
+            self.assertEqual(stats["vlm_calls"], 0)
+            self.assertEqual(v2_clips[0]["align_method"], "vlm_fallback")
+            self.assertEqual(v2_clips[0]["start_sec"], 138)
+
+    def test_load_gemini_api_key_from_dotenv_and_env_precedence(self) -> None:
+        """驗證無環境變數時可從 .env 讀取並去除引號，且環境變數優先於 .env。"""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            env_file = Path(tmpdir) / ".env"
+            env_file.write_text('# comment\nGEMINI_API_KEY="TEST_KEY_FROM_DOTENV"\n', encoding="utf-8")
+
+            with mock.patch.dict(os.environ, {"GEMINI_API_KEY": "", "GOOGLE_API_KEY": ""}, clear=False):
+                self.assertEqual(_load_gemini_api_key(env_file), "TEST_KEY_FROM_DOTENV")
+
+            with mock.patch.dict(os.environ, {"GEMINI_API_KEY": "TEST_KEY_FROM_ENV", "GOOGLE_API_KEY": ""}, clear=False):
+                self.assertEqual(_load_gemini_api_key(env_file), "TEST_KEY_FROM_ENV")
+
+            google_only_env = Path(tmpdir) / "google.env"
+            google_only_env.write_text("GOOGLE_API_KEY='TEST_GOOGLE_KEY'\n", encoding="utf-8")
+            with mock.patch.dict(os.environ, {"GEMINI_API_KEY": "", "GOOGLE_API_KEY": ""}, clear=False):
+                self.assertEqual(_load_gemini_api_key(google_only_env), "TEST_GOOGLE_KEY")
 
 
 if __name__ == "__main__":

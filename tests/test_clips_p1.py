@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import csv
 import sqlite3
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -18,7 +20,12 @@ from src.clips_asr import (
     _solve_batting_dp,
     build_player_matcher,
 )
-from src.clips_pipeline import _sanitize_match_clips_monotonicity, store_player_clips_to_db
+from src.clips_pipeline import (
+    _sanitize_match_clips_monotonicity,
+    apply_manual_overrides,
+    propagate_manual_anchors,
+    store_player_clips_to_db,
+)
 from src.clips_scorebug import _partition_halves_across_videos, align_game_all_players
 
 
@@ -560,6 +567,181 @@ class TestClipsP1(unittest.TestCase):
         self.assertEqual(group[8]["confidence"], "medium")
         self.assertEqual(group[9]["align_method"], "dual_track")
         self.assertEqual(group[10]["align_method"], "dual_track")
+
+    def test_manual_override_anchor_propagation_and_dp_hard_constraint(self) -> None:
+        """Task 1：人工覆寫前置為全局硬錨點，自動重插同半局前後打席與衍生事件，並約束 DP 單調遞增。"""
+        # 1) 5 個打席的無 Scorebug 半局（皆為 asr_half_interp / low），注入第 3 棒 manual_override
+        def _make_five_pa_clips() -> list[dict]:
+            bat_specs = [
+                (1, "林〇安_2015-01", 100),
+                (2, "陳〇宏_2015-02", 180),
+                (3, "王〇宇_2015-03", 260),
+                (4, "張〇凱_2015-04", 340),
+                (5, "吳〇叡_2015-05", 420),
+            ]
+            items = [
+                {
+                    "match_id": 201,
+                    "player_uid": uid,
+                    "video_id": "vid_ov",
+                    "clip_type": "batting",
+                    "inning": 2,
+                    "half_side": "TOP",
+                    "half_label": "2局上",
+                    "event_index": ev_idx,
+                    "label_short": "一安",
+                    "event_detail": f"{uid}擊出一壘安打",
+                    "start_sec": st,
+                    "half_start_sec": 100,
+                    "half_end_sec": 500,
+                    "align_method": "asr_half_interp",
+                    "confidence": "low",
+                }
+                for ev_idx, uid, st in bat_specs
+            ]
+            # 同步掛載同半局衍生 fielding 與中繼 pitching 片段
+            items.append(
+                {
+                    "match_id": 201,
+                    "player_uid": "守〇員_2015-06",
+                    "video_id": "vid_ov",
+                    "clip_type": "fielding",
+                    "inning": 2,
+                    "half_side": "TOP",
+                    "half_label": "2局上",
+                    "event_index": 3,
+                    "label_short": "[游] 守備處理",
+                    "event_detail": "王〇宇擊出游擊滾地出局",
+                    "start_sec": 250,
+                    "half_start_sec": 100,
+                    "half_end_sec": 500,
+                    "align_method": "asr_half_interp",
+                    "confidence": "low",
+                }
+            )
+            items.append(
+                {
+                    "match_id": 201,
+                    "player_uid": "投〇手_2015-07",
+                    "video_id": "vid_ov",
+                    "clip_type": "pitching",
+                    "inning": 2,
+                    "half_side": "TOP",
+                    "half_label": "2局上",
+                    "event_index": 4,
+                    "label_short": "登板・對2打席",
+                    "event_detail": "2局上 登板投球",
+                    "start_sec": 330,
+                    "half_start_sec": 100,
+                    "half_end_sec": 500,
+                    "align_method": "asr_half_interp",
+                    "confidence": "low",
+                }
+            )
+            return items
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            ov_csv = Path(tmpdir) / "player_clip_overrides.csv"
+            with open(ov_csv, "w", newline="", encoding="utf-8-sig") as f:
+                w = csv.writer(f)
+                w.writerow(["match_id", "player_uid", "clip_type", "inning", "half_side", "event_index", "video_id", "start_sec", "note"])
+                w.writerow([201, "王〇宇_2015-03", "batting", 2, "TOP", 3, "vid_ov", 350, "人工錨點"])
+
+            clips = _make_five_pa_clips()
+            ov_cnt = apply_manual_overrides({201: clips}, csv_path=ov_csv)
+            self.assertEqual(ov_cnt, 1)
+            self.assertEqual(clips[2]["align_method"], "manual_override")
+            self.assertEqual(clips[2]["confidence"], "high")
+            self.assertEqual(clips[2]["start_sec"], 350)
+
+            prop_cnt = propagate_manual_anchors({201: clips})
+            self.assertGreater(prop_cnt, 0)
+            bat_secs = [c["start_sec"] for c in clips[:5]]
+            self.assertEqual(bat_secs, [100, 225, 350, 400, 450])
+            self.assertTrue(all(bat_secs[i] < bat_secs[i + 1] for i in range(4)))
+            # 衍生 fielding (event_index=3, pa_start=350, pa_end=400 -> 400-12=388) 與 pitching (event_index=4 -> 400-2=398) 同步更新
+            self.assertEqual(clips[5]["start_sec"], 388)
+            self.assertEqual(clips[6]["start_sec"], 398)
+
+        # 2) _solve_batting_dp：第 1、5 棒 ASR 命中、第 3 棒 manual_override -> 第 2、4 棒升級為 dual_track_bracket
+        m1 = build_player_matcher("林〇安_2015-01", "林〇安", "10", batting_order="1")
+        m2 = build_player_matcher("陳〇宏_2015-02", "陳〇宏", "12", batting_order="2")
+        m3 = build_player_matcher("王〇宇_2015-03", "王〇宇", "15", batting_order="3")
+        m4 = build_player_matcher("張〇凱_2015-04", "張〇凱", "18", batting_order="4")
+        m5 = build_player_matcher("吳〇叡_2015-05", "吳〇叡", "22", batting_order="5")
+        matchers = {m["player_uid"]: m for m in (m1, m2, m3, m4, m5)}
+
+        dp_group = _make_five_pa_clips()[:5]
+        dp_group[2]["start_sec"] = 300
+        dp_group[2]["align_method"] = "manual_override"
+        dp_group[2]["confidence"] = "high"
+
+        win_segs = [
+            {"start": 110.0, "end": 115.0, "text": "第一棒背號10號林家安打擊"},
+            # 第 2 棒誤聽出現在第 3 棒 (300s) 之後，應被人工硬錨點排除
+            {"start": 330.0, "end": 335.0, "text": "前面第二棒陳志宏表現不錯"},
+            {"start": 380.0, "end": 385.0, "text": "輪到第五棒背號22號吳哲叡上場打擊"},
+        ]
+        _solve_batting_dp(
+            group=dp_group,
+            win_segs=win_segs,
+            matchers_by_uid=matchers,
+            all_matchers=list(matchers.values()),
+            vid="vid_ov",
+            eff_start=90,
+            eff_end=520,
+            h_start=100,
+            h_end=500,
+            asr_mode="speech_pa",
+            effective_pre_roll=1.0,
+            matched_segments_for_db=[],
+        )
+        self.assertEqual(dp_group[0]["align_method"], "dual_track")
+        self.assertEqual(dp_group[1]["align_method"], "dual_track_bracket")
+        self.assertEqual(dp_group[1]["confidence"], "medium")
+        self.assertEqual(dp_group[2]["align_method"], "manual_override")
+        self.assertEqual(dp_group[2]["start_sec"], 300)
+        self.assertEqual(dp_group[3]["align_method"], "dual_track_bracket")
+        self.assertEqual(dp_group[3]["confidence"], "medium")
+        self.assertEqual(dp_group[4]["align_method"], "dual_track")
+        dp_secs = [c["start_sec"] for c in dp_group]
+        self.assertTrue(all(dp_secs[i] < dp_secs[i + 1] for i in range(4)))
+
+        # 3) 無 ASR 命中 (win_segs=[]) 時，manual_override 仍驅動前後打席重新線性內插
+        empty_asr_group = _make_five_pa_clips()[:5]
+        empty_asr_group[2]["start_sec"] = 350
+        empty_asr_group[2]["align_method"] = "manual_override"
+        empty_asr_group[2]["confidence"] = "high"
+        _solve_batting_dp(
+            group=empty_asr_group,
+            win_segs=[],
+            matchers_by_uid=matchers,
+            all_matchers=list(matchers.values()),
+            vid="vid_ov",
+            eff_start=90,
+            eff_end=520,
+            h_start=100,
+            h_end=500,
+            asr_mode="targeted",
+            effective_pre_roll=5.0,
+            matched_segments_for_db=[],
+        )
+        empty_secs = [c["start_sec"] for c in empty_asr_group]
+        self.assertEqual(empty_secs, [100, 225, 350, 400, 450])
+
+        # 4) _sanitize_match_clips_monotonicity：保留 manual_override 並剔除與之倒置的離群 dual_track
+        san_clips = [
+            {"clip_type": "batting", "video_id": "v_san", "inning": 2, "half_side": "TOP", "half_label": "2局上", "event_index": 1, "start_sec": 120, "half_start_sec": 100, "half_end_sec": 500, "align_method": "dual_track", "confidence": "high"},
+            {"clip_type": "batting", "video_id": "v_san", "inning": 2, "half_side": "TOP", "half_label": "2局上", "event_index": 2, "start_sec": 380, "half_start_sec": 100, "half_end_sec": 500, "align_method": "dual_track", "confidence": "high"},
+            {"clip_type": "batting", "video_id": "v_san", "inning": 2, "half_side": "TOP", "half_label": "2局上", "event_index": 3, "start_sec": 260, "half_start_sec": 100, "half_end_sec": 500, "align_method": "manual_override", "confidence": "high"},
+            {"clip_type": "batting", "video_id": "v_san", "inning": 2, "half_side": "TOP", "half_label": "2局上", "event_index": 4, "start_sec": 420, "half_start_sec": 100, "half_end_sec": 500, "align_method": "dual_track", "confidence": "high"},
+        ]
+        san_cnt = _sanitize_match_clips_monotonicity(san_clips)
+        self.assertEqual(san_cnt, 1)
+        self.assertEqual(san_clips[2]["align_method"], "manual_override")
+        self.assertEqual(san_clips[2]["start_sec"], 260)
+        self.assertEqual(san_clips[1]["align_method"], "dual_track_bracket")
+        self.assertEqual(san_clips[1]["start_sec"], 190)
 
 
 if __name__ == "__main__":

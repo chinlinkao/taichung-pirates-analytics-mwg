@@ -11,6 +11,7 @@
 
 from __future__ import annotations
 
+import base64
 import json
 import math
 import os
@@ -31,15 +32,13 @@ from src.clips_scorebug import PRE_ROLL_FIELD_SEC, PRE_ROLL_PA_SEC, PRE_ROLL_PIT
 
 DEFAULT_VLM_CACHE_DIR = Path("data/vlm_cache")
 DEFAULT_VLM_MODEL = "gemini-3.5-flash-lite"
-STRONG_VLM_MODEL = "gemini-3.8-flash"
+STRONG_VLM_MODEL = "gemini-4-hydrogen"
 FALLBACK_VLM_MODELS: tuple[str, ...] = (
     "gemini-3.5-flash-lite",
-    "gemini-3.8-flash",
-    "gemini-3.6-flash",
-    "gemini-2.5-flash-lite",
-    "gemini-2.5-flash",
+    "gemini-4-hydrogen",
+    "gemini-3.1-flash-lite",
 )
-PROMPT_VERSION = "v2"
+PROMPT_VERSION = "v3"
 RELIABLE_SB_MIN_SAMPLES = 10
 MAX_WINDOW_SHEETS = 12
 MAX_WINDOW_SPAN_SEC = 1080
@@ -80,20 +79,32 @@ def _fmt_mmss(sec: int) -> str:
 
 
 def _load_gemini_api_key(env_path: Path = Path(".env")) -> Optional[str]:
-    """由環境變數或本地 .env 讀取 GEMINI_API_KEY；未設定時回傳 None。"""
-    val = os.environ.get("GEMINI_API_KEY", "").strip()
-    if val:
-        return val
-    if env_path.exists():
-        for raw_line in env_path.read_text(encoding="utf-8", errors="ignore").splitlines():
+    """由環境變數（GEMINI_API_KEY / GOOGLE_API_KEY）或本地 .env 讀取金鑰；未設定時回傳 None。"""
+    for env_var in ("GEMINI_API_KEY", "GOOGLE_API_KEY"):
+        val = os.environ.get(env_var, "").strip()
+        if val:
+            return val
+
+    repo_env = Path(__file__).resolve().parent.parent / ".env"
+    candidates: list[Path] = [env_path]
+    if env_path == Path(".env") and repo_env.resolve() != env_path.resolve():
+        candidates.append(repo_env)
+
+    for cand_path in candidates:
+        if not cand_path.exists():
+            continue
+        parsed: dict[str, str] = {}
+        for raw_line in cand_path.read_text(encoding="utf-8", errors="ignore").splitlines():
             line = raw_line.strip()
             if not line or line.startswith("#") or "=" not in line:
                 continue
             k, v = line.split("=", 1)
-            if k.strip() == "GEMINI_API_KEY":
-                cleaned = v.strip().strip('"').strip("'").strip()
-                if cleaned:
-                    return cleaned
+            cleaned = v.strip().strip('"').strip("'").strip()
+            if cleaned:
+                parsed[k.strip()] = cleaned
+        for key_name in ("GEMINI_API_KEY", "GOOGLE_API_KEY"):
+            if key_name in parsed:
+                return parsed[key_name]
     return None
 
 
@@ -532,7 +543,7 @@ def build_contact_sheets(
         for chunk_idx in range(0, len(timestamps), 9):
             chunk_ts = timestamps[chunk_idx : chunk_idx + 9]
             tiles: list[np.ndarray] = []
-            for t in chunk_ts:
+            for cell_idx, t in enumerate(chunk_ts, start=1):
                 rel_t = max(0.0, float(t - offset_sec))
                 if duration > 0:
                     rel_t = min(max(0.0, duration - 0.1), rel_t)
@@ -542,16 +553,39 @@ def build_contact_sheets(
                     tile = np.zeros((tile_h, tile_w, 3), dtype=np.uint8)
                 else:
                     tile = cv2.resize(frame, (tile_w, tile_h))
-                label = f"{_fmt_mmss(t)} ({t}s)"
-                cv2.rectangle(tile, (4, 4), (175, 32), (0, 0, 0), -1)
+
+                label = f"#{cell_idx} | {t}s ({_fmt_mmss(t)})"
+                font_scale = 0.58 if tile_w >= 300 else max(0.35, tile_w / 520.0)
+                thickness = 2 if tile_w >= 260 else 1
+                (txt_w, txt_h), baseline = cv2.getTextSize(
+                    label, cv2.FONT_HERSHEY_SIMPLEX, font_scale, thickness
+                )
+                if txt_w > tile_w - 14 and txt_w > 0:
+                    font_scale = max(0.28, font_scale * ((tile_w - 14) / txt_w))
+                    (txt_w, txt_h), baseline = cv2.getTextSize(
+                        label, cv2.FONT_HERSHEY_SIMPLEX, font_scale, thickness
+                    )
+
+                pad_x = 6
+                pad_y = 5
+                box_x1 = 3
+                box_y1 = 3
+                box_x2 = min(tile_w - 2, max(box_x1 + 10, box_x1 + txt_w + pad_x * 2))
+                box_y2 = min(tile_h - 2, max(box_y1 + 10, box_y1 + txt_h + baseline + pad_y * 2))
+
+                cv2.rectangle(tile, (box_x1, box_y1), (box_x2, box_y2), (0, 0, 0), -1)
+                cv2.rectangle(tile, (box_x1, box_y1), (box_x2, box_y2), (0, 255, 255), 1)
+                text_x = min(tile_w - 4, box_x1 + pad_x)
+                text_y = min(tile_h - 3, box_y1 + pad_y + txt_h)
                 cv2.putText(
                     tile,
                     label,
-                    (10, 25),
+                    (text_x, text_y),
                     cv2.FONT_HERSHEY_SIMPLEX,
-                    0.62,
+                    font_scale,
                     (0, 255, 255),
-                    2,
+                    thickness,
+                    cv2.LINE_AA,
                 )
                 tiles.append(tile)
 
@@ -560,6 +594,14 @@ def build_contact_sheets(
 
             rows = [np.hstack(tiles[r : r + 3]) for r in range(0, 9, 3)]
             grid = np.vstack(rows)
+            grid_h, grid_w = grid.shape[:2]
+            for line_y in (tile_h, tile_h * 2):
+                if 0 < line_y < grid_h:
+                    cv2.line(grid, (0, line_y), (grid_w - 1, line_y), (0, 255, 255), 3)
+            for line_x in (tile_w, tile_w * 2):
+                if 0 < line_x < grid_w:
+                    cv2.line(grid, (line_x, 0), (line_x, grid_h - 1), (0, 255, 255), 3)
+
             out_path = out_dir / f"{prefix}_{chunk_idx // 9 + 1:02d}.jpg"
             cv2.imwrite(str(out_path), grid, [cv2.IMWRITE_JPEG_QUALITY, 88])
             sheets.append({"path": out_path, "timestamps": list(chunk_ts)})
@@ -801,9 +843,13 @@ def _build_vlm_prompt(
     ev_block = "\n".join(ev_lines)
 
     pass_note = (
-        "這是針對緊湊交錯事件的「3 秒高密度細掃九宮格」，請僅為下列目標事件更精準校準秒數。"
+        "這是針對緊湊交錯事件的「3 秒高密度細掃 3×3 九宮格」（亮黃格線分隔），"
+        "每格左上角皆烙印有 `#格號 | 秒數 (MM:SS)` 高對比標籤（例如 `#1 | 750s (12:30)`）。"
+        "請直接讀取該格左上角烙印的格號與秒數回傳，切勿自行推算格子順序，並為下列目標事件精準校準秒數。"
         if is_fine_pass
-        else "這是每 10 秒一格的「粗掃九宮格」，每格左上角標示 `MM:SS (XXXs)`。"
+        else "這是每 10 秒一格的「粗掃 3×3 九宮格」（亮黃格線分隔），"
+        "每格左上角皆烙印有 `#格號 | 秒數 (MM:SS)` 高對比標籤（例如 `#1 | 750s (12:30)`）。"
+        "請直接讀取該格左上角烙印的格號與秒數回傳，切勿自行推算格子順序。"
     )
 
     return (
@@ -812,7 +858,7 @@ def _build_vlm_prompt(
         f"涵蓋半局：{halves_desc}（影片區間 {window['win_start']}s ~ {window['win_end']}s）。\n"
         f"{prev_hint}{next_hint}"
         f"{extra_context}\n\n"
-        "請對照圖片左上角時間碼與畫面語意（打者站進左/右打擊區、揮棒跑壘、牽制、主審手勢、攻守交換跑離場內、以及左下角記分板若有顯示的局數/出局數），"
+        "請直接讀取每格左上角烙印之 `#格號 | 秒數` 標籤與畫面語意（打者站進左/右打擊區、揮棒跑壘、牽制、主審手勢、攻守交換跑離場內、以及左下角記分板若有顯示的局數/出局數），"
         "為以下官網事件依時序定位出對應秒數區間（僅填寫實際看得到對應畫面的事件，看不出者可略過切勿猜測擠在同一秒）：\n"
         f"{ev_block}\n\n"
         "請只輸出嚴格 JSON，欄位結構如下（請以畫面實際整數秒數取代 <int_sec> 佔位符）：\n"
@@ -825,7 +871,7 @@ def _build_vlm_prompt(
         '    {"half_label": "<half_label>", "event_index": 2, "start_sec": "<int_sec>", "end_sec": "<int_sec>", "needs_fine_scan": false, "visual_cue": "簡短描述畫面"}\n'
         "  ]\n"
         "}\n"
-        "規則：所有 start_sec 必須單調遞增且落在區間與可靠 Scorebug 邊界內；請優先對齊實際看得到的圖片時間碼（XXXs）；若兩事件交替緊湊不易區分，請將 needs_fine_scan 設為 true。"
+        "規則：所有 start_sec 必須單調遞增且落在區間與可靠 Scorebug 邊界內；請直接讀取該格左上角烙印的格號與秒數回傳，切勿自行推算格子順序；若兩事件交替緊湊不易區分，請將 needs_fine_scan 設為 true。"
     )
 
 
@@ -835,18 +881,23 @@ def call_vlm_on_sheets(
     model_name: str = DEFAULT_VLM_MODEL,
     api_key: Optional[str] = None,
 ) -> tuple[str, str]:
-    """呼叫 Gemini Vision API（含模型 404 自動備援清單），回傳 (回應文字, 實際使用模型)。"""
+    """呼叫 Gemini Interactions API（含模型 404 自動備援清單），回傳 (回應文字, 實際使用模型)。"""
     from google import genai
-    from google.genai import types
 
     key = api_key or _load_gemini_api_key()
     if not key:
         raise RuntimeError("未設定 GEMINI_API_KEY")
 
     client = genai.Client(api_key=key)
-    contents: list[Any] = [prompt_text]
+    input_parts: list[dict[str, Any]] = [{"type": "text", "text": prompt_text}]
     for p in sheet_paths:
-        contents.append(types.Part.from_bytes(data=p.read_bytes(), mime_type="image/jpeg"))
+        input_parts.append(
+            {
+                "type": "image",
+                "data": base64.b64encode(p.read_bytes()).decode("ascii"),
+                "mime_type": "image/jpeg",
+            }
+        )
 
     candidates: list[str] = [model_name]
     for fb in FALLBACK_VLM_MODELS:
@@ -857,15 +908,13 @@ def call_vlm_on_sheets(
     for cand in candidates:
         for attempt in range(3):
             try:
-                resp = client.models.generate_content(
+                interaction = client.interactions.create(
                     model=cand,
-                    contents=contents,
-                    config=types.GenerateContentConfig(
-                        response_mime_type="application/json",
-                        temperature=0.1,
-                    ),
+                    input=input_parts,
+                    response_format=[{"type": "text", "mime_type": "application/json"}],
+                    store=False,
                 )
-                txt = getattr(resp, "text", None) or ""
+                txt = getattr(interaction, "output_text", None) or ""
                 if txt.strip():
                     if cand != model_name:
                         print(f"    -> [VLM] 模型 {model_name} 不可用，已自動切換為 {cand}", flush=True)
@@ -1387,6 +1436,7 @@ def refine_clips_with_vlm_fallback(
             vid = str(win["video_id"])
             processed_vids_in_game.add(vid)
             win_key = f"{win['win_start']}_{win['win_end']}_{PROMPT_VERSION}"
+            legacy_v2_key = f"{win['win_start']}_{win['win_end']}_v2"
             cache_path = cache_dir / f"{vid}.json"
             cached_doc: dict[str, Any] = {}
             if cache_path.exists():
@@ -1402,6 +1452,10 @@ def refine_clips_with_vlm_fallback(
                 vlm_result = windows_cache[win_key]
                 stats["cache_hits"] += 1
                 print(f"  [VLM 快取命中] {vid} 盲區 {win['win_start']}s~{win['win_end']}s，直接套用快取", flush=True)
+            elif vlm_mode != "force" and legacy_v2_key in windows_cache:
+                vlm_result = windows_cache[legacy_v2_key]
+                stats["cache_hits"] += 1
+                print(f"  [VLM 快取命中(v2相容)] {vid} 盲區 {win['win_start']}s~{win['win_end']}s，直接套用既有快取", flush=True)
             elif vlm_mode == "cv_only":
                 if align_only and not (Path("data/tmp_poc_videos") / f"{vid}_0_900.mp4").exists() and not (tmp_dir / f"{vid}.mp4").exists():
                     continue

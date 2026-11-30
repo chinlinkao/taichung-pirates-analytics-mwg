@@ -103,7 +103,7 @@ function formatConfidenceTitle(clip: PlayerClipItem): string {
             ? "雙軌夾擠精修"
           : clip.align_method === "pre_broadcast"
             ? "影片開播前已結束，暫指片頭（未收錄於轉播影像）"
-            : clip.align_method === "manual"
+            : clip.align_method === "manual" || clip.align_method === "manual_override"
               ? "人工微調校準"
               : clip.confidence === "high"
                 ? "Scorebug 錨點精準鎖定"

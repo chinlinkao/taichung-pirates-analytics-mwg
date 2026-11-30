@@ -32,6 +32,8 @@ from src.clips_asr import (
     refine_clips_with_asr,
 )
 from src.clips_scorebug import (
+    PRE_ROLL_FIELD_SEC,
+    PRE_ROLL_PITCH_SEC,
     TMP_MEDIA_DIR,
     align_game_all_players,
     ensure_scorebug_scans,
@@ -43,6 +45,7 @@ from src.clips_vlm_fallback import (
 )
 
 _VLM_METHODS: frozenset[str] = frozenset({"vlm_fallback", "vlm_cv_refined"})
+_MANUAL_ALIGN_METHODS: frozenset[str] = frozenset({"manual", "manual_override"})
 from src.db import DEFAULT_DB_PATH, get_db_connection, init_db
 from src.export_clips_json import DEFAULT_CLIPS_OUTPUT_PATH, export_clips_json
 from src.match_events import fetch_and_parse_matches
@@ -112,10 +115,300 @@ def apply_manual_overrides(
                 if ov["video_id"]:
                     c["video_id"] = ov["video_id"]
                 c["start_sec"] = ov["start_sec"]
-                c["align_method"] = "manual"
+                c["align_method"] = "manual_override"
                 c["confidence"] = "high"
                 applied += 1
     return applied
+
+
+def _resolve_half_label(c: dict[str, Any]) -> str:
+    hl = c.get("half_label")
+    if hl:
+        return str(hl)
+    return f"{int(c['inning'])}局{'上' if str(c['half_side']) == 'TOP' else '下'}"
+
+
+def _sync_derived_clips_from_batting(
+    clips: list[dict[str, Any]],
+    target_halves: Optional[set[tuple[str, str]]] = None,
+) -> int:
+    """依據更新後的打席（或人工守備錨點）時間軸，同步調整同半局非保護之守備與投球片段。"""
+    updated = 0
+    batting_by_vh: dict[tuple[str, str], list[dict[str, Any]]] = {}
+    fielding_by_vh: dict[tuple[str, str], list[dict[str, Any]]] = {}
+    pitching_by_vh: dict[tuple[str, str], list[dict[str, Any]]] = {}
+    all_halves: set[tuple[str, str]] = set()
+
+    for c in clips:
+        vid = str(c.get("video_id") or "")
+        if not vid:
+            continue
+        hl = _resolve_half_label(c)
+        vh = (vid, hl)
+        if target_halves is not None and vh not in target_halves:
+            continue
+        all_halves.add(vh)
+        ctype = c.get("clip_type")
+        if ctype == "batting":
+            batting_by_vh.setdefault(vh, []).append(c)
+        elif ctype == "fielding":
+            fielding_by_vh.setdefault(vh, []).append(c)
+        elif ctype == "pitching":
+            pitching_by_vh.setdefault(vh, []).append(c)
+
+    for vh in all_halves:
+        b_list = sorted(batting_by_vh.get(vh, []), key=lambda x: int(x["event_index"]))
+        f_list = sorted(fielding_by_vh.get(vh, []), key=lambda x: int(x["event_index"]))
+        p_list = sorted(pitching_by_vh.get(vh, []), key=lambda x: int(x["event_index"]))
+
+        if b_list:
+            pa_windows: list[tuple[int, int, int, dict[str, Any]]] = []
+            for idx_b, bc in enumerate(b_list):
+                pa_s = int(bc["start_sec"])
+                if idx_b + 1 < len(b_list):
+                    pa_e = max(pa_s + 8, int(b_list[idx_b + 1]["start_sec"]))
+                else:
+                    he = bc.get("half_end_sec")
+                    pa_e = max(pa_s + 15, int(he) if he is not None else pa_s + 30)
+                pa_windows.append((int(bc["event_index"]), pa_s, pa_e, bc))
+
+            pa_by_idx = {ev_i: (pa_s, pa_e, bc) for ev_i, pa_s, pa_e, bc in pa_windows}
+
+            for fc in f_list:
+                if fc.get("align_method") in PROTECTED_ALIGN_METHODS or fc.get("confidence") == "high":
+                    continue
+                ev_idx = int(fc["event_index"])
+                new_sec: Optional[int] = None
+                if ev_idx in pa_by_idx:
+                    pa_s, pa_e, _ = pa_by_idx[ev_idx]
+                    est = max(0, pa_e - PRE_ROLL_FIELD_SEC)
+                    est = max(est, max(0, pa_s - 4))
+                    new_sec = min(pa_e, est)
+                else:
+                    prev_pa = [pw for pw in pa_windows if pw[0] < ev_idx]
+                    next_pa = [pw for pw in pa_windows if pw[0] > ev_idx]
+                    if prev_pa and next_pa:
+                        pe, ps, _, _ = prev_pa[-1]
+                        ne, ns, _, _ = next_pa[0]
+                        ratio = (ev_idx - pe) / max(1, ne - pe)
+                        new_sec = max(0, int(round(ps + (ns - ps) * ratio)))
+                    elif prev_pa:
+                        _, ps, pe_sec, _ = prev_pa[-1]
+                        new_sec = max(0, min(pe_sec, max(ps, pe_sec - PRE_ROLL_FIELD_SEC)))
+                    elif next_pa:
+                        _, ns, _, _ = next_pa[0]
+                        new_sec = max(0, ns - PRE_ROLL_FIELD_SEC)
+
+                if new_sec is not None and new_sec != int(fc["start_sec"]):
+                    fc["start_sec"] = int(new_sec)
+                    updated += 1
+
+            for pc in p_list:
+                if pc.get("align_method") in PROTECTED_ALIGN_METHODS or pc.get("confidence") == "high":
+                    continue
+                ev_idx = int(pc["event_index"])
+                new_sec = None
+                if ev_idx <= 1:
+                    first_s = pa_windows[0][1]
+                    first_is_manual = pa_windows[0][3].get("align_method") in _MANUAL_ALIGN_METHODS
+                    if first_is_manual or int(pc["start_sec"]) > first_s:
+                        new_sec = max(0, first_s - PRE_ROLL_PITCH_SEC)
+                else:
+                    if ev_idx in pa_by_idx:
+                        new_sec = max(0, pa_by_idx[ev_idx][0] - 2)
+                    else:
+                        prev_pa = [pw for pw in pa_windows if pw[0] < ev_idx]
+                        if prev_pa:
+                            new_sec = max(0, prev_pa[-1][2] - 2)
+
+                if new_sec is not None and new_sec != int(pc["start_sec"]):
+                    pc["start_sec"] = int(new_sec)
+                    updated += 1
+
+        elif any(fc.get("align_method") in _MANUAL_ALIGN_METHODS for fc in f_list):
+            # 海盜守備半局（無我方打席）時，依人工守備錨點重插同半局其他守備與先發投球
+            manual_f_pos = [
+                pos for pos, fc in enumerate(f_list) if fc.get("align_method") in _MANUAL_ALIGN_METHODS
+            ]
+            hs = int(f_list[0].get("half_start_sec") or 0)
+            he = int(f_list[0].get("half_end_sec") or 0)
+            for pos, fc in enumerate(f_list):
+                if fc.get("align_method") in PROTECTED_ALIGN_METHODS or fc.get("confidence") == "high":
+                    continue
+                left_m = [p for p in manual_f_pos if p < pos]
+                right_m = [p for p in manual_f_pos if p > pos]
+                if left_m and right_m:
+                    lp, rp = left_m[-1], right_m[0]
+                    ls = int(f_list[lp]["start_sec"])
+                    rs = int(f_list[rp]["start_sec"])
+                    new_sec = max(0, int(round(ls + (rs - ls) * ((pos - lp) / (rp - lp)))))
+                elif right_m:
+                    rp = right_m[0]
+                    rs = int(f_list[rp]["start_sec"])
+                    eff_hs = hs if hs <= rs - rp else max(0, rs - rp * 30)
+                    new_sec = max(0, int(round(eff_hs + (rs - eff_hs) * (pos / rp))))
+                else:
+                    lp = left_m[-1]
+                    ls = int(f_list[lp]["start_sec"])
+                    rem = len(f_list) - lp
+                    eff_he = he if he >= ls + rem else ls + rem * 35
+                    new_sec = max(0, int(round(ls + (eff_he - ls) * ((pos - lp) / rem))))
+                if new_sec != int(fc["start_sec"]):
+                    fc["start_sec"] = new_sec
+                    updated += 1
+
+            first_f_sec = int(f_list[manual_f_pos[0]]["start_sec"])
+            for pc in p_list:
+                if pc.get("align_method") in PROTECTED_ALIGN_METHODS or pc.get("confidence") == "high":
+                    continue
+                if int(pc["event_index"]) <= 1 and int(pc["start_sec"]) > first_f_sec:
+                    new_p_sec = max(0, first_f_sec - PRE_ROLL_PITCH_SEC)
+                    if new_p_sec != int(pc["start_sec"]):
+                        pc["start_sec"] = new_p_sec
+                        updated += 1
+
+    return updated
+
+
+def propagate_manual_anchors(clips_by_match: dict[int, list[dict[str, Any]]]) -> int:
+    """將人工覆寫錨點傳播至同半局未鎖定打席與衍生事件，維持單調遞增。"""
+    updated = 0
+    for clips in clips_by_match.values():
+        batting_by_vh: dict[tuple[str, str], list[dict[str, Any]]] = {}
+        manual_fielding_halves: set[tuple[str, str]] = set()
+
+        for c in clips:
+            vid = str(c.get("video_id") or "")
+            if not vid:
+                continue
+            vh = (vid, _resolve_half_label(c))
+            if c.get("clip_type") == "batting":
+                batting_by_vh.setdefault(vh, []).append(c)
+            elif c.get("clip_type") == "fielding" and c.get("align_method") in _MANUAL_ALIGN_METHODS:
+                manual_fielding_halves.add(vh)
+
+        updated_halves: set[tuple[str, str]] = set(manual_fielding_halves)
+
+        for vh, b_list in batting_by_vh.items():
+            if not any(c.get("align_method") in _MANUAL_ALIGN_METHODS for c in b_list):
+                continue
+
+            b_list.sort(key=lambda x: int(x["event_index"]))
+            n = len(b_list)
+            manual_pos = [
+                pos for pos, c in enumerate(b_list) if c.get("align_method") in _MANUAL_ALIGN_METHODS
+            ]
+
+            # 建立合法錨點：所有人工錨點必選；非人工強錨點僅在不與人工錨點矛盾時採用
+            anchor_positions: list[int] = list(manual_pos)
+            for pos, c in enumerate(b_list):
+                if pos in manual_pos:
+                    continue
+                if c.get("align_method") not in ("dual_track", "scorebug_anchor"):
+                    continue
+                st = int(c["start_sec"])
+                conflict = False
+                for m_pos in manual_pos:
+                    m_st = int(b_list[m_pos]["start_sec"])
+                    if (pos < m_pos and st >= m_st) or (pos > m_pos and st <= m_st):
+                        conflict = True
+                        break
+                if not conflict:
+                    anchor_positions.append(pos)
+            anchor_positions.sort()
+
+            # 確保相鄰非人工強錨點之間也遞增（若衝突保留人工與較早錨點）
+            filtered_anchors: list[int] = []
+            for pos in anchor_positions:
+                if pos in manual_pos or not filtered_anchors:
+                    filtered_anchors.append(pos)
+                    continue
+                if int(b_list[pos]["start_sec"]) > int(b_list[filtered_anchors[-1]]["start_sec"]):
+                    filtered_anchors.append(pos)
+            anchor_positions = filtered_anchors
+
+            hs = int(b_list[0].get("half_start_sec") or 0)
+            he = int(b_list[0].get("half_end_sec") or 0)
+
+            # 1) 兩錨點之間夾擠內插
+            for a_i in range(len(anchor_positions) - 1):
+                lp = anchor_positions[a_i]
+                rp = anchor_positions[a_i + 1]
+                if rp - lp <= 1:
+                    continue
+                sp = int(b_list[lp]["start_sec"])
+                sq = int(b_list[rp]["start_sec"])
+                span = sq - sp
+                step_cnt = rp - lp
+                upgrade_bracket = span >= 10 and (span / step_cnt) >= 28.0
+                for mid in range(lp + 1, rp):
+                    mc = b_list[mid]
+                    if mc.get("align_method") in _MANUAL_ALIGN_METHODS or mc.get("confidence") == "high":
+                        continue
+                    new_sec = max(0, int(round(sp + span * ((mid - lp) / step_cnt))))
+                    if int(mc["start_sec"]) != new_sec:
+                        mc["start_sec"] = new_sec
+                        updated += 1
+                    if upgrade_bracket and mc.get("align_method") != "dual_track_bracket":
+                        mc["align_method"] = "dual_track_bracket"
+                        mc["confidence"] = "medium"
+                    updated_halves.add(vh)
+
+            # 2) 首錨點之前重插
+            first_a = anchor_positions[0]
+            if first_a > 0:
+                first_sec = int(b_list[first_a]["start_sec"])
+                eff_hs = hs if hs <= first_sec - first_a else max(0, first_sec - first_a * 30)
+                for pos in range(first_a):
+                    mc = b_list[pos]
+                    if mc.get("align_method") in PROTECTED_ALIGN_METHODS or mc.get("confidence") == "high":
+                        continue
+                    new_sec = max(0, int(round(eff_hs + (first_sec - eff_hs) * (pos / first_a))))
+                    new_sec = min(max(0, first_sec - (first_a - pos)), new_sec)
+                    if int(mc["start_sec"]) != new_sec:
+                        mc["start_sec"] = new_sec
+                        updated += 1
+                    updated_halves.add(vh)
+
+            # 3) 末錨點之後重插
+            last_a = anchor_positions[-1]
+            if last_a < n - 1:
+                last_sec = int(b_list[last_a]["start_sec"])
+                rem = n - last_a
+                eff_he = he if he >= last_sec + rem else last_sec + rem * 35
+                for pos in range(last_a + 1, n):
+                    mc = b_list[pos]
+                    if mc.get("align_method") in PROTECTED_ALIGN_METHODS or mc.get("confidence") == "high":
+                        continue
+                    new_sec = max(last_sec + (pos - last_a), int(round(last_sec + (eff_he - last_sec) * ((pos - last_a) / rem))))
+                    if int(mc["start_sec"]) != new_sec:
+                        mc["start_sec"] = new_sec
+                        updated += 1
+                    updated_halves.add(vh)
+
+            # 4) 嚴格單調微調（避免四捨五入撞秒）
+            for pos in range(1, n):
+                cur_c = b_list[pos]
+                if cur_c.get("align_method") in _MANUAL_ALIGN_METHODS or cur_c.get("confidence") == "high":
+                    continue
+                prev_sec = int(b_list[pos - 1]["start_sec"])
+                if int(cur_c["start_sec"]) <= prev_sec:
+                    next_anchor_sec: Optional[int] = None
+                    for ap in anchor_positions:
+                        if ap > pos:
+                            next_anchor_sec = int(b_list[ap]["start_sec"])
+                            break
+                    cand = prev_sec + 1
+                    if next_anchor_sec is None or cand < next_anchor_sec:
+                        cur_c["start_sec"] = cand
+                        updated += 1
+
+            updated_halves.add(vh)
+
+        if updated_halves:
+            updated += _sync_derived_clips_from_batting(clips, target_halves=updated_halves)
+
+    return updated
 
 
 _CONF_RANK: dict[str, int] = {"low": 0, "medium": 1, "high": 2}
@@ -128,6 +421,7 @@ def _clip_seq_key(c: dict[str, Any]) -> tuple[int, int, int]:
 def _sanitize_match_clips_monotonicity(clips: list[dict[str, Any]]) -> int:
     """淨化單場打席之全局時序單調性：剔除跨半局或 >30s 倒置的離群 dual_track 並重新夾擠內插。"""
     sanitized = 0
+    sanitized_halves: set[tuple[str, str]] = set()
     batting_by_vid: dict[str, list[dict[str, Any]]] = {}
     for c in clips:
         if c.get("clip_type") == "batting" and c.get("video_id"):
@@ -140,8 +434,10 @@ def _sanitize_match_clips_monotonicity(clips: list[dict[str, Any]]) -> int:
             continue
 
         outliers: set[int] = set()
-        # 1. 半局邊界明顯越界檢查 (±45s)
+        # 1. 半局邊界明顯越界檢查 (±45s) — 永不剔除人工覆寫錨點
         for idx, c in enumerate(b_list):
+            if c.get("align_method") in _MANUAL_ALIGN_METHODS:
+                continue
             if c.get("align_method") not in ("dual_track", "dual_track_bracket"):
                 continue
             hs = c.get("half_start_sec")
@@ -151,75 +447,111 @@ def _sanitize_match_clips_monotonicity(clips: list[dict[str, Any]]) -> int:
                 if st < int(hs) - 45 or st > int(he) + 45:
                     outliers.add(idx)
 
-        # 2. 對其餘 dual_track 錨點求最大時序一致子序列 (容許 15s 微小前滾)
+        # 2. 對人工錨點（權重 10000）與其餘 dual_track 錨點（權重 1）求加權最大時序一致子序列
         anchor_idxs = [
             idx
             for idx, c in enumerate(b_list)
-            if idx not in outliers and c.get("align_method") == "dual_track"
+            if idx not in outliers
+            and (c.get("align_method") in _MANUAL_ALIGN_METHODS or c.get("align_method") == "dual_track")
         ]
+        manual_idxs = [idx for idx in anchor_idxs if b_list[idx].get("align_method") in _MANUAL_ALIGN_METHODS]
         if len(anchor_idxs) >= 2:
             m = len(anchor_idxs)
-            dp_len = [1] * m
+            weights = [
+                10000 if b_list[idx].get("align_method") in _MANUAL_ALIGN_METHODS else 1
+                for idx in anchor_idxs
+            ]
+            dp_score = list(weights)
             prev_i = [-1] * m
             for i in range(m):
-                si = int(b_list[anchor_idxs[i]]["start_sec"])
+                gi = anchor_idxs[i]
+                si = int(b_list[gi]["start_sec"])
+                is_man_i = b_list[gi].get("align_method") in _MANUAL_ALIGN_METHODS
                 for p in range(i):
-                    sp = int(b_list[anchor_idxs[p]]["start_sec"])
-                    if si >= sp - 15 and dp_len[p] + 1 > dp_len[i]:
-                        dp_len[i] = dp_len[p] + 1
+                    gp = anchor_idxs[p]
+                    sp = int(b_list[gp]["start_sec"])
+                    is_man_p = b_list[gp].get("align_method") in _MANUAL_ALIGN_METHODS
+                    if is_man_i and is_man_p:
+                        ok_order = si >= sp
+                    elif is_man_i or is_man_p:
+                        ok_order = si > sp
+                    else:
+                        ok_order = si >= sp - 15
+                    if ok_order and dp_score[p] + weights[i] > dp_score[i]:
+                        dp_score[i] = dp_score[p] + weights[i]
                         prev_i[i] = p
-            best_i = max(range(m), key=lambda k: (dp_len[k], k))
-            keep_anchor_pos: set[int] = set()
+            best_i = max(range(m), key=lambda k: (dp_score[k], k))
+            keep_anchor_pos: set[int] = set(manual_idxs)
             cur = best_i
             while cur != -1:
                 keep_anchor_pos.add(anchor_idxs[cur])
                 cur = prev_i[cur]
 
-            # 僅當與最長鏈發生 >30s 矛盾時才剔除離群點
+            # 若非人工 dual_track 與最長鏈發生 >30s 矛盾，或與任一人工錨點倒置，則剔除為離群點
             kept_sorted = sorted(keep_anchor_pos)
             for a_idx in anchor_idxs:
-                if a_idx in keep_anchor_pos:
+                if a_idx in keep_anchor_pos or a_idx in manual_idxs:
                     continue
                 st = int(b_list[a_idx]["start_sec"])
                 prev_k = [k for k in kept_sorted if k < a_idx]
                 next_k = [k for k in kept_sorted if k > a_idx]
                 bad_prev = prev_k and st < int(b_list[prev_k[-1]]["start_sec"]) - 30
                 bad_next = next_k and st > int(b_list[next_k[0]]["start_sec"]) + 30
-                if bad_prev or bad_next:
+                bad_manual = any(
+                    (m_idx < a_idx and st <= int(b_list[m_idx]["start_sec"]))
+                    or (m_idx > a_idx and st >= int(b_list[m_idx]["start_sec"]))
+                    for m_idx in manual_idxs
+                )
+                if bad_prev or bad_next or bad_manual:
                     outliers.add(a_idx)
 
-        # 也檢查因先前半局邊界已被剔除或錯置之夾擠/內插點與有效錨點矛盾
+        # 也檢查因先前半局邊界已被剔除或錯置之夾擠/內插點與有效錨點／人工錨點矛盾
         valid_anchors = {
             idx
             for idx, c in enumerate(b_list)
-            if idx not in outliers and c.get("align_method") == "dual_track"
+            if idx not in outliers
+            and (c.get("align_method") in _MANUAL_ALIGN_METHODS or c.get("align_method") == "dual_track")
         }
         for idx, c in enumerate(b_list):
             if idx in outliers or idx in valid_anchors:
                 continue
-            if c.get("align_method") in ("manual", "manual_override"):
+            if c.get("align_method") in _MANUAL_ALIGN_METHODS:
                 continue
             st = int(c["start_sec"])
             prev_va = [k for k in valid_anchors if k < idx]
             next_va = [k for k in valid_anchors if k > idx]
-            if (prev_va and st < int(b_list[max(prev_va)]["start_sec"]) - 30) or (
+            bad_va = (prev_va and st < int(b_list[max(prev_va)]["start_sec"]) - 30) or (
                 next_va and st > int(b_list[min(next_va)]["start_sec"]) + 30
-            ):
+            )
+            bad_manual = any(
+                (m_idx < idx and st <= int(b_list[m_idx]["start_sec"]))
+                or (m_idx > idx and st >= int(b_list[m_idx]["start_sec"]))
+                for m_idx in manual_idxs
+            )
+            if bad_va or bad_manual:
                 outliers.add(idx)
 
         if not outliers:
             continue
 
-        # 對所有 outliers 依同半局有效錨點／半局邊界重新內插
+        # 對所有 outliers 依同半局有效錨點／人工錨點／半局邊界重新內插
         by_half: dict[str, list[int]] = {}
         for idx, c in enumerate(b_list):
-            hl = f"{c['inning']}局{'上' if c['half_side'] == 'TOP' else '下'}"
+            hl = _resolve_half_label(c)
             by_half.setdefault(hl, []).append(idx)
 
         for hl, idxs in by_half.items():
             if not any(i in outliers for i in idxs):
                 continue
-            good_pos = [pos for pos, gi in enumerate(idxs) if gi not in outliers and b_list[gi].get("align_method") == "dual_track"]
+            good_pos = [
+                pos
+                for pos, gi in enumerate(idxs)
+                if gi not in outliers
+                and (
+                    b_list[gi].get("align_method") in _MANUAL_ALIGN_METHODS
+                    or b_list[gi].get("align_method") == "dual_track"
+                )
+            ]
             hs = int(b_list[idxs[0]].get("half_start_sec") or 0)
             he = int(b_list[idxs[0]].get("half_end_sec") or hs + 60)
             for pos, gi in enumerate(idxs):
@@ -237,13 +569,39 @@ def _sanitize_match_clips_monotonicity(clips: list[dict[str, Any]]) -> int:
                         c["align_method"] = "dual_track_bracket"
                         c["confidence"] = "medium"
                         sanitized += 1
+                        sanitized_halves.add((vid, hl))
                         continue
+                elif right_g:
+                    rp = right_g[0]
+                    rs = int(b_list[idxs[rp]]["start_sec"])
+                    eff_hs = hs if hs <= rs - rp else max(0, rs - rp * 30)
+                    c["start_sec"] = max(0, int(round(eff_hs + (rs - eff_hs) * (pos / rp))))
+                    c["align_method"] = "asr_half_interp" if hs > 0 or he > 60 else "bracket_interp"
+                    c["confidence"] = "low"
+                    sanitized += 1
+                    sanitized_halves.add((vid, hl))
+                    continue
+                elif left_g:
+                    lp = left_g[-1]
+                    ls = int(b_list[idxs[lp]]["start_sec"])
+                    rem = len(idxs) - lp
+                    eff_he = he if he >= ls + rem else ls + rem * 35
+                    c["start_sec"] = max(ls + (pos - lp), int(round(ls + (eff_he - ls) * ((pos - lp) / rem))))
+                    c["align_method"] = "asr_half_interp" if hs > 0 or he > 60 else "bracket_interp"
+                    c["confidence"] = "low"
+                    sanitized += 1
+                    sanitized_halves.add((vid, hl))
+                    continue
                 # 退回半局線性分配
                 span = max(30, he - hs)
                 c["start_sec"] = max(0, int(round(hs + span * (pos / max(1, len(idxs))))))
                 c["align_method"] = "asr_half_interp" if hs > 0 or he > 60 else "bracket_interp"
                 c["confidence"] = "low"
                 sanitized += 1
+                sanitized_halves.add((vid, hl))
+
+    if sanitized_halves:
+        _sync_derived_clips_from_batting(clips, target_halves=sanitized_halves)
 
     return sanitized
 
@@ -618,6 +976,15 @@ async def run_clips_pipeline(
 
         track_a_total = sum(len(v) for v in clips_by_match.values())
         print(f"  - 軌道 A 初版對齊完成：共 {track_a_total} 筆片段", flush=True)
+
+        # 前置載入人工覆寫作為全局硬錨點，並先傳播至同半局鄰近打席與衍生片段
+        pre_ov_cnt = apply_manual_overrides(clips_by_match)
+        if pre_ov_cnt > 0:
+            prop_cnt = propagate_manual_anchors(clips_by_match)
+            print(
+                f"  - [前置人工錨點] 套用 {pre_ov_cnt} 筆覆寫並連動更新 {prop_cnt} 筆鄰近/衍生片段",
+                flush=True,
+            )
 
         # 3. 軌道 B：本機 faster-whisper ASR 語音逐字稿精修
         print("\n>>> [3/6] 軌道 B：本機 faster-whisper ASR 語音精修...", flush=True)
