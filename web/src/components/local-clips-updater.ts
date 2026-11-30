@@ -54,7 +54,7 @@ function buildCommandText(since: string): string {
 function getDefaultSteps(): StepState[] {
   return [
     { id: "git_pull", label: "同步遠端最新賽事資料 (git pull --rebase)", status: "pending" },
-    { id: "clips_pipeline", label: "執行雙軌影片定位管線 (clips_pipeline.py)", status: "pending" },
+    { id: "clips_pipeline", label: "執行三軌影片定位管線 (clips_pipeline.py)", status: "pending" },
     { id: "check_diff", label: "檢查 player-clips.json 實質異動", status: "pending" },
     { id: "git_push", label: "提交並推送至 GitHub (git commit & push)", status: "pending" },
   ];
@@ -117,7 +117,7 @@ export function createLocalClipsUpdater(
   const lead = document.createElement("p");
   lead.className = "clips-updater-lead";
   lead.textContent =
-    "本操作僅於本機開發模式執行：先同步 GitHub 最新賽果資料庫，再呼叫雙軌影片定位腳本產生第五頁籤資料，若有實質異動將自動提交並推送至 GitHub。";
+    "本操作僅於本機開發模式執行：先同步 GitHub 最新賽果資料庫，再呼叫三軌影片定位腳本產生第五頁籤資料，若有實質異動將自動提交並推送至 GitHub。";
 
   // 指令預覽
   const cmdWrap = document.createElement("div");

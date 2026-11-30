@@ -1,5 +1,5 @@
 /**
- * 本機開發伺服器專屬外掛：球員影片片段雙軌定位與 Git 自動同步 (vite-plugin-local-clips.ts)
+ * 本機開發伺服器專屬外掛：球員影片片段三軌定位與 Git 自動同步 (vite-plugin-local-clips.ts)
  * - 透過 apply: "serve" 僅於 vite 開發模式掛載，正式建置 (vite build) 與 vitest 完全隔離
  * - 僅允許來自本機迴環介面 (127.0.0.1 / ::1) 的請求
  * - 依序執行：git pull --rebase → clips_pipeline.py → 實質異動檢查 → 精準 git add/commit/push
@@ -57,7 +57,7 @@ interface StartParams {
 function createInitialSteps(): StepState[] {
   return [
     { id: "git_pull", label: "同步遠端最新賽事資料 (git pull --rebase)", status: "pending" },
-    { id: "clips_pipeline", label: "執行雙軌影片定位管線 (clips_pipeline.py)", status: "pending" },
+    { id: "clips_pipeline", label: "執行三軌影片定位管線 (clips_pipeline.py)", status: "pending" },
     { id: "check_diff", label: "檢查 player-clips.json 實質異動", status: "pending" },
     { id: "git_push", label: "提交並推送至 GitHub (git commit & push)", status: "pending" },
   ];
@@ -451,7 +451,7 @@ export function localClipsUpdatePlugin(): Plugin {
         setStepStatus("git_pull", "skipped");
       }
 
-      // 步驟 2：執行雙軌影片定位管線
+      // 步驟 2：執行三軌影片定位管線
       setStepStatus("clips_pipeline", "running");
       const beforeSnapshot = normalizeClipsSnapshot(clipsJsonPath);
       const pythonExe = resolvePythonExecutable();
