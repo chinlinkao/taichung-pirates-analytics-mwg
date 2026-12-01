@@ -1224,8 +1224,56 @@ def _window_covered(win: tuple[int, int], covered: list[tuple[int, int]]) -> boo
     return False
 
 
+def _has_cuda_gpu() -> bool:
+    """安全偵測系統是否具備可用 CUDA GPU（未安裝 ctranslate2/torch 時回傳 False）。"""
+    try:
+        import ctranslate2
+
+        if ctranslate2.get_cuda_device_count() > 0:
+            return True
+    except Exception:
+        pass
+    try:
+        import torch
+
+        if torch.cuda.is_available():
+            return True
+    except Exception:
+        pass
+    return False
+
+
+def _resolve_whisper_config(model_size: Optional[str] = None) -> tuple[str, str, str]:
+    """依硬體環境與環境變數解析 Whisper (model_name, device, compute_type)。"""
+    has_gpu = _has_cuda_gpu()
+    default_model = "large-v3-turbo" if has_gpu else "base"
+    default_device = "cuda" if has_gpu else "cpu"
+    default_compute = "float16" if has_gpu else "int8"
+
+    env_model = (os.getenv("WHISPER_MODEL") or "").strip()
+    env_device = (os.getenv("WHISPER_DEVICE") or "").strip()
+    env_compute = (os.getenv("WHISPER_COMPUTE_TYPE") or "").strip()
+
+    explicit_model = (model_size or "").strip()
+    if explicit_model and explicit_model.lower() != "auto":
+        resolved_model = explicit_model
+    else:
+        resolved_model = env_model or default_model
+
+    resolved_device = env_device or default_device
+    resolved_compute = env_compute or default_compute
+    return resolved_model, resolved_device, resolved_compute
+
+
 def download_temp_audio(video_id: str, dest: Path) -> Path:
-    """使用 yt-dlp 下載純音軌暫存檔。"""
+    """優先使用本地/Drive 預載影片，否則使用 yt-dlp 下載純音軌暫存檔。"""
+    from src.clips_scorebug import _get_yt_cookies_args, find_cached_video
+
+    cached_video = find_cached_video(video_id)
+    if cached_video is not None:
+        print(f"    -> [Cache] {video_id} 命中預載影片 ({cached_video})，略過 yt-dlp 下載", flush=True)
+        return cached_video
+
     dest.parent.mkdir(parents=True, exist_ok=True)
     url = f"https://www.youtube.com/watch?v={video_id}"
     # 移除固定副檔名，讓 yt-dlp 保留原始容器 (.m4a / .webm) 以利 ffmpeg 直接讀取
@@ -1243,6 +1291,7 @@ def download_temp_audio(video_id: str, dest: Path) -> Path:
         "8",
         "--no-part",
         "--quiet",
+        *_get_yt_cookies_args(),
         "-o",
         str(stem_out) + ".%(ext)s",
         url,
@@ -1254,13 +1303,26 @@ def download_temp_audio(video_id: str, dest: Path) -> Path:
     return matches[0]
 
 
-def _get_whisper_model(model_size: str = "base"):
-    """延遲載入本機 faster-whisper 模型。"""
+def _get_whisper_model(model_size: Optional[str] = None):
+    """延遲載入 faster-whisper 模型（CUDA 自動升級 large-v3-turbo/float16，失敗安全降級 CPU）。"""
     from faster_whisper import WhisperModel
 
+    resolved_model, device, compute_type = _resolve_whisper_config(model_size)
     threads = min(8, os.cpu_count() or 4)
-    print(f"  [*] 載入本機 faster-whisper 模型 ({model_size}, int8, threads={threads})...", flush=True)
-    return WhisperModel(model_size, device="cpu", compute_type="int8", cpu_threads=threads)
+    print(
+        f"[ASR] Initializing faster-whisper (model={resolved_model}, device={device}, compute_type={compute_type})",
+        flush=True,
+    )
+    if device == "cpu":
+        return WhisperModel(resolved_model, device="cpu", compute_type=compute_type, cpu_threads=threads)
+    try:
+        return WhisperModel(resolved_model, device=device, compute_type=compute_type)
+    except Exception as exc:
+        print(
+            f"  [WARN] CUDA 初始化 faster-whisper 失敗 ({exc})，安全降級為 CPU int8",
+            flush=True,
+        )
+        return WhisperModel(resolved_model, device="cpu", compute_type="int8", cpu_threads=threads)
 
 
 def _read_wav_float32(wav_path: Path) -> np.ndarray:
@@ -1303,10 +1365,14 @@ def _transcribe_audio_windows(
     """對指定時間視窗切片成 16kHz mono WAV 並執行 faster-whisper 轉錄（含 word_timestamps）。"""
     sub_windows = _split_long_windows(windows, max_chunk_sec=300, overlap_sec=2)
     segments_out: list[dict[str, Any]] = []
-    for w_start, w_end in sub_windows:
+    for chunk_idx, (w_start, w_end) in enumerate(sub_windows, start=1):
         w_dur = w_end - w_start
         if w_dur <= 5:
             continue
+        print(
+            f"    -> [ASR] {video_id} 轉錄視窗 {chunk_idx}/{len(sub_windows)} ({w_start}s~{w_end}s)...",
+            flush=True,
+        )
         wav_path = tmp_dir / f"{video_id}_win_{w_start}_{w_end}.wav"
         try:
             cmd = [
@@ -1439,7 +1505,7 @@ def refine_clips_with_asr(
     clips_by_match: dict[int, list[dict[str, Any]]],
     conn: sqlite3.Connection,
     asr_mode: str = "targeted",
-    model_size: str = "base",
+    model_size: Optional[str] = None,
     pa_pre_roll: Optional[float] = None,
     force_asr: bool = False,
     align_only: bool = False,
@@ -1542,7 +1608,7 @@ def refine_clips_with_asr(
                 old_segs.sort(key=lambda s: (s["start"], s["end"]))
                 cached["segments"] = old_segs
                 cached["windows"] = [list(x) for x in _merge_windows([tuple(x) for x in cached.get("windows", [])] + missing_wins)]
-                cached["model"] = model_size
+                cached["model"] = _resolve_whisper_config(model_size)[0]
                 cached["word_timestamps"] = True
                 t_cache.write_text(json.dumps(cached, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
                 transcribed_count += 1
@@ -1550,7 +1616,11 @@ def refine_clips_with_asr(
             except Exception as exc:
                 print(f"    -> [WARN] {vid} ASR 轉錄略過 ({exc})", flush=True)
             finally:
-                if actual_audio and actual_audio.exists():
+                if (
+                    actual_audio
+                    and actual_audio.exists()
+                    and actual_audio.resolve().is_relative_to(tmp_dir.resolve())
+                ):
                     actual_audio.unlink()
                 for leftover in tmp_dir.glob(f"{vid}.*"):
                     if leftover.suffix != ".mp4":

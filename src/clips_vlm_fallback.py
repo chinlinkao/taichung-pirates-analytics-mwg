@@ -1073,7 +1073,14 @@ def _download_blind_section(
     win_end: int,
     tmp_dir: Path = TMP_MEDIA_DIR,
 ) -> Path:
-    """取得涵蓋盲區之本地影片檔：優先多線程下載整支 360p 暫存檔共用，失敗再退回區段下載。"""
+    """取得涵蓋盲區之本地影片檔：優先讀取預載快取，否則多線程下載整支 360p 暫存檔或區段下載。"""
+    from src.clips_scorebug import _get_yt_cookies_args, find_cached_video
+
+    cached = find_cached_video(video_id)
+    if cached is not None:
+        print(f"    -> [Cache] {video_id} 命中預載影片 ({cached})，略過 yt-dlp 下載", flush=True)
+        return cached
+
     tmp_dir.mkdir(parents=True, exist_ok=True)
     full_tmp = tmp_dir / f"{video_id}.mp4"
     if full_tmp.exists() and full_tmp.stat().st_size > 100_000:
@@ -1093,6 +1100,7 @@ def _download_blind_section(
         "bestvideo[height<=360][vcodec^=avc1][ext=mp4]/best[height<=360][ext=mp4]/"
         "bestvideo[height<=360][ext=mp4]/bestvideo[height<=480][ext=mp4]/best[height<=480]"
     )
+    cookies_args = _get_yt_cookies_args()
 
     # 優先使用 --concurrent-fragments 8 多線程整檔下載 360p（通常 15~30s 即可完成，且同片多盲區共用）
     full_cmd = [
@@ -1105,6 +1113,7 @@ def _download_blind_section(
         "8",
         "--no-part",
         "--quiet",
+        *cookies_args,
         "-o",
         str(full_tmp),
         url,
@@ -1127,6 +1136,7 @@ def _download_blind_section(
         "--force-keyframes-at-cuts",
         "--no-part",
         "--quiet",
+        *cookies_args,
         "-o",
         str(sec_path),
         url,
@@ -1489,7 +1499,7 @@ def refine_clips_with_vlm_fallback(
                 vlm_result = windows_cache[win_key]
                 stats["cache_hits"] += 1
                 print(f"  [VLM 快取命中] {vid} 盲區 {win['win_start']}s~{win['win_end']}s，直接套用快取", flush=True)
-            elif vlm_mode != "force" and legacy_v2_key in windows_cache:
+            elif vlm_mode not in ("force", "upgrade_v3") and legacy_v2_key in windows_cache:
                 vlm_result = windows_cache[legacy_v2_key]
                 stats["cache_hits"] += 1
                 print(f"  [VLM 快取命中(v2相容)] {vid} 盲區 {win['win_start']}s~{win['win_end']}s，直接套用既有快取", flush=True)
@@ -1499,6 +1509,11 @@ def refine_clips_with_vlm_fallback(
                 sec_video = _download_blind_section(vid, win["win_start"], win["win_end"], tmp_dir=tmp_dir)
                 vlm_result = estimate_blind_window_cv_only(win, sec_video)
             else:
+                if vlm_mode == "upgrade_v3" and legacy_v2_key in windows_cache:
+                    print(
+                        f"  [VLM 升級 v3] {vid} 盲區 {win['win_start']}s~{win['win_end']}s 略過舊版 v2 快取，重新以 {PROMPT_VERSION} 判讀...",
+                        flush=True,
+                    )
                 if vlm_caller is None:
                     if not api_key:
                         print(f"  [VLM] 未設定 GEMINI_API_KEY，略過新盲區 API 定位 ({vid} {win['win_start']}s~{win['win_end']}s)", flush=True)

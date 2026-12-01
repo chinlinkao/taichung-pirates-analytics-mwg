@@ -26,6 +26,7 @@ from src.clips_asr import (
     DEFAULT_TRANSCRIPT_DIR,
     _get_whisper_model,
     _merge_windows,
+    _resolve_whisper_config,
     _transcribe_audio_windows,
     _window_covered,
     download_temp_audio,
@@ -826,7 +827,7 @@ def _load_or_prepare_zero_scorebug_transcripts(
     games: list[dict[str, Any]],
     raw_scans: dict[str, dict[str, Any]],
     asr_mode: str,
-    model_size: str,
+    model_size: Optional[str],
     align_only: bool,
     transcript_dir: Path = DEFAULT_TRANSCRIPT_DIR,
     tmp_dir: Path = TMP_MEDIA_DIR,
@@ -891,14 +892,18 @@ def _load_or_prepare_zero_scorebug_transcripts(
                 new_segs = _transcribe_audio_windows(model, actual_audio, vid, [(65, dur_sec)], prompt, tmp_dir)
                 cached["segments"] = sorted(new_segs, key=lambda s: (s["start"], s["end"]))
                 cached["windows"] = [list(x) for x in _merge_windows([(65, dur_sec)])]
-                cached["model"] = model_size
+                cached["model"] = _resolve_whisper_config(model_size)[0]
                 cached["word_timestamps"] = True
                 t_cache.write_text(json.dumps(cached, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
                 print(f"    -> 完成全片轉錄 {len(new_segs)} 段語音 (耗時 {time.perf_counter() - t0:.1f}s)", flush=True)
             except Exception as exc:
                 print(f"    -> [WARN] {vid} 補轉錄失敗 ({exc})", flush=True)
             finally:
-                if actual_audio and actual_audio.exists():
+                if (
+                    actual_audio
+                    and actual_audio.exists()
+                    and actual_audio.resolve().is_relative_to(tmp_dir.resolve())
+                ):
                     actual_audio.unlink()
                 for leftover in tmp_dir.glob(f"{vid}.*"):
                     if leftover.suffix != ".mp4":
@@ -915,7 +920,7 @@ async def run_clips_pipeline(
     match_ids: Optional[list[int]] = None,
     video_id_filter: Optional[str] = None,
     asr_mode: str = "targeted",
-    model_size: str = "base",
+    model_size: Optional[str] = None,
     pa_pre_roll: Optional[float] = None,
     force_asr: bool = False,
     vlm_mode: str = "blind_only",
@@ -1053,14 +1058,19 @@ def main() -> None:
         default="targeted",
         help="ASR 語音精修模式 (預設 targeted；speech_pa 為打席優先採主播語音唱名)",
     )
-    parser.add_argument("--model", type=str, default="base", help="faster-whisper 模型尺寸 (預設 base)")
+    parser.add_argument(
+        "--model",
+        type=str,
+        default=None,
+        help="faster-whisper 模型尺寸（未指定時依 CUDA/CPU 自動選擇 large-v3-turbo 或 base）",
+    )
     parser.add_argument("--pa-pre-roll", type=float, default=None, help="打席命中唱名後往前預留秒數 (speech_pa 預設 1.0，其餘 5.0)")
     parser.add_argument("--force-asr", action="store_true", help="忽略既有語音轉錄快取，針對目標視窗強制重跑 Whisper")
     parser.add_argument(
         "--vlm-mode",
-        choices=["off", "blind_only", "cv_only", "force"],
+        choices=["off", "blind_only", "upgrade_v3", "cv_only", "force"],
         default="blind_only",
-        help="軌道 C 盲區視覺定位模式 (預設 blind_only；無 GEMINI_API_KEY 時自動安全略過)",
+        help="軌道 C 盲區視覺定位模式 (預設 blind_only；upgrade_v3 略過舊版 v2 重跑並支援 v3 斷點續跑；無 GEMINI_API_KEY 時自動安全略過)",
     )
     parser.add_argument(
         "--vlm-model",

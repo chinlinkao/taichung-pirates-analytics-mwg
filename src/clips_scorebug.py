@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import os
 import re
 import shutil
 import sqlite3
@@ -24,14 +25,13 @@ from typing import Any, Optional
 
 import cv2
 import numpy as np
-from winrt.windows.globalization import Language
-from winrt.windows.graphics.imaging import BitmapPixelFormat, SoftwareBitmap
-from winrt.windows.media.ocr import OcrEngine
-from winrt.windows.storage.streams import DataWriter
 
 DEFAULT_TIMELINE_DIR = Path("data/video_timelines")
 LEGACY_POC_SCOREBUG_DIR = Path("data/poc_scorebug")
 TMP_MEDIA_DIR = Path("data/tmp_clips_media")
+DEFAULT_VIDEO_CACHE_DIR = Path("data/videos")
+MIN_CACHED_VIDEO_BYTES = 1_048_576
+_VIDEO_CACHE_EXTS: tuple[str, ...] = (".mp4", ".mkv", ".webm")
 
 SAMPLE_INTERVAL_SEC = 4
 PRE_ROLL_PA_SEC = 5
@@ -39,21 +39,139 @@ PRE_ROLL_PITCH_SEC = 5
 PRE_ROLL_FIELD_SEC = 12
 
 
-class ScorebugOCR:
-    """封裝 WinRT 原生 OCR 引擎（相容 winrt 3.x / 4.x）。"""
+def _has_onnx_cuda() -> bool:
+    """檢查 ONNX Runtime 是否支援 CUDAExecutionProvider（受 SCOREBUG_FORCE_CPU=1 控制）。"""
+    if (os.getenv("SCOREBUG_FORCE_CPU") or "").strip() == "1":
+        return False
+    try:
+        import onnxruntime as ort
 
-    def __init__(self) -> None:
-        self.eng = (
-            OcrEngine.try_create_from_user_profile_languages()
-            or OcrEngine.try_create_from_language(Language("zh-Hant-TW"))
-            or OcrEngine.try_create_from_language(Language("en-US"))
-        )
-        if self.eng is None:
-            raise RuntimeError("無法初始化 Windows WinRT OCR 引擎")
+        return "CUDAExecutionProvider" in ort.get_available_providers()
+    except Exception:
+        return False
+
+
+def _init_rapidocr(use_cuda: bool) -> Any:
+    """延遲匯入並初始化 RapidOCR 實例（支援 CUDAExecutionProvider 參數）。"""
+    from rapidocr_onnxruntime import RapidOCR
+
+    if use_cuda:
+        return RapidOCR(det_use_cuda=True, cls_use_cuda=True, rec_use_cuda=True)
+    return RapidOCR()
+
+
+def _extract_rapidocr_lines(result: Any) -> list[str]:
+    """相容解析 rapidocr_onnxruntime 回傳結果（list 或具 .txts 屬性物件）。"""
+    if result is None:
+        return []
+    raw_items: Any = result
+    if isinstance(result, tuple) and len(result) >= 1:
+        raw_items = result[0]
+    if raw_items is None:
+        return []
+    if hasattr(raw_items, "txts") and getattr(raw_items, "txts") is not None:
+        return [str(t).strip() for t in raw_items.txts if str(t).strip()]
+    lines: list[str] = []
+    if isinstance(raw_items, (list, tuple)):
+        for item in raw_items:
+            if isinstance(item, (list, tuple)) and len(item) >= 2:
+                txt = str(item[1]).strip()
+                if txt:
+                    lines.append(txt)
+            elif isinstance(item, str) and item.strip():
+                lines.append(item.strip())
+    return lines
+
+
+class ScorebugOCR:
+    """跨平台 Scorebug OCR 引擎：優先使用 RapidOCR (CUDA/CPU)，無 RapidOCR 時退回 WinRT OCR。"""
+
+    def __init__(self, backend: Optional[str] = None) -> None:
+        pref = (backend or os.getenv("SCOREBUG_OCR_BACKEND") or "auto").strip().lower()
+        self.backend: str = ""
+        self.using_cuda: bool = False
+        self.rapid_ocr: Any = None
+        self.eng: Any = None
+
+        if pref in ("auto", "rapidocr"):
+            try:
+                want_cuda = _has_onnx_cuda()
+                if want_cuda:
+                    try:
+                        self.rapid_ocr = _init_rapidocr(use_cuda=True)
+                        self.using_cuda = True
+                    except Exception as exc:
+                        print(
+                            f"  [WARN] RapidOCR CUDA 初始化失敗 ({exc})，安全降級為 CPU",
+                            flush=True,
+                        )
+                        self.rapid_ocr = _init_rapidocr(use_cuda=False)
+                        self.using_cuda = False
+                else:
+                    self.rapid_ocr = _init_rapidocr(use_cuda=False)
+                    self.using_cuda = False
+                self.backend = "rapidocr"
+                prov = "CUDAExecutionProvider" if self.using_cuda else "CPUExecutionProvider"
+                print(f"[Scorebug] Initialized RapidOCR (provider={prov})", flush=True)
+                return
+            except ImportError:
+                if pref == "rapidocr":
+                    raise RuntimeError("已指定 SCOREBUG_OCR_BACKEND=rapidocr，但尚未安裝 rapidocr_onnxruntime")
+            except Exception as exc:
+                if pref == "rapidocr":
+                    raise RuntimeError(f"初始化 RapidOCR 失敗: {exc}") from exc
+                print(f"  [WARN] RapidOCR 無法啟用 ({exc})，嘗試退回 WinRT OCR", flush=True)
+
+        if pref in ("auto", "winrt"):
+            try:
+                from winrt.windows.globalization import Language
+                from winrt.windows.media.ocr import OcrEngine
+
+                self.eng = (
+                    OcrEngine.try_create_from_user_profile_languages()
+                    or OcrEngine.try_create_from_language(Language("zh-Hant-TW"))
+                    or OcrEngine.try_create_from_language(Language("en-US"))
+                )
+            except Exception as exc:
+                raise RuntimeError(f"無法初始化 OCR 引擎（RapidOCR 與 WinRT 皆不可用）: {exc}") from exc
+            if self.eng is None:
+                raise RuntimeError("無法初始化 Windows WinRT OCR 引擎")
+            self.backend = "winrt"
+            print("[Scorebug] Initialized WinRT OCR (CPU)", flush=True)
+            return
+
+        raise RuntimeError(f"不支援的 SCOREBUG_OCR_BACKEND 設定: {pref}")
+
+    def _recognize_rapidocr_sync(self, bgr_img: np.ndarray) -> list[str]:
+        try:
+            res = self.rapid_ocr(bgr_img)
+            return _extract_rapidocr_lines(res)
+        except Exception as exc:
+            if self.using_cuda:
+                print(
+                    f"  [WARN] RapidOCR CUDA 推理失敗 ({exc})，降級為 CPU 重試",
+                    flush=True,
+                )
+                try:
+                    self.rapid_ocr = _init_rapidocr(use_cuda=False)
+                    self.using_cuda = False
+                    res = self.rapid_ocr(bgr_img)
+                    return _extract_rapidocr_lines(res)
+                except Exception as cpu_exc:
+                    print(f"  [WARN] RapidOCR CPU 降級推理失敗 ({cpu_exc})", flush=True)
+                    return []
+            print(f"  [WARN] RapidOCR 單幀辨識失敗 ({exc})", flush=True)
+            return []
 
     async def recognize_lines(self, bgr_img: np.ndarray) -> list[str]:
         if bgr_img is None or bgr_img.size == 0:
             return []
+        if self.backend == "rapidocr":
+            return self._recognize_rapidocr_sync(bgr_img)
+
+        from winrt.windows.graphics.imaging import BitmapPixelFormat, SoftwareBitmap
+        from winrt.windows.storage.streams import DataWriter
+
         bgra = cv2.cvtColor(bgr_img, cv2.COLOR_BGR2BGRA)
         h, w = bgra.shape[:2]
         writer = DataWriter()
@@ -274,8 +392,51 @@ def _parse_style_b_ocr(lines: list[str]) -> tuple[Optional[int], Optional[str]]:
     return inning, bs_str
 
 
-def download_temp_video(video_id: str, dest: Path) -> None:
-    """使用 yt-dlp 多線程下載 360p/480p 低畫質暫存影片。"""
+def find_cached_video(video_id: str, cache_dir: Optional[Path] = None) -> Optional[Path]:
+    """依序檢查 CLIPS_VIDEO_CACHE_DIR 與預設快取目錄，尋找 > 1MB 之預載影片檔。"""
+    candidate_dirs: list[Path] = []
+    if cache_dir is not None:
+        candidate_dirs.append(Path(cache_dir))
+    else:
+        env_dir = (os.getenv("CLIPS_VIDEO_CACHE_DIR") or "").strip()
+        if env_dir:
+            candidate_dirs.append(Path(env_dir))
+        if DEFAULT_VIDEO_CACHE_DIR not in candidate_dirs:
+            candidate_dirs.append(DEFAULT_VIDEO_CACHE_DIR)
+
+    for d in candidate_dirs:
+        if not d.exists():
+            continue
+        for ext in _VIDEO_CACHE_EXTS:
+            cand = d / f"{video_id}{ext}"
+            try:
+                if cand.is_file() and cand.stat().st_size > MIN_CACHED_VIDEO_BYTES:
+                    return cand
+            except OSError:
+                continue
+    return None
+
+
+def _get_yt_cookies_args() -> list[str]:
+    """若環境變數 YT_COOKIES_PATH 指向非空有效檔案，回傳 yt-dlp --cookies 參數。"""
+    cookies_path = (os.getenv("YT_COOKIES_PATH") or "").strip()
+    if cookies_path:
+        p = Path(cookies_path)
+        try:
+            if p.is_file() and p.stat().st_size > 0:
+                return ["--cookies", cookies_path]
+        except OSError:
+            pass
+    return []
+
+
+def download_temp_video(video_id: str, dest: Path) -> Path:
+    """優先使用本地/Drive 預載影片，否則使用 yt-dlp 多線程下載 360p/480p 暫存影片。"""
+    cached = find_cached_video(video_id)
+    if cached is not None:
+        print(f"    -> [Cache] {video_id} 命中預載影片 ({cached})，略過 yt-dlp 下載", flush=True)
+        return cached
+
     dest.parent.mkdir(parents=True, exist_ok=True)
     url = f"https://www.youtube.com/watch?v={video_id}"
     cmd = [
@@ -288,11 +449,13 @@ def download_temp_video(video_id: str, dest: Path) -> None:
         "8",
         "--no-part",
         "--quiet",
+        *_get_yt_cookies_args(),
         "-o",
         str(dest),
         url,
     ]
     subprocess.run(cmd, check=True)
+    return dest
 
 
 async def scan_video_scorebug(
@@ -1273,23 +1436,31 @@ async def ensure_scorebug_scans(
 
         g = info["game"]
         tmp_mp4 = tmp_dir / f"{vid}.mp4"
+        cached_video = find_cached_video(vid)
         t0 = time.perf_counter()
-        print(f"  [Scorebug {idx}/{total}] {vid} ({g['match_date_iso']} {g['away_team']} vs {g['home_team']}) 下載並掃描...", flush=True)
+        print(f"  [Scorebug {idx}/{total}] {vid} ({g['match_date_iso']} {g['away_team']} vs {g['home_team']}) 掃描中...", flush=True)
+        is_temp_download = False
         try:
-            if not tmp_mp4.exists():
-                download_temp_video(vid, tmp_mp4)
+            if cached_video is not None:
+                video_path = cached_video
+                print(f"    -> [Cache] 使用預載影片：{video_path}", flush=True)
+            elif tmp_mp4.exists():
+                video_path = tmp_mp4
+            else:
+                video_path = download_temp_video(vid, tmp_mp4)
+                is_temp_download = video_path.resolve() == tmp_mp4.resolve()
             dl_sec = time.perf_counter() - t0
             t1 = time.perf_counter()
-            raw_scan = await scan_video_scorebug(tmp_mp4, vid, ocr, tmp_dir=tmp_dir)
+            raw_scan = await scan_video_scorebug(video_path, vid, ocr, tmp_dir=tmp_dir)
             scan_sec = time.perf_counter() - t1
             cache_path.write_text(
                 json.dumps({"raw_scan": raw_scan}, ensure_ascii=False, indent=2) + "\n",
                 encoding="utf-8",
             )
             raw_scans_by_vid[vid] = raw_scan
-            print(f"    -> 完成: 下載 {dl_sec:.1f}s, 掃描 {scan_sec:.1f}s", flush=True)
+            print(f"    -> 完成: 取得 {dl_sec:.1f}s, 掃描 {scan_sec:.1f}s", flush=True)
         finally:
-            if tmp_mp4.exists():
+            if is_temp_download and tmp_mp4.exists():
                 tmp_mp4.unlink()
 
     return raw_scans_by_vid

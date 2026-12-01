@@ -1,0 +1,264 @@
+"""Colab GPU 雲端加速與雙環境相容性離線單元測試（tests/test_colab_gpu_runner.py）。"""
+
+from __future__ import annotations
+
+import asyncio
+import json
+import os
+import sys
+import tempfile
+import types
+import unittest
+from pathlib import Path
+from unittest import mock
+
+import numpy as np
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+from src import clips_asr, clips_scorebug, clips_vlm_fallback
+
+
+class TestColabGpuRunner(unittest.TestCase):
+    def test_resolve_whisper_config_cpu_and_gpu_and_env(self) -> None:
+        """驗證 _resolve_whisper_config 在 CPU、CUDA GPU 與環境變數覆寫下的正確行為。"""
+        with mock.patch.dict(os.environ, {}, clear=True):
+            with mock.patch.object(clips_asr, "_has_cuda_gpu", return_value=False):
+                self.assertEqual(clips_asr._resolve_whisper_config(), ("base", "cpu", "int8"))
+                self.assertEqual(clips_asr._resolve_whisper_config("small"), ("small", "cpu", "int8"))
+
+            with mock.patch.object(clips_asr, "_has_cuda_gpu", return_value=True):
+                self.assertEqual(clips_asr._resolve_whisper_config(), ("large-v3-turbo", "cuda", "float16"))
+                self.assertEqual(clips_asr._resolve_whisper_config("auto"), ("large-v3-turbo", "cuda", "float16"))
+
+        with mock.patch.dict(
+            os.environ,
+            {
+                "WHISPER_MODEL": "medium",
+                "WHISPER_DEVICE": "cuda",
+                "WHISPER_COMPUTE_TYPE": "int8_float16",
+            },
+            clear=True,
+        ):
+            with mock.patch.object(clips_asr, "_has_cuda_gpu", return_value=False):
+                self.assertEqual(clips_asr._resolve_whisper_config(), ("medium", "cuda", "int8_float16"))
+
+    def test_get_whisper_model_cuda_fallback_to_cpu(self) -> None:
+        """模擬 CUDA 載入 WhisperModel 拋錯時，應自動優雅降級回 CPU int8。"""
+        calls: list[dict[str, object]] = []
+
+        class FakeWhisperModel:
+            def __init__(self, model_size: str, **kwargs: object) -> None:
+                calls.append({"model_size": model_size, **kwargs})
+                if kwargs.get("device") == "cuda":
+                    raise RuntimeError("CUDA driver version is insufficient")
+
+        fake_fw = types.SimpleNamespace(WhisperModel=FakeWhisperModel)
+        with mock.patch.dict(sys.modules, {"faster_whisper": fake_fw}):
+            with mock.patch.object(clips_asr, "_resolve_whisper_config", return_value=("large-v3-turbo", "cuda", "float16")):
+                inst = clips_asr._get_whisper_model()
+
+        self.assertIsInstance(inst, FakeWhisperModel)
+        self.assertEqual(len(calls), 2)
+        self.assertEqual(calls[0]["device"], "cuda")
+        self.assertEqual(calls[0]["compute_type"], "float16")
+        self.assertEqual(calls[1]["device"], "cpu")
+        self.assertEqual(calls[1]["compute_type"], "int8")
+
+    def test_has_onnx_cuda_respects_force_cpu_and_providers(self) -> None:
+        """驗證 _has_onnx_cuda 正確檢查 CUDAExecutionProvider 與 SCOREBUG_FORCE_CPU=1。"""
+        fake_ort_gpu = types.SimpleNamespace(
+            get_available_providers=lambda: ["CUDAExecutionProvider", "CPUExecutionProvider"]
+        )
+        fake_ort_cpu = types.SimpleNamespace(
+            get_available_providers=lambda: ["CPUExecutionProvider"]
+        )
+        with mock.patch.dict(sys.modules, {"onnxruntime": fake_ort_gpu}):
+            with mock.patch.dict(os.environ, {}, clear=True):
+                self.assertTrue(clips_scorebug._has_onnx_cuda())
+            with mock.patch.dict(os.environ, {"SCOREBUG_FORCE_CPU": "1"}, clear=True):
+                self.assertFalse(clips_scorebug._has_onnx_cuda())
+
+        with mock.patch.dict(sys.modules, {"onnxruntime": fake_ort_cpu}):
+            with mock.patch.dict(os.environ, {}, clear=True):
+                self.assertFalse(clips_scorebug._has_onnx_cuda())
+
+    def test_rapidocr_cuda_init_and_runtime_fallback(self) -> None:
+        """驗證 RapidOCR CUDA 初始化失敗與單幀推理拋錯時，均能優雅降級回 CPU。"""
+        init_calls: list[dict[str, object]] = []
+
+        class FakeRapidOCRRuntimeFail:
+            def __init__(self, **kwargs: object) -> None:
+                init_calls.append(dict(kwargs))
+                self.use_cuda = bool(kwargs.get("det_use_cuda"))
+
+            def __call__(self, img: np.ndarray):
+                if self.use_cuda:
+                    raise RuntimeError("cuDNN error during inference")
+                return ([[[[0, 0], [10, 0], [10, 10], [0, 10]], "TOP 3", 0.98]], None)
+
+        fake_mod = types.SimpleNamespace(RapidOCR=FakeRapidOCRRuntimeFail)
+        with mock.patch.dict(sys.modules, {"rapidocr_onnxruntime": fake_mod}):
+            with mock.patch.object(clips_scorebug, "_has_onnx_cuda", return_value=True):
+                ocr = clips_scorebug.ScorebugOCR(backend="rapidocr")
+                self.assertTrue(ocr.using_cuda)
+                dummy_img = np.zeros((20, 40, 3), dtype=np.uint8)
+                lines = asyncio.run(ocr.recognize_lines(dummy_img))
+
+        self.assertEqual(lines, ["TOP 3"])
+        self.assertFalse(ocr.using_cuda)
+        self.assertEqual(len(init_calls), 2)
+        self.assertTrue(init_calls[0].get("det_use_cuda"))
+        self.assertEqual(init_calls[1], {})
+
+        # 測試初始化階段 CUDA 失敗直接降級 CPU
+        init_calls_2: list[dict[str, object]] = []
+
+        class FakeRapidOCRInitFail:
+            def __init__(self, **kwargs: object) -> None:
+                init_calls_2.append(dict(kwargs))
+                if kwargs.get("det_use_cuda"):
+                    raise RuntimeError("CUDA provider load error")
+
+            def __call__(self, img: np.ndarray):
+                return ([[[[0, 0], [10, 0], [10, 10], [0, 10]], "1 Out", 0.95]], None)
+
+        fake_mod_2 = types.SimpleNamespace(RapidOCR=FakeRapidOCRInitFail)
+        with mock.patch.dict(sys.modules, {"rapidocr_onnxruntime": fake_mod_2}):
+            with mock.patch.object(clips_scorebug, "_has_onnx_cuda", return_value=True):
+                ocr2 = clips_scorebug.ScorebugOCR(backend="rapidocr")
+                self.assertFalse(ocr2.using_cuda)
+                lines2 = asyncio.run(ocr2.recognize_lines(np.zeros((10, 10, 3), dtype=np.uint8)))
+        self.assertEqual(lines2, ["1 Out"])
+
+    def test_video_cache_priority_skips_yt_dlp_and_preserves_cache_files(self) -> None:
+        """命中 CLIPS_VIDEO_CACHE_DIR (>1MB) 時應跳過 yt-dlp；未命中且有 cookies 時附加 --cookies。"""
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            cache_dir = root / "drive_videos"
+            cache_dir.mkdir(parents=True, exist_ok=True)
+            tmp_dir = root / "tmp"
+            tmp_dir.mkdir(parents=True, exist_ok=True)
+
+            # 1) 小於 1MB 的損壞檔不應命中快取
+            tiny_mp4 = cache_dir / "VID_TINY.mp4"
+            tiny_mp4.write_bytes(b"0" * 1024)
+            with mock.patch.dict(os.environ, {"CLIPS_VIDEO_CACHE_DIR": str(cache_dir)}, clear=True):
+                self.assertIsNone(clips_scorebug.find_cached_video("VID_TINY"))
+
+            # 2) > 1MB 的 .mkv / .mp4 應命中且完全不呼叫 subprocess.run (yt-dlp)
+            big_mkv = cache_dir / "VID_HIT.mkv"
+            big_mkv.write_bytes(b"x" * (1_048_576 + 100))
+            with mock.patch.dict(os.environ, {"CLIPS_VIDEO_CACHE_DIR": str(cache_dir)}, clear=True):
+                with mock.patch("subprocess.run") as run_mock:
+                    vid_path = clips_scorebug.download_temp_video("VID_HIT", tmp_dir / "VID_HIT.mp4")
+                    aud_path = clips_asr.download_temp_audio("VID_HIT", tmp_dir / "VID_HIT.audio")
+                    vlm_path = clips_vlm_fallback._download_blind_section("VID_HIT", 0, 120, tmp_dir=tmp_dir)
+                    run_mock.assert_not_called()
+            self.assertEqual(vid_path, big_mkv)
+            self.assertEqual(aud_path, big_mkv)
+            self.assertEqual(vlm_path, big_mkv)
+            self.assertTrue(big_mkv.exists())
+
+            # 3) 未命中快取且 YT_COOKIES_PATH 存在時，yt-dlp 必須帶入 --cookies
+            cookies_txt = root / "cookies.txt"
+            cookies_txt.write_text("# Netscape HTTP Cookie File\n", encoding="utf-8")
+            with mock.patch.dict(
+                os.environ,
+                {"CLIPS_VIDEO_CACHE_DIR": str(cache_dir), "YT_COOKIES_PATH": str(cookies_txt)},
+                clear=True,
+            ):
+                recorded_cmds: list[list[str]] = []
+
+                def fake_run(cmd: list[str], **kwargs: object):
+                    recorded_cmds.append(list(cmd))
+                    if "VID_MISS_AUD" in cmd[-1]:
+                        (tmp_dir / "VID_MISS_AUD.m4a").write_bytes(b"audio")
+                    return mock.MagicMock(returncode=0)
+
+                with mock.patch("subprocess.run", side_effect=fake_run):
+                    clips_scorebug.download_temp_video("VID_MISS", tmp_dir / "VID_MISS.mp4")
+                    clips_asr.download_temp_audio("VID_MISS_AUD", tmp_dir / "VID_MISS_AUD.audio")
+
+            self.assertEqual(len(recorded_cmds), 2)
+            for cmd in recorded_cmds:
+                self.assertIn("--cookies", cmd)
+                idx = cmd.index("--cookies")
+                self.assertEqual(cmd[idx + 1], str(cookies_txt))
+
+            # 4) 空白 cookies.txt (0 bytes) 必須自動忽略，不可附加 --cookies
+            empty_cookies = root / "empty_cookies.txt"
+            empty_cookies.write_text("", encoding="utf-8")
+            with mock.patch.dict(os.environ, {"YT_COOKIES_PATH": str(empty_cookies)}, clear=True):
+                self.assertEqual(clips_scorebug._get_yt_cookies_args(), [])
+
+    def test_ensure_scorebug_scans_does_not_delete_cached_video(self) -> None:
+        """ensure_scorebug_scans 使用預載快取掃描後，不可刪除該快取檔案。"""
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            cache_dir = root / "drive_videos"
+            cache_dir.mkdir(parents=True, exist_ok=True)
+            cached_mp4 = cache_dir / "VID_KEEP.mp4"
+            cached_mp4.write_bytes(b"v" * (1_048_576 + 50))
+
+            timeline_dir = root / "timelines"
+            tmp_dir = root / "tmp"
+            games = [
+                {
+                    "match_date_iso": "2026-10-10",
+                    "away_team": "A隊",
+                    "home_team": "B隊",
+                    "youtube_videos": [{"video_id": "VID_KEEP"}],
+                }
+            ]
+            fake_scan = {"video_id": "VID_KEEP", "duration_sec": 60, "samples": []}
+
+            with mock.patch.dict(os.environ, {"CLIPS_VIDEO_CACHE_DIR": str(cache_dir)}, clear=True):
+                with mock.patch.object(clips_scorebug, "ScorebugOCR", return_value=mock.MagicMock()):
+                    with mock.patch.object(
+                        clips_scorebug,
+                        "scan_video_scorebug",
+                        new=mock.AsyncMock(return_value=fake_scan),
+                    ) as scan_mock:
+                        res = asyncio.run(
+                            clips_scorebug.ensure_scorebug_scans(
+                                games, timeline_dir=timeline_dir, tmp_dir=tmp_dir
+                            )
+                        )
+            self.assertIn("VID_KEEP", res)
+            self.assertEqual(scan_mock.call_args.args[0], cached_mp4)
+            self.assertTrue(cached_mp4.exists())
+
+    def test_colab_notebook_structure_and_valid_json(self) -> None:
+        """驗證 notebooks/colab_pipeline_runner.ipynb 為合法 nbformat v4 JSON 並包含 6 個核心區塊。"""
+        nb_path = Path(__file__).resolve().parent.parent / "notebooks" / "colab_pipeline_runner.ipynb"
+        self.assertTrue(nb_path.exists())
+        nb = json.loads(nb_path.read_text(encoding="utf-8"))
+        self.assertEqual(nb.get("nbformat"), 4)
+        cells = nb.get("cells", [])
+        code_cells = [c for c in cells if c.get("cell_type") == "code"]
+        self.assertGreaterEqual(len(code_cells), 6)
+
+        joined_code = "\n".join("".join(c.get("source", [])) for c in code_cells)
+        for required_token in (
+            "nvidia-smi",
+            "/content/drive",
+            "os.symlink",
+            "onnxruntime-gpu",
+            "userdata.get(\"GEMINI_API_KEY\")",
+            "large-v3-turbo",
+            "CLIPS_VIDEO_CACHE_DIR",
+            "2024-01-01",
+            "TWO_STAGE_FULL_REALIGN",
+            "low_medium",
+            "speech_pa",
+            "upgrade_v3",
+            "src/clips_pipeline.py",
+            "src/export_clips_json.py",
+            "runtime.unassign()",
+        ):
+            self.assertIn(required_token, joined_code)
+
+
+if __name__ == "__main__":
+    unittest.main()

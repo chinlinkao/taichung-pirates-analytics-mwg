@@ -1038,6 +1038,139 @@ class TestVlmFallback(unittest.TestCase):
             )
             self.assertEqual(sleeps_4, [2.0, 4.0, 8.0])
 
+    def test_upgrade_v3_bypasses_legacy_v2_and_resumes_from_v3_cache(self) -> None:
+        """upgrade_v3 應略過舊版 *_v2 快取強制重跑 v3，且第二次執行直接命中新寫入的 *_v3 快取支援斷點續跑。"""
+        conn = sqlite3.connect(":memory:")
+        conn.execute(
+            "CREATE TABLE video_scorebug_segments (video_id TEXT, inning INTEGER, half_side TEXT, start_sec INTEGER, end_sec INTEGER, sample_count INTEGER, is_interpolated INTEGER)"
+        )
+        conn.execute("INSERT INTO video_scorebug_segments VALUES ('vid_upg', 1, 'TOP', 0, 120, 0, 1)")
+        game = {
+            "match_id": 906,
+            "away_team": "A",
+            "home_team": "B",
+            "youtube_videos": [{"video_id": "vid_upg", "duration_sec": 120}],
+            "half_innings": [
+                {
+                    "half_label": "1局上",
+                    "inning": 1,
+                    "half_side": "TOP",
+                    "events": [
+                        {"event_index": 2, "is_plate_appearance": True, "text": "安打"},
+                    ],
+                }
+            ],
+        }
+        clips = [
+            {
+                "match_id": 906,
+                "player_uid": "P1",
+                "video_id": "vid_upg",
+                "clip_type": "batting",
+                "inning": 1,
+                "half_side": "TOP",
+                "half_label": "1局上",
+                "event_index": 2,
+                "start_sec": 10,
+                "align_method": "bracket_interp",
+                "confidence": "low",
+            }
+        ]
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp = Path(tmpdir)
+            cache_dir = tmp / "vlm_cache"
+            cache_dir.mkdir(parents=True, exist_ok=True)
+            cache_file = cache_dir / "vid_upg.json"
+            cache_file.write_text(
+                json.dumps(
+                    {
+                        "video_id": "vid_upg",
+                        "windows": {
+                            "0_120_v2": {
+                                "game_start_sec": 20,
+                                "half_boundaries": {"1局上": {"start_sec": 20, "end_sec": 120}},
+                                "events": [
+                                    {
+                                        "half_label": "1局上",
+                                        "event_index": 2,
+                                        "start_sec": 20,
+                                        "end_sec": 40,
+                                        "matched_by_vlm": True,
+                                        "opencv_refined": False,
+                                    }
+                                ],
+                            }
+                        },
+                    }
+                ),
+                encoding="utf-8",
+            )
+
+            vid_path = tmp / "vid_upg.mp4"
+            _create_synthetic_video(vid_path, duration_sec=20, fps=5)
+
+            caller_calls = 0
+
+            def fake_v3_caller(sheets, prompt, model, api_key):
+                nonlocal caller_calls
+                caller_calls += 1
+                return (
+                    json.dumps(
+                        {
+                            "game_start_sec": 50,
+                            "half_boundaries": [{"half_label": "1局上", "start_sec": 50, "end_sec": 120}],
+                            "events": [
+                                {"half_label": "1局上", "event_index": 2, "start_sec": 50, "end_sec": 80}
+                            ],
+                        }
+                    ),
+                    DEFAULT_VLM_MODEL,
+                )
+
+            with mock.patch("src.clips_vlm_fallback._download_blind_section", return_value=vid_path):
+                # 第 1 次：upgrade_v3 忽略 0_120_v2，呼叫 VLM 並寫入 0_120_v3
+                stats_1 = refine_clips_with_vlm_fallback(
+                    [game],
+                    {906: clips},
+                    conn,
+                    vlm_mode="upgrade_v3",
+                    use_opencv_refine=False,
+                    cache_dir=cache_dir,
+                    tmp_dir=tmp / "media",
+                    vlm_caller=fake_v3_caller,
+                )
+
+                self.assertEqual(stats_1["vlm_calls"], 1)
+                self.assertEqual(stats_1["cache_hits"], 0)
+                self.assertEqual(caller_calls, 1)
+                self.assertEqual(clips[0]["start_sec"], 48)
+                self.assertEqual(clips[0]["align_method"], "vlm_fallback")
+
+                saved_doc = json.loads(cache_file.read_text(encoding="utf-8"))
+                self.assertIn(f"0_120_{PROMPT_VERSION}", saved_doc["windows"])
+                self.assertIn("0_120_v2", saved_doc["windows"])
+
+                # 第 2 次（模擬斷點續跑）：命中已寫入的 0_120_v3 快取，不再呼叫 VLM
+                clips[0]["start_sec"] = 10
+                clips[0]["align_method"] = "bracket_interp"
+                clips[0]["confidence"] = "low"
+                stats_2 = refine_clips_with_vlm_fallback(
+                    [game],
+                    {906: clips},
+                    conn,
+                    vlm_mode="upgrade_v3",
+                    use_opencv_refine=False,
+                    cache_dir=cache_dir,
+                    tmp_dir=tmp / "media",
+                    vlm_caller=fake_v3_caller,
+                )
+                self.assertEqual(stats_2["vlm_calls"], 0)
+                self.assertEqual(stats_2["cache_hits"], 1)
+                self.assertEqual(caller_calls, 1)
+                self.assertEqual(clips[0]["start_sec"], 48)
+                self.assertEqual(clips[0]["align_method"], "vlm_fallback")
+
 
 if __name__ == "__main__":
     unittest.main()
