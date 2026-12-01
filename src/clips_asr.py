@@ -24,7 +24,7 @@ import numpy as np
 from pypinyin import Style, lazy_pinyin
 
 DEFAULT_TRANSCRIPT_DIR = Path("data/transcripts")
-TMP_MEDIA_DIR = Path("data/tmp_clips_media")
+TMP_MEDIA_DIR = Path((os.getenv("CLIPS_TMP_MEDIA_DIR") or "").strip() or "data/tmp_clips_media")
 RESULT_PRE_ROLL_SEC = 18.0
 _MANUAL_ALIGN_METHODS: frozenset[str] = frozenset({"manual", "manual_override"})
 
@@ -1510,11 +1510,18 @@ def refine_clips_with_asr(
     force_asr: bool = False,
     align_only: bool = False,
     transcript_dir: Path = DEFAULT_TRANSCRIPT_DIR,
-    tmp_dir: Path = TMP_MEDIA_DIR,
+    tmp_dir: Optional[Path] = None,
 ) -> dict[str, int]:
     """以本機 faster-whisper 對目標半局轉錄並精修時間戳記（speech_pa 模式優先採語音唱名）。"""
     if asr_mode == "off":
         return {"videos_transcribed": 0, "clips_upgraded": 0}
+
+    if tmp_dir is None:
+        from src.clips_scorebug import get_tmp_media_dir
+
+        tmp_dir = get_tmp_media_dir()
+    else:
+        tmp_dir = Path(tmp_dir)
 
     transcript_dir.mkdir(parents=True, exist_ok=True)
     tmp_dir.mkdir(parents=True, exist_ok=True)

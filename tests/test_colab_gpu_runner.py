@@ -229,6 +229,66 @@ class TestColabGpuRunner(unittest.TestCase):
             self.assertEqual(scan_mock.call_args.args[0], cached_mp4)
             self.assertTrue(cached_mp4.exists())
 
+    def test_tmp_media_dir_respects_env_var_dynamically(self) -> None:
+        """驗證執行期設定 CLIPS_TMP_MEDIA_DIR 時，三軌與管線函式皆動態改用該暫存目錄。"""
+        with mock.patch.dict(os.environ, {}, clear=True):
+            self.assertEqual(clips_scorebug.get_tmp_media_dir(), Path("data/tmp_clips_media"))
+
+        with mock.patch.dict(os.environ, {"CLIPS_TMP_MEDIA_DIR": "   "}, clear=True):
+            self.assertEqual(clips_scorebug.get_tmp_media_dir(), Path("data/tmp_clips_media"))
+
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            custom_tmp = root / "colab_local_tmp"
+            timeline_dir = root / "timelines"
+            cache_dir = root / "drive_videos"
+            cache_dir.mkdir(parents=True, exist_ok=True)
+            cached_mp4 = cache_dir / "VID_TMP_ENV.mp4"
+            cached_mp4.write_bytes(b"v" * (1_048_576 + 50))
+
+            games = [
+                {
+                    "match_date_iso": "2026-10-10",
+                    "away_team": "A隊",
+                    "home_team": "B隊",
+                    "youtube_videos": [{"video_id": "VID_TMP_ENV"}],
+                }
+            ]
+            fake_scan = {"video_id": "VID_TMP_ENV", "duration_sec": 60, "samples": []}
+
+            with mock.patch.dict(
+                os.environ,
+                {"CLIPS_TMP_MEDIA_DIR": str(custom_tmp), "CLIPS_VIDEO_CACHE_DIR": str(cache_dir)},
+                clear=True,
+            ):
+                self.assertEqual(clips_scorebug.get_tmp_media_dir(), custom_tmp)
+                with mock.patch.object(clips_scorebug, "ScorebugOCR", return_value=mock.MagicMock()):
+                    with mock.patch.object(
+                        clips_scorebug,
+                        "scan_video_scorebug",
+                        new=mock.AsyncMock(return_value=fake_scan),
+                    ) as scan_mock:
+                        asyncio.run(
+                            clips_scorebug.ensure_scorebug_scans(games, timeline_dir=timeline_dir)
+                        )
+                self.assertTrue(custom_tmp.exists())
+                self.assertEqual(scan_mock.call_args.kwargs.get("tmp_dir"), custom_tmp)
+
+                # 不傳 tmp_dir 呼叫 VLM 下載備援時，亦應落在 custom_tmp
+                seen_cmds: list[list[str]] = []
+
+                def fake_vlm_dl(cmd: list[str], **kwargs: object):
+                    seen_cmds.append(list(cmd))
+                    out_file = Path(cmd[cmd.index("-o") + 1])
+                    out_file.parent.mkdir(parents=True, exist_ok=True)
+                    out_file.write_bytes(b"v" * 200_000)
+                    return mock.MagicMock(returncode=0)
+
+                with mock.patch("subprocess.run", side_effect=fake_vlm_dl):
+                    sec_path = clips_vlm_fallback._download_blind_section("VID_NO_CACHE", 0, 90)
+                self.assertEqual(sec_path.parent, custom_tmp)
+                self.assertTrue(seen_cmds)
+
     def test_colab_notebook_structure_and_valid_json(self) -> None:
         """驗證 notebooks/colab_pipeline_runner.ipynb 為合法 nbformat v4 JSON 並包含 6 個核心區塊。"""
         nb_path = Path(__file__).resolve().parent.parent / "notebooks" / "colab_pipeline_runner.ipynb"
@@ -244,10 +304,13 @@ class TestColabGpuRunner(unittest.TestCase):
             "nvidia-smi",
             "/content/drive",
             "os.symlink",
+            "existing_data.is_symlink()",
             "onnxruntime-gpu",
             "userdata.get(\"GEMINI_API_KEY\")",
             "large-v3-turbo",
             "CLIPS_VIDEO_CACHE_DIR",
+            "CLIPS_TMP_MEDIA_DIR",
+            "/content/tmp_clips_media",
             "2024-01-01",
             "TWO_STAGE_FULL_REALIGN",
             "low_medium",
@@ -255,6 +318,9 @@ class TestColabGpuRunner(unittest.TestCase):
             "upgrade_v3",
             "src/clips_pipeline.py",
             "src/export_clips_json.py",
+            "AUTO_SHUTDOWN_GPU",
+            "SHUTDOWN_ON_ERROR",
+            "finally:",
             "runtime.unassign()",
         ):
             self.assertIn(required_token, joined_code)

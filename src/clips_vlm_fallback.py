@@ -28,7 +28,13 @@ from typing import Any, Callable, Optional
 import cv2
 import numpy as np
 
-from src.clips_scorebug import PRE_ROLL_FIELD_SEC, PRE_ROLL_PA_SEC, PRE_ROLL_PITCH_SEC, TMP_MEDIA_DIR
+from src.clips_scorebug import (
+    PRE_ROLL_FIELD_SEC,
+    PRE_ROLL_PA_SEC,
+    PRE_ROLL_PITCH_SEC,
+    TMP_MEDIA_DIR,
+    get_tmp_media_dir,
+)
 
 def _resolve_env_model(env_var: str, default: str) -> str:
     """從環境變數解析模型名稱；若未設定或為空白字串則退回預設值。"""
@@ -1071,10 +1077,12 @@ def _download_blind_section(
     video_id: str,
     win_start: int,
     win_end: int,
-    tmp_dir: Path = TMP_MEDIA_DIR,
+    tmp_dir: Optional[Path] = None,
 ) -> Path:
     """取得涵蓋盲區之本地影片檔：優先讀取預載快取，否則多線程下載整支 360p 暫存檔或區段下載。"""
     from src.clips_scorebug import _get_yt_cookies_args, find_cached_video
+
+    tmp_dir = Path(tmp_dir) if tmp_dir is not None else get_tmp_media_dir()
 
     cached = find_cached_video(video_id)
     if cached is not None:
@@ -1442,13 +1450,14 @@ def refine_clips_with_vlm_fallback(
     use_opencv_refine: bool = True,
     align_only: bool = False,
     cache_dir: Path = DEFAULT_VLM_CACHE_DIR,
-    tmp_dir: Path = TMP_MEDIA_DIR,
+    tmp_dir: Optional[Path] = None,
     vlm_caller: Optional[Callable[[list[Path], str, str, Optional[str]], tuple[str, str]]] = None,
 ) -> dict[str, int]:
     """軌道 C 主入口：僅對盲區觸發 VLM 九宮格定位、局部細掃合併與 OpenCV 微調。"""
     if vlm_mode == "off":
         return {"blind_windows": 0, "vlm_calls": 0, "cache_hits": 0, "clips_upgraded": 0}
 
+    tmp_dir = Path(tmp_dir) if tmp_dir is not None else get_tmp_media_dir()
     cache_dir.mkdir(parents=True, exist_ok=True)
     api_key = _load_gemini_api_key()
     caller = vlm_caller or call_vlm_on_sheets

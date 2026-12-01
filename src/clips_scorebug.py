@@ -28,7 +28,16 @@ import numpy as np
 
 DEFAULT_TIMELINE_DIR = Path("data/video_timelines")
 LEGACY_POC_SCOREBUG_DIR = Path("data/poc_scorebug")
-TMP_MEDIA_DIR = Path("data/tmp_clips_media")
+DEFAULT_TMP_MEDIA_DIR = Path("data/tmp_clips_media")
+
+
+def get_tmp_media_dir() -> Path:
+    """動態解析暫存影音目錄（支援 CLIPS_TMP_MEDIA_DIR 避開 Google Drive 同步風暴）。"""
+    env_dir = (os.getenv("CLIPS_TMP_MEDIA_DIR") or "").strip()
+    return Path(env_dir) if env_dir else DEFAULT_TMP_MEDIA_DIR
+
+
+TMP_MEDIA_DIR = get_tmp_media_dir()
 DEFAULT_VIDEO_CACHE_DIR = Path("data/videos")
 MIN_CACHED_VIDEO_BYTES = 1_048_576
 _VIDEO_CACHE_EXTS: tuple[str, ...] = (".mp4", ".mkv", ".webm")
@@ -463,9 +472,10 @@ async def scan_video_scorebug(
     video_id: str,
     ocr: ScorebugOCR,
     sample_interval_sec: int = SAMPLE_INTERVAL_SEC,
-    tmp_dir: Path = TMP_MEDIA_DIR,
+    tmp_dir: Optional[Path] = None,
 ) -> dict[str, Any]:
     """使用 ffmpeg -skip_frame nokey 極速抽取關鍵幀下方記分板區域並執行 Scorebug 掃描。"""
+    tmp_dir = Path(tmp_dir) if tmp_dir is not None else get_tmp_media_dir()
     cap = cv2.VideoCapture(str(video_path))
     fps = cap.get(cv2.CAP_PROP_FPS) or 30.0
     total_frames = int(cap.get(cv2.CAP_PROP_FRAME_COUNT) or 0)
@@ -1398,10 +1408,11 @@ def align_game_all_players(
 async def ensure_scorebug_scans(
     games: list[dict[str, Any]],
     timeline_dir: Path = DEFAULT_TIMELINE_DIR,
-    tmp_dir: Path = TMP_MEDIA_DIR,
+    tmp_dir: Optional[Path] = None,
     align_only: bool = False,
 ) -> dict[str, dict[str, Any]]:
     """確保所需影片皆有 Scorebug 時間軸快取，並回傳 video_id -> raw_scan 字典。"""
+    tmp_dir = Path(tmp_dir) if tmp_dir is not None else get_tmp_media_dir()
     timeline_dir.mkdir(parents=True, exist_ok=True)
     tmp_dir.mkdir(parents=True, exist_ok=True)
 

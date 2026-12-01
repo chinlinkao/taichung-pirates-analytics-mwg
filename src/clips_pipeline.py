@@ -38,6 +38,7 @@ from src.clips_scorebug import (
     TMP_MEDIA_DIR,
     align_game_all_players,
     ensure_scorebug_scans,
+    get_tmp_media_dir,
 )
 from src.clips_vlm_fallback import (
     DEFAULT_VLM_MODEL,
@@ -830,9 +831,10 @@ def _load_or_prepare_zero_scorebug_transcripts(
     model_size: Optional[str],
     align_only: bool,
     transcript_dir: Path = DEFAULT_TRANSCRIPT_DIR,
-    tmp_dir: Path = TMP_MEDIA_DIR,
+    tmp_dir: Optional[Path] = None,
 ) -> dict[str, dict[str, Any]]:
     """預載既有語音逐字稿，並在非 align-only 模式下為零偵測 Scorebug 影片補齊全片逐字稿。"""
+    tmp_dir = Path(tmp_dir) if tmp_dir is not None else get_tmp_media_dir()
     transcript_dir.mkdir(parents=True, exist_ok=True)
     tmp_dir.mkdir(parents=True, exist_ok=True)
 
@@ -1040,7 +1042,7 @@ async def run_clips_pipeline(
         print(f"  - 入庫完成：共 {stored_cnt} 筆 (單調性淨化 {san_cnt} 筆，人工覆寫 {ov_cnt} 筆)", flush=True)
     finally:
         conn.close()
-        shutil.rmtree(TMP_MEDIA_DIR, ignore_errors=True)
+        shutil.rmtree(get_tmp_media_dir(), ignore_errors=True)
 
     # 6. 匯出靜態 JSON
     print("\n>>> [6/6] 匯出靜態前端 player-clips.json...", flush=True)
