@@ -9,6 +9,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from typing import Any
 from unittest import mock
 
 import cv2
@@ -23,10 +24,13 @@ from src.clips_vlm_fallback import (
     FALLBACK_VLM_MODELS,
     PROMPT_VERSION,
     STRONG_VLM_MODEL,
+    VLM_FALLBACK_CHAIN,
     _apply_vlm_alignment_to_clips,
     _build_vlm_prompt,
     _load_gemini_api_key,
+    _resolve_env_model,
     build_contact_sheets,
+    call_vlm_on_sheets,
     compute_grid_hit_rate,
     detect_blind_windows,
     parse_vlm_response_json,
@@ -843,6 +847,196 @@ class TestVlmFallback(unittest.TestCase):
             google_only_env.write_text("GOOGLE_API_KEY='TEST_GOOGLE_KEY'\n", encoding="utf-8")
             with mock.patch.dict(os.environ, {"GEMINI_API_KEY": "", "GOOGLE_API_KEY": ""}, clear=False):
                 self.assertEqual(_load_gemini_api_key(google_only_env), "TEST_GOOGLE_KEY")
+
+    def test_vlm_model_constants_and_env_override(self) -> None:
+        """驗證 VLM 模型預設常數、備援鏈順序與環境變數覆寫行為。"""
+        self.assertEqual(
+            VLM_FALLBACK_CHAIN,
+            ["gemini-3.8-flash", "gemini-4-hydrogen", "gemini-3.5-flash-lite"],
+        )
+        self.assertEqual(FALLBACK_VLM_MODELS, tuple(VLM_FALLBACK_CHAIN))
+
+        if not (os.getenv("GEMINI_VLM_MODEL") or "").strip():
+            self.assertEqual(DEFAULT_VLM_MODEL, "gemini-3.8-flash")
+        if not (os.getenv("GEMINI_STRONG_VLM_MODEL") or "").strip():
+            self.assertEqual(STRONG_VLM_MODEL, "gemini-4-hydrogen")
+
+        with mock.patch.dict(
+            os.environ,
+            {"GEMINI_VLM_MODEL": "", "GEMINI_STRONG_VLM_MODEL": "   "},
+            clear=False,
+        ):
+            self.assertEqual(_resolve_env_model("GEMINI_VLM_MODEL", "gemini-3.8-flash"), "gemini-3.8-flash")
+            self.assertEqual(
+                _resolve_env_model("GEMINI_STRONG_VLM_MODEL", "gemini-4-hydrogen"),
+                "gemini-4-hydrogen",
+            )
+
+        with mock.patch.dict(
+            os.environ,
+            {
+                "GEMINI_VLM_MODEL": " gemini-custom-vlm ",
+                "GEMINI_STRONG_VLM_MODEL": "gemini-custom-strong",
+            },
+            clear=False,
+        ):
+            self.assertEqual(_resolve_env_model("GEMINI_VLM_MODEL", "gemini-3.8-flash"), "gemini-custom-vlm")
+            self.assertEqual(
+                _resolve_env_model("GEMINI_STRONG_VLM_MODEL", "gemini-4-hydrogen"),
+                "gemini-custom-strong",
+            )
+
+    def test_call_vlm_fast_failover_on_503_429_with_exponential_backoff(self) -> None:
+        """驗證 503/429 指數退避後立即跨算力池備援、404 直接切換、401 不備援及全失敗報錯。"""
+
+        class _CodeError(RuntimeError):
+            def __init__(self, msg: str, code: int) -> None:
+                super().__init__(msg)
+                self.code = code
+
+        class _Resp:
+            def __init__(self, text: str) -> None:
+                self.output_text = text
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            sheet_path = Path(tmpdir) / "sheet_01.jpg"
+            sheet_path.write_bytes(b"\xff\xd8\xff\xe0TEST_JPEG")
+
+            # 情境 1：跨池連續 503 -> 429 -> code=503 重試成功
+            calls_1: list[str] = []
+            sleeps_1: list[float] = []
+            outcomes_1: list[Any] = [
+                RuntimeError("503 Service Unavailable"),
+                RuntimeError("503 Service Unavailable"),
+                RuntimeError("429 Resource Exhausted"),
+                RuntimeError("429 Resource Exhausted"),
+                _CodeError("backend overloaded", code=503),
+                _Resp('{"events": []}'),
+            ]
+
+            def fake_create_1(*, model: str, **kwargs: Any) -> Any:
+                calls_1.append(model)
+                res = outcomes_1.pop(0)
+                if isinstance(res, Exception):
+                    raise res
+                return res
+
+            client_1 = mock.MagicMock()
+            client_1.interactions.create.side_effect = fake_create_1
+
+            with mock.patch("google.genai.Client", return_value=client_1), mock.patch(
+                "src.clips_vlm_fallback.time.sleep", side_effect=sleeps_1.append
+            ):
+                txt, actual_model = call_vlm_on_sheets(
+                    [sheet_path],
+                    "test prompt",
+                    model_name="gemini-3.8-flash",
+                    api_key="DUMMY_KEY",
+                )
+
+            self.assertEqual(txt, '{"events": []}')
+            self.assertEqual(actual_model, "gemini-3.5-flash-lite")
+            self.assertEqual(
+                calls_1,
+                [
+                    "gemini-3.8-flash",
+                    "gemini-3.8-flash",
+                    "gemini-4-hydrogen",
+                    "gemini-4-hydrogen",
+                    "gemini-3.5-flash-lite",
+                    "gemini-3.5-flash-lite",
+                ],
+            )
+            self.assertEqual(sleeps_1, [2.0, 4.0, 8.0])
+
+            # 情境 2：404 立即切換且不 sleep
+            calls_2: list[str] = []
+            sleeps_2: list[float] = []
+
+            def fake_create_2(*, model: str, **kwargs: Any) -> Any:
+                calls_2.append(model)
+                if model == "gemini-3.8-flash":
+                    raise RuntimeError("404 NOT_FOUND")
+                return _Resp('{"events": [{"event_index": 1}]}')
+
+            client_2 = mock.MagicMock()
+            client_2.interactions.create.side_effect = fake_create_2
+
+            with mock.patch("google.genai.Client", return_value=client_2), mock.patch(
+                "src.clips_vlm_fallback.time.sleep", side_effect=sleeps_2.append
+            ):
+                txt2, actual_model2 = call_vlm_on_sheets(
+                    [sheet_path],
+                    "test prompt",
+                    model_name="gemini-3.8-flash",
+                    api_key="DUMMY_KEY",
+                )
+
+            self.assertEqual(actual_model2, "gemini-4-hydrogen")
+            self.assertIn('"event_index": 1', txt2)
+            self.assertEqual(calls_2, ["gemini-3.8-flash", "gemini-4-hydrogen"])
+            self.assertEqual(sleeps_2, [])
+
+            # 情境 3：非暫時性 401 錯誤直接拋出，不重試亦不切換
+            calls_3: list[str] = []
+            sleeps_3: list[float] = []
+
+            def fake_create_3(*, model: str, **kwargs: Any) -> Any:
+                calls_3.append(model)
+                raise _CodeError("401 Unauthorized", code=401)
+
+            client_3 = mock.MagicMock()
+            client_3.interactions.create.side_effect = fake_create_3
+
+            with mock.patch("google.genai.Client", return_value=client_3), mock.patch(
+                "src.clips_vlm_fallback.time.sleep", side_effect=sleeps_3.append
+            ):
+                with self.assertRaises(_CodeError):
+                    call_vlm_on_sheets(
+                        [sheet_path],
+                        "test prompt",
+                        model_name="gemini-3.8-flash",
+                        api_key="DUMMY_KEY",
+                    )
+
+            self.assertEqual(calls_3, ["gemini-3.8-flash"])
+            self.assertEqual(sleeps_3, [])
+
+            # 情境 4：所有候選模型皆 503/429 耗盡 -> 拋出 RuntimeError
+            calls_4: list[str] = []
+            sleeps_4: list[float] = []
+
+            def fake_create_4(*, model: str, **kwargs: Any) -> Any:
+                calls_4.append(model)
+                raise RuntimeError("503 Service Unavailable")
+
+            client_4 = mock.MagicMock()
+            client_4.interactions.create.side_effect = fake_create_4
+
+            with mock.patch("google.genai.Client", return_value=client_4), mock.patch(
+                "src.clips_vlm_fallback.time.sleep", side_effect=sleeps_4.append
+            ):
+                with self.assertRaises(RuntimeError) as ctx:
+                    call_vlm_on_sheets(
+                        [sheet_path],
+                        "test prompt",
+                        model_name="gemini-3.8-flash",
+                        api_key="DUMMY_KEY",
+                    )
+
+            self.assertIn("所有候選 VLM 模型皆呼叫失敗", str(ctx.exception))
+            self.assertEqual(
+                calls_4,
+                [
+                    "gemini-3.8-flash",
+                    "gemini-3.8-flash",
+                    "gemini-4-hydrogen",
+                    "gemini-4-hydrogen",
+                    "gemini-3.5-flash-lite",
+                    "gemini-3.5-flash-lite",
+                ],
+            )
+            self.assertEqual(sleeps_4, [2.0, 4.0, 8.0])
 
 
 if __name__ == "__main__":

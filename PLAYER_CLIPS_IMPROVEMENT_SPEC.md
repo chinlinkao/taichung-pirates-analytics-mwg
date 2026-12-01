@@ -58,6 +58,15 @@
 #### 3. 驗收與測試（`tests/test_vlm_fallback.py`）
 - 新增或更新測試：驗證九宮格生成函式能正常繪製標籤與分隔線且不拋出影像維度例外，Prompt 包含讀取左上角烙印標籤之指示。
 
+#### 4. VLM 模型配置與跨算力池 503/429 備援鏈更新（搭配 Google AI Pro Paid Tier API）
+- **目標檔案**：`src/clips_vlm_fallback.py`
+- **實作細節**：
+  1. 更新模型常數設定（支援透過環境變數 `GEMINI_VLM_MODEL` 與 `GEMINI_STRONG_VLM_MODEL` 覆寫）：
+     - `DEFAULT_VLM_MODEL = os.getenv("GEMINI_VLM_MODEL", "gemini-3.8-flash")`
+     - `STRONG_VLM_MODEL = os.getenv("GEMINI_STRONG_VLM_MODEL", "gemini-4-hydrogen")`
+     - `VLM_FALLBACK_CHAIN = ["gemini-3.8-flash", "gemini-4-hydrogen", "gemini-3.5-flash-lite"]`
+  2. **跨模型立即切換（Fast Failover on 503/429）**：
+     - 當呼叫 Gemini API 遇到 `503 Service Unavailable`（模型過載）或 `429 Resource Exhausted` 時，除了指數退避（Exponential Backoff）外，若同一模型重試 1 次仍失敗，立即依 `VLM_FALLBACK_CHAIN` 順序切換至下一個模型 Endpoint 發送請求，避免單一模型算力池塞車導致整場管線卡死。
 ---
 
 ### Task 3 (P1)：前端 Debug 模式「一鍵擷取當前秒數生成 Override CSV」工具列

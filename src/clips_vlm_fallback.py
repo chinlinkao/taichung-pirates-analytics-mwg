@@ -30,14 +30,24 @@ import numpy as np
 
 from src.clips_scorebug import PRE_ROLL_FIELD_SEC, PRE_ROLL_PA_SEC, PRE_ROLL_PITCH_SEC, TMP_MEDIA_DIR
 
+def _resolve_env_model(env_var: str, default: str) -> str:
+    """從環境變數解析模型名稱；若未設定或為空白字串則退回預設值。"""
+    return (os.getenv(env_var) or "").strip() or default
+
+
 DEFAULT_VLM_CACHE_DIR = Path("data/vlm_cache")
-DEFAULT_VLM_MODEL = "gemini-3.5-flash-lite"
-STRONG_VLM_MODEL = "gemini-4-hydrogen"
-FALLBACK_VLM_MODELS: tuple[str, ...] = (
-    "gemini-3.5-flash-lite",
+DEFAULT_VLM_MODEL = _resolve_env_model("GEMINI_VLM_MODEL", "gemini-3.8-flash")
+STRONG_VLM_MODEL = _resolve_env_model("GEMINI_STRONG_VLM_MODEL", "gemini-4-hydrogen")
+VLM_FALLBACK_CHAIN: list[str] = [
+    "gemini-3.8-flash",
     "gemini-4-hydrogen",
-    "gemini-3.1-flash-lite",
-)
+    "gemini-3.5-flash-lite",
+]
+# 向後相容舊常數名稱
+FALLBACK_VLM_MODELS: tuple[str, ...] = tuple(VLM_FALLBACK_CHAIN)
+VLM_MAX_RETRIES_PER_MODEL = 1
+VLM_BACKOFF_BASE_SEC = 2.0
+VLM_BACKOFF_MAX_SEC = 30.0
 PROMPT_VERSION = "v3"
 RELIABLE_SB_MIN_SAMPLES = 10
 MAX_WINDOW_SHEETS = 12
@@ -881,7 +891,7 @@ def call_vlm_on_sheets(
     model_name: str = DEFAULT_VLM_MODEL,
     api_key: Optional[str] = None,
 ) -> tuple[str, str]:
-    """呼叫 Gemini Interactions API（含模型 404 自動備援清單），回傳 (回應文字, 實際使用模型)。"""
+    """呼叫 Gemini Interactions API（含 404 自動備援與 503/429 跨算力池快速切換），回傳 (回應文字, 實際使用模型)。"""
     from google import genai
 
     key = api_key or _load_gemini_api_key()
@@ -900,13 +910,14 @@ def call_vlm_on_sheets(
         )
 
     candidates: list[str] = [model_name]
-    for fb in FALLBACK_VLM_MODELS:
+    for fb in VLM_FALLBACK_CHAIN:
         if fb not in candidates:
             candidates.append(fb)
 
     last_exc: Optional[Exception] = None
+    transient_retry_count = 0
     for cand in candidates:
-        for attempt in range(3):
+        for attempt in range(VLM_MAX_RETRIES_PER_MODEL + 1):
             try:
                 interaction = client.interactions.create(
                     model=cand,
@@ -922,18 +933,44 @@ def call_vlm_on_sheets(
                 break
             except Exception as exc:
                 last_exc = exc
+                status_code = getattr(exc, "code", None) or getattr(exc, "status_code", None)
                 msg = str(exc).lower()
-                is_model_missing = any(tok in msg for tok in ("404", "not_found", "not found", "unsupported", "invalid argument"))
+                is_model_missing = status_code == 404 or any(
+                    tok in msg for tok in ("404", "not_found", "not found", "unsupported", "invalid argument")
+                )
                 if is_model_missing:
                     break
-                is_transient = any(tok in msg for tok in ("429", "resource_exhausted", "503", "unavailable", "rate limit"))
+                is_transient = status_code in (429, 503) or any(
+                    tok in msg
+                    for tok in (
+                        "429",
+                        "resource_exhausted",
+                        "resource exhausted",
+                        "503",
+                        "service_unavailable",
+                        "service unavailable",
+                        "unavailable",
+                        "overloaded",
+                        "rate limit",
+                    )
+                )
                 if is_transient:
-                    if attempt < 2:
-                        wait_s = 15 * (attempt + 1)
-                        print(f"    -> [VLM] 遭遇暫時性限流/高負載 ({cand})，{wait_s} 秒後重試 ({attempt + 1}/2)...", flush=True)
+                    if attempt < VLM_MAX_RETRIES_PER_MODEL:
+                        wait_s = min(
+                            VLM_BACKOFF_MAX_SEC,
+                            VLM_BACKOFF_BASE_SEC * (2 ** transient_retry_count),
+                        )
+                        transient_retry_count += 1
+                        print(
+                            f"    -> [VLM] 遭遇 503/429 暫時性限流或過載 ({cand})，{wait_s:.0f} 秒後重試 ({attempt + 1}/{VLM_MAX_RETRIES_PER_MODEL})...",
+                            flush=True,
+                        )
                         time.sleep(wait_s)
                         continue
-                    print(f"    -> [VLM] {cand} 持續暫時不可用，改試下一備援模型...", flush=True)
+                    print(
+                        f"    -> [VLM] {cand} 重試仍遇 503/429，立即切換至下一算力池模型...",
+                        flush=True,
+                    )
                     break
                 raise
 
