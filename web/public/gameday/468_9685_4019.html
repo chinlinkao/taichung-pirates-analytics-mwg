@@ -615,6 +615,7 @@
     }
 
     .copy-override-btn {
+      display: none;
       min-block-size: 26px;
       padding: 0.12rem 0.45rem;
       border: none;
@@ -624,6 +625,11 @@
       font: inherit;
       font-size: 0.74rem;
       cursor: pointer;
+    }
+
+    :root[data-debug="1"] .copy-override-btn {
+      display: inline-flex;
+      align-items: center;
     }
 
     .copy-override-btn:hover {
@@ -658,10 +664,15 @@
       font-size: 0.82rem;
     }
 
+    details.audit-details > summary,
     details.rec-details > summary {
       cursor: pointer;
       font-weight: 700;
-      padding: 0.3rem 0;
+      padding: 0.35rem 0;
+    }
+
+    details.audit-details[open] > summary {
+      margin-block-end: 0.85rem;
     }
 
     ul.rec-list {
@@ -727,42 +738,45 @@
 
     <section class="card-section" aria-labelledby="sec-audit">
       <h2 id="sec-audit">全場時間軸審核總覽</h2>
-      <div class="kpi-grid">
-        <article class="kpi-card">
-          <span class="kpi-label">文字紀錄總事件</span>
-          <strong class="kpi-value">88</strong>
-          <span class="kpi-sub">已對應影片事件：40</span>
-        </article>
-        <article class="kpi-card">
-          <span class="kpi-label">資料庫影片片段數</span>
-          <strong class="kpi-value">42</strong>
-          <span class="kpi-sub">打擊 25 · 投球 7 · 守備 10</span>
-        </article>
-        <article class="kpi-card">
-          <span class="kpi-label">⛔ 嚴重錯誤 (Error)</span>
-          <strong class="kpi-value">6</strong>
-          <span class="kpi-sub">物理衝突／換局過短／壓縮</span>
-        </article>
-        <article class="kpi-card">
-          <span class="kpi-label">⚠ 警告 (Warning)</span>
-          <strong class="kpi-value">6</strong>
-          <span class="kpi-sub">含早標／越界／無片段事件 1 筆</span>
-        </article>
-        <article class="kpi-card">
-          <span class="kpi-label">ℹ 一致性提示 (Info)</span>
-          <strong class="kpi-value">2</strong>
-          <span class="kpi-sub">接傳參與／細部提醒</span>
-        </article>
-      </div>
+      <details class="audit-details">
+        <summary>展開全場時間軸審核總覽（事件 88 · 影片片段 42 · 錯誤 6 · 警告 6 · 提示 2）</summary>
+        <div class="kpi-grid">
+          <article class="kpi-card">
+            <span class="kpi-label">文字紀錄總事件</span>
+            <strong class="kpi-value">88</strong>
+            <span class="kpi-sub">已對應影片事件：40</span>
+          </article>
+          <article class="kpi-card">
+            <span class="kpi-label">資料庫影片片段數</span>
+            <strong class="kpi-value">42</strong>
+            <span class="kpi-sub">打擊 25 · 投球 7 · 守備 10</span>
+          </article>
+          <article class="kpi-card">
+            <span class="kpi-label">⛔ 嚴重錯誤 (Error)</span>
+            <strong class="kpi-value">6</strong>
+            <span class="kpi-sub">物理衝突／換局過短／壓縮</span>
+          </article>
+          <article class="kpi-card">
+            <span class="kpi-label">⚠ 警告 (Warning)</span>
+            <strong class="kpi-value">6</strong>
+            <span class="kpi-sub">含早標／越界／無片段事件 1 筆</span>
+          </article>
+          <article class="kpi-card">
+            <span class="kpi-label">ℹ 一致性提示 (Info)</span>
+            <strong class="kpi-value">2</strong>
+            <span class="kpi-sub">接傳參與／細部提醒</span>
+          </article>
+        </div>
 
-      <div class="filter-toolbar" role="group" aria-label="審核等級篩選">
-        <button type="button" class="filter-btn" data-filter="all" aria-pressed="true">全部 (14)</button>
-        <button type="button" class="filter-btn" data-filter="error" aria-pressed="false">錯誤 (6)</button>
-        <button type="button" class="filter-btn" data-filter="warning" aria-pressed="false">警告 (6)</button>
-        <button type="button" class="filter-btn" data-filter="info" aria-pressed="false">提示 (2)</button>
-      </div>
+        <div class="filter-toolbar" role="group" aria-label="審核等級篩選">
+          <button type="button" class="filter-btn" data-filter="all" aria-pressed="true">全部 (14)</button>
+          <button type="button" class="filter-btn" data-filter="error" aria-pressed="false">錯誤 (6)</button>
+          <button type="button" class="filter-btn" data-filter="warning" aria-pressed="false">警告 (6)</button>
+          <button type="button" class="filter-btn" data-filter="info" aria-pressed="false">提示 (2)</button>
+        </div>
 
-      <div tabindex="0" role="region" aria-labelledby="audit-table-caption" class="table-wrapper audit-table-wrapper"><table class="audit-table"><caption id="audit-table-caption">全場時間軸審核異常與提醒清單（依比賽序由第 1 局排至結束）</caption><thead><tr><th scope="col">半局事件</th><th scope="col">等級</th><th scope="col">現行時間與軌道</th><th scope="col">異常說明</th><th scope="col">三軌辨識根因與建議</th></tr></thead><tbody><tr class="audit-row sev-error" data-severity="error"><th scope="row"><a class="jump-link" href="#ev-1-BOT-1">1局下 #01</a></th><td><span class="sev-badge sev-error">錯誤</span></td><td class="mono-cell">05:15 (vlm_fallback)</td><td><strong>跨半局換場間隔過短</strong><div class="audit-detail">1局上 #05 (04:38) 到 1局下 #01 (05:15) 僅相隔 37s。</div></td><td class="audit-hint">軌道 A scorebug_half_start 常見於三出局當下計分板提前切換；若為 VLM/ASR，須加上跨半局攻守交換 &gt;= 50s 約束。</td></tr><tr class="audit-row sev-error" data-severity="error"><th scope="row"><a class="jump-link" href="#ev-1-BOT-11">1局下 #11</a></th><td><span class="sev-badge sev-error">錯誤</span></td><td class="mono-cell">12:43 (vlm_cv_refined)</td><td><strong>跨多打席事件時間嚴重壓縮</strong><div class="audit-detail">1局下 #06 (12:12) 到 #11 (12:43) 中間隔了 1 個完整打席與 3 個跑壘/其他事件，但時間僅差 31s。</div></td><td class="audit-hint">軌道 C (VLM) 或軌道 A 內插未加入跨打席物理耗時下限 (skipped_pa + 1) * 25s。</td></tr><tr class="audit-row sev-warning" data-severity="warning"><th scope="row"><a class="jump-link" href="#ev-2-TOP-1">2局上 #01</a></th><td><span class="sev-badge sev-warning">警告</span></td><td class="mono-cell">14:13 (scorebug_anchor_interp)</td><td><strong>疑似 Scorebug 切局過早導致半局首事件早標</strong><div class="audit-detail">2局上 #01 標記於 14:13 (scorebug_anchor_interp)：緊貼計分板換局首幀 (14:18)，且與同半局下一事件 (17:46) 相隔 213s；語音時間訊號顯示 2局上 開局播報約在 17:37（早標約 204s）。</div></td><td class="audit-hint">軌道 A (clips_scorebug.py) 不應直接取換局首幀 - 5s，應等待首次 bs != &#x27;0-0&#x27; 球數變動或跨局最小緩衝。</td></tr><tr class="audit-row sev-warning" data-severity="warning"><th scope="row"><a class="jump-link" href="#ev-2-TOP-12">2局上 #12</a></th><td><span class="sev-badge sev-warning">警告</span></td><td class="mono-cell">25:48 (dual_track)</td><td><strong>疑似賽評事後回顧語境誤鎖</strong><div class="audit-detail">2局上 #12 (25:48, dual_track) 鄰近語音時間訊號偵測到「剛剛／也遭到」過去式總結關鍵模式，且距下一半局僅 10s。</div></td><td class="audit-hint">軌道 B (clips_asr.py) 應對過去式總結／回顧關鍵詞扣分或拉大 pre-roll。</td></tr><tr class="audit-row sev-error" data-severity="error"><th scope="row"><a class="jump-link" href="#ev-2-BOT-1">2局下 #01</a></th><td><span class="sev-badge sev-error">錯誤</span></td><td class="mono-cell">25:58 (scorebug_half_start)</td><td><strong>跨半局換場間隔過短</strong><div class="audit-detail">2局上 #12 (25:48) 到 2局下 #01 (25:58) 僅相隔 10s（語音時間訊號顯示上一半局結束口播約在 25:55，幾乎無換場時間）。</div></td><td class="audit-hint">軌道 A scorebug_half_start 常見於三出局當下計分板提前切換；若為 VLM/ASR，須加上跨半局攻守交換 &gt;= 50s 約束。</td></tr><tr class="audit-row sev-warning" data-severity="warning"><th scope="row"><a class="jump-link" href="#ev-3-TOP-3">3局上 #03</a></th><td><span class="sev-badge sev-warning">警告</span></td><td class="mono-cell">36:25 (dual_track)</td><td><strong>超出可靠 Scorebug 半局區間</strong><div class="audit-detail">3局上 #03 (36:25, dual_track) 超出可靠計分板半局區間 [33:28–35:48] ±30s。</div></td><td class="audit-hint">檢查軌道 B/C 是否將該片段誤對齊到相鄰半局或賽前唱名。</td></tr><tr class="audit-row sev-error" data-severity="error"><th scope="row"><a class="jump-link" href="#ev-3-BOT-1">3局下 #01</a></th><td><span class="sev-badge sev-error">錯誤</span></td><td class="mono-cell">37:03 (scorebug_half_start)</td><td><strong>跨半局換場間隔過短</strong><div class="audit-detail">3局上 #03 (36:25) 到 3局下 #01 (37:03) 僅相隔 38s（語音時間訊號顯示上一半局結束口播約在 37:05，幾乎無換場時間）。</div></td><td class="audit-hint">軌道 A scorebug_half_start 常見於三出局當下計分板提前切換；若為 VLM/ASR，須加上跨半局攻守交換 &gt;= 50s 約束。</td></tr><tr class="audit-row sev-warning" data-severity="warning"><th scope="row"><a class="jump-link" href="#ev-3-BOT-1">3局下 #01</a></th><td><span class="sev-badge sev-warning">警告</span></td><td class="mono-cell">37:03 (scorebug_half_start)</td><td><strong>疑似 Scorebug 切局過早導致半局首事件早標</strong><div class="audit-detail">3局下 #01 標記於 37:03 (scorebug_half_start)：緊貼計分板換局首幀 (37:08)，且與同半局下一事件 (40:16) 相隔 193s。</div></td><td class="audit-hint">軌道 A (clips_scorebug.py) 不應直接取換局首幀 - 5s，應等待首次 bs != &#x27;0-0&#x27; 球數變動或跨局最小緩衝。</td></tr><tr class="audit-row sev-info" data-severity="info"><th scope="row"><a class="jump-link" href="#ev-3-BOT-2">3局下 #02</a></th><td><span class="sev-badge sev-info">提示</span></td><td class="mono-cell">40:16 (scorebug_anchor)</td><td><strong>傳一壘刺殺未同步產出一壘手接傳片段</strong><div class="audit-detail">3局下 #02（陳〇宇打擊成滾地球，游擊手接到球傳向一壘刺殺打者出局）已標記主要守備處理，但未同時產出 [一] 刺殺參與片段（與同場其餘傳一壘滾地標準不一致）。</div></td><td class="audit-hint">檢查 match_events.py 傳向一壘刺殺參與規則之關鍵字匹配條件。</td></tr><tr class="audit-row sev-error" data-severity="error"><th scope="row"><a class="jump-link" href="#ev-4-BOT-1">4局下 #01</a></th><td><span class="sev-badge sev-error">錯誤</span></td><td class="mono-cell">48:48 (scorebug_half_start)</td><td><strong>跨半局換場間隔過短</strong><div class="audit-detail">4局上 #07 (47:46) 到 4局下 #01 (48:48) 僅相隔 62s（語音時間訊號顯示上一半局結束口播約在 48:51，幾乎無換場時間）。</div></td><td class="audit-hint">軌道 A scorebug_half_start 常見於三出局當下計分板提前切換；若為 VLM/ASR，須加上跨半局攻守交換 &gt;= 50s 約束。</td></tr><tr class="audit-row sev-warning" data-severity="warning"><th scope="row"><a class="jump-link" href="#ev-4-BOT-1">4局下 #01</a></th><td><span class="sev-badge sev-warning">警告</span></td><td class="mono-cell">48:48 (scorebug_half_start)</td><td><strong>疑似 Scorebug 切局過早導致半局首事件早標</strong><div class="audit-detail">4局下 #01 標記於 48:48 (scorebug_half_start)：緊貼計分板換局首幀 (48:53)，且與同半局下一事件 (53:26) 相隔 278s；計分板直到 1:02:58 才首次出現球數變化 (早了 850s)。</div></td><td class="audit-hint">軌道 A (clips_scorebug.py) 不應直接取換局首幀 - 5s，應等待首次 bs != &#x27;0-0&#x27; 球數變動或跨局最小緩衝。</td></tr><tr class="audit-row sev-info" data-severity="info"><th scope="row"><a class="jump-link" href="#ev-4-BOT-4">4局下 #04</a></th><td><span class="sev-badge sev-info">提示</span></td><td class="mono-cell">53:26 (scorebug_anchor_interp)</td><td><strong>傳一壘刺殺未同步產出一壘手接傳片段</strong><div class="audit-detail">4局下 #04（林〇燁打擊成滾地球，游擊手接到球傳向一壘刺殺打者出局，帶有1分打點）已標記主要守備處理，但未同時產出 [一] 刺殺參與片段（與同場其餘傳一壘滾地標準不一致）。</div></td><td class="audit-hint">檢查 match_events.py 傳向一壘刺殺參與規則之關鍵字匹配條件。</td></tr><tr class="audit-row sev-error" data-severity="error"><th scope="row"><a class="jump-link" href="#ev-4-BOT-6">4局下 #06</a></th><td><span class="sev-badge sev-error">錯誤</span></td><td class="mono-cell">53:36 (scorebug_reliever_entry)</td><td><strong>中繼換投與前一事件間隔過短</strong><div class="audit-detail">4局下 #06 換投 (53:36) 距離上一事件 #04 (53:26) 僅 10s，不足以完成守備結束與換投熱身。</div></td><td class="audit-hint">軌道 A (scorebug_reliever_entry) 應設定相對前事件 &gt;= 35~45s 的最小換投緩衝。</td></tr><tr class="audit-row sev-warning" data-severity="warning"><th scope="row"><a class="jump-link" href="#ev-4-BOT-13">4局下 #13</a></th><td><span class="sev-badge sev-warning">警告</span></td><td class="mono-cell">無影片片段</td><td><strong>海盜守備動作缺少影片片段</strong><div class="audit-detail">4局下 #13 含明確海盜守備處理（黃〇胤打擊成飛球遭到游擊手接殺出局），但資料庫無對應 fielding 片段。</div></td><td class="audit-hint">檢查 match_events.py 是否因局中換投／守位互換未更新守備位置表，導致守備員無法歸戶。</td></tr></tbody></table></div>
+        <div tabindex="0" role="region" aria-labelledby="audit-table-caption" class="table-wrapper audit-table-wrapper"><table class="audit-table"><caption id="audit-table-caption">全場時間軸審核異常與提醒清單（依比賽序由第 1 局排至結束）</caption><thead><tr><th scope="col">半局事件</th><th scope="col">等級</th><th scope="col">現行時間與軌道</th><th scope="col">異常說明</th><th scope="col">三軌辨識根因與建議</th></tr></thead><tbody><tr class="audit-row sev-error" data-severity="error"><th scope="row"><a class="jump-link" href="#ev-1-BOT-1">1局下 #01</a></th><td><span class="sev-badge sev-error">錯誤</span></td><td class="mono-cell">05:15 (vlm_fallback)</td><td><strong>跨半局換場間隔過短</strong><div class="audit-detail">1局上 #05 (04:38) 到 1局下 #01 (05:15) 僅相隔 37s。</div></td><td class="audit-hint">軌道 A scorebug_half_start 常見於三出局當下計分板提前切換；若為 VLM/ASR，須加上跨半局攻守交換 &gt;= 50s 約束。</td></tr><tr class="audit-row sev-error" data-severity="error"><th scope="row"><a class="jump-link" href="#ev-1-BOT-11">1局下 #11</a></th><td><span class="sev-badge sev-error">錯誤</span></td><td class="mono-cell">12:43 (vlm_cv_refined)</td><td><strong>跨多打席事件時間嚴重壓縮</strong><div class="audit-detail">1局下 #06 (12:12) 到 #11 (12:43) 中間隔了 1 個完整打席與 3 個跑壘/其他事件，但時間僅差 31s。</div></td><td class="audit-hint">軌道 C (VLM) 或軌道 A 內插未加入跨打席物理耗時下限 (skipped_pa + 1) * 25s。</td></tr><tr class="audit-row sev-warning" data-severity="warning"><th scope="row"><a class="jump-link" href="#ev-2-TOP-1">2局上 #01</a></th><td><span class="sev-badge sev-warning">警告</span></td><td class="mono-cell">14:13 (scorebug_anchor_interp)</td><td><strong>疑似 Scorebug 切局過早導致半局首事件早標</strong><div class="audit-detail">2局上 #01 標記於 14:13 (scorebug_anchor_interp)：緊貼計分板換局首幀 (14:18)，且與同半局下一事件 (17:46) 相隔 213s；語音時間訊號顯示 2局上 開局播報約在 17:37（早標約 204s）。</div></td><td class="audit-hint">軌道 A (clips_scorebug.py) 不應直接取換局首幀 - 5s，應等待首次 bs != &#x27;0-0&#x27; 球數變動或跨局最小緩衝。</td></tr><tr class="audit-row sev-warning" data-severity="warning"><th scope="row"><a class="jump-link" href="#ev-2-TOP-12">2局上 #12</a></th><td><span class="sev-badge sev-warning">警告</span></td><td class="mono-cell">25:48 (dual_track)</td><td><strong>疑似賽評事後回顧語境誤鎖</strong><div class="audit-detail">2局上 #12 (25:48, dual_track) 鄰近語音時間訊號偵測到「剛剛／也遭到」過去式總結關鍵模式，且距下一半局僅 10s。</div></td><td class="audit-hint">軌道 B (clips_asr.py) 應對過去式總結／回顧關鍵詞扣分或拉大 pre-roll。</td></tr><tr class="audit-row sev-error" data-severity="error"><th scope="row"><a class="jump-link" href="#ev-2-BOT-1">2局下 #01</a></th><td><span class="sev-badge sev-error">錯誤</span></td><td class="mono-cell">25:58 (scorebug_half_start)</td><td><strong>跨半局換場間隔過短</strong><div class="audit-detail">2局上 #12 (25:48) 到 2局下 #01 (25:58) 僅相隔 10s（語音時間訊號顯示上一半局結束口播約在 25:55，幾乎無換場時間）。</div></td><td class="audit-hint">軌道 A scorebug_half_start 常見於三出局當下計分板提前切換；若為 VLM/ASR，須加上跨半局攻守交換 &gt;= 50s 約束。</td></tr><tr class="audit-row sev-warning" data-severity="warning"><th scope="row"><a class="jump-link" href="#ev-3-TOP-3">3局上 #03</a></th><td><span class="sev-badge sev-warning">警告</span></td><td class="mono-cell">36:25 (dual_track)</td><td><strong>超出可靠 Scorebug 半局區間</strong><div class="audit-detail">3局上 #03 (36:25, dual_track) 超出可靠計分板半局區間 [33:28–35:48] ±30s。</div></td><td class="audit-hint">檢查軌道 B/C 是否將該片段誤對齊到相鄰半局或賽前唱名。</td></tr><tr class="audit-row sev-error" data-severity="error"><th scope="row"><a class="jump-link" href="#ev-3-BOT-1">3局下 #01</a></th><td><span class="sev-badge sev-error">錯誤</span></td><td class="mono-cell">37:03 (scorebug_half_start)</td><td><strong>跨半局換場間隔過短</strong><div class="audit-detail">3局上 #03 (36:25) 到 3局下 #01 (37:03) 僅相隔 38s（語音時間訊號顯示上一半局結束口播約在 37:05，幾乎無換場時間）。</div></td><td class="audit-hint">軌道 A scorebug_half_start 常見於三出局當下計分板提前切換；若為 VLM/ASR，須加上跨半局攻守交換 &gt;= 50s 約束。</td></tr><tr class="audit-row sev-warning" data-severity="warning"><th scope="row"><a class="jump-link" href="#ev-3-BOT-1">3局下 #01</a></th><td><span class="sev-badge sev-warning">警告</span></td><td class="mono-cell">37:03 (scorebug_half_start)</td><td><strong>疑似 Scorebug 切局過早導致半局首事件早標</strong><div class="audit-detail">3局下 #01 標記於 37:03 (scorebug_half_start)：緊貼計分板換局首幀 (37:08)，且與同半局下一事件 (40:16) 相隔 193s。</div></td><td class="audit-hint">軌道 A (clips_scorebug.py) 不應直接取換局首幀 - 5s，應等待首次 bs != &#x27;0-0&#x27; 球數變動或跨局最小緩衝。</td></tr><tr class="audit-row sev-info" data-severity="info"><th scope="row"><a class="jump-link" href="#ev-3-BOT-2">3局下 #02</a></th><td><span class="sev-badge sev-info">提示</span></td><td class="mono-cell">40:16 (scorebug_anchor)</td><td><strong>傳一壘刺殺未同步產出一壘手接傳片段</strong><div class="audit-detail">3局下 #02（陳〇宇打擊成滾地球，游擊手接到球傳向一壘刺殺打者出局）已標記主要守備處理，但未同時產出 [一] 刺殺參與片段（與同場其餘傳一壘滾地標準不一致）。</div></td><td class="audit-hint">檢查 match_events.py 傳向一壘刺殺參與規則之關鍵字匹配條件。</td></tr><tr class="audit-row sev-error" data-severity="error"><th scope="row"><a class="jump-link" href="#ev-4-BOT-1">4局下 #01</a></th><td><span class="sev-badge sev-error">錯誤</span></td><td class="mono-cell">48:48 (scorebug_half_start)</td><td><strong>跨半局換場間隔過短</strong><div class="audit-detail">4局上 #07 (47:46) 到 4局下 #01 (48:48) 僅相隔 62s（語音時間訊號顯示上一半局結束口播約在 48:51，幾乎無換場時間）。</div></td><td class="audit-hint">軌道 A scorebug_half_start 常見於三出局當下計分板提前切換；若為 VLM/ASR，須加上跨半局攻守交換 &gt;= 50s 約束。</td></tr><tr class="audit-row sev-warning" data-severity="warning"><th scope="row"><a class="jump-link" href="#ev-4-BOT-1">4局下 #01</a></th><td><span class="sev-badge sev-warning">警告</span></td><td class="mono-cell">48:48 (scorebug_half_start)</td><td><strong>疑似 Scorebug 切局過早導致半局首事件早標</strong><div class="audit-detail">4局下 #01 標記於 48:48 (scorebug_half_start)：緊貼計分板換局首幀 (48:53)，且與同半局下一事件 (53:26) 相隔 278s；計分板直到 1:02:58 才首次出現球數變化 (早了 850s)。</div></td><td class="audit-hint">軌道 A (clips_scorebug.py) 不應直接取換局首幀 - 5s，應等待首次 bs != &#x27;0-0&#x27; 球數變動或跨局最小緩衝。</td></tr><tr class="audit-row sev-info" data-severity="info"><th scope="row"><a class="jump-link" href="#ev-4-BOT-4">4局下 #04</a></th><td><span class="sev-badge sev-info">提示</span></td><td class="mono-cell">53:26 (scorebug_anchor_interp)</td><td><strong>傳一壘刺殺未同步產出一壘手接傳片段</strong><div class="audit-detail">4局下 #04（林〇燁打擊成滾地球，游擊手接到球傳向一壘刺殺打者出局，帶有1分打點）已標記主要守備處理，但未同時產出 [一] 刺殺參與片段（與同場其餘傳一壘滾地標準不一致）。</div></td><td class="audit-hint">檢查 match_events.py 傳向一壘刺殺參與規則之關鍵字匹配條件。</td></tr><tr class="audit-row sev-error" data-severity="error"><th scope="row"><a class="jump-link" href="#ev-4-BOT-6">4局下 #06</a></th><td><span class="sev-badge sev-error">錯誤</span></td><td class="mono-cell">53:36 (scorebug_reliever_entry)</td><td><strong>中繼換投與前一事件間隔過短</strong><div class="audit-detail">4局下 #06 換投 (53:36) 距離上一事件 #04 (53:26) 僅 10s，不足以完成守備結束與換投熱身。</div></td><td class="audit-hint">軌道 A (scorebug_reliever_entry) 應設定相對前事件 &gt;= 35~45s 的最小換投緩衝。</td></tr><tr class="audit-row sev-warning" data-severity="warning"><th scope="row"><a class="jump-link" href="#ev-4-BOT-13">4局下 #13</a></th><td><span class="sev-badge sev-warning">警告</span></td><td class="mono-cell">無影片片段</td><td><strong>海盜守備動作缺少影片片段</strong><div class="audit-detail">4局下 #13 含明確海盜守備處理（黃〇胤打擊成飛球遭到游擊手接殺出局），但資料庫無對應 fielding 片段。</div></td><td class="audit-hint">檢查 match_events.py 是否因局中換投／守位互換未更新守備位置表，導致守備員無法歸戶。</td></tr></tbody></table></div>
+      </details>
     </section>
 
     <section class="card-section" aria-labelledby="sec-pbp">
@@ -776,7 +790,7 @@
 
     <section class="card-section" aria-labelledby="sec-recs">
       <h2 id="sec-recs">對三軌影片片段辨識邏輯之檢討與改進建議</h2>
-      <details class="rec-details" open>
+      <details class="rec-details">
         <summary>檢視本場審核萃取出之系統性根因與修正建議</summary>
         <ul class="rec-list"><li><strong>軌道 A (clips_scorebug.py)</strong>：Scorebug 換局瞬間即切至下一半局，導致 scorebug_half_start 與首棒內插系統性早標。<div class="rec-suggest">建議：勿直接以計分板半局首幀 - 5s 當作開打時間；應在該半局尋找第一個好壞球變化點 (bs != &#x27;0-0&#x27;) 作為實際首球錨點，且必須與上一半局最後事件或三出局點拉開至少 50~60s 攻守交替緩衝。</div></li><li><strong>軌道 B (clips_asr.py)</strong>：主播於半局結束後的總結／回顧語句（如「剛剛…遭到三振，現在…也遭到三振」）被誤鎖為打席起點。<div class="rec-suggest">建議：在語音比對與 DP 評分加入過去式回顧關鍵詞降權（「剛剛」「上個半局」「也遭到」），並對結果詞命中採用較長 pre-roll，同時與 Scorebug 三出局換局前緣交叉檢核。</div></li><li><strong>軌道 C (clips_vlm_fallback.py)</strong>：Scorebug 缺漏半局的 VLM 定位未強制檢查跨多打席最小物理耗時。<div class="rec-suggest">建議：在 VLM 後處理與 DP 路徑約束中，若兩筆鎖定事件之間隔了 k 個未鎖定打席，強制要求時間差 &gt;= (k + 1) * 25s，避免相鄰數個事件被壓縮在同一格九宮格時間窗內。</div></li><li><strong>軌道 A / 中繼換投 (clips_scorebug.py)</strong>：中繼換投登板點緊貼前一守備／打席事件，忽略換投熱身與守位交替時間。<div class="rec-suggest">建議：計算 scorebug_reliever_entry 時，除計分板或打序變化外，應確保距離前一事件至少 &gt;= 35~45s，並與換投後首位打者的首次 bs != &#x27;0-0&#x27; 球數變化對齊。</div></li><li><strong>文字解析與守備歸戶 (match_events.py)</strong>：局中換投／守備異動後未追蹤最新守位，且部分傳一壘刺殺未統一產生一壘手接傳參與片段。<div class="rec-suggest">建議：在 parse_show_text_html 與事件拆解時維護各半局即時守位映射表（換投／守備交換時即時更新），確保如 4下 換投後的新任游擊手守備接殺能正確歸戶，並統一補齊傳一壘刺殺之 [一] 參與片段。</div></li></ul>
       </details>
@@ -784,13 +798,22 @@
   </main>
 
   <footer class="page-footer">
-    <p>台中小海盜數據庫 · 單場文字紀錄複刻與三軌時間軸審核頁 · 產出時間：2026-12-01 18:27 UTC</p>
+    <p>台中小海盜數據庫 · 單場文字紀錄複刻與三軌時間軸審核頁 · 產出時間：2026-12-02 06:36 UTC</p>
+    <p>開發者除錯：於網址尾端加上 <code>?debug=1</code> 可展開審核總覽並顯示複製覆寫 CSV 按鈕。</p>
   </footer>
 
   <div class="visually-hidden" role="status" aria-live="polite" id="copy-status"></div>
 
   <script>
     (function () {
+      var isDebug = new URLSearchParams(window.location.search).get('debug') === '1';
+      if (isDebug) {
+        document.documentElement.setAttribute('data-debug', '1');
+        document.querySelectorAll('details.audit-details, details.rec-details').forEach(function (el) {
+          el.open = true;
+        });
+      }
+
       var filterButtons = document.querySelectorAll('.filter-btn');
       var auditRows = document.querySelectorAll('.audit-row');
       filterButtons.forEach(function (btn) {

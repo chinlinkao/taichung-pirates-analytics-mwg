@@ -11,6 +11,7 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from src.audit_match_clips import COACH_PITCH_UID, audit_match_timeline
+from src.export_json import build_dataset, get_readonly_connection
 from src.export_pbp_review import generate_pbp_review
 
 
@@ -193,6 +194,7 @@ def test_export_pbp_review_match_468_9685(tmp_path: Path) -> None:
         output_dir=tmp_path,
         write_audit_json=True,
     )
+    assert html_out.name == "468_9685_4019.html"
     assert html_out.exists()
     assert json_out is not None and json_out.exists()
 
@@ -200,6 +202,10 @@ def test_export_pbp_review_match_468_9685(tmp_path: Path) -> None:
     assert content.count('class="pbp-event') == 88
     assert content.count("https://www.youtube.com/watch?v=XegkC7ILcrs&amp;t=") == 42
     assert "⚠ 無影片片段" in content
+    # 公開版預設折疊審核總覽與改進建議，並支援 ?debug=1 展開
+    assert '<details class="audit-details">' in content
+    assert '<details class="rec-details">' in content
+    assert "get('debug') === '1'" in content
 
     # 必檢出本場已知關鍵異常
     rules = {(f.rule_id, f.inning, f.half_side, f.event_index) for f in report.findings}
@@ -217,3 +223,52 @@ def test_export_pbp_review_match_468_9685(tmp_path: Path) -> None:
             if len(sample_txt) >= 8:
                 assert sample_txt not in content
                 assert sample_txt not in json_out.read_text(encoding="utf-8")
+
+
+def test_civil_war_unique_gameday_filenames_and_export_json(tmp_path: Path) -> None:
+    """驗證海盜內戰雙視角產出獨立不互蓋檔名，且 export_json 能精準對齊各自 gameday_url。"""
+    db_path = Path("data/pirates.db")
+    if not db_path.exists():
+        pytest.skip("缺少本地 data/pirates.db")
+
+    # 468_9587 內戰：team_id=4020 (白隊, match_id=83) 與 team_id=4019 (黑隊, match_id=154)
+    white_html, _, _ = generate_pbp_review(
+        db_path=db_path,
+        match_id=83,
+        html_output_dir=tmp_path,
+        audit_output_dir=tmp_path,
+        write_audit_json=False,
+    )
+    black_html, _, _ = generate_pbp_review(
+        db_path=db_path,
+        match_id=154,
+        html_output_dir=tmp_path,
+        audit_output_dir=tmp_path,
+        write_audit_json=False,
+    )
+    assert white_html.name == "468_9587_4020.html"
+    assert black_html.name == "468_9587_4019.html"
+    assert white_html.exists() and black_html.exists()
+
+    conn = get_readonly_connection(db_path)
+    try:
+        dataset = build_dataset(conn, gameday_dir=tmp_path)
+    finally:
+        conn.close()
+
+    by_id = {m["id"]: m for m in dataset["matches"]}
+    assert by_id[83]["gameday_url"] == "./gameday/468_9587_4020.html"
+    assert by_id[154]["gameday_url"] == "./gameday/468_9587_4019.html"
+    assert dataset["meta"]["counts"]["matches_with_gameday"] == 2
+
+
+def test_batch_audit_summary_csv_bom_and_structure() -> None:
+    """驗證全庫審核總表 JSON 與 UTF-8 BOM CSV 存在且結構正確。"""
+    summary_json = Path("data/review_pages/all_matches_audit_summary.json")
+    summary_csv = Path("data/review_pages/all_matches_audit_summary.csv")
+    if not summary_json.exists() or not summary_csv.exists():
+        pytest.skip("尚未產生全庫審核總表")
+
+    payload = json.loads(summary_json.read_text(encoding="utf-8"))
+    assert payload["totals"]["generated_matches"] >= 180
+    assert summary_csv.read_bytes().startswith(b"\xef\xbb\xbf")

@@ -790,6 +790,19 @@ table.data-table tbody th.is-sticky-col {
   color: var(--color-accent-text);
 }
 
+.ext-link--gameday {
+  border-color: var(--color-accent);
+  background: var(--color-accent-soft);
+  color: var(--color-accent-text);
+  font-weight: 700;
+}
+
+.ext-link--gameday:hover {
+  border-color: var(--color-accent);
+  background: var(--color-accent);
+  color: var(--color-accent-ink);
+}
+
 .ext-link--video {
   border-color: var(--color-video-border);
   background: var(--color-video-soft);

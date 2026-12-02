@@ -1,0 +1,871 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light dark">
+  <title>2025-09-06 台中小海盜(白) vs 台中道奇｜逐打席文字紀錄與影片審核 (Gameday)</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+
+      --bg-light: #f6f8fb;
+      --bg-dark: #0f141c;
+      --surface-light: #ffffff;
+      --surface-dark: #18202c;
+      --surface-alt-light: #eef2f7;
+      --surface-alt-dark: #202a3a;
+      --text-light: #142030;
+      --text-dark: #e8eef6;
+      --muted-light: #516075;
+      --muted-dark: #9fb0c7;
+      --border-light: #d5deea;
+      --border-dark: #2c394d;
+      --accent-light: #0b5cab;
+      --accent-dark: #58a6ff;
+
+      --bat-bg-light: #e6f4ea;
+      --bat-bg-dark: #133521;
+      --bat-fg-light: #0e5a2b;
+      --bat-fg-dark: #7ce2a1;
+
+      --pitch-bg-light: #e8f0fe;
+      --pitch-bg-dark: #172b4d;
+      --pitch-fg-light: #13479a;
+      --pitch-fg-dark: #8ab4f8;
+
+      --field-bg-light: #f3e8fd;
+      --field-bg-dark: #331c4a;
+      --field-fg-light: #5c1e96;
+      --field-fg-dark: #d7afff;
+
+      --err-bg-light: #fdecea;
+      --err-bg-dark: #3c1618;
+      --err-fg-light: #a51d24;
+      --err-fg-dark: #ff8b92;
+
+      --warn-bg-light: #fff4e0;
+      --warn-bg-dark: #3a2a0d;
+      --warn-fg-light: #8a4b00;
+      --warn-fg-dark: #ffd07b;
+
+      --info-bg-light: #e7f3ff;
+      --info-bg-dark: #142b42;
+      --info-fg-light: #0c4d8c;
+      --info-fg-dark: #8bc7ff;
+
+      --bg: var(--bg-light);
+      --surface: var(--surface-light);
+      --surface-alt: var(--surface-alt-light);
+      --text: var(--text-light);
+      --muted: var(--muted-light);
+      --border: var(--border-light);
+      --accent: var(--accent-light);
+      --bat-bg: var(--bat-bg-light);
+      --bat-fg: var(--bat-fg-light);
+      --pitch-bg: var(--pitch-bg-light);
+      --pitch-fg: var(--pitch-fg-light);
+      --field-bg: var(--field-bg-light);
+      --field-fg: var(--field-fg-light);
+      --err-bg: var(--err-bg-light);
+      --err-fg: var(--err-fg-light);
+      --warn-bg: var(--warn-bg-light);
+      --warn-fg: var(--warn-fg-light);
+      --info-bg: var(--info-bg-light);
+      --info-fg: var(--info-fg-light);
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: var(--bg-dark);
+        --surface: var(--surface-dark);
+        --surface-alt: var(--surface-alt-dark);
+        --text: var(--text-dark);
+        --muted: var(--muted-dark);
+        --border: var(--border-dark);
+        --accent: var(--accent-dark);
+        --bat-bg: var(--bat-bg-dark);
+        --bat-fg: var(--bat-fg-dark);
+        --pitch-bg: var(--pitch-bg-dark);
+        --pitch-fg: var(--pitch-fg-dark);
+        --field-bg: var(--field-bg-dark);
+        --field-fg: var(--field-fg-dark);
+        --err-bg: var(--err-bg-dark);
+        --err-fg: var(--err-fg-dark);
+        --warn-bg: var(--warn-bg-dark);
+        --warn-fg: var(--warn-fg-dark);
+        --info-bg: var(--info-bg-dark);
+        --info-fg: var(--info-fg-dark);
+      }
+    }
+
+    @supports (color: light-dark(white, black)) {
+      :root {
+        --bg: light-dark(var(--bg-light), var(--bg-dark));
+        --surface: light-dark(var(--surface-light), var(--surface-dark));
+        --surface-alt: light-dark(var(--surface-alt-light), var(--surface-alt-dark));
+        --text: light-dark(var(--text-light), var(--text-dark));
+        --muted: light-dark(var(--muted-light), var(--muted-dark));
+        --border: light-dark(var(--border-light), var(--border-dark));
+        --accent: light-dark(var(--accent-light), var(--accent-dark));
+        --bat-bg: light-dark(var(--bat-bg-light), var(--bat-bg-dark));
+        --bat-fg: light-dark(var(--bat-fg-light), var(--bat-fg-dark));
+        --pitch-bg: light-dark(var(--pitch-bg-light), var(--pitch-bg-dark));
+        --pitch-fg: light-dark(var(--pitch-fg-light), var(--pitch-fg-dark));
+        --field-bg: light-dark(var(--field-bg-light), var(--field-bg-dark));
+        --field-fg: light-dark(var(--field-fg-light), var(--field-fg-dark));
+        --err-bg: light-dark(var(--err-bg-light), var(--err-bg-dark));
+        --err-fg: light-dark(var(--err-fg-light), var(--err-fg-dark));
+        --warn-bg: light-dark(var(--warn-bg-light), var(--warn-bg-dark));
+        --warn-fg: light-dark(var(--warn-fg-light), var(--warn-fg-dark));
+        --info-bg: light-dark(var(--info-bg-light), var(--info-bg-dark));
+        --info-fg: light-dark(var(--info-fg-light), var(--info-fg-dark));
+      }
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: "Noto Sans TC", "Microsoft JhengHei", system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+    }
+
+    .visually-hidden:where(:not(:focus-within, :active)) {
+      position: absolute !important;
+      clip-path: inset(50%) !important;
+      overflow: hidden !important;
+      width: 1px !important;
+      height: 1px !important;
+      margin: -1px !important;
+      padding: 0 !important;
+      border: 0 !important;
+      white-space: nowrap !important;
+    }
+
+    .skip-link:focus-visible {
+      position: fixed;
+      inset-block-start: 0.75rem;
+      inset-inline-start: 0.75rem;
+      z-index: 100;
+      padding: 0.5rem 0.9rem;
+      background: var(--accent);
+      color: #ffffff;
+      border-radius: 6px;
+      text-decoration: none;
+      font-weight: 700;
+    }
+
+    :where(a:any-link, button, summary, [tabindex]):focus-visible {
+      outline: 3px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    .container {
+      max-inline-size: 1360px;
+      margin-inline: auto;
+      padding: 1.25rem 1rem 3rem;
+    }
+
+    .hero-header {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding-block: 1.25rem;
+    }
+
+    .hero-inner {
+      max-inline-size: 1360px;
+      margin-inline: auto;
+      padding-inline: 1rem;
+    }
+
+    .league-kicker {
+      margin: 0 0 0.25rem;
+      color: var(--muted);
+      font-size: 0.95rem;
+      font-weight: 600;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: clamp(1.35rem, 2.5vw, 1.9rem);
+      line-height: 1.3;
+    }
+
+    .match-meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.6rem 1.2rem;
+      margin-block: 0.5rem 0.9rem;
+      color: var(--muted);
+      font-size: 0.92rem;
+    }
+
+    .ext-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+    }
+
+    .ext-pill {
+      display: inline-flex;
+      align-items: center;
+      min-block-size: 32px;
+      padding: 0.25rem 0.75rem;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface-alt);
+      color: var(--text);
+      text-decoration: none;
+      font-size: 0.88rem;
+      font-weight: 600;
+    }
+
+    .ext-pill.ext-yt {
+      background: var(--err-bg);
+      color: var(--err-fg);
+      border-color: transparent;
+    }
+
+    section.card-section {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.1rem 1.2rem;
+      margin-block-start: 1.25rem;
+    }
+
+    h2 {
+      margin: 0 0 0.85rem;
+      font-size: 1.2rem;
+      border-bottom: 2px solid var(--border);
+      padding-bottom: 0.45rem;
+    }
+
+    h3 {
+      margin: 0;
+      font-size: 1.05rem;
+    }
+
+    .overview-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 1rem;
+    }
+
+    @media (min-width: 960px) {
+      .overview-grid {
+        grid-template-columns: minmax(0, 1.05fr) minmax(0, 1.25fr);
+        align-items: start;
+      }
+    }
+
+    .lineups-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+      gap: 0.85rem;
+    }
+
+    .table-wrapper {
+      overflow: auto;
+      max-inline-size: 100%;
+      container-type: inline-size;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--surface);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: separate;
+      border-spacing: 0;
+      font-size: 0.9rem;
+    }
+
+    caption {
+      text-align: left;
+      font-weight: 700;
+      padding: 0.5rem 0.7rem;
+      background: var(--surface-alt);
+      border-bottom: 1px solid var(--border);
+    }
+
+    th, td {
+      padding: 0.45rem 0.6rem;
+      border-bottom: 1px solid var(--border);
+      border-right: 1px solid var(--border);
+      vertical-align: top;
+      text-align: left;
+    }
+
+    thead th {
+      position: sticky;
+      inset-block-start: 0;
+      z-index: 1;
+      background: var(--surface-alt);
+      font-weight: 700;
+    }
+
+    tbody th {
+      position: sticky;
+      inset-inline-start: 0;
+      background: var(--surface);
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .score-table th, .score-table td {
+      text-align: center;
+      white-space: nowrap;
+    }
+    .score-table th:first-child, .score-table tbody th {
+      text-align: left;
+    }
+    .score-table tfoot td {
+      text-align: left;
+      font-size: 0.85rem;
+      color: var(--muted);
+      background: var(--surface-alt);
+    }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 0.75rem;
+      margin-block-end: 1rem;
+    }
+
+    .kpi-card {
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.7rem 0.85rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.15rem;
+    }
+
+    .kpi-label {
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+
+    .kpi-value {
+      font-size: 1.45rem;
+      font-weight: 800;
+      line-height: 1.2;
+    }
+
+    .kpi-sub {
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+
+    .filter-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      margin-block-end: 0.85rem;
+    }
+
+    .filter-btn {
+      min-block-size: 32px;
+      padding: 0.25rem 0.75rem;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface-alt);
+      color: var(--text);
+      font: inherit;
+      font-size: 0.88rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .filter-btn[aria-pressed="true"] {
+      background: var(--accent);
+      color: #ffffff;
+      border-color: var(--accent);
+    }
+
+    .audit-table-wrapper {
+      max-block-size: min(520px, 75vh);
+    }
+
+    .audit-table {
+      --label-1: "半局事件";
+      --label-2: "等級";
+      --label-3: "現行時間與軌道";
+      --label-4: "異常說明";
+      --label-5: "三軌辨識根因與建議";
+    }
+
+    @container (width < 680px) {
+      .audit-table,
+      .audit-table thead,
+      .audit-table tbody,
+      .audit-table tr,
+      .audit-table th,
+      .audit-table td {
+        display: block;
+      }
+      .audit-table thead {
+        display: none;
+      }
+      .audit-table tr {
+        margin: 0.65rem;
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        overflow: hidden;
+      }
+      .audit-table tbody th {
+        position: sticky;
+        inset-block-start: 0;
+        z-index: 2;
+        background: var(--surface-alt);
+      }
+      .audit-table td {
+        border-right: none;
+      }
+      .audit-table td:nth-child(2)::before { content: var(--label-2) "："; font-weight: 700; }
+      .audit-table td:nth-child(3)::before { content: var(--label-3) "："; font-weight: 700; }
+      .audit-table td:nth-child(4)::before { content: var(--label-4) "："; font-weight: 700; display: block; }
+      .audit-table td:nth-child(5)::before { content: var(--label-5) "："; font-weight: 700; display: block; }
+    }
+
+    .sev-badge {
+      display: inline-block;
+      padding: 0.15rem 0.5rem;
+      border-radius: 6px;
+      font-size: 0.8rem;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .sev-error { background: var(--err-bg); color: var(--err-fg); }
+    .sev-warning { background: var(--warn-bg); color: var(--warn-fg); }
+    .sev-info { background: var(--info-bg); color: var(--info-fg); }
+
+    .audit-detail, .audit-hint {
+      font-size: 0.86rem;
+      color: var(--muted);
+      margin-top: 0.2rem;
+    }
+
+    .mono-cell {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.83rem;
+      white-space: nowrap;
+    }
+
+    .jump-link {
+      color: var(--accent);
+      text-decoration: none;
+      font-weight: 700;
+    }
+    .jump-link:hover { text-decoration: underline; }
+
+    .pbp-columns-header {
+      display: none;
+    }
+    @media (min-width: 900px) {
+      .pbp-columns-header {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 1rem;
+        text-align: center;
+        font-weight: 800;
+        font-size: 1.05rem;
+        margin-block-end: 0.75rem;
+        padding: 0.4rem 0;
+        background: var(--surface-alt);
+        border-radius: 8px;
+      }
+    }
+
+    .inning-row {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 1rem;
+      margin-block-end: 1.15rem;
+    }
+
+    @media (min-width: 900px) {
+      .inning-row {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    .half-card {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--surface);
+      overflow: hidden;
+    }
+
+    .half-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.45rem;
+      padding: 0.6rem 0.85rem;
+      background: var(--surface-alt);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .half-badges {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.35rem;
+      align-items: center;
+    }
+
+    .role-badge, .sb-badge {
+      display: inline-block;
+      padding: 0.12rem 0.5rem;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 700;
+    }
+
+    .role-bat { background: var(--bat-bg); color: var(--bat-fg); }
+    .role-def { background: var(--pitch-bg); color: var(--pitch-fg); }
+    .role-none { background: var(--surface); color: var(--muted); border: 1px solid var(--border); }
+    .sb-badge { background: var(--surface); color: var(--muted); border: 1px solid var(--border); }
+
+    .half-empty-note {
+      padding: 0.85rem;
+      margin: 0;
+      color: var(--muted);
+      font-size: 0.9rem;
+    }
+
+    ol.pbp-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+    }
+
+    li.pbp-event {
+      padding: 0.55rem 0.8rem;
+      border-bottom: 1px solid var(--border);
+      transition: background-color 0.25s ease;
+    }
+    li.pbp-event:last-child { border-bottom: none; }
+    li.pbp-event.has-error { border-inline-start: 4px solid var(--err-fg); background: color-mix(in srgb, var(--err-bg) 42%, transparent); }
+    li.pbp-event.has-warning { border-inline-start: 4px solid var(--warn-fg); background: color-mix(in srgb, var(--warn-bg) 38%, transparent); }
+    li.pbp-event.has-info { border-inline-start: 4px solid var(--info-fg); }
+    li.pbp-event.is-highlighted { outline: 3px solid var(--accent); outline-offset: -3px; }
+
+    .ev-line {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      gap: 0.35rem 0.5rem;
+    }
+
+    .ev-index {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.78rem;
+      color: var(--muted);
+      min-inline-size: 2.1rem;
+    }
+
+    .ev-text {
+      flex: 1 1 220px;
+    }
+
+    .ev-clips {
+      display: inline-flex;
+      flex-wrap: wrap;
+      gap: 0.35rem;
+      align-items: center;
+    }
+
+    .clip-item {
+      display: inline-flex;
+      align-items: stretch;
+      border-radius: 7px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+    }
+
+    .clip-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.3rem;
+      min-block-size: 26px;
+      padding: 0.15rem 0.55rem;
+      font-size: 0.81rem;
+      font-weight: 700;
+      text-decoration: none;
+    }
+
+    .clip-link:hover { text-decoration: underline; }
+    .clip-type-batting { background: var(--bat-bg); color: var(--bat-fg); }
+    .clip-type-pitching { background: var(--pitch-bg); color: var(--pitch-fg); }
+    .clip-type-fielding { background: var(--field-bg); color: var(--field-fg); }
+
+    .clip-meta {
+      font-weight: 500;
+      opacity: 0.9;
+      font-size: 0.76rem;
+    }
+
+    .copy-override-btn {
+      display: none;
+      min-block-size: 26px;
+      padding: 0.12rem 0.45rem;
+      border: none;
+      border-inline-start: 1px solid var(--border);
+      background: var(--surface-alt);
+      color: var(--text);
+      font: inherit;
+      font-size: 0.74rem;
+      cursor: pointer;
+    }
+
+    :root[data-debug="1"] .copy-override-btn {
+      display: inline-flex;
+      align-items: center;
+    }
+
+    .copy-override-btn:hover {
+      background: var(--accent);
+      color: #ffffff;
+    }
+
+    .missing-clip-badge {
+      display: inline-flex;
+      align-items: center;
+      min-block-size: 24px;
+      padding: 0.1rem 0.5rem;
+      border-radius: 6px;
+      background: var(--warn-bg);
+      color: var(--warn-fg);
+      font-size: 0.8rem;
+      font-weight: 700;
+    }
+
+    ul.inline-alerts {
+      list-style: none;
+      margin: 0.4rem 0 0 2.4rem;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 0.25rem;
+    }
+
+    li.inline-alert {
+      padding: 0.25rem 0.55rem;
+      border-radius: 6px;
+      font-size: 0.82rem;
+    }
+
+    details.audit-details > summary,
+    details.rec-details > summary {
+      cursor: pointer;
+      font-weight: 700;
+      padding: 0.35rem 0;
+    }
+
+    details.audit-details[open] > summary {
+      margin-block-end: 0.85rem;
+    }
+
+    ul.rec-list {
+      margin: 0.5rem 0 0;
+      padding-inline-start: 1.3rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.55rem;
+    }
+
+    .rec-suggest {
+      font-size: 0.9rem;
+      color: var(--muted);
+      margin-top: 0.15rem;
+    }
+
+    footer.page-footer {
+      margin-block-start: 1.5rem;
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.85rem;
+    }
+
+    @media (pointer: coarse) {
+      .clip-link, .copy-override-btn, .filter-btn, .ext-pill {
+        min-block-size: 36px;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      li.pbp-event { transition: none; }
+    }
+  </style>
+</head>
+<body>
+  <a href="#main-content" class="skip-link visually-hidden">跳至主要內容</a>
+
+  <header class="hero-header">
+    <div class="hero-inner">
+      <p class="league-kicker">2025就是棒全國社區棒球秋季聯賽【臺中U12】小聯盟</p>
+      <h1 id="main-content" tabindex="-1">
+        台中小海盜(白) 4 － 3 台中道奇
+      </h1>
+      <div class="match-meta">
+        <span>比賽日期：2025-09-06 08:00</span>
+        <span>場地：烏日榮泉2號球場</span>
+        <span>內部編號：match_id=43 / 官網 id=6810 (game_id=364)</span>
+      </div>
+      <nav aria-label="賽事相關外部連結" class="ext-links">
+        <a class="ext-pill" href="https://myscore.games/show_record.php?id=6810&amp;game_id=364" target="_blank" rel="noopener noreferrer">官網攻守數據</a><a class="ext-pill" href="https://myscore.games/show_text.php?id=6810&amp;game_id=364" target="_blank" rel="noopener noreferrer">官網文字紀錄</a><a class="ext-pill" href="https://myscore.games/score_book.php?id=6810&amp;game_id=364" target="_blank" rel="noopener noreferrer">官網戰況表</a><a class="ext-pill ext-yt" href="https://www.youtube.com/watch?v=Mdsg86xVmq8" target="_blank" rel="noopener noreferrer">YouTube 完整賽事 (1:25:33)</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="card-section" aria-labelledby="sec-overview">
+      <h2 id="sec-overview">賽事比數與先發打序</h2>
+      <div class="overview-grid">
+        <div><div tabindex="0" role="region" aria-labelledby="scoreboard-caption" class="table-wrapper"><table class="score-table"><caption id="scoreboard-caption">各局比數與投打總計</caption><thead><tr><th scope="col">隊伍</th><th scope="col">1</th><th scope="col">2</th><th scope="col">3</th><th scope="col">4</th><th scope="col">5</th><th scope="col">6</th><th scope="col">7</th><th scope="col">R</th><th scope="col">H</th><th scope="col">E</th></tr></thead><tbody><tr><th scope="row">台中小海盜(白)</th><td>0</td><td>1</td><td>0</td><td>2</td><td>1</td><td></td><td></td><td>4</td><td>3</td><td>2</td></tr><tr><th scope="row">台中道奇</th><td>2</td><td>0</td><td>1</td><td>0</td><td>0</td><td></td><td></td><td>3</td><td>3</td><td>3</td></tr></tbody><tfoot><tr><td colspan="11">勝利投手：簡〇承 敗戰投手：劉〇羲 救援成功：無 全壘打：無</td></tr></tfoot></table></div></div>
+        <div><div class="lineups-grid"><div tabindex="0" role="region" aria-labelledby="lineup-caption-0" class="table-wrapper lineup-wrapper"><table class="lineup-table"><caption id="lineup-caption-0">台中小海盜(白) 先發打序</caption><thead><tr><th scope="col">棒次</th><th scope="col">球員</th><th scope="col">守備位置</th></tr></thead><tbody><tr><th scope="row">1</th><td>簡〇承</td><td>游</td></tr><tr><th scope="row">2</th><td>黃〇珽</td><td>捕</td></tr><tr><th scope="row">3</th><td>何〇維</td><td>中</td></tr><tr><th scope="row">4</th><td>莊〇博</td><td>一</td></tr><tr><th scope="row">5</th><td>楊〇碩</td><td>二</td></tr><tr><th scope="row">6</th><td>戴〇紘</td><td>右</td></tr><tr><th scope="row">7</th><td>朱〇甯</td><td>三</td></tr><tr><th scope="row">8</th><td>張〇皓</td><td>左</td></tr><tr><th scope="row">9</th><td>洪〇鈞</td><td>投</td></tr><tr><th scope="row">投手</th><td>洪〇鈞</td><td>投</td></tr></tbody></table></div><div tabindex="0" role="region" aria-labelledby="lineup-caption-1" class="table-wrapper lineup-wrapper"><table class="lineup-table"><caption id="lineup-caption-1">台中道奇 先發打序</caption><thead><tr><th scope="col">棒次</th><th scope="col">球員</th><th scope="col">守備位置</th></tr></thead><tbody><tr><th scope="row">1</th><td>劉〇羲</td><td>三</td></tr><tr><th scope="row">2</th><td>林〇倫</td><td>中</td></tr><tr><th scope="row">3</th><td>鄭〇宸</td><td>游</td></tr><tr><th scope="row">4</th><td>陳〇爾</td><td>投</td></tr><tr><th scope="row">5</th><td>黃〇棠</td><td>二</td></tr><tr><th scope="row">6</th><td>劉〇睿</td><td>一</td></tr><tr><th scope="row">7</th><td>賴〇棨</td><td>捕</td></tr><tr><th scope="row">8</th><td>李〇凡</td><td>左</td></tr><tr><th scope="row">9</th><td>李〇祐</td><td>右</td></tr><tr><th scope="row">投手</th><td>陳〇爾</td><td>投</td></tr></tbody></table></div></div></div>
+      </div>
+    </section>
+
+    <section class="card-section" aria-labelledby="sec-audit">
+      <h2 id="sec-audit">全場時間軸審核總覽</h2>
+      <details class="audit-details">
+        <summary>展開全場時間軸審核總覽（事件 67 · 影片片段 37 · 錯誤 2 · 警告 6 · 提示 1）</summary>
+        <div class="kpi-grid">
+          <article class="kpi-card">
+            <span class="kpi-label">文字紀錄總事件</span>
+            <strong class="kpi-value">67</strong>
+            <span class="kpi-sub">已對應影片事件：35</span>
+          </article>
+          <article class="kpi-card">
+            <span class="kpi-label">資料庫影片片段數</span>
+            <strong class="kpi-value">37</strong>
+            <span class="kpi-sub">打擊 24 · 投球 6 · 守備 7</span>
+          </article>
+          <article class="kpi-card">
+            <span class="kpi-label">⛔ 嚴重錯誤 (Error)</span>
+            <strong class="kpi-value">2</strong>
+            <span class="kpi-sub">物理衝突／換局過短／壓縮</span>
+          </article>
+          <article class="kpi-card">
+            <span class="kpi-label">⚠ 警告 (Warning)</span>
+            <strong class="kpi-value">6</strong>
+            <span class="kpi-sub">含早標／越界／無片段事件 3 筆</span>
+          </article>
+          <article class="kpi-card">
+            <span class="kpi-label">ℹ 一致性提示 (Info)</span>
+            <strong class="kpi-value">1</strong>
+            <span class="kpi-sub">接傳參與／細部提醒</span>
+          </article>
+        </div>
+
+        <div class="filter-toolbar" role="group" aria-label="審核等級篩選">
+          <button type="button" class="filter-btn" data-filter="all" aria-pressed="true">全部 (9)</button>
+          <button type="button" class="filter-btn" data-filter="error" aria-pressed="false">錯誤 (2)</button>
+          <button type="button" class="filter-btn" data-filter="warning" aria-pressed="false">警告 (6)</button>
+          <button type="button" class="filter-btn" data-filter="info" aria-pressed="false">提示 (1)</button>
+        </div>
+
+        <div tabindex="0" role="region" aria-labelledby="audit-table-caption" class="table-wrapper audit-table-wrapper"><table class="audit-table"><caption id="audit-table-caption">全場時間軸審核異常與提醒清單（依比賽序由第 1 局排至結束）</caption><thead><tr><th scope="col">半局事件</th><th scope="col">等級</th><th scope="col">現行時間與軌道</th><th scope="col">異常說明</th><th scope="col">三軌辨識根因與建議</th></tr></thead><tbody><tr class="audit-row sev-warning" data-severity="warning"><th scope="row"><a class="jump-link" href="#ev-1-TOP-4">1局上 #04</a></th><td><span class="sev-badge sev-warning">警告</span></td><td class="mono-cell">12:23 (scorebug_anchor)</td><td><strong>不同事件時間戳過近或堆疊</strong><div class="audit-detail">1局上 #04 (12:23) 與 #03 (12:15) 僅差 8s。</div></td><td class="audit-hint">檢查是否為同秒堆疊 (VLM / Scorebug 未區分相鄰打席) 或半局首投掛在首打席造成。</td></tr><tr class="audit-row sev-warning" data-severity="warning"><th scope="row"><a class="jump-link" href="#ev-1-BOT-6">1局下 #06</a></th><td><span class="sev-badge sev-warning">警告</span></td><td class="mono-cell">無影片片段</td><td><strong>海盜守備動作缺少影片片段</strong><div class="audit-detail">1局下 #06 含明確海盜守備處理（壘上跑者林〇倫因守備失誤回本壘得分），但資料庫無對應 fielding 片段。</div></td><td class="audit-hint">檢查 match_events.py 是否因局中換投／守位互換未更新守備位置表，導致守備員無法歸戶。</td></tr><tr class="audit-row sev-error" data-severity="error"><th scope="row"><a class="jump-link" href="#ev-2-TOP-1">2局上 #01</a></th><td><span class="sev-badge sev-error">錯誤</span></td><td class="mono-cell">25:11 (scorebug_anchor_interp)</td><td><strong>跨半局換場間隔過短</strong><div class="audit-detail">1局下 #10 (25:04) 到 2局上 #01 (25:11) 僅相隔 7s。</div></td><td class="audit-hint">軌道 A scorebug_half_start 常見於三出局當下計分板提前切換；若為 VLM/ASR，須加上跨半局攻守交換 &gt;= 50s 約束。</td></tr><tr class="audit-row sev-warning" data-severity="warning"><th scope="row"><a class="jump-link" href="#ev-3-TOP-2">3局上 #02</a></th><td><span class="sev-badge sev-warning">警告</span></td><td class="mono-cell">38:39 (scorebug_anchor)</td><td><strong>不同事件時間戳過近或堆疊</strong><div class="audit-detail">3局上 #02 (38:39) 與 #01 (38:31) 僅差 8s。</div></td><td class="audit-hint">檢查是否為同秒堆疊 (VLM / Scorebug 未區分相鄰打席) 或半局首投掛在首打席造成。</td></tr><tr class="audit-row sev-warning" data-severity="warning"><th scope="row"><a class="jump-link" href="#ev-3-BOT-8">3局下 #08</a></th><td><span class="sev-badge sev-warning">警告</span></td><td class="mono-cell">無影片片段</td><td><strong>海盜守備動作缺少影片片段</strong><div class="audit-detail">3局下 #08 含明確海盜守備處理（陳〇爾打擊成滾地球，游擊手接到球傳向一壘刺殺打者出局），但資料庫無對應 fielding 片段。</div></td><td class="audit-hint">檢查 match_events.py 是否因局中換投／守位互換未更新守備位置表，導致守備員無法歸戶。</td></tr><tr class="audit-row sev-error" data-severity="error"><th scope="row"><a class="jump-link" href="#ev-4-TOP-1">4局上 #01</a></th><td><span class="sev-badge sev-error">錯誤</span></td><td class="mono-cell">53:35 (scorebug_anchor_interp)</td><td><strong>跨半局換場間隔過短</strong><div class="audit-detail">3局下 #09 (53:28) 到 4局上 #01 (53:35) 僅相隔 7s。</div></td><td class="audit-hint">軌道 A scorebug_half_start 常見於三出局當下計分板提前切換；若為 VLM/ASR，須加上跨半局攻守交換 &gt;= 50s 約束。</td></tr><tr class="audit-row sev-warning" data-severity="warning"><th scope="row"><a class="jump-link" href="#ev-4-BOT-1">4局下 #01</a></th><td><span class="sev-badge sev-warning">警告</span></td><td class="mono-cell">1:00:55 (scorebug_half_start)</td><td><strong>跨半局換場間隔偏緊</strong><div class="audit-detail">4局上 #06 (59:59) 到 4局下 #01 (1:00:55) 相隔 56s（低於 70s）。</div></td><td class="audit-hint">建議點擊確認是否包含完整攻守交換與半局開打首球。</td></tr><tr class="audit-row sev-warning" data-severity="warning"><th scope="row"><a class="jump-link" href="#ev-4-BOT-3">4局下 #03</a></th><td><span class="sev-badge sev-warning">警告</span></td><td class="mono-cell">無影片片段</td><td><strong>海盜守備動作缺少影片片段</strong><div class="audit-detail">4局下 #03 含明確海盜守備處理（壘上跑者劉〇睿在三壘遭到觸殺(牽制)出局），但資料庫無對應 fielding 片段。</div></td><td class="audit-hint">檢查 match_events.py 是否因局中換投／守位互換未更新守備位置表，導致守備員無法歸戶。</td></tr><tr class="audit-row sev-info" data-severity="info"><th scope="row"><a class="jump-link" href="#ev-5-BOT-3">5局下 #03</a></th><td><span class="sev-badge sev-info">提示</span></td><td class="mono-cell">1:25:24 (scorebug_anchor)</td><td><strong>傳一壘刺殺未同步產出一壘手接傳片段</strong><div class="audit-detail">5局下 #03（鄭〇宸打擊到內野的滾地球，三壘手接到後傳向一壘刺殺打者出局）已標記主要守備處理，但未同時產出 [一] 刺殺參與片段（與同場其餘傳一壘滾地標準不一致）。</div></td><td class="audit-hint">檢查 match_events.py 傳向一壘刺殺參與規則之關鍵字匹配條件。</td></tr></tbody></table></div>
+      </details>
+    </section>
+
+    <section class="card-section" aria-labelledby="sec-pbp">
+      <h2 id="sec-pbp">上下半局逐打席文字紀錄與影片連結</h2>
+      <div class="pbp-columns-header" aria-hidden="true">
+        <div>台中小海盜(白)（上半局・海盜打席）</div>
+        <div>台中道奇（下半局・海盜守備・投球）</div>
+      </div>
+      <div class="inning-row"><section class="half-card"><header class="half-header"><h3>1局上</h3><div class="half-badges"><span class="role-badge role-bat">海盜打席</span><span class="sb-badge">無 Scorebug 參考</span></div></header><ol class="pbp-list"><li id="ev-1-TOP-1" class="pbp-event"><div class="ev-line"><span class="ev-index">#01</span><span class="ev-text">先發：投手陳〇爾(11)</span><span class="ev-clips"></span></div></li><li id="ev-1-TOP-2" class="pbp-event"><div class="ev-line"><span class="ev-index">#02</span><span class="ev-text">簡〇承擊成飛球遭到捕手接殺出局</span><span class="ev-clips"><span class="clip-item"><a class="clip-link clip-type-batting conf-high" href="https://www.youtube.com/watch?v=Mdsg86xVmq8&amp;t=47s" target="_blank" rel="noopener noreferrer" aria-label="打擊 簡〇承 00:47（1局上，對齊方式 scorebug_anchor，信心度 高信心，於新分頁開啟 YouTube 影片）"><svg class="play-icon" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" focusable="false"><path fill="currentColor" d="M4.25 3.2v9.6L12.5 8 4.25 3.2Z"/></svg><span class="clip-main">打擊 簡〇承 00:47</span><span class="clip-meta">scorebug_anchor · 高信心</span></a><button type="button" class="copy-override-btn" data-csv="43,簡〇承_2014-07,batting,1,TOP,2,Mdsg86xVmq8,47," aria-label="複製 簡〇承 打擊 (00:47) 的覆寫 CSV 列">複製CSV</button></span></span></div></li><li id="ev-1-TOP-3" class="pbp-event"><div class="ev-line"><span class="ev-index">#03</span><span class="ev-text">黃〇珽打擊成飛球遭到游擊手接殺出局</span><span class="ev-clips"><span class="clip-item"><a class="clip-link clip-type-batting conf-high" href="https://www.youtube.com/watch?v=Mdsg86xVmq8&amp;t=735s" target="_blank" rel="noopener noreferrer" aria-label="打擊 黃〇珽 12:15（1局上，對齊方式 scorebug_anchor，信心度 高信心，於新分頁開啟 YouTube 影片）"><svg class="play-icon" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" focusable="false"><path fill="currentColor" d="M4.25 3.2v9.6L12.5 8 4.25 3.2Z"/></svg><span class="clip-main">打擊 黃〇珽 12:15</span><span class="clip-meta">scorebug_anchor · 高信心</span></a><button type="button" class="copy-override-btn" data-csv="43,黃〇珽_2013-10,batting,1,TOP,3,Mdsg86xVmq8,735," aria-label="複製 黃〇珽 打擊 (12:15) 的覆寫 CSV 列">複製CSV</button></span></span></div></li><li id="ev-1-TOP-4" class="pbp-event has-warning"><div class="ev-line"><span class="ev-index">#04</span><span class="ev-text">何〇維打擊成飛球遭到二壘手接殺出局</span><span class="ev-clips"><span class="clip-item"><a class="clip-link clip-type-batting conf-high" href="https://www.youtube.com/watch?v=Mdsg86xVmq8&amp;t=743s" target="_blank" rel="noopener noreferrer" aria-label="打擊 何〇維 12:23（1局上，對齊方式 scorebug_anchor，信心度 高信心，於新分頁開啟 YouTube 影片）"><svg class="play-icon" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" focusable="false"><path fill="currentColor" d="M4.25 3.2v9.6L12.5 8 4.25 3.2Z"/></svg><span class="clip-main">打擊 何〇維 12:23</span><span class="clip-meta">scorebug_anchor · 高信心</span></a><button type="button" class="copy-override-btn" data-csv="43,何〇維_2013-12,batting,1,TOP,4,Mdsg86xVmq8,743," aria-label="複製 何〇維 打擊 (12:23) 的覆寫 CSV 列">複製CSV</button></span></span></div><ul class="inline-alerts"><li class="inline-alert sev-warning"><strong>[警告] 不同事件時間戳過近或堆疊</strong>：1局上 #04 (12:23) 與 #03 (12:15) 僅差 8s。</li></ul></li></ol></section><section class="half-card"><header class="half-header"><h3>1局下</h3><div class="half-badges"><span class="role-badge role-def">海盜守備・投球</span><span class="sb-badge">無 Scorebug 參考</span></div></header><ol class="pbp-list"><li id="ev-1-BOT-1" class="pbp-event"><div class="ev-line"><span class="ev-index">#01</span><span class="ev-text">先發：投手洪〇鈞(50)</span><span class="ev-clips"><span class="clip-item"><a class="clip-link clip-type-pitching conf-high" href="https://www.youtube.com/watch?v=Mdsg86xVmq8&amp;t=915s" target="_blank" rel="noopener noreferrer" aria-label="投球 洪〇鈞 15:15（1局下，對齊方式 scorebug_half_start，信心度 高信心，於新分頁開啟 YouTube 影片）"><svg class="play-icon" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" focusable="false"><path fill="currentColor" d="M4.25 3.2v9.6L12.5 8 4.25 3.2Z"/></svg><span class="clip-main">投球 洪〇鈞 15:15</span><span class="clip-meta">scorebug_half_start · 高信心</span></a><button type="button" class="copy-override-btn" data-csv="43,洪〇鈞_2015-08,pitching,1,BOT,1,Mdsg86xVmq8,915," aria-label="複製 洪〇鈞 投球 (15:15) 的覆寫 CSV 列">複製CSV</button></span></span></div></li><li id="ev-1-BOT-2" class="pbp-event"><div class="ev-line"><span class="ev-index">#02</span><span class="ev-text">劉〇羲獲得四壞球保送上壘</span><span class="ev-clips"></span></div></li><li id="ev-1-BOT-3" class="pbp-event"><div class="ev-line"><span class="ev-index">#03</span><span class="ev-text">林〇倫打擊出內野安打</span><span class="ev-clips"></span></div></li><li id="ev-1-BOT-4" class="pbp-event"><div class="ev-line"><span class="ev-index">#04</span><span class="ev-text">鄭〇宸打擊出一壘安打，<u>帶有<b>1</b>分打點</u></span><span class="ev-clips"></span></div></li><li id="ev-1-BOT-5" class="pbp-event"><div class="ev-line"><span class="ev-index">#05</span><span class="ev-text">壘上跑者劉〇羲<u>回本壘得分</u></span><span class="ev-clips"></span></div></li><li id="ev-1-BOT-6" class="pbp-event has-warning"><div class="ev-line"><span class="ev-index">#06</span><span class="ev-text">壘上跑者林〇倫因守備失誤<u>回本壘得分</u></span><span class="ev-clips"><span class="missing-clip-badge">⚠ 無影片片段</span></span></div><ul class="inline-alerts"><li class="inline-alert sev-warning"><strong>[警告] 海盜守備動作缺少影片片段</strong>：1局下 #06 含明確海盜守備處理（壘上跑者林〇倫因守備失誤回本壘得分），但資料庫無對應 fielding 片段。</li></ul></li><li id="ev-1-BOT-7" class="pbp-event"><div class="ev-line"><span class="ev-index">#07</span><span class="ev-text">壘上跑者鄭〇宸因捕逸上三壘</span><span class="ev-clips"></span></div></li><li id="ev-1-BOT-8" class="pbp-event"><div class="ev-line"><span class="ev-index">#08</span><span class="ev-text">陳〇爾打擊成飛球遭到游擊手接殺出局</span><span class="ev-clips"><span class="clip-item"><a class="clip-link clip-type-fielding conf-medium" href="https://www.youtube.com/watch?v=Mdsg86xVmq8&amp;t=1348s" target="_blank" rel="noopener noreferrer" aria-label="守備 簡〇承[游] 22:28（1局下，對齊方式 scorebug_anchor_interp，信心度 中信心，於新分頁開啟 YouTube 影片）"><svg class="play-icon" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" focusable="false"><path fill="currentColor" d="M4.25 3.2v9.6L12.5 8 4.25 3.2Z"/></svg><span class="clip-main">守備 簡〇承[游] 22:28</span><span class="clip-meta">scorebug_anchor_interp · 中信心</span></a><button type="button" class="copy-override-btn" data-csv="43,簡〇承_2014-07,fielding,1,BOT,8,Mdsg86xVmq8,1348," aria-label="複製 簡〇承 守備 (22:28) 的覆寫 CSV 列">複製CSV</button></span></span></div></li><li id="ev-1-BOT-9" class="pbp-event"><div class="ev-line"><span class="ev-index">#09</span><span class="ev-text">黃〇棠沒有出棒，遭到投手三振</span><span class="ev-clips"></span></div></li><li id="ev-1-BOT-10" class="pbp-event"><div class="ev-line"><span class="ev-index">#10</span><span class="ev-text">劉〇睿打擊成飛球遭到二壘手接殺出局</span><span class="ev-clips"><span class="clip-item"><a class="clip-link clip-type-fielding conf-high" href="https://www.youtube.com/watch?v=Mdsg86xVmq8&amp;t=1504s" target="_blank" rel="noopener noreferrer" aria-label="守備 楊〇碩[二] 25:04（1局下，對齊方式 scorebug_anchor，信心度 高信心，於新分頁開啟 YouTube 影片）"><svg class="play-icon" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" focusable="false"><path fill="currentColor" d="M4.25 3.2v9.6L12.5 8 4.25 3.2Z"/></svg><span class="clip-main">守備 楊〇碩[二] 25:04</span><span class="clip-meta">scorebug_anchor · 高信心</span></a><button type="button" class="copy-override-btn" data-csv="43,楊〇碩_2015-04,fielding,1,BOT,10,Mdsg86xVmq8,1504," aria-label="複製 楊〇碩 守備 (25:04) 的覆寫 CSV 列">複製CSV</button></span></span></div></li></ol></section></div><div class="inning-row"><section class="half-card"><header class="half-header"><h3>2局上</h3><div class="half-badges"><span class="role-badge role-bat">海盜打席</span><span class="sb-badge">無 Scorebug 參考</span></div></header><ol class="pbp-list"><li id="ev-2-TOP-1" class="pbp-event has-error"><div class="ev-line"><span class="ev-index">#01</span><span class="ev-text">莊〇博打擊出一壘安打</span><span class="ev-clips"><span class="clip-item"><a class="clip-link clip-type-batting conf-medium" href="https://www.youtube.com/watch?v=Mdsg86xVmq8&amp;t=1511s" target="_blank" rel="noopener noreferrer" aria-label="打擊 莊〇博 25:11（2局上，對齊方式 scorebug_anchor_interp，信心度 中信心，於新分頁開啟 YouTube 影片）"><svg class="play-icon" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" focusable="false"><path fill="currentColor" d="M4.25 3.2v9.6L12.5 8 4.25 3.2Z"/></svg><span class="clip-main">打擊 莊〇博 25:11</span><span class="clip-meta">scorebug_anchor_interp · 中信心</span></a><button type="button" class="copy-override-btn" data-csv="43,莊〇博_2015-02,batting,2,TOP,1,Mdsg86xVmq8,1511," aria-label="複製 莊〇博 打擊 (25:11) 的覆寫 CSV 列">複製CSV</button></span></span></div><ul class="inline-alerts"><li class="inline-alert sev-error"><strong>[錯誤] 跨半局換場間隔過短</strong>：1局下 #10 (25:04) 到 2局上 #01 (25:11) 僅相隔 7s。</li></ul></li><li id="ev-2-TOP-2" class="pbp-event"><div class="ev-line"><span class="ev-index">#02</span><span class="ev-text">楊〇碩打擊到外野的飛球，遭到中外野手接殺出局</span><span class="ev-clips"><span class="clip-item"><a class="clip-link clip-type-batting conf-medium" href="https://www.youtube.com/watch?v=Mdsg86xVmq8&amp;t=1589s" target="_blank" rel="noopener noreferrer" aria-label="打擊 楊〇碩 26:29（2局上，對齊方式 scorebug_anchor_interp，信心度 中信心，於新分頁開啟 YouTube 影片）"><svg class="play-icon" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" focusable="false"><path fill="currentColor" d="M4.25 3.2v9.6L12.5 8 4.25 3.2Z"/></svg><span class="clip-main">打擊 楊〇碩 26:29</span><span class="clip-meta">scorebug_anchor_interp · 中信心</span></a><button type="button" class="copy-override-btn" data-csv="43,楊〇碩_2015-04,batting,2,TOP,2,Mdsg86xVmq8,1589," aria-label="複製 楊〇碩 打擊 (26:29) 的覆寫 CSV 列">複製CSV</button></span></span></div></li><li id="ev-2-TOP-3" class="pbp-event"><div class="ev-line"><span class="ev-index">#03</span><span class="ev-text">壘上跑者莊〇博盜壘成功上到二壘</span><span class="ev-clips"></span></div></li><li id="ev-2-TOP-4" class="pbp-event"><div class="ev-line"><span class="ev-index">#04</span><span class="ev-text">戴〇紘揮棒落空，遭到投手三振</span><span class="ev-clips"><span class="clip-item"><a class="clip-link clip-type-batting conf-high" href="https://www.youtube.com/watch?v=Mdsg86xVmq8&amp;t=1667s" target="_blank" rel="noopener noreferrer" aria-label="打擊 戴〇紘 27:47（2局上，對齊方式 scorebug_anchor，信心度 高信心，於新分頁開啟 YouTube 影片）"><svg class="play-icon" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" focusable="false"><path fill="currentColor" d="M4.25 3.2v9.6L12.5 8 4.25 3.2Z"/></svg><span class="clip-main">打擊 戴〇紘 27:47</span><span class="clip-meta">scorebug_anchor · 高信心</span></a><button type="button" class="copy-override-btn" data-csv="43,戴〇紘_2015-06,batting,2,TOP,4,Mdsg86xVmq8,1667," aria-label="複製 戴〇紘 打擊 (27:47) 的覆寫 CSV 列">複製CSV</button></span></span></div></li><li id="ev-2-TOP-5" class="pbp-event"><div class="ev-line"><span class="ev-index">#05</span><span class="ev-text">朱〇甯擊出球造成三壘手傳球失誤上壘</span><span class="ev-clips"><span class="clip-item"><a class="clip-link clip-type-batting conf-medium" href="https://www.youtube.com/watch?v=Mdsg86xVmq8&amp;t=1679s" target="_blank" rel="noopener noreferrer" aria-label="打擊 朱〇甯 27:59（2局上，對齊方式 scorebug_anchor_interp，信心度 中信心，於新分頁開啟 YouTube 影片）"><svg class="play-icon" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" focusable="false"><path fill="currentColor" d="M4.25 3.2v9.6L12.5 8 4.25 3.2Z"/></svg><span class="clip-main">打擊 朱〇甯 27:59</span><span class="clip-meta">scorebug_anchor_interp · 中信心</span></a><button type="button" class="copy-override-btn" data-csv="43,朱〇甯_2015-03,batting,2,TOP,5,Mdsg86xVmq8,1679," aria-label="複製 朱〇甯 打擊 (27:59) 的覆寫 CSV 列">複製CSV</button></span></span></div></li><li id="ev-2-TOP-6" class="pbp-event"><div class="ev-line"><span class="ev-index">#06</span><span class="ev-text">壘上跑者莊〇博<u>回本壘得分</u></span><span class="ev-clips"></span></div></li><li id="ev-2-TOP-7" class="pbp-event"><div class="ev-line"><span class="ev-index">#07</span><span class="ev-text">壘上跑者朱〇甯因暴投推進上到三壘</span><span class="ev-clips"></span></div></li><li id="ev-2-TOP-8" class="pbp-event"><div class="ev-line"><span class="ev-index">#08</span><span class="ev-text">張〇皓揮棒落空，遭到投手三振</span><span class="ev-clips"><span class="clip-item"><a class="clip-link clip-type-batting conf-medium" href="https://www.youtube.com/watch?v=Mdsg86xVmq8&amp;t=1791s" target="_blank" rel="noopener noreferrer" aria-label="打擊 張〇皓 29:51（2局上，對齊方式 scorebug_anchor_interp，信心度 中信心，於新分頁開啟 YouTube 影片）"><svg class="play-icon" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" focusable="false"><path fill="currentColor" d="M4.25 3.2v9.6L12.5 8 4.25 3.2Z"/></svg><span class="clip-main">打擊 張〇皓 29:51</span><span class="clip-meta">scorebug_anchor_interp · 中信心</span></a><button type="button" class="copy-override-btn" data-csv="43,張〇皓_2014-06,batting,2,TOP,8,Mdsg86xVmq8,1791," aria-label="複製 張〇皓 打擊 (29:51) 的覆寫 CSV 列">複製CSV</button></span></span></div></li></ol></section><section class="half-card"><header class="half-header"><h3>2局下</h3><div class="half-badges"><span class="role-badge role-def">海盜守備・投球</span><span class="sb-badge">無 Scorebug 參考</span></div></header><ol class="pbp-list"><li id="ev-2-BOT-1" class="pbp-event"><div class="ev-line"><span class="ev-index">#01</span><span class="ev-text">賴〇棨揮棒落空，遭到投手三振</span><span class="ev-clips"><span class="clip-item"><a class="clip-link clip-type-pitching conf-high" href="https://www.youtube.com/watch?v=Mdsg86xVmq8&amp;t=1903s" target="_blank" rel="noopener noreferrer" aria-label="投球 洪〇鈞 31:43（2局下，對齊方式 scorebug_half_start，信心度 高信心，於新分頁開啟 YouTube 影片）"><svg class="play-icon" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" focusable="false"><path fill="currentColor" d="M4.25 3.2v9.6L12.5 8 4.25 3.2Z"/></svg><span class="clip-main">投球 洪〇鈞 31:43</span><span class="clip-meta">scorebug_half_start · 高信心</span></a><button type="button" class="copy-override-btn" data-csv="43,洪〇鈞_2015-08,pitching,2,BOT,1,Mdsg86xVmq8,1903," aria-label="複製 洪〇鈞 投球 (31:43) 的覆寫 CSV 列">複製CSV</button></span></span></div></li><li id="ev-2-BOT-2" class="pbp-event"><div class="ev-line"><span class="ev-index">#02</span><span class="ev-text">李〇凡沒有出棒，遭到投手三振</span><span class="ev-clips"></span></div></li><li id="ev-2-BOT-3" class="pbp-event"><div class="ev-line"><span class="ev-index">#03</span><span class="ev-text">李〇祐揮棒落空，遭到投手三振</span><span class="ev-clips"></span></div></li></ol></section></div><div class="inning-row"><section class="half-card"><header class="half-header"><h3>3局上</h3><div class="half-badges"><span class="role-badge role-bat">海盜打席</span><span class="sb-badge">無 Scorebug 參考</span></div></header><ol class="pbp-list"><li id="ev-3-TOP-1" class="pbp-event"><div class="ev-line"><span class="ev-index">#01</span><span class="ev-text">洪〇鈞打擊成滾地球，游擊手接到球傳向一壘刺殺打者出局</span><span class="ev-clips"><span class="clip-item"><a class="clip-link clip-type-batting conf-high" href="https://www.youtube.com/watch?v=Mdsg86xVmq8&amp;t=2311s" target="_blank" rel="noopener noreferrer" aria-label="打擊 洪〇鈞 38:31（3局上，對齊方式 scorebug_anchor，信心度 高信心，於新分頁開啟 YouTube 影片）"><svg class="play-icon" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" focusable="false"><path fill="currentColor" d="M4.25 3.2v9.6L12.5 8 4.25 3.2Z"/></svg><span class="clip-main">打擊 洪〇鈞 38:31</span><span class="clip-meta">scorebug_anchor · 高信心</span></a><button type="button" class="copy-override-btn" data-csv="43,洪〇鈞_2015-08,batting,3,TOP,1,Mdsg86xVmq8,2311," aria-label="複製 洪〇鈞 打擊 (38:31) 的覆寫 CSV 列">複製CSV</button></span></span></div></li><li id="ev-3-TOP-2" class="pbp-event has-warning"><div class="ev-line"><span class="ev-index">#02</span><span class="ev-text">簡〇承擊成飛球遭到捕手接殺出局</span><span class="ev-clips"><span class="clip-item"><a class="clip-link clip-type-batting conf-high" href="https://www.youtube.com/watch?v=Mdsg86xVmq8&amp;t=2319s" target="_blank" rel="noopener noreferrer" aria-label="打擊 簡〇承 38:39（3局上，對齊方式 scorebug_anchor，信心度 高信心，於新分頁開啟 YouTube 影片）"><svg class="play-icon" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" focusable="false"><path fill="currentColor" d="M4.25 3.2v9.6L12.5 8 4.25 3.2Z"/></svg><span class="clip-main">打擊 簡〇承 38:39</span><span class="clip-meta">scorebug_anchor · 高信心</span></a><button type="button" class="copy-override-btn" data-csv="43,簡〇承_2014-07,batting,3,TOP,2,Mdsg86xVmq8,2319," aria-label="複製 簡〇承 打擊 (38:39) 的覆寫 CSV 列">複製CSV</button></span></span></div><ul class="inline-alerts"><li class="inline-alert sev-warning"><strong>[警告] 不同事件時間戳過近或堆疊</strong>：3局上 #02 (38:39) 與 #01 (38:31) 僅差 8s。</li></ul></li><li id="ev-3-TOP-3" class="pbp-event"><div class="ev-line"><span class="ev-index">#03</span><span class="ev-text">黃〇珽打擊出二壘安打</span><span class="ev-clips"><span class="clip-item"><a class="clip-link clip-type-batting conf-medium" href="https://www.youtube.com/watch?v=Mdsg86xVmq8&amp;t=2395s" target="_blank" rel="noopener noreferrer" aria-label="打擊 黃〇珽 39:55（3局上，對齊方式 dual_track_bracket，信心度 中信心，於新分頁開啟 YouTube 影片）"><svg class="play-icon" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" focusable="false"><path fill="currentColor" d="M4.25 3.2v9.6L12.5 8 4.25 3.2Z"/></svg><span class="clip-main">打擊 黃〇珽 39:55</span><span class="clip-meta">dual_track_bracket · 中信心</span></a><button type="button" class="copy-override-btn" data-csv="43,黃〇珽_2013-10,batting,3,TOP,3,Mdsg86xVmq8,2395," aria-label="複製 黃〇珽 打擊 (39:55) 的覆寫 CSV 列">複製CSV</button></span></span></div></li><li id="ev-3-TOP-4" class="pbp-event"><div class="ev-line"><span class="ev-index">#04</span><span class="ev-text">何〇維靠不死三振上壘</span><span class="ev-clips"><span class="clip-item"><a class="clip-link clip-type-batting conf-high" href="https://www.youtube.com/watch?v=Mdsg86xVmq8&amp;t=2471s" target="_blank" rel="noopener noreferrer" aria-label="打擊 何〇維 41:11（3局上，對齊方式 scorebug_bs_reset，信心度 高信心，於新分頁開啟 YouTube 影片）"><svg class="play-icon" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" focusable="false"><path fill="currentColor" d="M4.25 3.2v9.6L12.5 8 4.25 3.2Z"/></svg><span class="clip-main">打擊 何〇維 41:11</span><span class="clip-meta">scorebug_bs_reset · 高信心</span></a><button type="button" class="copy-override-btn" data-csv="43,何〇維_2013-12,batting,3,TOP,4,Mdsg86xVmq8,2471," aria-label="複製 何〇維 打擊 (41:11) 的覆寫 CSV 列">複製CSV</button></span></span></div></li><li id="ev-3-TOP-5" class="pbp-event"><div class="ev-line"><span class="ev-index">#05</span><span class="ev-text">壘上跑者何〇維盜壘成功上到二壘</span><span class="ev-clips"></span></div></li><li id="ev-3-TOP-6" class="pbp-event"><div class="ev-line"><span class="ev-index">#06</span><span class="ev-text">莊〇博獲得四壞球保送上壘</span><span class="ev-clips"><span class="clip-item"><a class="clip-link clip-type-batting conf-medium" href="https://www.youtube.com/watch?v=Mdsg86xVmq8&amp;t=2569s" target="_blank" rel="noopener noreferrer" aria-label="打擊 莊〇博 42:49（3局上，對齊方式 scorebug_anchor_interp，信心度 中信心，於新分頁開啟 YouTube 影片）"><svg class="play-icon" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" focusable="false"><path fill="currentColor" d="M4.25 3.2v9.6L12.5 8 4.25 3.2Z"/></svg><span class="clip-main">打擊 莊〇博 42:49</span><span class="clip-meta">scorebug_anchor_interp · 中信心</span></a><button type="button" class="copy-override-btn" data-csv="43,莊〇博_2015-02,batting,3,TOP,6,Mdsg86xVmq8,2569," aria-label="複製 莊〇博 打擊 (42:49) 的覆寫 CSV 列">複製CSV</button></span></span></div></li><li id="ev-3-TOP-7" class="pbp-event"><div class="ev-line"><span class="ev-index">#07</span><span class="ev-text">楊〇碩打擊成滾地球，游擊手接到球傳向一壘刺殺打者出局</span><span class="ev-clips"><span class="clip-item"><a class="clip-link clip-type-batting conf-medium" href="https://www.youtube.com/watch?v=Mdsg86xVmq8&amp;t=2670s" target="_blank" rel="noopener noreferrer" aria-label="打擊 楊〇碩 44:30（3局上，對齊方式 scorebug_anchor_interp，信心度 中信心，於新分頁開啟 YouTube 影片）"><svg class="play-icon" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" focusable="false"><path fill="currentColor" d="M4.25 3.2v9.6L12.5 8 4.25 3.2Z"/></svg><span class="clip-main">打擊 楊〇碩 44:30</span><span class="clip-meta">scorebug_anchor_interp · 中信心</span></a><button type="button" class="copy-override-btn" data-csv="43,楊〇碩_2015-04,batting,3,TOP,7,Mdsg86xVmq8,2670," aria-label="複製 楊〇碩 打擊 (44:30) 的覆寫 CSV 列">複製CSV</button></span></span></div></li></ol></section><section class="half-card"><header class="half-header"><h3>3局下</h3><div class="half-badges"><span class="role-badge role-def">海盜守備・投球</span><span class="sb-badge">無 Scorebug 參考</span></div></header><ol class="pbp-list"><li id="ev-3-BOT-1" class="pbp-event"><div class="ev-line"><span class="ev-index">#01</span><span class="ev-text">劉〇羲擊出球造成投手傳球失誤上壘</span><span class="ev-clips"><span class="clip-item"><a class="clip-link clip-type-pitching conf-high" href="https://www.youtube.com/watch?v=Mdsg86xVmq8&amp;t=2771s" target="_blank" rel="noopener noreferrer" aria-label="投球 洪〇鈞 46:11（3局下，對齊方式 scorebug_half_start，信心度 高信心，於新分頁開啟 YouTube 影片）"><svg class="play-icon" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" focusable="false"><path fill="currentColor" d="M4.25 3.2v9.6L12.5 8 4.25 3.2Z"/></svg><span class="clip-main">投球 洪〇鈞 46:11</span><span class="clip-meta">scorebug_half_start · 高信心</span></a><button type="button" class="copy-override-btn" data-csv="43,洪〇鈞_2015-08,pitching,3,BOT,1,Mdsg86xVmq8,2771," aria-label="複製 洪〇鈞 投球 (46:11) 的覆寫 CSV 列">複製CSV</button></span><span class="clip-item"><a class="clip-link clip-type-fielding conf-medium" href="https://www.youtube.com/watch?v=Mdsg86xVmq8&amp;t=2848s" target="_blank" rel="noopener noreferrer" aria-label="守備 洪〇鈞[投] 47:28（3局下，對齊方式 scorebug_anchor_interp，信心度 中信心，於新分頁開啟 YouTube 影片）"><svg class="play-icon" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" focusable="false"><path fill="currentColor" d="M4.25 3.2v9.6L12.5 8 4.25 3.2Z"/></svg><span class="clip-main">守備 洪〇鈞[投] 47:28</span><span class="clip-meta">scorebug_anchor_interp · 中信心</span></a><button type="button" class="copy-override-btn" data-csv="43,洪〇鈞_2015-08,fielding,3,BOT,1,Mdsg86xVmq8,2848," aria-label="複製 洪〇鈞 守備 (47:28) 的覆寫 CSV 列">複製CSV</button></span></span></div></li><li id="ev-3-BOT-2" class="pbp-event"><div class="ev-line"><span class="ev-index">#02</span><span class="ev-text">壘上跑者劉〇羲盜壘成功上到二壘</span><span class="ev-clips"></span></div></li><li id="ev-3-BOT-3" class="pbp-event"><div class="ev-line"><span class="ev-index">#03</span><span class="ev-text">換投：投手簡〇承(20)</span><span class="ev-clips"><span class="clip-item"><a class="clip-link clip-type-pitching conf-medium" href="https://www.youtube.com/watch?v=Mdsg86xVmq8&amp;t=2858s" target="_blank" rel="noopener noreferrer" aria-label="投球 簡〇承 47:38（3局下，對齊方式 scorebug_reliever_entry，信心度 中信心，於新分頁開啟 YouTube 影片）"><svg class="play-icon" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" focusable="false"><path fill="currentColor" d="M4.25 3.2v9.6L12.5 8 4.25 3.2Z"/></svg><span class="clip-main">投球 簡〇承 47:38</span><span class="clip-meta">scorebug_reliever_entry · 中信心</span></a><button type="button" class="copy-override-btn" data-csv="43,簡〇承_2014-07,pitching,3,BOT,3,Mdsg86xVmq8,2858," aria-label="複製 簡〇承 投球 (47:38) 的覆寫 CSV 列">複製CSV</button></span></span></div></li><li id="ev-3-BOT-4" class="pbp-event"><div class="ev-line"><span class="ev-index">#04</span><span class="ev-text">林〇倫揮棒落空，遭到投手三振</span><span class="ev-clips"></span></div></li><li id="ev-3-BOT-5" class="pbp-event"><div class="ev-line"><span class="ev-index">#05</span><span class="ev-text">壘上跑者劉〇羲盜壘成功上到三壘</span><span class="ev-clips"></span></div></li><li id="ev-3-BOT-6" class="pbp-event"><div class="ev-line"><span class="ev-index">#06</span><span class="ev-text">鄭〇宸擊出球後因野手選擇上壘，跑者亦無出局，<u>帶有<b>1</b>分打點</u></span><span class="ev-clips"></span></div></li><li id="ev-3-BOT-7" class="pbp-event"><div class="ev-line"><span class="ev-index">#07</span><span class="ev-text">壘上跑者劉〇羲<u>回本壘得分</u></span><span class="ev-clips"></span></div></li><li id="ev-3-BOT-8" class="pbp-event has-warning"><div class="ev-line"><span class="ev-index">#08</span><span class="ev-text">陳〇爾打擊成滾地球，游擊手接到球傳向一壘刺殺打者出局</span><span class="ev-clips"><span class="missing-clip-badge">⚠ 無影片片段</span></span></div><ul class="inline-alerts"><li class="inline-alert sev-warning"><strong>[警告] 海盜守備動作缺少影片片段</strong>：3局下 #08 含明確海盜守備處理（陳〇爾打擊成滾地球，游擊手接到球傳向一壘刺殺打者出局），但資料庫無對應 fielding 片段。</li></ul></li><li id="ev-3-BOT-9" class="pbp-event"><div class="ev-line"><span class="ev-index">#09</span><span class="ev-text">黃〇棠打擊時捕手守備遭到妨礙，打者被判出局</span><span class="ev-clips"><span class="clip-item"><a class="clip-link clip-type-fielding conf-medium" href="https://www.youtube.com/watch?v=Mdsg86xVmq8&amp;t=3208s" target="_blank" rel="noopener noreferrer" aria-label="守備 黃〇珽[捕] 53:28（3局下，對齊方式 scorebug_anchor_interp，信心度 中信心，於新分頁開啟 YouTube 影片）"><svg class="play-icon" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" focusable="false"><path fill="currentColor" d="M4.25 3.2v9.6L12.5 8 4.25 3.2Z"/></svg><span class="clip-main">守備 黃〇珽[捕] 53:28</span><span class="clip-meta">scorebug_anchor_interp · 中信心</span></a><button type="button" class="copy-override-btn" data-csv="43,黃〇珽_2013-10,fielding,3,BOT,9,Mdsg86xVmq8,3208," aria-label="複製 黃〇珽 守備 (53:28) 的覆寫 CSV 列">複製CSV</button></span></span></div></li></ol></section></div><div class="inning-row"><section class="half-card"><header class="half-header"><h3>4局上</h3><div class="half-badges"><span class="role-badge role-bat">海盜打席</span><span class="sb-badge">無 Scorebug 參考</span></div></header><ol class="pbp-list"><li id="ev-4-TOP-1" class="pbp-event has-error"><div class="ev-line"><span class="ev-index">#01</span><span class="ev-text">戴〇紘獲得四壞球保送上壘</span><span class="ev-clips"><span class="clip-item"><a class="clip-link clip-type-batting conf-medium" href="https://www.youtube.com/watch?v=Mdsg86xVmq8&amp;t=3215s" target="_blank" rel="noopener noreferrer" aria-label="打擊 戴〇紘 53:35（4局上，對齊方式 scorebug_anchor_interp，信心度 中信心，於新分頁開啟 YouTube 影片）"><svg class="play-icon" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" focusable="false"><path fill="currentColor" d="M4.25 3.2v9.6L12.5 8 4.25 3.2Z"/></svg><span class="clip-main">打擊 戴〇紘 53:35</span><span class="clip-meta">scorebug_anchor_interp · 中信心</span></a><button type="button" class="copy-override-btn" data-csv="43,戴〇紘_2015-06,batting,4,TOP,1,Mdsg86xVmq8,3215," aria-label="複製 戴〇紘 打擊 (53:35) 的覆寫 CSV 列">複製CSV</button></span></span></div><ul class="inline-alerts"><li class="inline-alert sev-error"><strong>[錯誤] 跨半局換場間隔過短</strong>：3局下 #09 (53:28) 到 4局上 #01 (53:35) 僅相隔 7s。</li></ul></li><li id="ev-4-TOP-2" class="pbp-event"><div class="ev-line"><span class="ev-index">#02</span><span class="ev-text">朱〇甯擊出球後因野手選擇上壘，跑者亦無出局</span><span class="ev-clips"><span class="clip-item"><a class="clip-link clip-type-batting conf-medium" href="https://www.youtube.com/watch?v=Mdsg86xVmq8&amp;t=3349s" target="_blank" rel="noopener noreferrer" aria-label="打擊 朱〇甯 55:49（4局上，對齊方式 scorebug_anchor_interp，信心度 中信心，於新分頁開啟 YouTube 影片）"><svg class="play-icon" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" focusable="false"><path fill="currentColor" d="M4.25 3.2v9.6L12.5 8 4.25 3.2Z"/></svg><span class="clip-main">打擊 朱〇甯 55:49</span><span class="clip-meta">scorebug_anchor_interp · 中信心</span></a><button type="button" class="copy-override-btn" data-csv="43,朱〇甯_2015-03,batting,4,TOP,2,Mdsg86xVmq8,3349," aria-label="複製 朱〇甯 打擊 (55:49) 的覆寫 CSV 列">複製CSV</button></span></span></div></li><li id="ev-4-TOP-3" class="pbp-event"><div class="ev-line"><span class="ev-index">#03</span><span class="ev-text">壘上跑者戴〇紘因守備失誤<u>回本壘得分</u></span><span class="ev-clips"></span></div></li><li id="ev-4-TOP-4" class="pbp-event"><div class="ev-line"><span class="ev-index">#04</span><span class="ev-text">張〇皓揮棒落空，遭到投手三振</span><span class="ev-clips"><span class="clip-item"><a class="clip-link clip-type-batting conf-high" href="https://www.youtube.com/watch?v=Mdsg86xVmq8&amp;t=3483s" target="_blank" rel="noopener noreferrer" aria-label="打擊 張〇皓 58:03（4局上，對齊方式 scorebug_anchor，信心度 高信心，於新分頁開啟 YouTube 影片）"><svg class="play-icon" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" focusable="false"><path fill="currentColor" d="M4.25 3.2v9.6L12.5 8 4.25 3.2Z"/></svg><span class="clip-main">打擊 張〇皓 58:03</span><span class="clip-meta">scorebug_anchor · 高信心</span></a><button type="button" class="copy-override-btn" data-csv="43,張〇皓_2014-06,batting,4,TOP,4,Mdsg86xVmq8,3483," aria-label="複製 張〇皓 打擊 (58:03) 的覆寫 CSV 列">複製CSV</button></span></span></div></li><li id="ev-4-TOP-5" class="pbp-event"><div class="ev-line"><span class="ev-index">#05</span><span class="ev-text">柯〇謙擊成飛球遭到捕手接殺出局</span><span class="ev-clips"><span class="clip-item"><a class="clip-link clip-type-batting conf-medium" href="https://www.youtube.com/watch?v=Mdsg86xVmq8&amp;t=3543s" target="_blank" rel="noopener noreferrer" aria-label="打擊 柯〇謙 59:03（4局上，對齊方式 scorebug_anchor_interp，信心度 中信心，於新分頁開啟 YouTube 影片）"><svg class="play-icon" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" focusable="false"><path fill="currentColor" d="M4.25 3.2v9.6L12.5 8 4.25 3.2Z"/></svg><span class="clip-main">打擊 柯〇謙 59:03</span><span class="clip-meta">scorebug_anchor_interp · 中信心</span></a><button type="button" class="copy-override-btn" data-csv="43,柯〇謙_2013-10,batting,4,TOP,5,Mdsg86xVmq8,3543," aria-label="複製 柯〇謙 打擊 (59:03) 的覆寫 CSV 列">複製CSV</button></span></span></div></li><li id="ev-4-TOP-6" class="pbp-event"><div class="ev-line"><span class="ev-index">#06</span><span class="ev-text">簡〇承打擊出三壘安打，<u>帶有<b>1</b>分打點</u></span><span class="ev-clips"><span class="clip-item"><a class="clip-link clip-type-batting conf-medium" href="https://www.youtube.com/watch?v=Mdsg86xVmq8&amp;t=3599s" target="_blank" rel="noopener noreferrer" aria-label="打擊 簡〇承 59:59（4局上，對齊方式 scorebug_anchor_interp，信心度 中信心，於新分頁開啟 YouTube 影片）"><svg class="play-icon" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" focusable="false"><path fill="currentColor" d="M4.25 3.2v9.6L12.5 8 4.25 3.2Z"/></svg><span class="clip-main">打擊 簡〇承 59:59</span><span class="clip-meta">scorebug_anchor_interp · 中信心</span></a><button type="button" class="copy-override-btn" data-csv="43,簡〇承_2014-07,batting,4,TOP,6,Mdsg86xVmq8,3599," aria-label="複製 簡〇承 打擊 (59:59) 的覆寫 CSV 列">複製CSV</button></span></span></div></li><li id="ev-4-TOP-7" class="pbp-event"><div class="ev-line"><span class="ev-index">#07</span><span class="ev-text">壘上跑者朱〇甯<u>回本壘得分</u></span><span class="ev-clips"></span></div></li><li id="ev-4-TOP-8" class="pbp-event"><div class="ev-line"><span class="ev-index">#08</span><span class="ev-text">壘上跑者簡〇承在本壘遭到捕手觸殺出局</span><span class="ev-clips"></span></div></li></ol></section><section class="half-card"><header class="half-header"><h3>4局下</h3><div class="half-badges"><span class="role-badge role-def">海盜守備・投球</span><span class="sb-badge">無 Scorebug 參考</span></div></header><ol class="pbp-list"><li id="ev-4-BOT-1" class="pbp-event has-warning"><div class="ev-line"><span class="ev-index">#01</span><span class="ev-text">劉〇睿遭到觸身球保送上壘</span><span class="ev-clips"><span class="clip-item"><a class="clip-link clip-type-pitching conf-high" href="https://www.youtube.com/watch?v=Mdsg86xVmq8&amp;t=3655s" target="_blank" rel="noopener noreferrer" aria-label="投球 簡〇承 1:00:55（4局下，對齊方式 scorebug_half_start，信心度 高信心，於新分頁開啟 YouTube 影片）"><svg class="play-icon" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" focusable="false"><path fill="currentColor" d="M4.25 3.2v9.6L12.5 8 4.25 3.2Z"/></svg><span class="clip-main">投球 簡〇承 1:00:55</span><span class="clip-meta">scorebug_half_start · 高信心</span></a><button type="button" class="copy-override-btn" data-csv="43,簡〇承_2014-07,pitching,4,BOT,1,Mdsg86xVmq8,3655," aria-label="複製 簡〇承 投球 (1:00:55) 的覆寫 CSV 列">複製CSV</button></span></span></div><ul class="inline-alerts"><li class="inline-alert sev-warning"><strong>[警告] 跨半局換場間隔偏緊</strong>：4局上 #06 (59:59) 到 4局下 #01 (1:00:55) 相隔 56s（低於 70s）。</li></ul></li><li id="ev-4-BOT-2" class="pbp-event"><div class="ev-line"><span class="ev-index">#02</span><span class="ev-text">賴〇棨打擊出一壘安打</span><span class="ev-clips"></span></div></li><li id="ev-4-BOT-3" class="pbp-event has-warning"><div class="ev-line"><span class="ev-index">#03</span><span class="ev-text">壘上跑者劉〇睿在三壘遭到觸殺(牽制)出局</span><span class="ev-clips"><span class="missing-clip-badge">⚠ 無影片片段</span></span></div><ul class="inline-alerts"><li class="inline-alert sev-warning"><strong>[警告] 海盜守備動作缺少影片片段</strong>：4局下 #03 含明確海盜守備處理（壘上跑者劉〇睿在三壘遭到觸殺(牽制)出局），但資料庫無對應 fielding 片段。</li></ul></li><li id="ev-4-BOT-4" class="pbp-event"><div class="ev-line"><span class="ev-index">#04</span><span class="ev-text">壘上跑者賴〇棨盜壘成功上到二壘</span><span class="ev-clips"></span></div></li><li id="ev-4-BOT-5" class="pbp-event"><div class="ev-line"><span class="ev-index">#05</span><span class="ev-text">簡〇宸揮棒落空，遭到投手三振</span><span class="ev-clips"></span></div></li><li id="ev-4-BOT-6" class="pbp-event"><div class="ev-line"><span class="ev-index">#06</span><span class="ev-text">陳〇樂揮棒落空，遭到投手三振</span><span class="ev-clips"></span></div></li></ol></section></div><div class="inning-row"><section class="half-card"><header class="half-header"><h3>5局上</h3><div class="half-badges"><span class="role-badge role-bat">海盜打席</span><span class="sb-badge">無 Scorebug 參考</span></div></header><ol class="pbp-list"><li id="ev-5-TOP-1" class="pbp-event"><div class="ev-line"><span class="ev-index">#01</span><span class="ev-text">換投：投手劉〇羲(13)</span><span class="ev-clips"></span></div></li><li id="ev-5-TOP-2" class="pbp-event"><div class="ev-line"><span class="ev-index">#02</span><span class="ev-text">黃〇珽獲得四壞球保送上壘</span><span class="ev-clips"><span class="clip-item"><a class="clip-link clip-type-batting conf-medium" href="https://www.youtube.com/watch?v=Mdsg86xVmq8&amp;t=4295s" target="_blank" rel="noopener noreferrer" aria-label="打擊 黃〇珽 1:11:35（5局上，對齊方式 scorebug_anchor_interp，信心度 中信心，於新分頁開啟 YouTube 影片）"><svg class="play-icon" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" focusable="false"><path fill="currentColor" d="M4.25 3.2v9.6L12.5 8 4.25 3.2Z"/></svg><span class="clip-main">打擊 黃〇珽 1:11:35</span><span class="clip-meta">scorebug_anchor_interp · 中信心</span></a><button type="button" class="copy-override-btn" data-csv="43,黃〇珽_2013-10,batting,5,TOP,2,Mdsg86xVmq8,4295," aria-label="複製 黃〇珽 打擊 (1:11:35) 的覆寫 CSV 列">複製CSV</button></span></span></div></li><li id="ev-5-TOP-3" class="pbp-event"><div class="ev-line"><span class="ev-index">#03</span><span class="ev-text">何〇維打擊到外野的飛球，遭到右外野手接殺出局</span><span class="ev-clips"><span class="clip-item"><a class="clip-link clip-type-batting conf-medium" href="https://www.youtube.com/watch?v=Mdsg86xVmq8&amp;t=4355s" target="_blank" rel="noopener noreferrer" aria-label="打擊 何〇維 1:12:35（5局上，對齊方式 scorebug_anchor_interp，信心度 中信心，於新分頁開啟 YouTube 影片）"><svg class="play-icon" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" focusable="false"><path fill="currentColor" d="M4.25 3.2v9.6L12.5 8 4.25 3.2Z"/></svg><span class="clip-main">打擊 何〇維 1:12:35</span><span class="clip-meta">scorebug_anchor_interp · 中信心</span></a><button type="button" class="copy-override-btn" data-csv="43,何〇維_2013-12,batting,5,TOP,3,Mdsg86xVmq8,4355," aria-label="複製 何〇維 打擊 (1:12:35) 的覆寫 CSV 列">複製CSV</button></span></span></div></li><li id="ev-5-TOP-4" class="pbp-event"><div class="ev-line"><span class="ev-index">#04</span><span class="ev-text">壘上跑者黃〇珽盜壘成功上到二壘</span><span class="ev-clips"></span></div></li><li id="ev-5-TOP-5" class="pbp-event"><div class="ev-line"><span class="ev-index">#05</span><span class="ev-text">壘上跑者黃〇珽因守備失誤<u>回本壘得分</u></span><span class="ev-clips"></span></div></li><li id="ev-5-TOP-6" class="pbp-event"><div class="ev-line"><span class="ev-index">#06</span><span class="ev-text">莊〇博獲得四壞球保送上壘</span><span class="ev-clips"><span class="clip-item"><a class="clip-link clip-type-batting conf-high" href="https://www.youtube.com/watch?v=Mdsg86xVmq8&amp;t=4423s" target="_blank" rel="noopener noreferrer" aria-label="打擊 莊〇博 1:13:43（5局上，對齊方式 dual_track，信心度 高信心，於新分頁開啟 YouTube 影片）"><svg class="play-icon" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" focusable="false"><path fill="currentColor" d="M4.25 3.2v9.6L12.5 8 4.25 3.2Z"/></svg><span class="clip-main">打擊 莊〇博 1:13:43</span><span class="clip-meta">dual_track ✦ · 高信心</span></a><button type="button" class="copy-override-btn" data-csv="43,莊〇博_2015-02,batting,5,TOP,6,Mdsg86xVmq8,4423," aria-label="複製 莊〇博 打擊 (1:13:43) 的覆寫 CSV 列">複製CSV</button></span></span></div></li><li id="ev-5-TOP-7" class="pbp-event"><div class="ev-line"><span class="ev-index">#07</span><span class="ev-text">壘上跑者莊〇博盜壘成功上到二壘</span><span class="ev-clips"></span></div></li><li id="ev-5-TOP-8" class="pbp-event"><div class="ev-line"><span class="ev-index">#08</span><span class="ev-text">楊〇碩打擊成滾地球，游擊手接到球傳向一壘刺殺打者出局</span><span class="ev-clips"><span class="clip-item"><a class="clip-link clip-type-batting conf-medium" href="https://www.youtube.com/watch?v=Mdsg86xVmq8&amp;t=4549s" target="_blank" rel="noopener noreferrer" aria-label="打擊 楊〇碩 1:15:49（5局上，對齊方式 dual_track_bracket，信心度 中信心，於新分頁開啟 YouTube 影片）"><svg class="play-icon" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" focusable="false"><path fill="currentColor" d="M4.25 3.2v9.6L12.5 8 4.25 3.2Z"/></svg><span class="clip-main">打擊 楊〇碩 1:15:49</span><span class="clip-meta">dual_track_bracket · 中信心</span></a><button type="button" class="copy-override-btn" data-csv="43,楊〇碩_2015-04,batting,5,TOP,8,Mdsg86xVmq8,4549," aria-label="複製 楊〇碩 打擊 (1:15:49) 的覆寫 CSV 列">複製CSV</button></span></span></div></li><li id="ev-5-TOP-9" class="pbp-event"><div class="ev-line"><span class="ev-index">#09</span><span class="ev-text">戴〇紘揮棒落空，遭到投手三振</span><span class="ev-clips"><span class="clip-item"><a class="clip-link clip-type-batting conf-high" href="https://www.youtube.com/watch?v=Mdsg86xVmq8&amp;t=4675s" target="_blank" rel="noopener noreferrer" aria-label="打擊 戴〇紘 1:17:55（5局上，對齊方式 scorebug_anchor，信心度 高信心，於新分頁開啟 YouTube 影片）"><svg class="play-icon" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" focusable="false"><path fill="currentColor" d="M4.25 3.2v9.6L12.5 8 4.25 3.2Z"/></svg><span class="clip-main">打擊 戴〇紘 1:17:55</span><span class="clip-meta">scorebug_anchor · 高信心</span></a><button type="button" class="copy-override-btn" data-csv="43,戴〇紘_2015-06,batting,5,TOP,9,Mdsg86xVmq8,4675," aria-label="複製 戴〇紘 打擊 (1:17:55) 的覆寫 CSV 列">複製CSV</button></span></span></div></li></ol></section><section class="half-card"><header class="half-header"><h3>5局下</h3><div class="half-badges"><span class="role-badge role-def">海盜守備・投球</span><span class="sb-badge">無 Scorebug 參考</span></div></header><ol class="pbp-list"><li id="ev-5-BOT-1" class="pbp-event"><div class="ev-line"><span class="ev-index">#01</span><span class="ev-text">劉〇羲揮棒落空，遭到投手三振</span><span class="ev-clips"><span class="clip-item"><a class="clip-link clip-type-pitching conf-high" href="https://www.youtube.com/watch?v=Mdsg86xVmq8&amp;t=4791s" target="_blank" rel="noopener noreferrer" aria-label="投球 簡〇承 1:19:51（5局下，對齊方式 scorebug_half_start，信心度 高信心，於新分頁開啟 YouTube 影片）"><svg class="play-icon" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" focusable="false"><path fill="currentColor" d="M4.25 3.2v9.6L12.5 8 4.25 3.2Z"/></svg><span class="clip-main">投球 簡〇承 1:19:51</span><span class="clip-meta">scorebug_half_start · 高信心</span></a><button type="button" class="copy-override-btn" data-csv="43,簡〇承_2014-07,pitching,5,BOT,1,Mdsg86xVmq8,4791," aria-label="複製 簡〇承 投球 (1:19:51) 的覆寫 CSV 列">複製CSV</button></span></span></div></li><li id="ev-5-BOT-2" class="pbp-event"><div class="ev-line"><span class="ev-index">#02</span><span class="ev-text">林〇倫打到投手方向的滾地球，投手接到傳給一壘手刺殺打者出局</span><span class="ev-clips"><span class="clip-item"><a class="clip-link clip-type-fielding conf-high" href="https://www.youtube.com/watch?v=Mdsg86xVmq8&amp;t=4992s" target="_blank" rel="noopener noreferrer" aria-label="守備 簡〇承[投] 1:23:12（5局下，對齊方式 scorebug_anchor，信心度 高信心，於新分頁開啟 YouTube 影片）"><svg class="play-icon" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" focusable="false"><path fill="currentColor" d="M4.25 3.2v9.6L12.5 8 4.25 3.2Z"/></svg><span class="clip-main">守備 簡〇承[投] 1:23:12</span><span class="clip-meta">scorebug_anchor · 高信心</span></a><button type="button" class="copy-override-btn" data-csv="43,簡〇承_2014-07,fielding,5,BOT,2,Mdsg86xVmq8,4992," aria-label="複製 簡〇承 守備 (1:23:12) 的覆寫 CSV 列">複製CSV</button></span><span class="clip-item"><a class="clip-link clip-type-fielding conf-high" href="https://www.youtube.com/watch?v=Mdsg86xVmq8&amp;t=4992s" target="_blank" rel="noopener noreferrer" aria-label="守備 莊〇博[一] 1:23:12（5局下，對齊方式 scorebug_anchor，信心度 高信心，於新分頁開啟 YouTube 影片）"><svg class="play-icon" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" focusable="false"><path fill="currentColor" d="M4.25 3.2v9.6L12.5 8 4.25 3.2Z"/></svg><span class="clip-main">守備 莊〇博[一] 1:23:12</span><span class="clip-meta">scorebug_anchor · 高信心</span></a><button type="button" class="copy-override-btn" data-csv="43,莊〇博_2015-02,fielding,5,BOT,2,Mdsg86xVmq8,4992," aria-label="複製 莊〇博 守備 (1:23:12) 的覆寫 CSV 列">複製CSV</button></span></span></div></li><li id="ev-5-BOT-3" class="pbp-event has-info"><div class="ev-line"><span class="ev-index">#03</span><span class="ev-text">鄭〇宸打擊到內野的滾地球，三壘手接到後傳向一壘刺殺打者出局</span><span class="ev-clips"><span class="clip-item"><a class="clip-link clip-type-fielding conf-high" href="https://www.youtube.com/watch?v=Mdsg86xVmq8&amp;t=5124s" target="_blank" rel="noopener noreferrer" aria-label="守備 朱〇甯[三] 1:25:24（5局下，對齊方式 scorebug_anchor，信心度 高信心，於新分頁開啟 YouTube 影片）"><svg class="play-icon" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" focusable="false"><path fill="currentColor" d="M4.25 3.2v9.6L12.5 8 4.25 3.2Z"/></svg><span class="clip-main">守備 朱〇甯[三] 1:25:24</span><span class="clip-meta">scorebug_anchor · 高信心</span></a><button type="button" class="copy-override-btn" data-csv="43,朱〇甯_2015-03,fielding,5,BOT,3,Mdsg86xVmq8,5124," aria-label="複製 朱〇甯 守備 (1:25:24) 的覆寫 CSV 列">複製CSV</button></span></span></div><ul class="inline-alerts"><li class="inline-alert sev-info"><strong>[提示] 傳一壘刺殺未同步產出一壘手接傳片段</strong>：5局下 #03（鄭〇宸打擊到內野的滾地球，三壘手接到後傳向一壘刺殺打者出局）已標記主要守備處理，但未同時產出 [一] 刺殺參與片段（與同場其餘傳一壘滾地標準不一致）。</li></ul></li></ol></section></div>
+    </section>
+
+    <section class="card-section" aria-labelledby="sec-recs">
+      <h2 id="sec-recs">對三軌影片片段辨識邏輯之檢討與改進建議</h2>
+      <details class="rec-details">
+        <summary>檢視本場審核萃取出之系統性根因與修正建議</summary>
+        <ul class="rec-list"><li><strong>軌道 A (clips_scorebug.py)</strong>：Scorebug 換局瞬間即切至下一半局，導致 scorebug_half_start 與首棒內插系統性早標。<div class="rec-suggest">建議：勿直接以計分板半局首幀 - 5s 當作開打時間；應在該半局尋找第一個好壞球變化點 (bs != &#x27;0-0&#x27;) 作為實際首球錨點，且必須與上一半局最後事件或三出局點拉開至少 50~60s 攻守交替緩衝。</div></li><li><strong>文字解析與守備歸戶 (match_events.py)</strong>：局中換投／守備異動後未追蹤最新守位，且部分傳一壘刺殺未統一產生一壘手接傳參與片段。<div class="rec-suggest">建議：在 parse_show_text_html 與事件拆解時維護各半局即時守位映射表（換投／守備交換時即時更新），確保如 4下 換投後的新任游擊手守備接殺能正確歸戶，並統一補齊傳一壘刺殺之 [一] 參與片段。</div></li></ul>
+      </details>
+    </section>
+  </main>
+
+  <footer class="page-footer">
+    <p>台中小海盜數據庫 · 單場文字紀錄複刻與三軌時間軸審核頁 · 產出時間：2026-12-02 06:36 UTC</p>
+    <p>開發者除錯：於網址尾端加上 <code>?debug=1</code> 可展開審核總覽並顯示複製覆寫 CSV 按鈕。</p>
+  </footer>
+
+  <div class="visually-hidden" role="status" aria-live="polite" id="copy-status"></div>
+
+  <script>
+    (function () {
+      var isDebug = new URLSearchParams(window.location.search).get('debug') === '1';
+      if (isDebug) {
+        document.documentElement.setAttribute('data-debug', '1');
+        document.querySelectorAll('details.audit-details, details.rec-details').forEach(function (el) {
+          el.open = true;
+        });
+      }
+
+      var filterButtons = document.querySelectorAll('.filter-btn');
+      var auditRows = document.querySelectorAll('.audit-row');
+      filterButtons.forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var mode = btn.getAttribute('data-filter') || 'all';
+          filterButtons.forEach(function (other) {
+            other.setAttribute('aria-pressed', other === btn ? 'true' : 'false');
+          });
+          auditRows.forEach(function (row) {
+            var sev = row.getAttribute('data-severity');
+            row.hidden = (mode !== 'all' && sev !== mode);
+          });
+        });
+      });
+
+      var statusEl = document.getElementById('copy-status');
+      document.querySelectorAll('.copy-override-btn').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var csv = btn.getAttribute('data-csv') || '';
+          if (!csv) return;
+          var done = function () {
+            var oldText = btn.textContent;
+            btn.textContent = '已複製';
+            if (statusEl) statusEl.textContent = '已複製覆寫 CSV 列至剪貼簿：' + csv;
+            setTimeout(function () { btn.textContent = oldText; }, 1600);
+          };
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(csv).then(done).catch(function () {});
+          } else {
+            var ta = document.createElement('textarea');
+            ta.value = csv;
+            document.body.appendChild(ta);
+            ta.select();
+            try { document.execCommand('copy'); done(); } catch (e) {}
+            document.body.removeChild(ta);
+          }
+        });
+      });
+
+      document.querySelectorAll('.jump-link').forEach(function (link) {
+        link.addEventListener('click', function () {
+          var id = (link.getAttribute('href') || '').replace(/^#/, '');
+          var target = id ? document.getElementById(id) : null;
+          if (!target) return;
+          document.querySelectorAll('.pbp-event.is-highlighted').forEach(function (el) {
+            el.classList.remove('is-highlighted');
+          });
+          target.classList.add('is-highlighted');
+          setTimeout(function () { target.classList.remove('is-highlighted'); }, 2400);
+        });
+      });
+    })();
+  </script>
+</body>
+</html>

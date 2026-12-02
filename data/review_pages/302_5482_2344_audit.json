@@ -1,0 +1,209 @@
+{
+  "match_id": 2,
+  "site_match_id": "5482",
+  "league_id": 302,
+  "video_ids": [
+    "koV71YzO0s4"
+  ],
+  "pirate_side": "home",
+  "summary_counts": {
+    "total_events": 96,
+    "total_clips": 30,
+    "linked_events": 27,
+    "error": 8,
+    "warning": 2,
+    "info": 2,
+    "missing_clips": 2
+  },
+  "findings": [
+    {
+      "rule_id": "TIME_REVERSAL",
+      "severity": "error",
+      "inning": 1,
+      "half_side": "TOP",
+      "event_index": 2,
+      "clip_ids": [
+        28718,
+        28724,
+        28739
+      ],
+      "title": "時間軸倒置異常",
+      "detail": "1局上 #02 (01:40) 早於較前事件 1局上 #01 (04:57) 達 197s。",
+      "pipeline_hint": "檢查 _sanitize_match_clips_monotonicity 與軌道 B/C 誤鎖相鄰相似姓名或幻覺句。"
+    },
+    {
+      "rule_id": "MISSING_PIRATE_CLIP",
+      "severity": "warning",
+      "inning": 2,
+      "half_side": "TOP",
+      "event_index": 12,
+      "clip_ids": [],
+      "title": "海盜守備動作缺少影片片段",
+      "detail": "2局上 #12 含明確海盜守備處理（壘上跑者林〇因牽制失誤回本壘得分），但資料庫無對應 fielding 片段。",
+      "pipeline_hint": "檢查 match_events.py 是否因局中換投／守位互換未更新守備位置表，導致守備員無法歸戶。"
+    },
+    {
+      "rule_id": "RELIEVER_ENTRY_TOO_CLOSE",
+      "severity": "error",
+      "inning": 2,
+      "half_side": "TOP",
+      "event_index": 14,
+      "clip_ids": [
+        28723
+      ],
+      "title": "中繼換投與前一事件間隔過短",
+      "detail": "2局上 #14 換投 (24:26) 距離上一事件 #01 (24:10) 僅 16s，不足以完成守備結束與換投熱身。",
+      "pipeline_hint": "軌道 A (scorebug_reliever_entry) 應設定相對前事件 >= 35~45s 的最小換投緩衝。"
+    },
+    {
+      "rule_id": "MULTI_EVENT_COMPRESSION",
+      "severity": "error",
+      "inning": 2,
+      "half_side": "TOP",
+      "event_index": 17,
+      "clip_ids": [
+        28721
+      ],
+      "title": "跨多打席事件時間嚴重壓縮",
+      "detail": "2局上 #14 (24:26) 到 #17 (24:25) 中間隔了 1 個完整打席與 1 個跑壘/其他事件，但時間僅差 -1s。",
+      "pipeline_hint": "軌道 C (VLM) 或軌道 A 內插未加入跨打席物理耗時下限 (skipped_pa + 1) * 25s。"
+    },
+    {
+      "rule_id": "RELIEVER_ENTRY_TOO_CLOSE",
+      "severity": "error",
+      "inning": 2,
+      "half_side": "TOP",
+      "event_index": 23,
+      "clip_ids": [
+        28745
+      ],
+      "title": "中繼換投與前一事件間隔過短",
+      "detail": "2局上 #23 換投 (24:37) 距離上一事件 #17 (24:25) 僅 12s，不足以完成守備結束與換投熱身。",
+      "pipeline_hint": "軌道 A (scorebug_reliever_entry) 應設定相對前事件 >= 35~45s 的最小換投緩衝。"
+    },
+    {
+      "rule_id": "MULTI_EVENT_COMPRESSION",
+      "severity": "error",
+      "inning": 2,
+      "half_side": "TOP",
+      "event_index": 27,
+      "clip_ids": [
+        28730
+      ],
+      "title": "跨多打席事件時間嚴重壓縮",
+      "detail": "2局上 #23 (24:37) 到 #27 (24:41) 中間隔了 2 個完整打席與 1 個跑壘/其他事件，但時間僅差 4s。",
+      "pipeline_hint": "軌道 C (VLM) 或軌道 A 內插未加入跨打席物理耗時下限 (skipped_pa + 1) * 25s。"
+    },
+    {
+      "rule_id": "HALF_SWITCH_TOO_SHORT",
+      "severity": "error",
+      "inning": 3,
+      "half_side": "TOP",
+      "event_index": 1,
+      "clip_ids": [
+        28746
+      ],
+      "title": "跨半局換場間隔過短",
+      "detail": "2局下 #08 (1:04:46) 到 3局上 #01 (1:04:48) 僅相隔 2s。",
+      "pipeline_hint": "軌道 A scorebug_half_start 常見於三出局當下計分板提前切換；若為 VLM/ASR，須加上跨半局攻守交換 >= 50s 約束。"
+    },
+    {
+      "rule_id": "MISSING_PIRATE_CLIP",
+      "severity": "warning",
+      "inning": 3,
+      "half_side": "TOP",
+      "event_index": 6,
+      "clip_ids": [],
+      "title": "海盜守備動作缺少影片片段",
+      "detail": "3局上 #06 含明確海盜守備處理（壘上跑者林〇証因守備失誤回本壘得分），但資料庫無對應 fielding 片段。",
+      "pipeline_hint": "檢查 match_events.py 是否因局中換投／守位互換未更新守備位置表，導致守備員無法歸戶。"
+    },
+    {
+      "rule_id": "MISSING_PIRATE_CLIP",
+      "severity": "info",
+      "inning": 3,
+      "half_side": "TOP",
+      "event_index": 7,
+      "clip_ids": [
+        28727
+      ],
+      "title": "傳一壘刺殺未同步產出一壘手接傳片段",
+      "detail": "3局上 #07（張〇竣打擊成內野滾地球，二壘手接到後傳給一壘手刺殺打者出局）已標記主要守備處理，但未同時產出 [一] 刺殺參與片段（與同場其餘傳一壘滾地標準不一致）。",
+      "pipeline_hint": "檢查 match_events.py 傳向一壘刺殺參與規則之關鍵字匹配條件。"
+    },
+    {
+      "rule_id": "RELIEVER_ENTRY_TOO_CLOSE",
+      "severity": "error",
+      "inning": 3,
+      "half_side": "TOP",
+      "event_index": 25,
+      "clip_ids": [
+        28741
+      ],
+      "title": "中繼換投與前一事件間隔過短",
+      "detail": "3局上 #25 換投 (1:21:22) 距離上一事件 #22 (1:21:23) 僅 -1s，不足以完成守備結束與換投熱身。",
+      "pipeline_hint": "軌道 A (scorebug_reliever_entry) 應設定相對前事件 >= 35~45s 的最小換投緩衝。"
+    },
+    {
+      "rule_id": "MISSING_PIRATE_CLIP",
+      "severity": "info",
+      "inning": 3,
+      "half_side": "TOP",
+      "event_index": 29,
+      "clip_ids": [
+        28719,
+        28742
+      ],
+      "title": "傳一壘刺殺未同步產出一壘手接傳片段",
+      "detail": "3局上 #29（張〇竣打到投手方向的滾地球，投手接到傳給一壘手刺殺打者出局）已標記主要守備處理，但未同時產出 [一] 刺殺參與片段（與同場其餘傳一壘滾地標準不一致）。",
+      "pipeline_hint": "檢查 match_events.py 傳向一壘刺殺參與規則之關鍵字匹配條件。"
+    },
+    {
+      "rule_id": "HALF_SWITCH_TOO_SHORT",
+      "severity": "error",
+      "inning": 3,
+      "half_side": "BOT",
+      "event_index": 1,
+      "clip_ids": [
+        28740
+      ],
+      "title": "跨半局換場間隔過短",
+      "detail": "3局上 #29 (1:25:11) 到 3局下 #01 (1:25:33) 僅相隔 22s。",
+      "pipeline_hint": "軌道 A scorebug_half_start 常見於三出局當下計分板提前切換；若為 VLM/ASR，須加上跨半局攻守交換 >= 50s 約束。"
+    }
+  ],
+  "missing_clip_keys": [
+    [
+      2,
+      "TOP",
+      12
+    ],
+    [
+      3,
+      "TOP",
+      6
+    ]
+  ],
+  "pipeline_recommendations": [
+    {
+      "track": "軌道 A (clips_scorebug.py)",
+      "issue": "Scorebug 換局瞬間即切至下一半局，導致 scorebug_half_start 與首棒內插系統性早標",
+      "suggestion": "勿直接以計分板半局首幀 - 5s 當作開打時間；應在該半局尋找第一個好壞球變化點 (bs != '0-0') 作為實際首球錨點，且必須與上一半局最後事件或三出局點拉開至少 50~60s 攻守交替緩衝。"
+    },
+    {
+      "track": "軌道 C (clips_vlm_fallback.py)",
+      "issue": "Scorebug 缺漏半局的 VLM 定位未強制檢查跨多打席最小物理耗時",
+      "suggestion": "在 VLM 後處理與 DP 路徑約束中，若兩筆鎖定事件之間隔了 k 個未鎖定打席，強制要求時間差 >= (k + 1) * 25s，避免相鄰數個事件被壓縮在同一格九宮格時間窗內。"
+    },
+    {
+      "track": "軌道 A / 中繼換投 (clips_scorebug.py)",
+      "issue": "中繼換投登板點緊貼前一守備／打席事件，忽略換投熱身與守位交替時間",
+      "suggestion": "計算 scorebug_reliever_entry 時，除計分板或打序變化外，應確保距離前一事件至少 >= 35~45s，並與換投後首位打者的首次 bs != '0-0' 球數變化對齊。"
+    },
+    {
+      "track": "文字解析與守備歸戶 (match_events.py)",
+      "issue": "局中換投／守備異動後未追蹤最新守位，且部分傳一壘刺殺未統一產生一壘手接傳參與片段",
+      "suggestion": "在 parse_show_text_html 與事件拆解時維護各半局即時守位映射表（換投／守備交換時即時更新），確保如 4下 換投後的新任游擊手守備接殺能正確歸戶，並統一補齊傳一壘刺殺之 [一] 參與片段。"
+    }
+  ]
+}

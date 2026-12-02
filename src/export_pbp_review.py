@@ -10,9 +10,11 @@
 from __future__ import annotations
 
 import argparse
+import csv
 import html as html_lib
 import json
 import re
+import sqlite3
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
@@ -35,7 +37,18 @@ from src.export_json import get_readonly_connection, resolve_pirate_side
 from src.match_events import clean_text
 
 DEFAULT_HTML_DIR = Path("data/raw_html/matches")
-DEFAULT_OUTPUT_DIR = Path("data/review_pages")
+DEFAULT_GAMEDAY_DIR = Path("web/public/gameday")
+DEFAULT_AUDIT_DIR = Path("data/review_pages")
+DEFAULT_OUTPUT_DIR = DEFAULT_AUDIT_DIR
+
+
+def build_gameday_stem(
+    league_id: int | str,
+    site_match_id: str,
+    team_id: int | str,
+) -> str:
+    """組合永久穩定的 Gameday 檔名主鍵（避免海盜內戰雙視角互相覆蓋）。"""
+    return f"{league_id}_{site_match_id}_{team_id}"
 
 _CLIP_TYPE_LABEL = {
     "batting": "打擊",
@@ -1206,6 +1219,7 @@ def render_pbp_review_html(
     }}
 
     .copy-override-btn {{
+      display: none;
       min-block-size: 26px;
       padding: 0.12rem 0.45rem;
       border: none;
@@ -1215,6 +1229,11 @@ def render_pbp_review_html(
       font: inherit;
       font-size: 0.74rem;
       cursor: pointer;
+    }}
+
+    :root[data-debug="1"] .copy-override-btn {{
+      display: inline-flex;
+      align-items: center;
     }}
 
     .copy-override-btn:hover {{
@@ -1249,10 +1268,15 @@ def render_pbp_review_html(
       font-size: 0.82rem;
     }}
 
+    details.audit-details > summary,
     details.rec-details > summary {{
       cursor: pointer;
       font-weight: 700;
-      padding: 0.3rem 0;
+      padding: 0.35rem 0;
+    }}
+
+    details.audit-details[open] > summary {{
+      margin-block-end: 0.85rem;
     }}
 
     ul.rec-list {{
@@ -1318,42 +1342,45 @@ def render_pbp_review_html(
 
     <section class="card-section" aria-labelledby="sec-audit">
       <h2 id="sec-audit">全場時間軸審核總覽</h2>
-      <div class="kpi-grid">
-        <article class="kpi-card">
-          <span class="kpi-label">文字紀錄總事件</span>
-          <strong class="kpi-value">{sc.get("total_events", 0)}</strong>
-          <span class="kpi-sub">已對應影片事件：{sc.get("linked_events", 0)}</span>
-        </article>
-        <article class="kpi-card">
-          <span class="kpi-label">資料庫影片片段數</span>
-          <strong class="kpi-value">{sc.get("total_clips", 0)}</strong>
-          <span class="kpi-sub">打擊 {clip_type_counts["batting"]} · 投球 {clip_type_counts["pitching"]} · 守備 {clip_type_counts["fielding"]}</span>
-        </article>
-        <article class="kpi-card">
-          <span class="kpi-label">⛔ 嚴重錯誤 (Error)</span>
-          <strong class="kpi-value">{sc.get("error", 0)}</strong>
-          <span class="kpi-sub">物理衝突／換局過短／壓縮</span>
-        </article>
-        <article class="kpi-card">
-          <span class="kpi-label">⚠ 警告 (Warning)</span>
-          <strong class="kpi-value">{sc.get("warning", 0)}</strong>
-          <span class="kpi-sub">含早標／越界／無片段事件 {sc.get("missing_clips", 0)} 筆</span>
-        </article>
-        <article class="kpi-card">
-          <span class="kpi-label">ℹ 一致性提示 (Info)</span>
-          <strong class="kpi-value">{sc.get("info", 0)}</strong>
-          <span class="kpi-sub">接傳參與／細部提醒</span>
-        </article>
-      </div>
+      <details class="audit-details">
+        <summary>展開全場時間軸審核總覽（事件 {sc.get("total_events", 0)} · 影片片段 {sc.get("total_clips", 0)} · 錯誤 {sc.get("error", 0)} · 警告 {sc.get("warning", 0)} · 提示 {sc.get("info", 0)}）</summary>
+        <div class="kpi-grid">
+          <article class="kpi-card">
+            <span class="kpi-label">文字紀錄總事件</span>
+            <strong class="kpi-value">{sc.get("total_events", 0)}</strong>
+            <span class="kpi-sub">已對應影片事件：{sc.get("linked_events", 0)}</span>
+          </article>
+          <article class="kpi-card">
+            <span class="kpi-label">資料庫影片片段數</span>
+            <strong class="kpi-value">{sc.get("total_clips", 0)}</strong>
+            <span class="kpi-sub">打擊 {clip_type_counts["batting"]} · 投球 {clip_type_counts["pitching"]} · 守備 {clip_type_counts["fielding"]}</span>
+          </article>
+          <article class="kpi-card">
+            <span class="kpi-label">⛔ 嚴重錯誤 (Error)</span>
+            <strong class="kpi-value">{sc.get("error", 0)}</strong>
+            <span class="kpi-sub">物理衝突／換局過短／壓縮</span>
+          </article>
+          <article class="kpi-card">
+            <span class="kpi-label">⚠ 警告 (Warning)</span>
+            <strong class="kpi-value">{sc.get("warning", 0)}</strong>
+            <span class="kpi-sub">含早標／越界／無片段事件 {sc.get("missing_clips", 0)} 筆</span>
+          </article>
+          <article class="kpi-card">
+            <span class="kpi-label">ℹ 一致性提示 (Info)</span>
+            <strong class="kpi-value">{sc.get("info", 0)}</strong>
+            <span class="kpi-sub">接傳參與／細部提醒</span>
+          </article>
+        </div>
 
-      <div class="filter-toolbar" role="group" aria-label="審核等級篩選">
-        <button type="button" class="filter-btn" data-filter="all" aria-pressed="true">全部 ({len(report.findings)})</button>
-        <button type="button" class="filter-btn" data-filter="error" aria-pressed="false">錯誤 ({sc.get("error", 0)})</button>
-        <button type="button" class="filter-btn" data-filter="warning" aria-pressed="false">警告 ({sc.get("warning", 0)})</button>
-        <button type="button" class="filter-btn" data-filter="info" aria-pressed="false">提示 ({sc.get("info", 0)})</button>
-      </div>
+        <div class="filter-toolbar" role="group" aria-label="審核等級篩選">
+          <button type="button" class="filter-btn" data-filter="all" aria-pressed="true">全部 ({len(report.findings)})</button>
+          <button type="button" class="filter-btn" data-filter="error" aria-pressed="false">錯誤 ({sc.get("error", 0)})</button>
+          <button type="button" class="filter-btn" data-filter="warning" aria-pressed="false">警告 ({sc.get("warning", 0)})</button>
+          <button type="button" class="filter-btn" data-filter="info" aria-pressed="false">提示 ({sc.get("info", 0)})</button>
+        </div>
 
-      {_render_audit_table(report.findings, clips_by_key)}
+        {_render_audit_table(report.findings, clips_by_key)}
+      </details>
     </section>
 
     <section class="card-section" aria-labelledby="sec-pbp">
@@ -1367,7 +1394,7 @@ def render_pbp_review_html(
 
     <section class="card-section" aria-labelledby="sec-recs">
       <h2 id="sec-recs">對三軌影片片段辨識邏輯之檢討與改進建議</h2>
-      <details class="rec-details" open>
+      <details class="rec-details">
         <summary>檢視本場審核萃取出之系統性根因與修正建議</summary>
         {recs_html}
       </details>
@@ -1376,12 +1403,21 @@ def render_pbp_review_html(
 
   <footer class="page-footer">
     <p>台中小海盜數據庫 · 單場文字紀錄複刻與三軌時間軸審核頁 · 產出時間：{html_lib.escape(generated_at)}</p>
+    <p>開發者除錯：於網址尾端加上 <code>?debug=1</code> 可展開審核總覽並顯示複製覆寫 CSV 按鈕。</p>
   </footer>
 
   <div class="visually-hidden" role="status" aria-live="polite" id="copy-status"></div>
 
   <script>
     (function () {{
+      var isDebug = new URLSearchParams(window.location.search).get('debug') === '1';
+      if (isDebug) {{
+        document.documentElement.setAttribute('data-debug', '1');
+        document.querySelectorAll('details.audit-details, details.rec-details').forEach(function (el) {{
+          el.open = true;
+        }});
+      }}
+
       var filterButtons = document.querySelectorAll('.filter-btn');
       var auditRows = document.querySelectorAll('.audit-row');
       filterButtons.forEach(function (btn) {{
@@ -1446,21 +1482,27 @@ def generate_pbp_review(
     site_match_id: Optional[str] = None,
     game_id: Optional[str] = None,
     html_dir: Path = DEFAULT_HTML_DIR,
-    output_dir: Path = DEFAULT_OUTPUT_DIR,
+    output_dir: Optional[Path] = None,
     out_path: Optional[Path] = None,
     write_audit_json: bool = True,
+    html_output_dir: Path = DEFAULT_GAMEDAY_DIR,
+    audit_output_dir: Path = DEFAULT_AUDIT_DIR,
+    conn: Optional[sqlite3.Connection] = None,
 ) -> tuple[Path, Optional[Path], MatchAuditReport]:
     """產出單場複刻文字紀錄＋影片連結審核網頁與選用 JSON 報表。"""
-    conn = get_readonly_connection(db_path)
+    own_conn = conn is None
+    active_conn = conn or get_readonly_connection(db_path)
     try:
-        mid = _resolve_match_id_from_args(conn, match_id, site_match_id, game_id)
-        inputs, report = audit_match(conn, mid)
+        mid = _resolve_match_id_from_args(active_conn, match_id, site_match_id, game_id)
+        inputs, report = audit_match(active_conn, mid)
     finally:
-        conn.close()
+        if own_conn:
+            active_conn.close()
 
     mi = inputs["match_info"]
     resolved_site_id = report.site_match_id or str(mid)
     resolved_game_id = str(mi.get("league_id") or game_id or "0")
+    stem = build_gameday_stem(resolved_game_id, resolved_site_id, mi["team_id"])
 
     cached_html_path = html_dir / f"{resolved_game_id}_{resolved_site_id}_text.html"
     if cached_html_path.exists():
@@ -1479,7 +1521,10 @@ def generate_pbp_review(
             f"本地快取拆行事件數 ({html_ev_count}) 與資料庫 match_events ({db_ev_count}) 不一致"
         )
 
-    final_html_path = out_path or (output_dir / f"{resolved_game_id}_{resolved_site_id}_review.html")
+    target_html_dir = output_dir if output_dir is not None else html_output_dir
+    target_audit_dir = output_dir if output_dir is not None else audit_output_dir
+
+    final_html_path = out_path or (target_html_dir / f"{stem}.html")
     final_html_path.parent.mkdir(parents=True, exist_ok=True)
     rendered_html = render_pbp_review_html(inputs, report, parsed_page)
     final_html_path.write_text(rendered_html, encoding="utf-8")
@@ -1487,9 +1532,10 @@ def generate_pbp_review(
     audit_json_path: Optional[Path] = None
     if write_audit_json:
         if out_path is not None:
-            audit_json_path = out_path.with_name(f"{out_path.stem.replace('_review', '')}_audit.json")
+            audit_json_path = out_path.with_name(f"{out_path.stem}_audit.json")
         else:
-            audit_json_path = output_dir / f"{resolved_game_id}_{resolved_site_id}_audit.json"
+            audit_json_path = target_audit_dir / f"{stem}_audit.json"
+        audit_json_path.parent.mkdir(parents=True, exist_ok=True)
         audit_json_path.write_text(
             json.dumps(report.to_dict(), ensure_ascii=False, indent=2),
             encoding="utf-8",
@@ -1498,17 +1544,194 @@ def generate_pbp_review(
     return final_html_path, audit_json_path, report
 
 
+def generate_all_pbp_reviews(
+    db_path: Path = DEFAULT_DB_PATH,
+    html_dir: Path = DEFAULT_HTML_DIR,
+    html_output_dir: Path = DEFAULT_GAMEDAY_DIR,
+    audit_output_dir: Path = DEFAULT_AUDIT_DIR,
+    write_audit_json: bool = True,
+) -> dict[str, Any]:
+    """批次產出資料庫全部有事件比賽的 Gameday 網頁、單場審核 JSON 與全庫彙總報表。"""
+    conn = get_readonly_connection(db_path)
+    try:
+        rows = conn.execute(
+            """
+            SELECT m.id, m.team_id, m.league_id, m.match_date_iso, m.away_team, m.home_team,
+                   m.away_score, m.home_score, m.pbp_url, m.boxscore_url, t.team_name,
+                   (SELECT COUNT(*) FROM match_events me WHERE me.match_id = m.id) AS ev_cnt
+            FROM matches m
+            JOIN teams t ON m.team_id = t.team_id
+            ORDER BY m.id ASC
+            """
+        ).fetchall()
+
+        generated_rows: list[dict[str, Any]] = []
+        skipped_matches: list[dict[str, Any]] = []
+
+        for r in rows:
+            mid = int(r["id"])
+            ev_cnt = int(r["ev_cnt"])
+            url = str(r["pbp_url"] or r["boxscore_url"] or "")
+            m_site = re.search(r"[?&]id=(\d+)", url)
+            site_id = m_site.group(1) if m_site else str(mid)
+
+            if ev_cnt == 0:
+                skipped_matches.append(
+                    {
+                        "match_id": mid,
+                        "league_id": int(r["league_id"]),
+                        "site_match_id": site_id,
+                        "team_id": int(r["team_id"]),
+                        "team_name": str(r["team_name"]),
+                        "match_date_iso": r["match_date_iso"],
+                        "away_team": str(r["away_team"]),
+                        "home_team": str(r["home_team"]),
+                        "reason": "no_match_events",
+                    }
+                )
+                continue
+
+            html_path, _, report = generate_pbp_review(
+                db_path=db_path,
+                match_id=mid,
+                html_dir=html_dir,
+                html_output_dir=html_output_dir,
+                audit_output_dir=audit_output_dir,
+                write_audit_json=write_audit_json,
+                conn=conn,
+            )
+            sc = report.summary_counts
+            generated_rows.append(
+                {
+                    "match_id": mid,
+                    "league_id": int(r["league_id"]),
+                    "site_match_id": site_id,
+                    "team_id": int(r["team_id"]),
+                    "team_name": str(r["team_name"]),
+                    "match_date_iso": r["match_date_iso"],
+                    "away_team": str(r["away_team"]),
+                    "home_team": str(r["home_team"]),
+                    "away_score": r["away_score"],
+                    "home_score": r["home_score"],
+                    "pirate_side": report.pirate_side,
+                    "video_ids": ",".join(report.video_ids),
+                    "total_events": sc.get("total_events", 0),
+                    "total_clips": sc.get("total_clips", 0),
+                    "linked_events": sc.get("linked_events", 0),
+                    "error": sc.get("error", 0),
+                    "warning": sc.get("warning", 0),
+                    "info": sc.get("info", 0),
+                    "missing_clips": sc.get("missing_clips", 0),
+                    "html_file": html_path.name,
+                    "gameday_url": f"./gameday/{html_path.name}",
+                }
+            )
+    finally:
+        conn.close()
+
+    generated_rows.sort(
+        key=lambda x: (
+            -int(x["error"]),
+            -int(x["warning"]),
+            -int(x["missing_clips"]),
+            -(int(str(x["match_date_iso"] or "").replace("-", "")) if x["match_date_iso"] else 0),
+            int(x["match_id"]),
+        )
+    )
+
+    totals = {
+        "total_matches_in_db": len(generated_rows) + len(skipped_matches),
+        "generated_matches": len(generated_rows),
+        "skipped_matches": len(skipped_matches),
+        "total_events": sum(int(x["total_events"]) for x in generated_rows),
+        "total_clips": sum(int(x["total_clips"]) for x in generated_rows),
+        "total_error": sum(int(x["error"]) for x in generated_rows),
+        "total_warning": sum(int(x["warning"]) for x in generated_rows),
+        "total_info": sum(int(x["info"]) for x in generated_rows),
+        "total_missing_clips": sum(int(x["missing_clips"]) for x in generated_rows),
+        "matches_with_error": sum(1 for x in generated_rows if int(x["error"]) > 0),
+        "matches_clean": sum(1 for x in generated_rows if int(x["error"]) == 0 and int(x["warning"]) == 0),
+    }
+
+    summary_payload = {
+        "generated_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "totals": totals,
+        "skipped_matches": skipped_matches,
+        "matches": generated_rows,
+    }
+
+    audit_output_dir.mkdir(parents=True, exist_ok=True)
+    summary_json_path = audit_output_dir / "all_matches_audit_summary.json"
+    summary_json_path.write_text(
+        json.dumps(summary_payload, ensure_ascii=False, indent=2),
+        encoding="utf-8",
+    )
+
+    summary_csv_path = audit_output_dir / "all_matches_audit_summary.csv"
+    csv_fields = [
+        "match_id",
+        "league_id",
+        "site_match_id",
+        "team_id",
+        "team_name",
+        "match_date_iso",
+        "away_team",
+        "home_team",
+        "away_score",
+        "home_score",
+        "pirate_side",
+        "video_ids",
+        "total_events",
+        "total_clips",
+        "linked_events",
+        "error",
+        "warning",
+        "info",
+        "missing_clips",
+        "html_file",
+        "gameday_url",
+    ]
+    with open(summary_csv_path, mode="w", encoding="utf-8-sig", newline="") as f:
+        writer = csv.DictWriter(f, fieldnames=csv_fields)
+        writer.writeheader()
+        for row in generated_rows:
+            writer.writerow(row)
+
+    return {
+        "totals": totals,
+        "summary_json_path": summary_json_path,
+        "summary_csv_path": summary_csv_path,
+        "skipped_matches": skipped_matches,
+    }
+
+
 def main() -> None:
-    parser = argparse.ArgumentParser(description="單場文字紀錄複刻網頁與影片審核產生器")
+    parser = argparse.ArgumentParser(description="單場與全庫文字紀錄複刻網頁與影片審核產生器")
     parser.add_argument("--db", type=Path, default=DEFAULT_DB_PATH, help="SQLite 資料庫路徑")
+    parser.add_argument("--all", action="store_true", help="批次產出全庫所有有逐打席事件的比賽")
     parser.add_argument("--match-id", type=int, default=None, help="資料庫內部 match_id")
     parser.add_argument("--site-match-id", type=str, default=None, help="官網單場 id 參數（如 9685）")
     parser.add_argument("--game-id", type=str, default=None, help="官網聯賽 game_id 參數（如 468）")
     parser.add_argument("--html-dir", type=Path, default=DEFAULT_HTML_DIR, help="本地快取 HTML 目錄")
-    parser.add_argument("--output-dir", type=Path, default=DEFAULT_OUTPUT_DIR, help="輸出審核網頁目錄")
-    parser.add_argument("--out", type=Path, default=None, help="指定完整 HTML 輸出路徑")
+    parser.add_argument("--html-output-dir", type=Path, default=DEFAULT_GAMEDAY_DIR, help="輸出 Gameday HTML 目錄")
+    parser.add_argument("--audit-output-dir", type=Path, default=DEFAULT_AUDIT_DIR, help="輸出審核報表 JSON/CSV 目錄")
+    parser.add_argument("--output-dir", type=Path, default=None, help="同時指定單場 HTML 與 JSON 輸出目錄")
+    parser.add_argument("--out", type=Path, default=None, help="指定單場完整 HTML 輸出路徑")
     parser.add_argument("--no-audit-json", action="store_true", help="不額外寫出 *_audit.json")
     args = parser.parse_args()
+
+    if args.all:
+        res = generate_all_pbp_reviews(
+            db_path=args.db,
+            html_dir=args.html_dir,
+            html_output_dir=args.output_dir or args.html_output_dir,
+            audit_output_dir=args.output_dir or args.audit_output_dir,
+            write_audit_json=not args.no_audit_json,
+        )
+        print(f"已完成全庫批次產出：{res['totals']}")
+        print(f"全庫彙總 JSON：{res['summary_json_path']}")
+        print(f"全庫彙總 CSV ：{res['summary_csv_path']}")
+        return
 
     html_path, json_path, report = generate_pbp_review(
         db_path=args.db,
@@ -1519,6 +1742,8 @@ def main() -> None:
         output_dir=args.output_dir,
         out_path=args.out,
         write_audit_json=not args.no_audit_json,
+        html_output_dir=args.html_output_dir,
+        audit_output_dir=args.audit_output_dir,
     )
     print(f"已產出審核網頁：{html_path}")
     if json_path:

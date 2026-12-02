@@ -211,6 +211,7 @@ export interface MatchRecord {
   boxscore_url: string | null;
   pbp_url: string | null;
   summary_url: string | null;
+  gameday_url?: string | null;
   youtube_videos?: MatchYoutubeVideo[];
 }
 
@@ -247,6 +248,7 @@ export interface PiratesDataset {
       matches: number;
       youtube_videos?: number;
       matches_with_video?: number;
+      matches_with_gameday?: number;
     };
     filter_options: {
       age_groups: AgeGroup[];
@@ -412,6 +414,7 @@ export interface MatchViewRow {
   boxscoreUrl: string | null;
   pbpUrl: string | null;
   summaryUrl: string | null;
+  gamedayUrl: string | null;
   youtubeVideos: MatchYoutubeVideo[];
 }
 

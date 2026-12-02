@@ -1,0 +1,106 @@
+{
+  "match_id": 39,
+  "site_match_id": "9584",
+  "league_id": 469,
+  "video_ids": [
+    "cNJ-5TVJKUg"
+  ],
+  "pirate_side": "home",
+  "summary_counts": {
+    "total_events": 64,
+    "total_clips": 25,
+    "linked_events": 25,
+    "error": 0,
+    "warning": 4,
+    "info": 1,
+    "missing_clips": 4
+  },
+  "findings": [
+    {
+      "rule_id": "MISSING_PIRATE_CLIP",
+      "severity": "warning",
+      "inning": 1,
+      "half_side": "TOP",
+      "event_index": 8,
+      "clip_ids": [],
+      "title": "海盜守備動作缺少影片片段",
+      "detail": "1局上 #08 含明確海盜守備處理（壘上跑者陳〇宸在三壘遭到觸殺(牽制)出局），但資料庫無對應 fielding 片段。",
+      "pipeline_hint": "檢查 match_events.py 是否因局中換投／守位互換未更新守備位置表，導致守備員無法歸戶。"
+    },
+    {
+      "rule_id": "MISSING_PIRATE_CLIP",
+      "severity": "info",
+      "inning": 2,
+      "half_side": "TOP",
+      "event_index": 2,
+      "clip_ids": [
+        35602
+      ],
+      "title": "傳一壘刺殺未同步產出一壘手接傳片段",
+      "detail": "2局上 #02（林〇嘉打擊成滾地球，游擊手接到球傳向一壘刺殺打者出局）已標記主要守備處理，但未同時產出 [一] 刺殺參與片段（與同場其餘傳一壘滾地標準不一致）。",
+      "pipeline_hint": "檢查 match_events.py 傳向一壘刺殺參與規則之關鍵字匹配條件。"
+    },
+    {
+      "rule_id": "MISSING_PIRATE_CLIP",
+      "severity": "warning",
+      "inning": 4,
+      "half_side": "TOP",
+      "event_index": 2,
+      "clip_ids": [],
+      "title": "海盜守備動作缺少影片片段",
+      "detail": "4局上 #02 含明確海盜守備處理（壘上跑者林〇嘉因守備失誤上到三壘），但資料庫無對應 fielding 片段。",
+      "pipeline_hint": "檢查 match_events.py 是否因局中換投／守位互換未更新守備位置表，導致守備員無法歸戶。"
+    },
+    {
+      "rule_id": "MISSING_PIRATE_CLIP",
+      "severity": "warning",
+      "inning": 4,
+      "half_side": "TOP",
+      "event_index": 4,
+      "clip_ids": [],
+      "title": "海盜守備動作缺少影片片段",
+      "detail": "4局上 #04 含明確海盜守備處理（壘上跑者林〇嘉在三壘遭到觸殺(牽制)出局），但資料庫無對應 fielding 片段。",
+      "pipeline_hint": "檢查 match_events.py 是否因局中換投／守位互換未更新守備位置表，導致守備員無法歸戶。"
+    },
+    {
+      "rule_id": "MISSING_PIRATE_CLIP",
+      "severity": "warning",
+      "inning": 4,
+      "half_side": "TOP",
+      "event_index": 7,
+      "clip_ids": [],
+      "title": "海盜守備動作缺少影片片段",
+      "detail": "4局上 #07 含明確海盜守備處理（壘上跑者黃〇紘因守備失誤上到二壘），但資料庫無對應 fielding 片段。",
+      "pipeline_hint": "檢查 match_events.py 是否因局中換投／守位互換未更新守備位置表，導致守備員無法歸戶。"
+    }
+  ],
+  "missing_clip_keys": [
+    [
+      1,
+      "TOP",
+      8
+    ],
+    [
+      4,
+      "TOP",
+      2
+    ],
+    [
+      4,
+      "TOP",
+      4
+    ],
+    [
+      4,
+      "TOP",
+      7
+    ]
+  ],
+  "pipeline_recommendations": [
+    {
+      "track": "文字解析與守備歸戶 (match_events.py)",
+      "issue": "局中換投／守備異動後未追蹤最新守位，且部分傳一壘刺殺未統一產生一壘手接傳參與片段",
+      "suggestion": "在 parse_show_text_html 與事件拆解時維護各半局即時守位映射表（換投／守備交換時即時更新），確保如 4下 換投後的新任游擊手守備接殺能正確歸戶，並統一補齊傳一壘刺殺之 [一] 參與片段。"
+    }
+  ]
+}

@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { buildCsvContent, escapeCsvCell } from "../core/csv";
@@ -368,6 +368,31 @@ describe("YouTube 比賽影片連結資料完整性與賽程視角整合", () =>
         expect(otherIds).toEqual(firstIds);
       }
     }
+  });
+
+  it("Gameday 逐打席網頁連結存在、與 public/gameday 實體檔吻合且內戰雙視角各自獨立", () => {
+    const withGameday = dataset.matches.filter(
+      (m) => typeof m.gameday_url === "string" && m.gameday_url.length > 0
+    );
+    expect(withGameday.length).toBeGreaterThanOrEqual(180);
+    expect(dataset.meta.counts.matches_with_gameday).toBe(withGameday.length);
+
+    for (const m of withGameday) {
+      expect(m.gameday_url).toMatch(/^\.\/gameday\/\d+_\d+_\d+\.html$/);
+      const rel = m.gameday_url!.replace(/^\.\//, "public/");
+      expect(existsSync(resolve(process.cwd(), rel))).toBe(true);
+    }
+
+    const oppSummary = computeOpponents(dataset, allTeamIds, null, index);
+    const viewWithGameday = oppSummary.matches.filter((m) => m.gamedayUrl !== null);
+    expect(viewWithGameday.length).toBe(withGameday.length);
+
+    const civilPair = dataset.matches.filter(
+      (m) => m.league_id === 468 && m.boxscore_url?.includes("id=9587")
+    );
+    expect(civilPair.length).toBe(2);
+    const gamedayUrls = new Set(civilPair.map((m) => m.gameday_url));
+    expect(gamedayUrls.size).toBe(2);
   });
 });
 

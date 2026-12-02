@@ -7,6 +7,7 @@
 
 import argparse
 import json
+import re
 import sqlite3
 import sys
 from datetime import datetime, timezone
@@ -20,6 +21,7 @@ from src.db import DEFAULT_DB_PATH
 
 SCHEMA_VERSION = "1.0.0"
 DEFAULT_OUTPUT_PATH = Path("web/public/data/pirates.json")
+DEFAULT_GAMEDAY_DIR = Path("web/public/gameday")
 
 AGE_GROUP_ORDER = ["U8", "U10", "U12", "U15"]
 TEAM_GROUP_ORDER = ["海盜本隊", "白隊", "黑隊", "U15海盜"]
@@ -130,7 +132,10 @@ def _fetch_benchmarks(conn: sqlite3.Connection) -> dict[str, list[dict[str, Any]
     }
 
 
-def build_dataset(conn: sqlite3.Connection) -> dict[str, Any]:
+def build_dataset(
+    conn: sqlite3.Connection,
+    gameday_dir: Path = DEFAULT_GAMEDAY_DIR,
+) -> dict[str, Any]:
     """從資料庫讀取所有必要資料表與基準並組裝為前端 Schema。"""
     leagues = _rows_to_dicts(
         conn.execute(
@@ -232,8 +237,13 @@ def build_dataset(conn: sqlite3.Connection) -> dict[str, Any]:
                 }
             )
 
+    existing_gameday_files: set[str] = set()
+    if gameday_dir.exists() and gameday_dir.is_dir():
+        existing_gameday_files = {p.name for p in gameday_dir.glob("*.html")}
+
     matches: list[dict[str, Any]] = []
     matches_with_video = 0
+    matches_with_gameday = 0
     for row in raw_matches:
         pirate_side, opponent_team = resolve_pirate_side(
             row["team_name"], row["away_team"], row["home_team"]
@@ -241,6 +251,16 @@ def build_dataset(conn: sqlite3.Connection) -> dict[str, Any]:
         yt_list = videos_by_match_id.get(row["id"], [])
         if yt_list:
             matches_with_video += 1
+
+        gameday_url: Optional[str] = None
+        src_url = row["pbp_url"] or row["boxscore_url"] or ""
+        m_site = re.search(r"[?&]id=(\d+)", str(src_url))
+        if m_site:
+            candidate_name = f"{row['league_id']}_{m_site.group(1)}_{row['team_id']}.html"
+            if candidate_name in existing_gameday_files:
+                gameday_url = f"./gameday/{candidate_name}"
+                matches_with_gameday += 1
+
         matches.append(
             {
                 "id": row["id"],
@@ -259,6 +279,7 @@ def build_dataset(conn: sqlite3.Connection) -> dict[str, Any]:
                 "boxscore_url": row["boxscore_url"],
                 "pbp_url": row["pbp_url"],
                 "summary_url": row["summary_url"],
+                "gameday_url": gameday_url,
                 "youtube_videos": yt_list,
             }
         )
@@ -280,6 +301,7 @@ def build_dataset(conn: sqlite3.Connection) -> dict[str, Any]:
                 "matches": len(matches),
                 "youtube_videos": len(matched_video_ids),
                 "matches_with_video": matches_with_video,
+                "matches_with_gameday": matches_with_gameday,
             },
             "filter_options": {
                 "age_groups": _sort_options((r["age_group"] for r in leagues), AGE_GROUP_ORDER),
@@ -305,11 +327,12 @@ def build_dataset(conn: sqlite3.Connection) -> dict[str, Any]:
 def export_json(
     db_path: Path | str = DEFAULT_DB_PATH,
     output_path: Path | str = DEFAULT_OUTPUT_PATH,
+    gameday_dir: Path | str = DEFAULT_GAMEDAY_DIR,
 ) -> Path:
     """從 SQLite 唯讀資料庫匯出壓縮 JSON 至指定路徑。"""
     conn = get_readonly_connection(db_path)
     try:
-        dataset = build_dataset(conn)
+        dataset = build_dataset(conn, gameday_dir=Path(gameday_dir))
     finally:
         conn.close()
 
@@ -324,7 +347,8 @@ def export_json(
     print(f"已成功匯出靜態 JSON: {out_path} ({size_kb:.2f} KB)")
     print(
         f"  - 主表筆數: leagues={counts['leagues']}, teams={counts['teams']}, "
-        f"players={counts['players']}, matches={counts['matches']}"
+        f"players={counts['players']}, matches={counts['matches']}, "
+        f"matches_with_gameday={counts.get('matches_with_gameday', 0)}"
     )
     print(
         f"  - 明細筆數: rosters={len(dataset['rosters'])}, "

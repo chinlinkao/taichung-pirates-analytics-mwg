@@ -1,0 +1,234 @@
+{
+  "match_id": 63,
+  "site_match_id": "7464",
+  "league_id": 366,
+  "video_ids": [
+    "8IRrY_BErY8"
+  ],
+  "pirate_side": "home",
+  "summary_counts": {
+    "total_events": 89,
+    "total_clips": 62,
+    "linked_events": 52,
+    "error": 3,
+    "warning": 10,
+    "info": 1,
+    "missing_clips": 5
+  },
+  "findings": [
+    {
+      "rule_id": "TIME_REVERSAL",
+      "severity": "error",
+      "inning": 1,
+      "half_side": "TOP",
+      "event_index": 4,
+      "clip_ids": [
+        31217
+      ],
+      "title": "時間軸倒置異常",
+      "detail": "1局上 #04 (00:26) 早於較前事件 1局上 #02 (01:00) 達 34s。",
+      "pipeline_hint": "檢查 _sanitize_match_clips_monotonicity 與軌道 B/C 誤鎖相鄰相似姓名或幻覺句。"
+    },
+    {
+      "rule_id": "MISSING_PIRATE_CLIP",
+      "severity": "warning",
+      "inning": 1,
+      "half_side": "TOP",
+      "event_index": 5,
+      "clip_ids": [],
+      "title": "海盜守備動作缺少影片片段",
+      "detail": "1局上 #05 含明確海盜守備處理（壘上跑者陳〇澤在三壘遭到觸殺(牽制)出局），但資料庫無對應 fielding 片段。",
+      "pipeline_hint": "檢查 match_events.py 是否因局中換投／守位互換未更新守備位置表，導致守備員無法歸戶。"
+    },
+    {
+      "rule_id": "MISSING_PIRATE_CLIP",
+      "severity": "warning",
+      "inning": 1,
+      "half_side": "TOP",
+      "event_index": 7,
+      "clip_ids": [],
+      "title": "海盜守備動作缺少影片片段",
+      "detail": "1局上 #07 含明確海盜守備處理（壘上跑者黃〇越因守備失誤回本壘得分），但資料庫無對應 fielding 片段。",
+      "pipeline_hint": "檢查 match_events.py 是否因局中換投／守位互換未更新守備位置表，導致守備員無法歸戶。"
+    },
+    {
+      "rule_id": "MULTI_EVENT_COMPRESSION",
+      "severity": "error",
+      "inning": 1,
+      "half_side": "TOP",
+      "event_index": 8,
+      "clip_ids": [
+        31218,
+        31233
+      ],
+      "title": "跨多打席事件時間嚴重壓縮",
+      "detail": "1局上 #04 (00:26) 到 #08 (00:45) 中間隔了 1 個完整打席與 2 個跑壘/其他事件，但時間僅差 19s。",
+      "pipeline_hint": "軌道 C (VLM) 或軌道 A 內插未加入跨打席物理耗時下限 (skipped_pa + 1) * 25s。"
+    },
+    {
+      "rule_id": "DUPLICATE_OR_STACKED_TIMESTAMP",
+      "severity": "warning",
+      "inning": 1,
+      "half_side": "TOP",
+      "event_index": 9,
+      "clip_ids": [
+        31219,
+        31234
+      ],
+      "title": "不同事件時間戳過近或堆疊",
+      "detail": "1局上 #09 (00:54) 與 #08 (00:45) 僅差 9s。",
+      "pipeline_hint": "檢查是否為同秒堆疊 (VLM / Scorebug 未區分相鄰打席) 或半局首投掛在首打席造成。"
+    },
+    {
+      "rule_id": "DUPLICATE_OR_STACKED_TIMESTAMP",
+      "severity": "warning",
+      "inning": 1,
+      "half_side": "TOP",
+      "event_index": 10,
+      "clip_ids": [
+        31220,
+        31235
+      ],
+      "title": "不同事件時間戳過近或堆疊",
+      "detail": "1局上 #10 (01:03) 與 #09 (00:54) 僅差 9s。",
+      "pipeline_hint": "檢查是否為同秒堆疊 (VLM / Scorebug 未區分相鄰打席) 或半局首投掛在首打席造成。"
+    },
+    {
+      "rule_id": "DUPLICATE_OR_STACKED_TIMESTAMP",
+      "severity": "warning",
+      "inning": 1,
+      "half_side": "TOP",
+      "event_index": 12,
+      "clip_ids": [
+        31256
+      ],
+      "title": "不同事件時間戳過近或堆疊",
+      "detail": "1局上 #12 (01:22) 與 #11 (01:13) 僅差 9s。",
+      "pipeline_hint": "檢查是否為同秒堆疊 (VLM / Scorebug 未區分相鄰打席) 或半局首投掛在首打席造成。"
+    },
+    {
+      "rule_id": "MISSING_PIRATE_CLIP",
+      "severity": "info",
+      "inning": 2,
+      "half_side": "TOP",
+      "event_index": 1,
+      "clip_ids": [
+        31257
+      ],
+      "title": "傳一壘刺殺未同步產出一壘手接傳片段",
+      "detail": "2局上 #01（高〇凡打擊到內野的滾地球，三壘手接到後傳向一壘刺殺打者出局）已標記主要守備處理，但未同時產出 [一] 刺殺參與片段（與同場其餘傳一壘滾地標準不一致）。",
+      "pipeline_hint": "檢查 match_events.py 傳向一壘刺殺參與規則之關鍵字匹配條件。"
+    },
+    {
+      "rule_id": "MISSING_PIRATE_CLIP",
+      "severity": "warning",
+      "inning": 2,
+      "half_side": "TOP",
+      "event_index": 6,
+      "clip_ids": [],
+      "title": "海盜守備動作缺少影片片段",
+      "detail": "2局上 #06 含明確海盜守備處理（壘上跑者黃〇越因守備失誤上到三壘），但資料庫無對應 fielding 片段。",
+      "pipeline_hint": "檢查 match_events.py 是否因局中換投／守位互換未更新守備位置表，導致守備員無法歸戶。"
+    },
+    {
+      "rule_id": "MISSING_PIRATE_CLIP",
+      "severity": "warning",
+      "inning": 3,
+      "half_side": "TOP",
+      "event_index": 6,
+      "clip_ids": [],
+      "title": "海盜守備動作缺少影片片段",
+      "detail": "3局上 #06 含明確海盜守備處理（壘上跑者黃〇越因守備失誤回本壘得分），但資料庫無對應 fielding 片段。",
+      "pipeline_hint": "檢查 match_events.py 是否因局中換投／守位互換未更新守備位置表，導致守備員無法歸戶。"
+    },
+    {
+      "rule_id": "DUPLICATE_OR_STACKED_TIMESTAMP",
+      "severity": "warning",
+      "inning": 3,
+      "half_side": "TOP",
+      "event_index": 7,
+      "clip_ids": [
+        31212
+      ],
+      "title": "不同事件時間戳過近或堆疊",
+      "detail": "3局上 #07 (34:05) 與 #05 (34:02) 僅差 3s。",
+      "pipeline_hint": "檢查是否為同秒堆疊 (VLM / Scorebug 未區分相鄰打席) 或半局首投掛在首打席造成。"
+    },
+    {
+      "rule_id": "TIME_REVERSAL",
+      "severity": "error",
+      "inning": 3,
+      "half_side": "TOP",
+      "event_index": 9,
+      "clip_ids": [
+        31213
+      ],
+      "title": "時間軸倒置異常",
+      "detail": "3局上 #09 (35:37) 早於較前事件 3局上 #08 (36:25) 達 48s。",
+      "pipeline_hint": "檢查 _sanitize_match_clips_monotonicity 與軌道 B/C 誤鎖相鄰相似姓名或幻覺句。"
+    },
+    {
+      "rule_id": "DUPLICATE_OR_STACKED_TIMESTAMP",
+      "severity": "warning",
+      "inning": 3,
+      "half_side": "BOT",
+      "event_index": 2,
+      "clip_ids": [
+        31211
+      ],
+      "title": "不同事件時間戳過近或堆疊",
+      "detail": "3局下 #02 (40:03) 與 #01 (39:54) 僅差 9s。",
+      "pipeline_hint": "檢查是否為同秒堆疊 (VLM / Scorebug 未區分相鄰打席) 或半局首投掛在首打席造成。"
+    },
+    {
+      "rule_id": "MISSING_PIRATE_CLIP",
+      "severity": "warning",
+      "inning": 4,
+      "half_side": "TOP",
+      "event_index": 2,
+      "clip_ids": [],
+      "title": "海盜守備動作缺少影片片段",
+      "detail": "4局上 #02 含明確海盜守備處理（壘上跑者高〇凡因守備失誤上到二壘），但資料庫無對應 fielding 片段。",
+      "pipeline_hint": "檢查 match_events.py 是否因局中換投／守位互換未更新守備位置表，導致守備員無法歸戶。"
+    }
+  ],
+  "missing_clip_keys": [
+    [
+      1,
+      "TOP",
+      5
+    ],
+    [
+      1,
+      "TOP",
+      7
+    ],
+    [
+      2,
+      "TOP",
+      6
+    ],
+    [
+      3,
+      "TOP",
+      6
+    ],
+    [
+      4,
+      "TOP",
+      2
+    ]
+  ],
+  "pipeline_recommendations": [
+    {
+      "track": "軌道 C (clips_vlm_fallback.py)",
+      "issue": "Scorebug 缺漏半局的 VLM 定位未強制檢查跨多打席最小物理耗時",
+      "suggestion": "在 VLM 後處理與 DP 路徑約束中，若兩筆鎖定事件之間隔了 k 個未鎖定打席，強制要求時間差 >= (k + 1) * 25s，避免相鄰數個事件被壓縮在同一格九宮格時間窗內。"
+    },
+    {
+      "track": "文字解析與守備歸戶 (match_events.py)",
+      "issue": "局中換投／守備異動後未追蹤最新守位，且部分傳一壘刺殺未統一產生一壘手接傳參與片段",
+      "suggestion": "在 parse_show_text_html 與事件拆解時維護各半局即時守位映射表（換投／守備交換時即時更新），確保如 4下 換投後的新任游擊手守備接殺能正確歸戶，並統一補齊傳一壘刺殺之 [一] 參與片段。"
+    }
+  ]
+}

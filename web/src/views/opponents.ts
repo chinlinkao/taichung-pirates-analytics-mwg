@@ -70,7 +70,7 @@ function createExternalLinksCell(row: MatchViewRow): Node {
     links.push({ label: "戰況表", url: row.summaryUrl });
   }
 
-  if (links.length === 0 && row.youtubeVideos.length === 0) {
+  if (links.length === 0 && !row.gamedayUrl && row.youtubeVideos.length === 0) {
     return document.createTextNode("-");
   }
 
@@ -84,6 +84,22 @@ function createExternalLinksCell(row: MatchViewRow): Node {
     a.target = "_blank";
     a.rel = "noopener noreferrer";
     a.textContent = `${item.label} ↗`;
+    wrap.append(a);
+  }
+
+  if (row.gamedayUrl) {
+    const a = document.createElement("a");
+    a.className = "ext-link ext-link--gameday";
+    a.href = row.gamedayUrl;
+    a.target = "_blank";
+    a.rel = "noopener noreferrer";
+    a.textContent = "Gameday";
+    const dateLabel = row.matchDateIso ?? row.matchDate ?? "";
+    const oppLabel = row.opponentTeam ?? "";
+    a.setAttribute(
+      "aria-label",
+      `Gameday：${dateLabel} ${row.teamName} 對 ${oppLabel} 逐打席文字與影片紀錄（開啟新分頁）`.trim()
+    );
     wrap.append(a);
   }
 

@@ -1,0 +1,128 @@
+{
+  "match_id": 17,
+  "site_match_id": "6067",
+  "league_id": 328,
+  "video_ids": [
+    "Hw9txNM8IA0"
+  ],
+  "pirate_side": "home",
+  "summary_counts": {
+    "total_events": 62,
+    "total_clips": 50,
+    "linked_events": 40,
+    "error": 3,
+    "warning": 1,
+    "info": 3,
+    "missing_clips": 1
+  },
+  "findings": [
+    {
+      "rule_id": "MISSING_PIRATE_CLIP",
+      "severity": "info",
+      "inning": 2,
+      "half_side": "TOP",
+      "event_index": 2,
+      "clip_ids": [
+        29028
+      ],
+      "title": "傳一壘刺殺未同步產出一壘手接傳片段",
+      "detail": "2局上 #02（楊〇鈞打擊到內野的滾地球，三壘手接到後傳向一壘刺殺打者出局）已標記主要守備處理，但未同時產出 [一] 刺殺參與片段（與同場其餘傳一壘滾地標準不一致）。",
+      "pipeline_hint": "檢查 match_events.py 傳向一壘刺殺參與規則之關鍵字匹配條件。"
+    },
+    {
+      "rule_id": "MISSING_PIRATE_CLIP",
+      "severity": "info",
+      "inning": 4,
+      "half_side": "TOP",
+      "event_index": 4,
+      "clip_ids": [
+        29009
+      ],
+      "title": "傳一壘刺殺未同步產出一壘手接傳片段",
+      "detail": "4局上 #04（林〇縉打擊成滾地球，游擊手接到球傳向一壘刺殺打者出局，帶有1分打點）已標記主要守備處理，但未同時產出 [一] 刺殺參與片段（與同場其餘傳一壘滾地標準不一致）。",
+      "pipeline_hint": "檢查 match_events.py 傳向一壘刺殺參與規則之關鍵字匹配條件。"
+    },
+    {
+      "rule_id": "MISSING_PIRATE_CLIP",
+      "severity": "warning",
+      "inning": 4,
+      "half_side": "TOP",
+      "event_index": 7,
+      "clip_ids": [],
+      "title": "海盜守備動作缺少影片片段",
+      "detail": "4局上 #07 含明確海盜守備處理（壘上跑者魏〇謙因守備失誤上到三壘），但資料庫無對應 fielding 片段。",
+      "pipeline_hint": "檢查 match_events.py 是否因局中換投／守位互換未更新守備位置表，導致守備員無法歸戶。"
+    },
+    {
+      "rule_id": "HALF_SWITCH_TOO_SHORT",
+      "severity": "error",
+      "inning": 4,
+      "half_side": "BOT",
+      "event_index": 1,
+      "clip_ids": [
+        29012
+      ],
+      "title": "跨半局換場間隔過短",
+      "detail": "4局上 #11 (54:49) 到 4局下 #01 (55:11) 僅相隔 22s。",
+      "pipeline_hint": "軌道 A scorebug_half_start 常見於三出局當下計分板提前切換；若為 VLM/ASR，須加上跨半局攻守交換 >= 50s 約束。"
+    },
+    {
+      "rule_id": "TIME_REVERSAL",
+      "severity": "error",
+      "inning": 5,
+      "half_side": "BOT",
+      "event_index": 5,
+      "clip_ids": [
+        28993
+      ],
+      "title": "時間軸倒置異常",
+      "detail": "5局下 #05 (1:12:26) 早於較前事件 5局下 #04 (1:14:19) 達 113s。",
+      "pipeline_hint": "檢查 _sanitize_match_clips_monotonicity 與軌道 B/C 誤鎖相鄰相似姓名或幻覺句。"
+    },
+    {
+      "rule_id": "MISSING_PIRATE_CLIP",
+      "severity": "info",
+      "inning": 6,
+      "half_side": "TOP",
+      "event_index": 1,
+      "clip_ids": [
+        29010
+      ],
+      "title": "傳一壘刺殺未同步產出一壘手接傳片段",
+      "detail": "6局上 #01（林〇儀打擊成滾地球，游擊手接到球傳向一壘刺殺打者出局）已標記主要守備處理，但未同時產出 [一] 刺殺參與片段（與同場其餘傳一壘滾地標準不一致）。",
+      "pipeline_hint": "檢查 match_events.py 傳向一壘刺殺參與規則之關鍵字匹配條件。"
+    },
+    {
+      "rule_id": "HALF_SWITCH_TOO_SHORT",
+      "severity": "error",
+      "inning": 6,
+      "half_side": "BOT",
+      "event_index": 1,
+      "clip_ids": [
+        28996
+      ],
+      "title": "跨半局換場間隔過短",
+      "detail": "6局上 #07 (1:22:17) 到 6局下 #01 (1:22:39) 僅相隔 22s。",
+      "pipeline_hint": "軌道 A scorebug_half_start 常見於三出局當下計分板提前切換；若為 VLM/ASR，須加上跨半局攻守交換 >= 50s 約束。"
+    }
+  ],
+  "missing_clip_keys": [
+    [
+      4,
+      "TOP",
+      7
+    ]
+  ],
+  "pipeline_recommendations": [
+    {
+      "track": "軌道 A (clips_scorebug.py)",
+      "issue": "Scorebug 換局瞬間即切至下一半局，導致 scorebug_half_start 與首棒內插系統性早標",
+      "suggestion": "勿直接以計分板半局首幀 - 5s 當作開打時間；應在該半局尋找第一個好壞球變化點 (bs != '0-0') 作為實際首球錨點，且必須與上一半局最後事件或三出局點拉開至少 50~60s 攻守交替緩衝。"
+    },
+    {
+      "track": "文字解析與守備歸戶 (match_events.py)",
+      "issue": "局中換投／守備異動後未追蹤最新守位，且部分傳一壘刺殺未統一產生一壘手接傳參與片段",
+      "suggestion": "在 parse_show_text_html 與事件拆解時維護各半局即時守位映射表（換投／守備交換時即時更新），確保如 4下 換投後的新任游擊手守備接殺能正確歸戶，並統一補齊傳一壘刺殺之 [一] 參與片段。"
+    }
+  ]
+}

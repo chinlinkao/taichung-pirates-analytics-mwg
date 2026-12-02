@@ -1,0 +1,58 @@
+{
+  "match_id": 25,
+  "site_match_id": "8062",
+  "league_id": 412,
+  "video_ids": [
+    "BK0s1dJHbQk"
+  ],
+  "pirate_side": "away",
+  "summary_counts": {
+    "total_events": 86,
+    "total_clips": 40,
+    "linked_events": 38,
+    "error": 1,
+    "warning": 1,
+    "info": 0,
+    "missing_clips": 1
+  },
+  "findings": [
+    {
+      "rule_id": "MISSING_PIRATE_CLIP",
+      "severity": "warning",
+      "inning": 3,
+      "half_side": "BOT",
+      "event_index": 4,
+      "clip_ids": [],
+      "title": "海盜守備動作缺少影片片段",
+      "detail": "3局下 #04 含明確海盜守備處理（壘上跑者柯〇瀚在二壘遭到觸殺(牽制)出局），但資料庫無對應 fielding 片段。",
+      "pipeline_hint": "檢查 match_events.py 是否因局中換投／守位互換未更新守備位置表，導致守備員無法歸戶。"
+    },
+    {
+      "rule_id": "TIME_REVERSAL",
+      "severity": "error",
+      "inning": 5,
+      "half_side": "TOP",
+      "event_index": 6,
+      "clip_ids": [
+        32093
+      ],
+      "title": "時間軸倒置異常",
+      "detail": "5局上 #06 (1:14:40) 早於較前事件 5局上 #03 (1:15:51) 達 71s。",
+      "pipeline_hint": "檢查 _sanitize_match_clips_monotonicity 與軌道 B/C 誤鎖相鄰相似姓名或幻覺句。"
+    }
+  ],
+  "missing_clip_keys": [
+    [
+      3,
+      "BOT",
+      4
+    ]
+  ],
+  "pipeline_recommendations": [
+    {
+      "track": "文字解析與守備歸戶 (match_events.py)",
+      "issue": "局中換投／守備異動後未追蹤最新守位，且部分傳一壘刺殺未統一產生一壘手接傳參與片段",
+      "suggestion": "在 parse_show_text_html 與事件拆解時維護各半局即時守位映射表（換投／守備交換時即時更新），確保如 4下 換投後的新任游擊手守備接殺能正確歸戶，並統一補齊傳一壘刺殺之 [一] 參與片段。"
+    }
+  ]
+}

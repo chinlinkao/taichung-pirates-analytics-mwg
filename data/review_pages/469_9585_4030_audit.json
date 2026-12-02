@@ -1,0 +1,73 @@
+{
+  "match_id": 40,
+  "site_match_id": "9585",
+  "league_id": 469,
+  "video_ids": [
+    "qHYntishvEA"
+  ],
+  "pirate_side": "away",
+  "summary_counts": {
+    "total_events": 84,
+    "total_clips": 36,
+    "linked_events": 33,
+    "error": 2,
+    "warning": 0,
+    "info": 1,
+    "missing_clips": 0
+  },
+  "findings": [
+    {
+      "rule_id": "TIME_REVERSAL",
+      "severity": "error",
+      "inning": 1,
+      "half_side": "TOP",
+      "event_index": 17,
+      "clip_ids": [
+        34939
+      ],
+      "title": "時間軸倒置異常",
+      "detail": "1局上 #17 (09:36) 早於較前事件 1局上 #15 (10:02) 達 26s。",
+      "pipeline_hint": "檢查 _sanitize_match_clips_monotonicity 與軌道 B/C 誤鎖相鄰相似姓名或幻覺句。"
+    },
+    {
+      "rule_id": "MULTI_EVENT_COMPRESSION",
+      "severity": "error",
+      "inning": 1,
+      "half_side": "BOT",
+      "event_index": 4,
+      "clip_ids": [
+        34922,
+        34927
+      ],
+      "title": "跨多打席事件時間嚴重壓縮",
+      "detail": "1局下 #01 (16:16) 到 #04 (16:44) 中間隔了 1 個完整打席與 1 個跑壘/其他事件，但時間僅差 28s。",
+      "pipeline_hint": "軌道 C (VLM) 或軌道 A 內插未加入跨打席物理耗時下限 (skipped_pa + 1) * 25s。"
+    },
+    {
+      "rule_id": "MISSING_PIRATE_CLIP",
+      "severity": "info",
+      "inning": 1,
+      "half_side": "BOT",
+      "event_index": 6,
+      "clip_ids": [
+        35605
+      ],
+      "title": "傳一壘刺殺未同步產出一壘手接傳片段",
+      "detail": "1局下 #06（賴〇霆打擊成滾地球，游擊手接到球傳向一壘刺殺打者出局）已標記主要守備處理，但未同時產出 [一] 刺殺參與片段（與同場其餘傳一壘滾地標準不一致）。",
+      "pipeline_hint": "檢查 match_events.py 傳向一壘刺殺參與規則之關鍵字匹配條件。"
+    }
+  ],
+  "missing_clip_keys": [],
+  "pipeline_recommendations": [
+    {
+      "track": "軌道 C (clips_vlm_fallback.py)",
+      "issue": "Scorebug 缺漏半局的 VLM 定位未強制檢查跨多打席最小物理耗時",
+      "suggestion": "在 VLM 後處理與 DP 路徑約束中，若兩筆鎖定事件之間隔了 k 個未鎖定打席，強制要求時間差 >= (k + 1) * 25s，避免相鄰數個事件被壓縮在同一格九宮格時間窗內。"
+    },
+    {
+      "track": "文字解析與守備歸戶 (match_events.py)",
+      "issue": "局中換投／守備異動後未追蹤最新守位，且部分傳一壘刺殺未統一產生一壘手接傳參與片段",
+      "suggestion": "在 parse_show_text_html 與事件拆解時維護各半局即時守位映射表（換投／守備交換時即時更新），確保如 4下 換投後的新任游擊手守備接殺能正確歸戶，並統一補齊傳一壘刺殺之 [一] 參與片段。"
+    }
+  ]
+}

@@ -1,0 +1,48 @@
+{
+  "match_id": 97,
+  "site_match_id": "8963",
+  "league_id": 438,
+  "video_ids": [
+    "akXKpIQUDTM"
+  ],
+  "pirate_side": "away",
+  "summary_counts": {
+    "total_events": 55,
+    "total_clips": 33,
+    "linked_events": 31,
+    "error": 1,
+    "warning": 1,
+    "info": 0,
+    "missing_clips": 0
+  },
+  "findings": [
+    {
+      "rule_id": "DUPLICATE_OR_STACKED_TIMESTAMP",
+      "severity": "warning",
+      "inning": 3,
+      "half_side": "TOP",
+      "event_index": 2,
+      "clip_ids": [
+        34501
+      ],
+      "title": "不同事件時間戳過近或堆疊",
+      "detail": "3局上 #02 (1:11:24) 與 #01 (1:11:33) 僅差 -9s。",
+      "pipeline_hint": "檢查是否為同秒堆疊 (VLM / Scorebug 未區分相鄰打席) 或半局首投掛在首打席造成。"
+    },
+    {
+      "rule_id": "TIME_REVERSAL",
+      "severity": "error",
+      "inning": 3,
+      "half_side": "TOP",
+      "event_index": 11,
+      "clip_ids": [
+        34519
+      ],
+      "title": "時間軸倒置異常",
+      "detail": "3局上 #11 (1:20:54) 早於較前事件 3局上 #09 (1:21:44) 達 50s。",
+      "pipeline_hint": "檢查 _sanitize_match_clips_monotonicity 與軌道 B/C 誤鎖相鄰相似姓名或幻覺句。"
+    }
+  ],
+  "missing_clip_keys": [],
+  "pipeline_recommendations": []
+}
