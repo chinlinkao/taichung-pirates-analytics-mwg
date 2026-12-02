@@ -11,6 +11,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from src.clips_asr import (
     _is_prompt_hallucination,
     _refine_clips_for_single_game,
+    _resolve_match_timestamp,
     _solve_batting_dp,
     _split_long_transcript_segments,
     build_player_matcher,
@@ -453,6 +454,70 @@ class TestAsrHalfAnchor(unittest.TestCase):
         self.assertEqual(split_out[0]["text"], "一局上半開始。")
         self.assertEqual(split_out[1]["start"], 20.0)
         self.assertEqual(split_out[2]["start"], 100.0)
+
+        # 相容真實快取之 [start, end, word] list 格式
+        long_with_list_words = [
+            {
+                "start": 10.0,
+                "end": 55.0,
+                "text": "一局上半開始。輪到第二棒高〇展打擊！",
+                "words": [
+                    [10.0, 11.0, "一局"],
+                    [11.0, 12.0, "上半"],
+                    [12.0, 13.5, "開始。"],
+                    [20.0, 21.0, "輪到"],
+                    [21.0, 22.0, "第二棒"],
+                    [22.0, 23.0, "高〇展"],
+                    [23.0, 55.0, "打擊！"],
+                ],
+            }
+        ]
+        split_list_out = _split_long_transcript_segments(long_with_list_words)
+        self.assertEqual(len(split_list_out), 2)
+        self.assertEqual(split_list_out[0]["text"], "一局上半開始。")
+        self.assertEqual(split_list_out[1]["start"], 20.0)
+
+        # 區間重疊：start 早於視窗但 end 跨越進視窗之長段應計入 compute_speech_quality
+        overlap_segs = [
+            {
+                "start": 20.0,
+                "end": 180.0,
+                "text": "現在輪到第二棒高〇展打擊，目前兩好一壞球數領先，這球打到右外野方向落地形成安打上到一壘後再趁傳上二壘，目前二壘有跑者一人出局。",
+            }
+        ]
+        res_overlap = compute_speech_quality(overlap_segs, 100, 160)
+        self.assertEqual(res_overlap["valid_seg_count"], 1)
+        self.assertTrue(res_overlap["is_speech_rich"])
+
+        # 0.0 秒起點之 dict word 不可被 or fallback 吃掉，且 _resolve_match_timestamp 相容 dict/list
+        zero_start_seg = {
+            "start": 0.0,
+            "end": 30.0,
+            "text": "一局上開打。高〇展上場。",
+            "words": [
+                {"start": 0.0, "end": 1.0, "word": "一局"},
+                {"start": 1.0, "end": 2.0, "word": "上開"},
+                {"start": 2.0, "end": 3.5, "word": "打。"},
+                {"start": 10.0, "end": 11.0, "word": "高〇展"},
+                {"start": 11.0, "end": 30.0, "word": "上場。"},
+            ],
+        }
+        split_zero = _split_long_transcript_segments([zero_start_seg])
+        self.assertEqual(split_zero[0]["start"], 0.0)
+        self.assertEqual(_resolve_match_timestamp(zero_start_seg, 7), 10.0)
+        list_word_seg = {
+            "start": 0.0,
+            "end": 15.0,
+            "text": "一局上開打。高〇展上場。",
+            "words": [
+                [0.0, 1.0, "一局"],
+                [1.0, 2.0, "上開"],
+                [2.0, 3.5, "打。"],
+                [10.0, 11.0, "高〇展"],
+                [11.0, 15.0, "上場。"],
+            ],
+        }
+        self.assertEqual(_resolve_match_timestamp(list_word_seg, 7), 10.0)
 
     def test_constrained_missing_half_reconstruction_preserves_reliable_sb_walls(self) -> None:
         """部分 Scorebug 缺失時，可靠半局硬牆應保持不動，缺失半局由語音受約束重建且不越界。"""

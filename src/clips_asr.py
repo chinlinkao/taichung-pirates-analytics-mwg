@@ -1156,7 +1156,8 @@ def compute_speech_quality(
     valid_chars = 0
     for s in segments:
         st = float(s.get("start") or 0.0)
-        if st < start_sec - 2 or st > end_sec + 2:
+        en = float(s.get("end") if s.get("end") is not None else st)
+        if en < start_sec - 2 or st > end_sec + 2:
             continue
         txt = str(s.get("text") or "").strip()
         if not txt or _is_prompt_hallucination(txt):
@@ -1181,6 +1182,23 @@ def compute_speech_quality(
     }
 
 
+def _unpack_word(item: Any, fallback: float) -> tuple[float, float, str]:
+    """統一解析 faster-whisper words 元素（相容 dict 與 [start, end, word] 清單，且保留 0.0 秒）。"""
+    if isinstance(item, dict):
+        raw_s = item.get("start")
+        ws = float(raw_s) if raw_s is not None else fallback
+        raw_e = item.get("end")
+        we = float(raw_e) if raw_e is not None else ws
+        wt = str(item.get("word") or "")
+        return ws, we, wt
+    if isinstance(item, (list, tuple)) and len(item) >= 3:
+        ws = float(item[0]) if item[0] is not None else fallback
+        we = float(item[1]) if item[1] is not None else ws
+        wt = str(item[2] or "")
+        return ws, we, wt
+    return fallback, fallback, ""
+
+
 def _split_long_transcript_segments(
     segments: list[dict[str, Any]],
     *,
@@ -1202,19 +1220,18 @@ def _split_long_transcript_segments(
             out.append(seg)
             continue
 
-        chunks: list[list[dict[str, Any]]] = []
-        cur: list[dict[str, Any]] = []
+        chunks: list[list[Any]] = []
+        cur: list[Any] = []
         for idx_w, w in enumerate(words):
             cur.append(w)
-            w_end = float(w.get("end") or w.get("start") or s_start)
-            cur_start = float(cur[0].get("start") or s_start)
+            _, w_end, w_tok = _unpack_word(w, s_start)
+            cur_start, _, _ = _unpack_word(cur[0], s_start)
             cur_dur = w_end - cur_start
-            w_tok = str(w.get("word") or "")
             if idx_w == len(words) - 1:
                 chunks.append(cur)
                 cur = []
                 break
-            next_start = float(words[idx_w + 1].get("start") or w_end)
+            next_start, _, _ = _unpack_word(words[idx_w + 1], w_end)
             gap = next_start - w_end
             has_punct = any(p in w_tok for p in ("。", "！", "？", ".", "!", "?"))
             if (
@@ -1229,11 +1246,11 @@ def _split_long_transcript_segments(
 
         split_rows: list[dict[str, Any]] = []
         for ch in chunks:
-            ch_txt = "".join(str(w.get("word") or "") for w in ch).strip()
+            ch_txt = "".join(_unpack_word(w, s_start)[2] for w in ch).strip()
             if not ch_txt:
                 continue
-            ch_start = round(float(ch[0].get("start") or s_start), 2)
-            ch_end = round(float(ch[-1].get("end") or ch[-1].get("start") or ch_start), 2)
+            ch_start = round(_unpack_word(ch[0], s_start)[0], 2)
+            ch_end = round(_unpack_word(ch[-1], ch_start)[1], 2)
             split_rows.append(
                 {
                     "start": ch_start,
@@ -1375,10 +1392,12 @@ def _resolve_match_timestamp(seg: dict[str, Any], char_pos: int) -> float:
         cum = 0
         last_w_start = float(seg["start"])
         for w in words:
-            if not isinstance(w, (list, tuple)) or len(w) < 3:
+            if not isinstance(w, (dict, list, tuple)) or (
+                isinstance(w, (list, tuple)) and len(w) < 3
+            ):
                 continue
-            w_start = float(w[0])
-            wt_clean = re.sub(r"\s+", "", str(w[2]))
+            w_start, _, wt_raw = _unpack_word(w, last_w_start)
+            wt_clean = re.sub(r"\s+", "", wt_raw)
             last_w_start = w_start
             if cum + len(wt_clean) > non_ws_idx:
                 return w_start

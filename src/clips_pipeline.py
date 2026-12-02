@@ -950,6 +950,7 @@ async def run_clips_pipeline(
     pa_pre_roll: Optional[float] = None,
     force_scorebug: bool = False,
     force_asr: bool = False,
+    force_realign: bool = False,
     vlm_mode: str = "blind_only",
     vlm_model: str = DEFAULT_VLM_MODEL,
     vlm_opencv_refine: bool = True,
@@ -1062,7 +1063,7 @@ async def run_clips_pipeline(
         stored_cnt = store_player_clips_to_db(
             conn,
             clips_by_match,
-            preserve_higher_confidence=not force_asr,
+            preserve_higher_confidence=not (force_asr or force_realign),
             allow_vlm_rollback=reset_vlm,
         )
         print(f"  - 入庫完成：共 {stored_cnt} 筆 (單調性淨化 {san_cnt} 筆，人工覆寫 {ov_cnt} 筆)", flush=True)
@@ -1095,6 +1096,11 @@ def main() -> None:
     parser.add_argument("--pa-pre-roll", type=float, default=None, help="打席命中唱名後往前預留秒數 (voice_first / speech_pa 預設 1.0，其餘 5.0)")
     parser.add_argument("--force-scorebug", action="store_true", help="忽略既有 Scorebug 時間軸快取，強制重掃軌道 A 記分板 OCR")
     parser.add_argument("--force-asr", action="store_true", help="忽略既有語音轉錄快取，針對目標視窗強制重跑 Whisper")
+    parser.add_argument(
+        "--force-realign",
+        action="store_true",
+        help="允許以本次重算結果覆寫資料庫既有高可信度片段（保留人工覆寫），無須重轉錄音軌",
+    )
     parser.add_argument(
         "--vlm-mode",
         choices=["off", "blind_only", "upgrade_v3", "cv_only", "force"],
@@ -1138,6 +1144,7 @@ def main() -> None:
             pa_pre_roll=args.pa_pre_roll,
             force_scorebug=args.force_scorebug,
             force_asr=args.force_asr,
+            force_realign=args.force_realign,
             vlm_mode=args.vlm_mode,
             vlm_model=args.vlm_model,
             vlm_opencv_refine=not args.no_vlm_opencv_refine,

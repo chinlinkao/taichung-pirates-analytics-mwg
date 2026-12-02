@@ -265,20 +265,31 @@ def _find_style_a_score_pair(
     return None
 
 
-def _preprocess_style_a_bar(bot_bar: np.ndarray) -> np.ndarray:
-    """正規化 Style A 底部黑條（反白為黑字白底＋等比高度＋白框填充，提升 720p DBNet 偵測率）。"""
+def _normalize_style_a_bar_patch(
+    bot_bar: np.ndarray, *, target_h: int, pad_y: int, pad_x: int, max_w: int
+) -> np.ndarray:
+    """共用的 Style A 底部黑條反白正規化與留白填充。"""
     gray = cv2.cvtColor(bot_bar, cv2.COLOR_BGR2GRAY)
     norm = cv2.normalize(gray, None, 0, 255, cv2.NORM_MINMAX)
     inv = 255 - norm
     h, w = inv.shape[:2]
-    target_h = 44
     scale = target_h / max(1, h)
-    new_w = min(640, max(1, int(round(w * scale))))
+    new_w = min(max_w, max(1, int(round(w * scale))))
     resized = cv2.resize(inv, (new_w, target_h), interpolation=cv2.INTER_CUBIC)
     padded = cv2.copyMakeBorder(
-        resized, 24, 24, 24, 24, cv2.BORDER_CONSTANT, value=255
+        resized, pad_y, pad_y, pad_x, pad_x, cv2.BORDER_CONSTANT, value=255
     )
     return cv2.cvtColor(padded, cv2.COLOR_GRAY2BGR)
+
+
+def _preprocess_style_a_bar(bot_bar: np.ndarray) -> np.ndarray:
+    """正規化 Style A 底部黑條（反白為黑字白底＋等比高度＋白框填充，提升 720p DBNet 偵測率）。"""
+    return _normalize_style_a_bar_patch(bot_bar, target_h=44, pad_y=24, pad_x=24, max_w=640)
+
+
+def _preprocess_style_a_bar_tight(bot_bar: np.ndarray) -> np.ndarray:
+    """緊密正規化 Style A 底部黑條（高 40px＋微距白邊），供 RapidOCR text_recognizer 快路徑使用。"""
+    return _normalize_style_a_bar_patch(bot_bar, target_h=40, pad_y=4, pad_x=8, max_w=480)
 
 
 def _parse_style_a_bar_text(
@@ -294,7 +305,7 @@ def _parse_style_a_bar_text(
     m_in = re.search(r"\b(TOP|BOT)\s*(\d{1,2})\b", joined, re.IGNORECASE)
     if m_in is None:
         m_in = re.search(
-            r"(?:^|[^A-Za-z]|[Oo0]uts?)(T[O0]P|B[O0]T|8[O0]T)\s*([1-9]\d?|[Il|])(?:\b|$)",
+            r"(?:^|[^A-Za-z]|[Oo0]?uts?)(T[O0]P|B[O0]T|8[O0]T)\s*([1-9]\d?|[Il|])(?:\b|$)",
             joined,
             re.IGNORECASE,
         )
@@ -748,12 +759,18 @@ async def scan_video_scorebug(
                     max(0, bx - int(sbw * 7.5)) : min(crop.shape[1], bx + int(sbw * 4.0)),
                 ]
                 if bot_bar.size > 0:
-                    prep_bar = _preprocess_style_a_bar(bot_bar)
-                    lines = await ocr.recognize_lines(prep_bar)
-                    half, inning, outs, bs_str = _parse_style_a_bar_text(lines)
-                    if (half is None or inning is None) and ocr.backend == "rapidocr":
-                        rec_lines = await ocr.recognize_single_line(prep_bar)
-                        h2, i2, o2, b2 = _parse_style_a_bar_text(rec_lines)
+                    half: Optional[str] = None
+                    inning: Optional[int] = None
+                    outs: Optional[int] = None
+                    bs_str: Optional[str] = None
+                    if ocr.backend == "rapidocr":
+                        tight_bar = _preprocess_style_a_bar_tight(bot_bar)
+                        rec_lines = await ocr.recognize_single_line(tight_bar)
+                        half, inning, outs, bs_str = _parse_style_a_bar_text(rec_lines)
+                    if half is None or inning is None:
+                        prep_bar = _preprocess_style_a_bar(bot_bar)
+                        lines = await ocr.recognize_lines(prep_bar)
+                        h2, i2, o2, b2 = _parse_style_a_bar_text(lines)
                         half = half or h2
                         inning = inning if inning is not None else i2
                         outs = outs if outs is not None else o2

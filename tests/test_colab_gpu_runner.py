@@ -16,7 +16,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from src import clips_asr, clips_scorebug, clips_vlm_fallback
+from src import clips_asr, clips_pipeline, clips_scorebug, clips_vlm_fallback
 
 
 class TestColabGpuRunner(unittest.TestCase):
@@ -323,6 +323,10 @@ class TestColabGpuRunner(unittest.TestCase):
             "src/export_clips_json.py",
             "FORCE_SCOREBUG",
             "--force-scorebug",
+            "FORCE_REALIGN",
+            "--force-realign",
+            "run_streaming",
+            'errors="replace"',
             "114,115,118,119,122,123,131,138,139,154,155,156,157",
             "AUTO_SHUTDOWN_GPU",
             "SHUTDOWN_ON_ERROR",
@@ -478,6 +482,50 @@ class TestColabGpuRunner(unittest.TestCase):
                         self.assertEqual(len([s for s in res_guard["VID_RESCAN"]["samples"] if s["detected"]]), 60)
                         saved_guard = json.loads((timeline_dir / "VID_RESCAN.json").read_text(encoding="utf-8"))
                         self.assertEqual(len([s for s in saved_guard["raw_scan"]["samples"] if s["detected"]]), 60)
+
+    def test_run_clips_pipeline_force_realign_disables_preserve_higher_confidence(self) -> None:
+        """驗證 force_asr=False 但 force_realign=True 時，store_player_clips_to_db 應關閉舊高信心保留。"""
+        fake_game = {
+            "match_id": 114,
+            "match_date_iso": "2025-05-01",
+            "away_team": "A",
+            "home_team": "B",
+            "youtube_videos": [{"video_id": "VID_114"}],
+            "players": {},
+            "half_innings": [],
+        }
+        fake_conn = mock.MagicMock()
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            with (
+                mock.patch.object(clips_pipeline, "init_db"),
+                mock.patch.object(clips_pipeline, "ensure_overrides_template"),
+                mock.patch.object(clips_pipeline, "fetch_and_parse_matches", return_value=[fake_game]),
+                mock.patch.object(clips_pipeline, "ensure_scorebug_scans", new=mock.AsyncMock(return_value={})),
+                mock.patch.object(clips_pipeline, "_load_or_prepare_zero_scorebug_transcripts", return_value={}),
+                mock.patch.object(clips_pipeline, "get_db_connection", return_value=fake_conn),
+                mock.patch.object(clips_pipeline, "align_game_all_players", return_value=[]),
+                mock.patch.object(clips_pipeline, "apply_manual_overrides", return_value=0),
+                mock.patch.object(clips_pipeline, "refine_clips_with_asr", return_value={"videos_transcribed": 0, "clips_upgraded": 0}),
+                mock.patch.object(clips_pipeline, "refine_clips_with_vlm_fallback", return_value={"blind_windows": 0, "cache_hits": 0, "vlm_calls": 0, "clips_upgraded": 0}),
+                mock.patch.object(clips_pipeline, "store_player_clips_to_db", return_value=0) as store_mock,
+                mock.patch.object(clips_pipeline, "export_clips_json"),
+            ):
+                asyncio.run(
+                    clips_pipeline.run_clips_pipeline(
+                        since_date="2024-01-01",
+                        match_ids=[114],
+                        asr_mode="voice_first",
+                        vlm_mode="off",
+                        force_asr=False,
+                        force_realign=True,
+                        parse_only=True,
+                        db_path=root / "test.db",
+                        json_output=root / "out.json",
+                    )
+                )
+        store_mock.assert_called_once()
+        self.assertFalse(store_mock.call_args.kwargs.get("preserve_higher_confidence"))
 
 
 if __name__ == "__main__":
