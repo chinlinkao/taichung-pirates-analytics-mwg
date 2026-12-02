@@ -19,6 +19,7 @@ import sqlite3
 import subprocess
 import sys
 import time
+import unicodedata
 from collections import Counter
 from pathlib import Path
 from typing import Any, Optional
@@ -172,6 +173,51 @@ class ScorebugOCR:
             print(f"  [WARN] RapidOCR 單幀辨識失敗 ({exc})", flush=True)
             return []
 
+    def _recognize_rapidocr_rec_sync(self, bgr_img: np.ndarray) -> list[str]:
+        """以 RapidOCR 單行純辨識模式讀取緊密裁切圖（優先直呼 text_recognizer）。"""
+        def _invoke_rec(inst: Any) -> list[str]:
+            text_rec = getattr(inst, "text_recognizer", None)
+            if callable(text_rec):
+                raw = text_rec([bgr_img])
+                items = raw[0] if isinstance(raw, tuple) and len(raw) >= 1 else raw
+                out: list[str] = []
+                if isinstance(items, (list, tuple)):
+                    for item in items:
+                        if isinstance(item, (list, tuple)) and len(item) >= 1:
+                            t = unicodedata.normalize("NFKC", str(item[0])).strip()
+                            if t:
+                                out.append(t)
+                        elif isinstance(item, str) and item.strip():
+                            out.append(unicodedata.normalize("NFKC", item).strip())
+                return out
+            res = inst(bgr_img, use_det=False, use_cls=False, use_rec=True)
+            return [unicodedata.normalize("NFKC", s).strip() for s in _extract_rapidocr_lines(res) if s.strip()]
+
+        try:
+            return _invoke_rec(self.rapid_ocr)
+        except TypeError:
+            return self._recognize_rapidocr_sync(bgr_img)
+        except Exception as exc:
+            if self.using_cuda:
+                try:
+                    self.rapid_ocr = _init_rapidocr(use_cuda=False)
+                    self.using_cuda = False
+                    return _invoke_rec(self.rapid_ocr)
+                except TypeError:
+                    return self._recognize_rapidocr_sync(bgr_img)
+                except Exception:
+                    return []
+            print(f"  [WARN] RapidOCR 單行辨識失敗 ({exc})", flush=True)
+            return []
+
+    async def recognize_single_line(self, bgr_img: np.ndarray) -> list[str]:
+        """辨識已緊密裁切之單行／單數字圖片（RapidOCR 優先使用 rec-only）。"""
+        if bgr_img is None or bgr_img.size == 0:
+            return []
+        if self.backend == "rapidocr":
+            return self._recognize_rapidocr_rec_sync(bgr_img)
+        return await self.recognize_lines(bgr_img)
+
     async def recognize_lines(self, bgr_img: np.ndarray) -> list[str]:
         if bgr_img is None or bgr_img.size == 0:
             return []
@@ -219,6 +265,22 @@ def _find_style_a_score_pair(
     return None
 
 
+def _preprocess_style_a_bar(bot_bar: np.ndarray) -> np.ndarray:
+    """正規化 Style A 底部黑條（反白為黑字白底＋等比高度＋白框填充，提升 720p DBNet 偵測率）。"""
+    gray = cv2.cvtColor(bot_bar, cv2.COLOR_BGR2GRAY)
+    norm = cv2.normalize(gray, None, 0, 255, cv2.NORM_MINMAX)
+    inv = 255 - norm
+    h, w = inv.shape[:2]
+    target_h = 44
+    scale = target_h / max(1, h)
+    new_w = min(640, max(1, int(round(w * scale))))
+    resized = cv2.resize(inv, (new_w, target_h), interpolation=cv2.INTER_CUBIC)
+    padded = cv2.copyMakeBorder(
+        resized, 24, 24, 24, 24, cv2.BORDER_CONSTANT, value=255
+    )
+    return cv2.cvtColor(padded, cv2.COLOR_GRAY2BGR)
+
+
 def _parse_style_a_bar_text(
     lines: list[str],
 ) -> tuple[Optional[str], Optional[int], Optional[int], Optional[str]]:
@@ -230,15 +292,35 @@ def _parse_style_a_bar_text(
     bs_str: Optional[str] = None
 
     m_in = re.search(r"\b(TOP|BOT)\s*(\d{1,2})\b", joined, re.IGNORECASE)
+    if m_in is None:
+        m_in = re.search(
+            r"(?:^|[^A-Za-z]|[Oo0]uts?)(T[O0]P|B[O0]T|8[O0]T)\s*([1-9]\d?|[Il|])(?:\b|$)",
+            joined,
+            re.IGNORECASE,
+        )
     if m_in:
-        half = m_in.group(1).upper()
-        inning = int(m_in.group(2))
+        raw_half = m_in.group(1).upper().replace("0", "O").replace("8", "B")
+        half = "TOP" if raw_half.startswith("T") else "BOT"
+        raw_inn = m_in.group(2).replace("I", "1").replace("l", "1").replace("|", "1")
+        inning = int(raw_inn)
 
     m_out = re.search(r"\b([012])\s*Out(?:s)?\b", joined, re.IGNORECASE)
+    if m_out is None:
+        m_out = re.search(
+            r"(?:[0-3]\s*[-·.]?\s*[0-2]\s*)?([012])\s*[O0]ut(?:s)?",
+            joined,
+            re.IGNORECASE,
+        )
     if m_out:
         outs = int(m_out.group(1))
 
-    m_bs = re.search(r"\b([0-3])\s*[-·.\s]\s*([0-2])\b", joined)
+    m_bs = re.search(
+        r"(?:^|\D)([0-3])\s*[-·.]\s*([0-2])(?=\D|$|[012]\s*[O0]ut)",
+        joined,
+        re.IGNORECASE,
+    )
+    if m_bs is None:
+        m_bs = re.search(r"\b([0-3])\s*[-·.\s]\s*([0-2])\b", joined)
     if m_bs:
         bs_str = f"{m_bs.group(1)}-{m_bs.group(2)}"
 
@@ -372,29 +454,114 @@ def _detect_style_b_geometry(sb: np.ndarray) -> dict[str, Any]:
     }
 
 
+def _preprocess_style_b_inning(inn_crop: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """萃取 Style B 上半排白字（移除天氣資訊與亮綠 ▲/▼ 干擾），回傳 (緊密拼接整列圖, 單獨局數數字圖)。"""
+    ih, iw = inn_crop.shape[:2]
+    top = inn_crop[: max(1, int(ih * 0.58)), :]
+    hsv = cv2.cvtColor(top, cv2.COLOR_BGR2HSV)
+    # 排除高飽和度亮綠 ▲/▼，保留高明度白字
+    wmask = ((hsv[:, :, 1] <= 80) & (hsv[:, :, 2] >= 145)).astype(np.uint8) * 255
+    gray = cv2.cvtColor(top, cv2.COLOR_BGR2GRAY)
+
+    # 1) 局數數字子區 [0.22..0.54]：選取面積最大之連通分量並等比放大至高度 40px
+    d_x1, d_x2 = min(iw, int(iw * 0.22)), min(iw, max(1, int(iw * 0.54)))
+    d_roi = wmask[:, d_x1:d_x2]
+    d_gray = gray[:, d_x1:d_x2]
+    sub_up: Optional[np.ndarray] = None
+    if d_roi.size > 0:
+        n_lbl, labels, stats, _ = cv2.connectedComponentsWithStats(d_roi)
+        if n_lbl > 1:
+            best_i = 1 + int(np.argmax(stats[1:, cv2.CC_STAT_AREA]))
+            x, y, w, h, area = (int(v) for v in stats[best_i])
+            if area >= 12 and h >= 8:
+                sub = 255 - np.where(
+                    labels[y : y + h, x : x + w] == best_i,
+                    d_gray[y : y + h, x : x + w],
+                    0,
+                ).astype(np.uint8)
+                sc = 40.0 / max(1, h)
+                sub_up = cv2.resize(
+                    sub, (max(8, int(round(w * sc))), 40), interpolation=cv2.INTER_CUBIC
+                )
+
+    # 2) B-S 球數子區 [0.54..]：緊密裁切白字邊界並縮放至高度 40px
+    bs_x1 = min(iw, int(iw * 0.54))
+    bs_roi = wmask[:, bs_x1:]
+    bs_gray = gray[:, bs_x1:]
+    bs_up: Optional[np.ndarray] = None
+    if bs_roi.size > 0:
+        ys_b, xs_b = (bs_roi > 0).nonzero()
+        if len(ys_b) > 0:
+            y0, y1 = int(ys_b.min()), int(ys_b.max()) + 1
+            x0, x1 = int(xs_b.min()), int(xs_b.max()) + 1
+            bs_sub = 255 - np.where(
+                bs_roi[y0:y1, x0:x1] > 0, bs_gray[y0:y1, x0:x1], 0
+            ).astype(np.uint8)
+            sc_b = 40.0 / max(1, bs_sub.shape[0])
+            bs_up = cv2.resize(
+                bs_sub,
+                (max(12, int(round(bs_sub.shape[1] * sc_b))), 40),
+                interpolation=cv2.INTER_CUBIC,
+            )
+
+    def _to_bgr_padded(patch_gray: np.ndarray, pad_x: int) -> np.ndarray:
+        bordered = cv2.copyMakeBorder(
+            patch_gray, 4, 4, pad_x, pad_x, cv2.BORDER_CONSTANT, value=255
+        )
+        return cv2.cvtColor(bordered, cv2.COLOR_GRAY2BGR)
+
+    if sub_up is not None and bs_up is not None:
+        gap = np.full((40, 14), 255, dtype=np.uint8)
+        full_img = _to_bgr_padded(np.hstack([sub_up, gap, bs_up]), pad_x=10)
+    else:
+        ys_all, xs_all = (wmask > 0).nonzero()
+        if len(ys_all) > 0:
+            y0, y1 = int(ys_all.min()), int(ys_all.max()) + 1
+            x0, x1 = int(xs_all.min()), int(xs_all.max()) + 1
+            all_sub = 255 - np.where(
+                wmask[y0:y1, x0:x1] > 0, gray[y0:y1, x0:x1], 0
+            ).astype(np.uint8)
+            sc_a = 40.0 / max(1, all_sub.shape[0])
+            all_up = cv2.resize(
+                all_sub,
+                (max(16, int(round(all_sub.shape[1] * sc_a))), 40),
+                interpolation=cv2.INTER_CUBIC,
+            )
+            full_img = _to_bgr_padded(all_up, pad_x=10)
+        else:
+            full_img = _to_bgr_padded(np.full((40, 80), 255, dtype=np.uint8), pad_x=10)
+
+    if sub_up is not None:
+        inn_img = _to_bgr_padded(sub_up, pad_x=12)
+    else:
+        inn_img = _to_bgr_padded(np.full((40, 40), 255, dtype=np.uint8), pad_x=12)
+    return full_img, inn_img
+
+
 def _parse_style_b_ocr(lines: list[str]) -> tuple[Optional[int], Optional[str]]:
     """從 Style B 右下子區 OCR 文字萃取局數與 B-S 球數。"""
     bs_str: Optional[str] = None
     inning: Optional[int] = None
+    norm_lines = [unicodedata.normalize("NFKC", str(ln)) for ln in lines]
 
-    for ln in lines:
+    for ln in norm_lines:
         if any(k in ln for k in ("Taichung", "Clouds", "Pitch", "Rain", "Sunny", "TW")):
             continue
-        m_full = re.search(r"([1-9])\s+([0-3])\s*[-·.\s]\s*([0-2])", ln)
+        m_full = re.search(r"([1-9])[\s'’.,·-]*([0-3])\s*[-·.\s]\s*([0-2])", ln)
         if m_full:
             inning = int(m_full.group(1))
             bs_str = f"{m_full.group(2)}-{m_full.group(3)}"
             return inning, bs_str
 
-    joined = " | ".join(lines)
+    joined = " | ".join(norm_lines)
     m_bs = re.search(r"\b([0-3])\s*[-·.\s]\s*([0-2])\b", joined)
     if m_bs:
         bs_str = f"{m_bs.group(1)}-{m_bs.group(2)}"
-    for ln in lines:
+    for ln in norm_lines:
         if any(k in ln for k in ("Taichung", "Clouds", "Pitch", "Rain", "Sunny", "TW")):
             continue
         cleaned = re.sub(r"[0-3]\s*[-·.]\s*[0-2]", " ", ln)
-        m_in = re.search(r"\b([1-9])\b", cleaned)
+        m_in = re.search(r"(?:^|[^0-9])([1-9])(?:\b|$)", cleaned)
         if m_in:
             inning = int(m_in.group(1))
             break
@@ -581,9 +748,24 @@ async def scan_video_scorebug(
                     max(0, bx - int(sbw * 7.5)) : min(crop.shape[1], bx + int(sbw * 4.0)),
                 ]
                 if bot_bar.size > 0:
-                    bb_up = cv2.resize(bot_bar, None, fx=2.4, fy=2.4, interpolation=cv2.INTER_CUBIC)
-                    lines = await ocr.recognize_lines(bb_up)
+                    prep_bar = _preprocess_style_a_bar(bot_bar)
+                    lines = await ocr.recognize_lines(prep_bar)
                     half, inning, outs, bs_str = _parse_style_a_bar_text(lines)
+                    if (half is None or inning is None) and ocr.backend == "rapidocr":
+                        rec_lines = await ocr.recognize_single_line(prep_bar)
+                        h2, i2, o2, b2 = _parse_style_a_bar_text(rec_lines)
+                        half = half or h2
+                        inning = inning if inning is not None else i2
+                        outs = outs if outs is not None else o2
+                        bs_str = bs_str or b2
+                    if half is None or inning is None:
+                        bb_up = cv2.resize(bot_bar, None, fx=2.4, fy=2.4, interpolation=cv2.INTER_CUBIC)
+                        raw_lines = await ocr.recognize_lines(bb_up)
+                        h3, i3, o3, b3 = _parse_style_a_bar_text(raw_lines)
+                        half = half or h3
+                        inning = inning if inning is not None else i3
+                        outs = outs if outs is not None else o3
+                        bs_str = bs_str or b3
                     bases = _detect_style_a_bases(crop, s1, s2)
                     sig = _compute_score_sig(crop, s1, s2)
                     score_changed = last_score_sig is not None and sig != last_score_sig
@@ -606,9 +788,30 @@ async def scan_video_scorebug(
                 sb = crop[by : by + sbh, bx : bx + sbw]
                 geo = _detect_style_b_geometry(sb)
                 inn_crop = sb[int(sbh * 0.40) : int(sbh * 0.99), int(sbw * 0.64) : int(sbw * 0.99)]
-                up = cv2.resize(inn_crop, None, fx=2.5, fy=2.5, interpolation=cv2.INTER_CUBIC)
-                lines = await ocr.recognize_lines(up)
+                full_img, inn_img = _preprocess_style_b_inning(inn_crop)
+                if ocr.backend == "rapidocr":
+                    lines = await ocr.recognize_single_line(full_img)
+                else:
+                    lines = await ocr.recognize_lines(full_img)
                 inning, bs_str = _parse_style_b_ocr(lines)
+                if inning is None:
+                    inn_lines = await ocr.recognize_single_line(inn_img)
+                    inn2, bs2 = _parse_style_b_ocr(inn_lines)
+                    if inn2 is None:
+                        joined_inn = " ".join(inn_lines).replace("I", "1").replace("l", "1").replace("|", "1")
+                        m_dig = re.search(r"([1-9])", joined_inn)
+                        if m_dig:
+                            inn2 = int(m_dig.group(1))
+                    inning = inn2
+                    bs_str = bs_str or bs2
+                if inning is None or bs_str is None:
+                    up = cv2.resize(inn_crop, None, fx=2.5, fy=2.5, interpolation=cv2.INTER_CUBIC)
+                    raw_lines = await ocr.recognize_lines(up)
+                    inn3, bs3 = _parse_style_b_ocr(raw_lines)
+                    if inning is None:
+                        inning = inn3
+                    if bs_str is None:
+                        bs_str = bs3
                 entry.update(
                     {
                         "detected": geo["arrow_half"] is not None and inning is not None,
@@ -1424,12 +1627,30 @@ async def ensure_scorebug_scans(
     total = len(unique_videos)
     for idx, (vid, info) in enumerate(unique_videos.items(), start=1):
         cache_path = timeline_dir / f"{vid}.json"
+        old_raw_scan: Optional[dict[str, Any]] = None
+        old_det = 0
+        if cache_path.exists():
+            try:
+                old_data = json.loads(cache_path.read_text(encoding="utf-8"))
+                old_raw_scan = old_data.get("raw_scan")
+                if isinstance(old_raw_scan, dict):
+                    old_det = sum(
+                        1 for s in old_raw_scan.get("samples", []) if s.get("detected")
+                    )
+            except Exception:
+                old_raw_scan = None
+                old_det = 0
+
         if not force_rescan or align_only:
             if not cache_path.exists():
                 legacy_path = LEGACY_POC_SCOREBUG_DIR / f"{vid}.json"
                 if legacy_path.exists():
                     shutil.copy2(legacy_path, cache_path)
 
+            if old_raw_scan is not None:
+                raw_scans_by_vid[vid] = old_raw_scan
+                print(f"  [Scorebug {idx}/{total}] {vid} 讀取快取", flush=True)
+                continue
             if cache_path.exists():
                 data = json.loads(cache_path.read_text(encoding="utf-8"))
                 raw_scans_by_vid[vid] = data["raw_scan"]
@@ -1466,6 +1687,22 @@ async def ensure_scorebug_scans(
             t1 = time.perf_counter()
             raw_scan = await scan_video_scorebug(video_path, vid, ocr, tmp_dir=tmp_dir)
             scan_sec = time.perf_counter() - t1
+            new_det = sum(1 for s in raw_scan.get("samples", []) if s.get("detected"))
+            allow_degraded = os.getenv("SCOREBUG_ALLOW_DEGRADED_OVERWRITE", "0").strip() == "1"
+            if (
+                force_rescan
+                and old_raw_scan is not None
+                and old_det >= 50
+                and new_det < max(10, int(old_det * 0.25))
+                and not allow_degraded
+            ):
+                print(
+                    f"  [WARN] {vid} 強制重掃偵測數大幅退化 (old_det={old_det} -> new_det={new_det})，"
+                    f"保留既有健康快取 {cache_path}",
+                    flush=True,
+                )
+                raw_scans_by_vid[vid] = old_raw_scan
+                continue
             cache_path.write_text(
                 json.dumps({"raw_scan": raw_scan}, ensure_ascii=False, indent=2) + "\n",
                 encoding="utf-8",

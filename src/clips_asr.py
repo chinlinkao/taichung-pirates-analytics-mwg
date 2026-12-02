@@ -820,9 +820,10 @@ def infer_half_segments_from_transcript(
     """當 Scorebug 無法辨識時，從語音逐字稿重建單調遞增且無重疊的半局時間軸。"""
     if not expected_halves:
         return None
+    normalized_segs = _split_long_transcript_segments(transcript_segments)
     valid_segs = [
         s
-        for s in transcript_segments
+        for s in normalized_segs
         if str(s.get("text") or "").strip() and not _is_prompt_hallucination(str(s.get("text") or ""))
     ]
     if len(valid_segs) < 20:
@@ -1168,6 +1169,7 @@ def compute_speech_quality(
     is_rich = (
         (segs_per_min >= min_segs_per_min and chars_per_min >= min_chars_per_min)
         or (segs_per_min >= 3.5 and valid_chars >= 60)
+        or (chars_per_min >= 40.0 and valid_chars >= 60)
         or (span_sec < 90 and valid_segs >= 3 and valid_chars >= 30)
     )
     return {
@@ -1177,6 +1179,74 @@ def compute_speech_quality(
         "chars_per_min": round(chars_per_min, 1),
         "is_speech_rich": is_rich,
     }
+
+
+def _split_long_transcript_segments(
+    segments: list[dict[str, Any]],
+    *,
+    max_seg_dur: float = 18.0,
+    pause_gap: float = 1.2,
+) -> list[dict[str, Any]]:
+    """將 Batched 遺留之超長語音段（> max_seg_dur）依 word timestamps 與停頓拆回細粒度句段。"""
+    out: list[dict[str, Any]] = []
+    for seg in segments:
+        s_start = float(seg.get("start") or 0.0)
+        s_end = float(seg.get("end") or s_start)
+        txt = str(seg.get("text") or "").strip()
+        words = seg.get("words")
+        if (
+            (s_end - s_start) <= max_seg_dur
+            or not isinstance(words, list)
+            or len(words) < max(4, int(len(txt) * 0.35))
+        ):
+            out.append(seg)
+            continue
+
+        chunks: list[list[dict[str, Any]]] = []
+        cur: list[dict[str, Any]] = []
+        for idx_w, w in enumerate(words):
+            cur.append(w)
+            w_end = float(w.get("end") or w.get("start") or s_start)
+            cur_start = float(cur[0].get("start") or s_start)
+            cur_dur = w_end - cur_start
+            w_tok = str(w.get("word") or "")
+            if idx_w == len(words) - 1:
+                chunks.append(cur)
+                cur = []
+                break
+            next_start = float(words[idx_w + 1].get("start") or w_end)
+            gap = next_start - w_end
+            has_punct = any(p in w_tok for p in ("。", "！", "？", ".", "!", "?"))
+            if (
+                gap >= pause_gap
+                or (has_punct and cur_dur >= 3.0)
+                or (cur_dur >= max_seg_dur and gap >= 0.4)
+            ):
+                chunks.append(cur)
+                cur = []
+        if cur:
+            chunks.append(cur)
+
+        split_rows: list[dict[str, Any]] = []
+        for ch in chunks:
+            ch_txt = "".join(str(w.get("word") or "") for w in ch).strip()
+            if not ch_txt:
+                continue
+            ch_start = round(float(ch[0].get("start") or s_start), 2)
+            ch_end = round(float(ch[-1].get("end") or ch[-1].get("start") or ch_start), 2)
+            split_rows.append(
+                {
+                    "start": ch_start,
+                    "end": max(ch_start, ch_end),
+                    "text": ch_txt,
+                    "words": list(ch),
+                }
+            )
+        if len(split_rows) >= 2:
+            out.extend(split_rows)
+        else:
+            out.append(seg)
+    return out
 
 
 def infer_missing_half_segments_constrained(
@@ -1551,8 +1621,8 @@ def _get_whisper_model(model_size: Optional[str] = None):
 
 
 def _get_transcribe_runner(model: Any) -> tuple[Any, dict[str, Any]]:
-    """CUDA 環境下嘗試自動啟用 faster-whisper BatchedInferencePipeline 加速，不支援則優雅退回原模型。"""
-    if (os.getenv("WHISPER_USE_BATCHED") or "1").strip() == "0":
+    """CUDA 環境下僅在明確設定 WHISPER_USE_BATCHED=1 時啟用 BatchedInferencePipeline（預設關閉以避免合併長句與截斷 word timestamps）。"""
+    if (os.getenv("WHISPER_USE_BATCHED") or "0").strip() != "1":
         return model, {}
     is_cuda = bool(getattr(model, "_is_cuda", False)) or (
         getattr(getattr(model, "model", None), "device", None) == "cuda"
@@ -2351,7 +2421,11 @@ def _solve_multi_half_batting_dp(
     intro_spans: Optional[list[tuple[int, int]]] = None,
 ) -> int:
     """對連續無可靠 Scorebug 的多個半局從開頭逐打序執行跨半局單調全域 DP，避免半局漂移漏抓。"""
-    span_segs = [s for s in segs if (seg_lo - 10) <= float(s["start"]) <= (seg_hi + 20)]
+    span_segs = [
+        s
+        for s in segs
+        if float(s.get("end", s["start"])) >= (seg_lo - 10) and float(s["start"]) <= (seg_hi + 20)
+    ]
     flat_items: list[tuple[int, dict[str, Any], dict[str, Any]]] = []
     for h_meta in span_halves:
         h_ord = int(h_meta["half_order"])
@@ -2372,7 +2446,11 @@ def _solve_multi_half_batting_dp(
             h_e = int(h_meta["h_end"])
             e_s = max(seg_lo, h_s - 25)
             e_e = min(seg_hi, h_e + 35)
-            w_segs = [s for s in span_segs if e_s <= float(s["start"]) <= e_e]
+            w_segs = [
+                s
+                for s in span_segs
+                if float(s.get("end", s["start"])) >= e_s and float(s["start"]) <= e_e
+            ]
             upgraded += _solve_batting_dp(
                 group=h_meta["group"],
                 win_segs=w_segs,
@@ -2564,7 +2642,7 @@ def _refine_pitching_clips(
     _batting_noise_cues = ("打擊", "打席", "打西", "打者", "棒打", "第一棒", "第二棒", "第三棒", "第四棒", "第五棒", "第六棒", "第七棒", "第八棒", "第九棒")
 
     for (vid, hlabel), p_group in pitching_by_vid_half.items():
-        segs = transcripts_by_vid.get(vid, {}).get("segments", [])
+        segs = _split_long_transcript_segments(transcripts_by_vid.get(vid, {}).get("segments", []))
         if not segs:
             continue
         p_group.sort(key=lambda x: x["event_index"])
@@ -2574,7 +2652,11 @@ def _refine_pitching_clips(
         if asr_mode == "voice_first":
             eff_start = min(eff_start, max(0, h_start - 25))
             eff_end = max(eff_end, h_end + 35)
-        win_segs = [s for s in segs if eff_start <= float(s["start"]) <= eff_end]
+        win_segs = [
+            s
+            for s in segs
+            if float(s.get("end", s["start"])) >= eff_start and float(s["start"]) <= eff_end
+        ]
         if not win_segs:
             continue
 
@@ -2683,7 +2765,7 @@ def _refine_fielding_clips(
     upgraded = 0
 
     for (vid, hlabel), f_group in fielding_by_vid_half.items():
-        segs = transcripts_by_vid.get(vid, {}).get("segments", [])
+        segs = _split_long_transcript_segments(transcripts_by_vid.get(vid, {}).get("segments", []))
         if not segs:
             continue
         f_group.sort(key=lambda x: x["event_index"])
@@ -2693,7 +2775,11 @@ def _refine_fielding_clips(
         if asr_mode == "voice_first":
             eff_start = min(eff_start, max(0, h_start - 25))
             eff_end = max(eff_end, h_end + 35)
-        win_segs = [s for s in segs if eff_start <= float(s["start"]) <= eff_end]
+        win_segs = [
+            s
+            for s in segs
+            if float(s.get("end", s["start"])) >= eff_start and float(s["start"]) <= eff_end
+        ]
         if not win_segs:
             continue
 
@@ -3028,7 +3114,7 @@ def _refine_clips_for_single_game(
 
         for vid, h_list in batting_by_vid.items():
             h_list.sort(key=lambda x: x["half_order"])
-            segs = transcripts_by_vid.get(vid, {}).get("segments", [])
+            segs = _split_long_transcript_segments(transcripts_by_vid.get(vid, {}).get("segments", []))
             has_any_manual = any(
                 c.get("align_method") in _MANUAL_ALIGN_METHODS for hm in h_list for c in hm["group"]
             )
@@ -3053,7 +3139,11 @@ def _refine_clips_for_single_game(
                     hl = cur_hm["half_label"]
                     h_start, h_end = cur_hm["h_start"], cur_hm["h_end"]
                     eff_start, eff_end = half_window_map.get((vid, hl), (max(0, h_start - 25), h_end + 35))
-                    win_segs = [s for s in segs if eff_start <= float(s["start"]) <= eff_end]
+                    win_segs = [
+                        s
+                        for s in segs
+                        if float(s.get("end", s["start"])) >= eff_start and float(s["start"]) <= eff_end
+                    ]
                     sq = compute_speech_quality(win_segs, eff_start, eff_end)
                     speech_rich_by_half[(vid, hl)] = sq["is_speech_rich"]
                     has_manual = any(c.get("align_method") in _MANUAL_ALIGN_METHODS for c in cur_hm["group"])
@@ -3118,7 +3208,7 @@ def _refine_clips_for_single_game(
     else:
         for (vid, hlabel), group in batting_by_vid_half.items():
             has_manual = any(c.get("align_method") in _MANUAL_ALIGN_METHODS for c in group)
-            segs = transcripts_by_vid.get(vid, {}).get("segments", [])
+            segs = _split_long_transcript_segments(transcripts_by_vid.get(vid, {}).get("segments", []))
             if not segs and not has_manual:
                 continue
             if segs and vid not in intro_spans_by_vid:
@@ -3131,7 +3221,11 @@ def _refine_clips_for_single_game(
                 eff_start, eff_end = half_window_map.get((vid, hlabel), (max(0, h_start - 25), h_end + 35))
             else:
                 eff_start, eff_end = (max(0, h_start - 15), h_end + 15)
-            win_segs = [s for s in segs if eff_start <= float(s["start"]) <= eff_end]
+            win_segs = [
+                s
+                for s in segs
+                if float(s.get("end", s["start"])) >= eff_start and float(s["start"]) <= eff_end
+            ]
             if not win_segs and not has_manual:
                 continue
             upgraded += _solve_batting_dp(

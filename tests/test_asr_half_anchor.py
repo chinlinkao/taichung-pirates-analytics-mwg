@@ -12,6 +12,7 @@ from src.clips_asr import (
     _is_prompt_hallucination,
     _refine_clips_for_single_game,
     _solve_batting_dp,
+    _split_long_transcript_segments,
     build_player_matcher,
     compute_speech_quality,
     infer_half_segments_from_transcript,
@@ -407,6 +408,51 @@ class TestAsrHalfAnchor(unittest.TestCase):
         ]
         res_silent = compute_speech_quality(halluc_segs, 90, 270)
         self.assertFalse(res_silent["is_speech_rich"])
+
+    def test_compute_speech_quality_and_split_long_batched_segments(self) -> None:
+        """合併長句只要字數密度達標仍應判定為有播報，且完整 words 的長段能依停頓拆回細粒度。"""
+        merged_segs = [
+            {
+                "start": 100.0,
+                "end": 185.0,
+                "text": "現在輪到第二棒高〇展打擊，目前兩好一壞球數領先，投手投出外角快速球打者界外破壞掉，接下來投出內角變化球打到右外野方向落地形成安打上到一壘。",
+            },
+            {
+                "start": 195.0,
+                "end": 265.0,
+                "text": "接著輪到第三棒打者上場，現在一人出局一壘有人，投手先牽制一壘一次再投出第一球偏低壞球進壘，接著第二球打成游擊方向滾地球形成封殺。",
+            },
+        ]
+        res_merged = compute_speech_quality(merged_segs, 90, 270)
+        self.assertTrue(res_merged["is_speech_rich"])
+
+        long_with_words = [
+            {
+                "start": 10.0,
+                "end": 55.0,
+                "text": "一局上半開始。輪到第二棒高〇展打擊！",
+                "words": [
+                    {"start": 10.0, "end": 11.0, "word": "一局"},
+                    {"start": 11.0, "end": 12.0, "word": "上半"},
+                    {"start": 12.0, "end": 13.5, "word": "開始。"},
+                    {"start": 20.0, "end": 21.0, "word": "輪到"},
+                    {"start": 21.0, "end": 22.0, "word": "第二棒"},
+                    {"start": 22.0, "end": 23.0, "word": "高〇展"},
+                    {"start": 23.0, "end": 55.0, "word": "打擊！"},
+                ],
+            },
+            {
+                "start": 100.0,
+                "end": 180.0,
+                "text": "這是一段字數很多但是words被截斷只有極少數元素的長段落，應該原樣保留不可截斷遺失文字內容。",
+                "words": [{"start": 100.0, "end": 101.0, "word": "這是"}],
+            },
+        ]
+        split_out = _split_long_transcript_segments(long_with_words)
+        self.assertEqual(len(split_out), 3)
+        self.assertEqual(split_out[0]["text"], "一局上半開始。")
+        self.assertEqual(split_out[1]["start"], 20.0)
+        self.assertEqual(split_out[2]["start"], 100.0)
 
     def test_constrained_missing_half_reconstruction_preserves_reliable_sb_walls(self) -> None:
         """部分 Scorebug 缺失時，可靠半局硬牆應保持不動，缺失半局由語音受約束重建且不越界。"""

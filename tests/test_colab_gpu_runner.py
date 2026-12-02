@@ -372,6 +372,13 @@ class TestColabGpuRunner(unittest.TestCase):
 
         fake_fw = types.SimpleNamespace(BatchedInferencePipeline=FakeBatchedPipeline)
         with mock.patch.dict(sys.modules, {"faster_whisper": fake_fw}):
+            # 預設（未設定 WHISPER_USE_BATCHED）應關閉 BatchedInferencePipeline
+            with mock.patch.dict(os.environ, {}, clear=True):
+                cuda_default = FakeBaseModel(is_cuda=True)
+                runner_def, extra_def = clips_asr._get_transcribe_runner(cuda_default)
+                self.assertIs(runner_def, cuda_default)
+                self.assertEqual(extra_def, {})
+
             with mock.patch.dict(os.environ, {"WHISPER_USE_BATCHED": "1", "WHISPER_BATCH_SIZE": "12"}, clear=True):
                 cuda_m = FakeBaseModel(is_cuda=True)
                 runner, extra = clips_asr._get_transcribe_runner(cuda_m)
@@ -441,6 +448,36 @@ class TestColabGpuRunner(unittest.TestCase):
                         self.assertEqual(res_new["VID_RESCAN"]["samples"], new_scan["samples"])
                         saved = json.loads((timeline_dir / "VID_RESCAN.json").read_text(encoding="utf-8"))
                         self.assertEqual(saved["raw_scan"]["samples"], new_scan["samples"])
+
+            # 降級保護：既有健康快取 (>=50 偵測幀) 在強制重掃偵測驟降時不應被覆寫
+            healthy_scan = {
+                "video_id": "VID_RESCAN",
+                "duration_sec": 600,
+                "samples": [{"t": i * 5, "detected": True} for i in range(60)],
+            }
+            degraded_scan = {
+                "video_id": "VID_RESCAN",
+                "duration_sec": 600,
+                "samples": [{"t": i * 5, "detected": (i < 2)} for i in range(60)],
+            }
+            (timeline_dir / "VID_RESCAN.json").write_text(
+                json.dumps({"raw_scan": healthy_scan}), encoding="utf-8"
+            )
+            with mock.patch.dict(os.environ, {"CLIPS_VIDEO_CACHE_DIR": str(cache_dir)}, clear=True):
+                with mock.patch.object(clips_scorebug, "ScorebugOCR", return_value=mock.MagicMock()):
+                    with mock.patch.object(
+                        clips_scorebug,
+                        "scan_video_scorebug",
+                        new=mock.AsyncMock(return_value=degraded_scan),
+                    ):
+                        res_guard = asyncio.run(
+                            clips_scorebug.ensure_scorebug_scans(
+                                games, timeline_dir=timeline_dir, tmp_dir=root / "tmp", align_only=False, force_rescan=True
+                            )
+                        )
+                        self.assertEqual(len([s for s in res_guard["VID_RESCAN"]["samples"] if s["detected"]]), 60)
+                        saved_guard = json.loads((timeline_dir / "VID_RESCAN.json").read_text(encoding="utf-8"))
+                        self.assertEqual(len([s for s in saved_guard["raw_scan"]["samples"] if s["detected"]]), 60)
 
 
 if __name__ == "__main__":

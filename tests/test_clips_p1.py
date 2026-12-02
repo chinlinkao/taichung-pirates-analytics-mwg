@@ -26,7 +26,14 @@ from src.clips_pipeline import (
     propagate_manual_anchors,
     store_player_clips_to_db,
 )
-from src.clips_scorebug import _partition_halves_across_videos, align_game_all_players
+from src.clips_scorebug import (
+    _parse_style_a_bar_text,
+    _parse_style_b_ocr,
+    _partition_halves_across_videos,
+    _preprocess_style_a_bar,
+    _preprocess_style_b_inning,
+    align_game_all_players,
+)
 
 
 class TestClipsP1(unittest.TestCase):
@@ -742,6 +749,35 @@ class TestClipsP1(unittest.TestCase):
         self.assertEqual(san_clips[2]["start_sec"], 260)
         self.assertEqual(san_clips[1]["align_method"], "dual_track_bracket")
         self.assertEqual(san_clips[1]["start_sec"], 190)
+
+    def test_style_a_b_ocr_preprocessing_and_parser_fixes(self) -> None:
+        """驗證 720p Style A/B 前處理輸出規格與無空白／字元混淆解析容錯。"""
+        import numpy as np
+
+        self.assertEqual(_parse_style_a_bar_text(["0-00outsTOP2"]), ("TOP", 2, 0, "0-0"))
+        self.assertEqual(_parse_style_a_bar_text(["3-120utsT0P4"]), ("TOP", 4, 2, "3-1"))
+        self.assertEqual(_parse_style_a_bar_text(["1-2 20uts8OT2"]), ("BOT", 2, 2, "1-2"))
+        half_b3, inn_b3, out_b3, _ = _parse_style_a_bar_text(["-210utBOT3"])
+        self.assertEqual((half_b3, inn_b3, out_b3), ("BOT", 3, 1))
+
+        self.assertEqual(_parse_style_b_ocr(["12-1", "Taichung, TW"]), (1, "2-1"))
+        self.assertEqual(_parse_style_b_ocr(["-3", "Clouds, 89F"]), (3, None))
+        self.assertEqual(_parse_style_b_ocr(["1'0-0"]), (1, "0-0"))
+        self.assertEqual(_parse_style_b_ocr(["4’2-1"]), (4, "2-1"))
+        self.assertEqual(_parse_style_b_ocr(["２ 2-2"]), (2, "2-2"))
+
+        bar_bgr = np.zeros((24, 300, 3), dtype=np.uint8)
+        prep_a = _preprocess_style_a_bar(bar_bgr)
+        self.assertEqual(prep_a.ndim, 3)
+        self.assertEqual(prep_a.shape[0], 92)  # target_h=44 + 24*2 padding
+        self.assertLessEqual(prep_a.shape[1], 688)
+
+        sb_inn_bgr = np.zeros((60, 120, 3), dtype=np.uint8)
+        full_b, inn_b = _preprocess_style_b_inning(sb_inn_bgr)
+        self.assertEqual(full_b.ndim, 3)
+        self.assertEqual(inn_b.ndim, 3)
+        self.assertEqual(full_b.shape[0], 48)  # target_h=40 + 4*2 padding
+        self.assertEqual(inn_b.shape[0], 48)
 
 
 if __name__ == "__main__":
