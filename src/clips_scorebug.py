@@ -1080,28 +1080,24 @@ def align_game_all_players(
         if not sub_halves:
             continue
         cleaned = clean_scorebug_timeline(raw_scans_by_vid[vid], sub_halves, pa_counts_by_label)
-        detected_halves_cnt = sum(
-            1 for seg in cleaned.get("half_segments", []) if not seg.get("is_interpolated")
+        has_missing_or_weak_half = any(
+            bool(seg.get("is_interpolated")) or int(seg.get("sample_count") or 0) < 10
+            for seg in cleaned.get("half_segments", [])
         )
-        weak_or_zero_scorebug = (detected_halves_cnt == 0) or (
-            detected_halves_cnt <= 1 and len(sub_halves) >= 3
-        )
-        if weak_or_zero_scorebug and transcripts_by_vid:
+        if has_missing_or_weak_half and transcripts_by_vid:
             tr_segs = (transcripts_by_vid.get(vid) or {}).get("segments", [])
             if len(tr_segs) >= 20:
-                from src.clips_asr import build_player_matcher, infer_half_segments_from_transcript
+                from src.clips_asr import build_player_matcher, infer_missing_half_segments_constrained
 
                 lineup_matchers = _build_game_lineup_matchers(game, build_player_matcher)
                 dur_sec = int(raw_scans_by_vid[vid].get("duration_sec") or 0)
-                asr_segs = infer_half_segments_from_transcript(
+                cleaned["half_segments"] = infer_missing_half_segments_constrained(
                     transcript_segments=tr_segs,
-                    expected_halves=sub_halves,
+                    half_segments=cleaned.get("half_segments", []),
                     duration_sec=dur_sec,
                     pa_counts_by_label=pa_counts_by_label,
                     lineup_matchers=lineup_matchers,
                 )
-                if asr_segs:
-                    cleaned["half_segments"] = asr_segs
         if conn is not None:
             store_scorebug_segments_to_db(conn, vid, cleaned)
         for seg in cleaned["half_segments"]:
@@ -1410,8 +1406,9 @@ async def ensure_scorebug_scans(
     timeline_dir: Path = DEFAULT_TIMELINE_DIR,
     tmp_dir: Optional[Path] = None,
     align_only: bool = False,
+    force_rescan: bool = False,
 ) -> dict[str, dict[str, Any]]:
-    """確保所需影片皆有 Scorebug 時間軸快取，並回傳 video_id -> raw_scan 字典。"""
+    """確保所需影片皆有 Scorebug 時間軸快取（force_rescan=True 時強制重掃覆寫快取）。"""
     tmp_dir = Path(tmp_dir) if tmp_dir is not None else get_tmp_media_dir()
     timeline_dir.mkdir(parents=True, exist_ok=True)
     tmp_dir.mkdir(parents=True, exist_ok=True)
@@ -1427,16 +1424,17 @@ async def ensure_scorebug_scans(
     total = len(unique_videos)
     for idx, (vid, info) in enumerate(unique_videos.items(), start=1):
         cache_path = timeline_dir / f"{vid}.json"
-        if not cache_path.exists():
-            legacy_path = LEGACY_POC_SCOREBUG_DIR / f"{vid}.json"
-            if legacy_path.exists():
-                shutil.copy2(legacy_path, cache_path)
+        if not force_rescan or align_only:
+            if not cache_path.exists():
+                legacy_path = LEGACY_POC_SCOREBUG_DIR / f"{vid}.json"
+                if legacy_path.exists():
+                    shutil.copy2(legacy_path, cache_path)
 
-        if cache_path.exists():
-            data = json.loads(cache_path.read_text(encoding="utf-8"))
-            raw_scans_by_vid[vid] = data["raw_scan"]
-            print(f"  [Scorebug {idx}/{total}] {vid} 讀取快取", flush=True)
-            continue
+            if cache_path.exists():
+                data = json.loads(cache_path.read_text(encoding="utf-8"))
+                raw_scans_by_vid[vid] = data["raw_scan"]
+                print(f"  [Scorebug {idx}/{total}] {vid} 讀取快取", flush=True)
+                continue
 
         if align_only:
             print(f"  [Scorebug {idx}/{total}] [SKIP] {vid} 缺少快取", flush=True)
@@ -1449,7 +1447,11 @@ async def ensure_scorebug_scans(
         tmp_mp4 = tmp_dir / f"{vid}.mp4"
         cached_video = find_cached_video(vid)
         t0 = time.perf_counter()
-        print(f"  [Scorebug {idx}/{total}] {vid} ({g['match_date_iso']} {g['away_team']} vs {g['home_team']}) 掃描中...", flush=True)
+        scan_tag = " (強制重掃)" if force_rescan else ""
+        print(
+            f"  [Scorebug {idx}/{total}] {vid} ({g['match_date_iso']} {g['away_team']} vs {g['home_team']}) 掃描中{scan_tag}...",
+            flush=True,
+        )
         is_temp_download = False
         try:
             if cached_video is not None:

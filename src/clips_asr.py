@@ -24,6 +24,9 @@ import numpy as np
 from pypinyin import Style, lazy_pinyin
 
 DEFAULT_TRANSCRIPT_DIR = Path("data/transcripts")
+DEFAULT_AUDIO_CACHE_DIR = Path("data/audios")
+MIN_CACHED_AUDIO_BYTES = 100 * 1024
+_AUDIO_CACHE_EXTS: tuple[str, ...] = (".m4a", ".opus", ".webm", ".mp3", ".aac", ".wav")
 TMP_MEDIA_DIR = Path((os.getenv("CLIPS_TMP_MEDIA_DIR") or "").strip() or "data/tmp_clips_media")
 RESULT_PRE_ROLL_SEC = 18.0
 _MANUAL_ALIGN_METHODS: frozenset[str] = frozenset({"manual", "manual_override"})
@@ -1137,6 +1140,156 @@ def infer_half_segments_from_transcript(
     return segs_out
 
 
+def compute_speech_quality(
+    segments: list[dict[str, Any]],
+    start_sec: int,
+    end_sec: int,
+    *,
+    min_segs_per_min: float = 2.0,
+    min_chars_per_min: float = 25.0,
+) -> dict[str, Any]:
+    """評估指定時間區間的語音播報密度（濾除提示詞幻覺），用於靜音／無主播場次自適應分流。"""
+    span_sec = max(1, int(end_sec) - int(start_sec))
+    duration_min = max(0.5, span_sec / 60.0)
+    valid_segs = 0
+    valid_chars = 0
+    for s in segments:
+        st = float(s.get("start") or 0.0)
+        if st < start_sec - 2 or st > end_sec + 2:
+            continue
+        txt = str(s.get("text") or "").strip()
+        if not txt or _is_prompt_hallucination(txt):
+            continue
+        valid_segs += 1
+        valid_chars += len(re.sub(r"\s+", "", txt))
+
+    segs_per_min = valid_segs / duration_min
+    chars_per_min = valid_chars / duration_min
+    is_rich = (
+        (segs_per_min >= min_segs_per_min and chars_per_min >= min_chars_per_min)
+        or (segs_per_min >= 3.5 and valid_chars >= 60)
+        or (span_sec < 90 and valid_segs >= 3 and valid_chars >= 30)
+    )
+    return {
+        "valid_seg_count": valid_segs,
+        "valid_char_count": valid_chars,
+        "segs_per_min": round(segs_per_min, 2),
+        "chars_per_min": round(chars_per_min, 1),
+        "is_speech_rich": is_rich,
+    }
+
+
+def infer_missing_half_segments_constrained(
+    transcript_segments: list[dict[str, Any]],
+    half_segments: list[dict[str, Any]],
+    duration_sec: int,
+    pa_counts_by_label: Optional[dict[str, int]] = None,
+    lineup_matchers: Optional[list[dict[str, Any]]] = None,
+    reliable_min_samples: int = 10,
+) -> list[dict[str, Any]]:
+    """保留可靠 Scorebug 半局為不可移動硬牆，對缺失／弱採樣半局區間執行受約束語音重建。"""
+    if not half_segments:
+        return half_segments
+
+    def _is_hard_sb(seg: dict[str, Any]) -> bool:
+        return (not bool(seg.get("is_interpolated"))) and int(seg.get("sample_count") or 0) >= reliable_min_samples
+
+    hard_flags = [_is_hard_sb(s) for s in half_segments]
+    if all(hard_flags):
+        return half_segments
+
+    if not any(hard_flags):
+        expected = [("TOP" if s["half_side"] == "TOP" else "BOT", int(s["inning"])) for s in half_segments]
+        rebuilt = infer_half_segments_from_transcript(
+            transcript_segments=transcript_segments,
+            expected_halves=expected,
+            duration_sec=duration_sec,
+            pa_counts_by_label=pa_counts_by_label,
+            lineup_matchers=lineup_matchers,
+        )
+        return rebuilt if rebuilt else half_segments
+
+    result = [dict(s) for s in half_segments]
+    total_h = len(result)
+    max_dur = max(
+        int(duration_sec or 0),
+        max((int(s.get("end_sec") or 0) for s in result), default=0),
+    )
+
+    idx = 0
+    while idx < total_h:
+        if hard_flags[idx]:
+            idx += 1
+            continue
+        j = idx + 1
+        while j < total_h and not hard_flags[j]:
+            j += 1
+
+        bound_start = int(result[idx - 1]["end_sec"]) if idx > 0 else 0
+        bound_end = int(result[j]["start_sec"]) if j < total_h else max_dur
+        span = bound_end - bound_start
+        group_len = j - idx
+        if span < 45 * group_len:
+            idx = j
+            continue
+
+        sq = compute_speech_quality(transcript_segments, bound_start, bound_end)
+        if not sq["is_speech_rich"]:
+            idx = j
+            continue
+
+        shifted_segs: list[dict[str, Any]] = []
+        for s in transcript_segments:
+            st = float(s.get("start") or 0.0)
+            en = float(s.get("end") or st)
+            if en < bound_start - 15 or st > bound_end + 15:
+                continue
+            shifted_segs.append(
+                {
+                    **s,
+                    "start": max(0.0, st - bound_start),
+                    "end": max(0.0, en - bound_start),
+                }
+            )
+
+        sub_expected = [
+            ("TOP" if result[k]["half_side"] == "TOP" else "BOT", int(result[k]["inning"]))
+            for k in range(idx, j)
+        ]
+        rebuilt_sub = infer_half_segments_from_transcript(
+            transcript_segments=shifted_segs,
+            expected_halves=sub_expected,
+            duration_sec=max(60, span),
+            pa_counts_by_label=pa_counts_by_label,
+            lineup_matchers=lineup_matchers if idx == 0 else None,
+        )
+        if rebuilt_sub and len(rebuilt_sub) == group_len:
+            prev_end = bound_start
+            for offset, rseg in enumerate(rebuilt_sub):
+                rem_after = group_len - 1 - offset
+                raw_s = bound_start + int(rseg["start_sec"])
+                raw_e = bound_start + int(rseg["end_sec"])
+                max_s = bound_end - 35 * (rem_after + 1)
+                clamped_s = max(prev_end, min(max_s, raw_s))
+                max_e = bound_end - 35 * rem_after
+                clamped_e = max(clamped_s + 30, min(max_e, raw_e))
+                if offset == group_len - 1 and j == total_h:
+                    clamped_e = min(bound_end, max(clamped_s + 30, raw_e))
+                orig = result[idx + offset]
+                result[idx + offset] = {
+                    **orig,
+                    "start_sec": clamped_s,
+                    "end_sec": clamped_e,
+                    "sample_count": 0,
+                    "is_interpolated": bool(rseg.get("is_interpolated")),
+                    "source": "asr_anchor",
+                }
+                prev_end = clamped_e
+        idx = j
+
+    return result
+
+
 def _match_text_to_player(text: str, matcher: dict[str, Any]) -> Optional[str]:
     """檢查轉錄片段文字是否命中目標球員（背號或同音姓名），命中則回傳最高分原因標籤。"""
     cands = _find_player_matches_in_text(text, matcher)
@@ -1224,6 +1377,33 @@ def _window_covered(win: tuple[int, int], covered: list[tuple[int, int]]) -> boo
     return False
 
 
+def compute_missing_windows(
+    start_sec: int,
+    end_sec: int,
+    covered: list[tuple[int, int]],
+    min_gap_sec: int = 15,
+) -> list[tuple[int, int]]:
+    """從目標區間扣除既有轉錄視窗，回傳尚未涵蓋的缺口清單（供增量補轉錄不重工）。"""
+    ws = max(0, int(start_sec))
+    we = int(end_sec)
+    if we <= ws + min_gap_sec:
+        return []
+    merged_cov = _merge_windows(covered, max_dur=we, gap_sec=5)
+    gaps: list[tuple[int, int]] = []
+    cur = ws
+    for cs, ce in merged_cov:
+        if ce <= cur:
+            continue
+        if cs >= we:
+            break
+        if cs - cur >= min_gap_sec:
+            gaps.append((cur, cs))
+        cur = max(cur, ce)
+    if we - cur >= min_gap_sec:
+        gaps.append((cur, we))
+    return gaps
+
+
 def _has_cuda_gpu() -> bool:
     """安全偵測系統是否具備可用 CUDA GPU（未安裝 ctranslate2/torch 時回傳 False）。"""
     try:
@@ -1265,9 +1445,39 @@ def _resolve_whisper_config(model_size: Optional[str] = None) -> tuple[str, str,
     return resolved_model, resolved_device, resolved_compute
 
 
+def find_cached_audio(video_id: str, cache_dir: Optional[Path] = None) -> Optional[Path]:
+    """依序檢查 CLIPS_AUDIO_CACHE_DIR 與 data/audios，尋找 >100KB 之預載純音軌檔。"""
+    candidate_dirs: list[Path] = []
+    if cache_dir is not None:
+        candidate_dirs.append(Path(cache_dir))
+    else:
+        env_dir = (os.getenv("CLIPS_AUDIO_CACHE_DIR") or "").strip()
+        if env_dir:
+            candidate_dirs.append(Path(env_dir))
+        if DEFAULT_AUDIO_CACHE_DIR not in candidate_dirs:
+            candidate_dirs.append(DEFAULT_AUDIO_CACHE_DIR)
+
+    for d in candidate_dirs:
+        if not d.exists():
+            continue
+        for ext in _AUDIO_CACHE_EXTS:
+            cand = d / f"{video_id}{ext}"
+            try:
+                if cand.is_file() and cand.stat().st_size > MIN_CACHED_AUDIO_BYTES:
+                    return cand
+            except OSError:
+                continue
+    return None
+
+
 def download_temp_audio(video_id: str, dest: Path) -> Path:
-    """優先使用本地/Drive 預載影片，否則使用 yt-dlp 下載純音軌暫存檔。"""
+    """優先使用本地/Drive 預載純音軌或預載影片，否則使用 yt-dlp 下載純音軌暫存檔。"""
     from src.clips_scorebug import _get_yt_cookies_args, find_cached_video
+
+    cached_audio = find_cached_audio(video_id)
+    if cached_audio is not None:
+        print(f"    -> [AudioCache] {video_id} 命中預載純音軌 ({cached_audio})，略過 yt-dlp 下載", flush=True)
+        return cached_audio
 
     cached_video = find_cached_video(video_id)
     if cached_video is not None:
@@ -1314,15 +1524,63 @@ def _get_whisper_model(model_size: Optional[str] = None):
         flush=True,
     )
     if device == "cpu":
-        return WhisperModel(resolved_model, device="cpu", compute_type=compute_type, cpu_threads=threads)
+        inst = WhisperModel(resolved_model, device="cpu", compute_type=compute_type, cpu_threads=threads)
+        try:
+            inst._is_cuda = False
+        except Exception:
+            pass
+        return inst
     try:
-        return WhisperModel(resolved_model, device=device, compute_type=compute_type)
+        inst = WhisperModel(resolved_model, device=device, compute_type=compute_type)
+        try:
+            inst._is_cuda = True
+        except Exception:
+            pass
+        return inst
     except Exception as exc:
         print(
             f"  [WARN] CUDA 初始化 faster-whisper 失敗 ({exc})，安全降級為 CPU int8",
             flush=True,
         )
-        return WhisperModel(resolved_model, device="cpu", compute_type="int8", cpu_threads=threads)
+        inst = WhisperModel(resolved_model, device="cpu", compute_type="int8", cpu_threads=threads)
+        try:
+            inst._is_cuda = False
+        except Exception:
+            pass
+        return inst
+
+
+def _get_transcribe_runner(model: Any) -> tuple[Any, dict[str, Any]]:
+    """CUDA 環境下嘗試自動啟用 faster-whisper BatchedInferencePipeline 加速，不支援則優雅退回原模型。"""
+    if (os.getenv("WHISPER_USE_BATCHED") or "1").strip() == "0":
+        return model, {}
+    is_cuda = bool(getattr(model, "_is_cuda", False)) or (
+        getattr(getattr(model, "model", None), "device", None) == "cuda"
+    )
+    if not is_cuda:
+        return model, {}
+
+    try:
+        batch_size = max(1, int((os.getenv("WHISPER_BATCH_SIZE") or "16").strip()))
+    except ValueError:
+        batch_size = 16
+
+    cached_runner = getattr(model, "_batched_runner", None)
+    if cached_runner is not None:
+        return cached_runner, {"batch_size": batch_size}
+
+    try:
+        from faster_whisper import BatchedInferencePipeline
+
+        runner = BatchedInferencePipeline(model=model)
+        try:
+            model._batched_runner = runner
+        except Exception:
+            pass
+        print(f"[ASR] BatchedInferencePipeline 已啟用 (batch_size={batch_size})", flush=True)
+        return runner, {"batch_size": batch_size}
+    except Exception:
+        return model, {}
 
 
 def _read_wav_float32(wav_path: Path) -> np.ndarray:
@@ -1401,19 +1659,23 @@ def _transcribe_audio_windows(
             if audio_arr.size < 1600:
                 continue
 
-            segs, _ = model.transcribe(
-                audio_arr,
-                language="zh",
-                beam_size=1,
-                vad_filter=True,
-                vad_parameters={"min_silence_duration_ms": 500, "threshold": 0.35},
-                word_timestamps=True,
-                condition_on_previous_text=False,
-                no_speech_threshold=0.6,
-                repetition_penalty=1.15,
-                no_repeat_ngram_size=3,
-                initial_prompt=initial_prompt,
-            )
+            transcribe_kwargs: dict[str, Any] = {
+                "language": "zh",
+                "beam_size": 1,
+                "vad_filter": True,
+                "vad_parameters": {"min_silence_duration_ms": 500, "threshold": 0.35},
+                "word_timestamps": True,
+                "condition_on_previous_text": False,
+                "no_speech_threshold": 0.6,
+                "repetition_penalty": 1.15,
+                "no_repeat_ngram_size": 3,
+                "initial_prompt": initial_prompt,
+            }
+            runner, extra_kwargs = _get_transcribe_runner(model)
+            try:
+                segs, _ = runner.transcribe(audio_arr, **transcribe_kwargs, **extra_kwargs)
+            except TypeError:
+                segs, _ = model.transcribe(audio_arr, **transcribe_kwargs)
             for s in segs:
                 txt = s.text.strip()
                 if not txt:
@@ -1482,6 +1744,11 @@ def _build_half_window_map(
             eff_start = max(0, h_start - 25)
             eff_end = h_end + 35
 
+            if idx > 0:
+                prev_end = int(rows[idx - 1]["end_sec"])
+                if h_start - prev_end > 40:
+                    eff_start = min(eff_start, max(0, prev_end - 10, h_start - 180))
+
             next_r = rows[idx + 1] if idx + 1 < len(rows) else None
             if next_r is not None:
                 next_start = int(next_r["start_sec"])
@@ -1526,7 +1793,11 @@ def refine_clips_with_asr(
     transcript_dir.mkdir(parents=True, exist_ok=True)
     tmp_dir.mkdir(parents=True, exist_ok=True)
 
-    effective_pre_roll = (1.0 if asr_mode == "speech_pa" else 5.0) if pa_pre_roll is None else float(pa_pre_roll)
+    effective_pre_roll = (
+        (1.0 if asr_mode in ("speech_pa", "voice_first") else 5.0)
+        if pa_pre_roll is None
+        else float(pa_pre_roll)
+    )
 
     # 1. 依 video_id 彙整需要轉錄的時間視窗與當場上下文 prompt
     windows_by_vid: dict[str, list[tuple[int, int]]] = {}
@@ -1551,7 +1822,9 @@ def refine_clips_with_asr(
         m_clips = clips_by_match.get(int(g["match_id"]), [])
         for c in m_clips:
             vid = c["video_id"]
-            if asr_mode == "full":
+            if int(c.get("half_end_sec") or 0) > duration_by_vid.get(vid, 0):
+                duration_by_vid[vid] = int(c["half_end_sec"])
+            if asr_mode in ("full", "voice_first"):
                 dur = duration_by_vid.get(vid, 7200)
                 windows_by_vid.setdefault(vid, []).append((0, dur))
             elif asr_mode == "speech_pa":
@@ -1582,11 +1855,18 @@ def refine_clips_with_asr(
             cached = {"video_id": vid, "windows": [], "segments": []}
 
         raw_wins = windows_by_vid.get(vid, [])
+        if asr_mode == "voice_first" and not raw_wins and duration_by_vid.get(vid):
+            raw_wins = [(0, duration_by_vid[vid])]
         merged_req = _merge_windows(raw_wins, max_dur=duration_by_vid.get(vid), gap_sec=10)
+        cached_wins = [tuple(x) for x in cached.get("windows", [])]
         if force_asr:
             missing_wins = merged_req
+        elif asr_mode == "voice_first":
+            missing_wins = []
+            for rs, re_sec in merged_req:
+                missing_wins.extend(compute_missing_windows(rs, re_sec, cached_wins, min_gap_sec=30))
         else:
-            missing_wins = [w for w in merged_req if not _window_covered(w, [tuple(x) for x in cached.get("windows", [])])]
+            missing_wins = [w for w in merged_req if not _window_covered(w, cached_wins)]
 
         if missing_wins and not align_only:
             if model is None:
@@ -1683,6 +1963,211 @@ def refine_clips_with_asr(
     }
 
 
+def _collect_pa_candidates(
+    c: dict[str, Any],
+    idx_c: int,
+    n_pa: int,
+    win_segs: list[dict[str, Any]],
+    matcher: Optional[dict[str, Any]],
+    manual_anchors: list[tuple[int, float]],
+    eff_start: int,
+    eff_end: int,
+    h_start: int,
+    h_end: int,
+    effective_pre_roll: float,
+    intro_spans: Optional[list[tuple[int, int]]],
+    *,
+    max_cands: int = 12,
+    apply_end_margin_penalty: bool = True,
+) -> list[dict[str, Any]]:
+    """從語音逐字稿為單一打席建立並去重候選時間點清單。"""
+    raw_cands: list[dict[str, Any]] = []
+    is_interp_clip = c["align_method"] in ("bracket_interp", "asr_half_interp", "scorebug_half_interp")
+    orig_t = float(c["start_sec"])
+    half_span = max(60.0, float(h_end - h_start))
+    rem_after = n_pa - 1 - idx_c
+
+    for s in win_segs:
+        if _is_prompt_hallucination(str(s.get("text") or "")):
+            continue
+        s_start = float(s["start"])
+        if intro_spans and any(sp_s - 2 <= s_start <= sp_e + 2 for sp_s, sp_e in intro_spans):
+            continue
+        if matcher:
+            for m in _find_player_matches_in_text(s["text"], matcher):
+                exact_sec = _resolve_match_timestamp(s, m["char_pos"])
+                if not (eff_start - 5 <= exact_sec <= eff_end + 15):
+                    continue
+                est_start = max(0.0, exact_sec - effective_pre_roll)
+                if any(
+                    (idx_c < m_i and est_start >= m_t) or (idx_c > m_i and est_start <= m_t)
+                    for m_i, m_t in manual_anchors
+                ):
+                    continue
+                raw_cands.append(
+                    {
+                        "est_start": est_start,
+                        "exact_sec": exact_sec,
+                        "raw_score": float(m["score"]),
+                        "is_fixed": False,
+                        "is_manual": False,
+                        "is_result": False,
+                        "seg": s,
+                    }
+                )
+
+        res_m = _find_pa_result_matches(s["text"], c.get("label_short", ""), c.get("event_detail", ""))
+        if res_m and (eff_start - 5 <= s_start <= eff_end + 15):
+            est_start = max(float(max(0, eff_start)), s_start - RESULT_PRE_ROLL_SEC)
+            if not any(
+                (idx_c < m_i and est_start >= m_t) or (idx_c > m_i and est_start <= m_t)
+                for m_i, m_t in manual_anchors
+            ):
+                raw_cands.append(
+                    {
+                        "est_start": est_start,
+                        "exact_sec": s_start,
+                        "raw_score": float(res_m["score"]),
+                        "is_fixed": False,
+                        "is_manual": False,
+                        "is_result": True,
+                        "seg": s,
+                    }
+                )
+
+    raw_cands.sort(key=lambda x: (-x["raw_score"], x["est_start"]))
+    deduped: list[dict[str, Any]] = []
+    for rc in raw_cands:
+        if any(abs(rc["est_start"] - kept["est_start"]) < 4.0 for kept in deduped):
+            continue
+        score = rc["raw_score"]
+        if not is_interp_clip and (h_end - h_start) > 30:
+            dist = abs(rc["est_start"] - orig_t)
+            if dist <= 45.0:
+                score += 8.0
+            elif dist <= 90.0:
+                score += 4.0
+            elif dist > max(180.0, half_span * 0.65):
+                score -= 15.0
+        if apply_end_margin_penalty and rem_after > 0 and rc["est_start"] > (eff_end + 15.0 - rem_after * 8.0):
+            score -= 30.0
+        if score >= 50.0:
+            rc["node_score"] = score
+            deduped.append(rc)
+
+    deduped.sort(key=lambda x: (-x["node_score"], x["est_start"]))
+    return sorted(deduped[:max_cands], key=lambda x: (x["est_start"], x["exact_sec"]))
+
+
+def _postprocess_batting_half_anchors(
+    group: list[dict[str, Any]],
+    h_start: int,
+    h_end: int,
+    eff_start: int,
+    selected_fixed_indices: set[int],
+) -> None:
+    """在半局內依已定錨點執行雙軌夾擠內插、1上開播漏錄標記與人工錨點線性重插。"""
+    n_pa = len(group)
+    if n_pa == 0:
+        return
+    manual_anchors = [
+        (idx, float(c["start_sec"]))
+        for idx, c in enumerate(group)
+        if c.get("align_method") in _MANUAL_ALIGN_METHODS and c.get("start_sec") is not None
+    ]
+    anchor_indices = [
+        i
+        for i, c in enumerate(group)
+        if c.get("align_method") in _MANUAL_ALIGN_METHODS
+        or c["align_method"] == "dual_track"
+        or i in selected_fixed_indices
+    ]
+    if len(anchor_indices) >= 2:
+        for pos_idx in range(len(anchor_indices) - 1):
+            p = anchor_indices[pos_idx]
+            q = anchor_indices[pos_idx + 1]
+            step_cnt = q - p
+            if step_cnt <= 1:
+                continue
+            sp = int(group[p]["start_sec"])
+            sq = int(group[q]["start_sec"])
+            span = sq - sp
+            involves_manual = (
+                group[p].get("align_method") in _MANUAL_ALIGN_METHODS
+                or group[q].get("align_method") in _MANUAL_ALIGN_METHODS
+            )
+            can_upgrade_bracket = span > 10 and (step_cnt < 2 or (span / step_cnt) >= 28.0)
+            if not can_upgrade_bracket and not (involves_manual and span > 0):
+                continue
+            for mid_i in range(p + 1, q):
+                mc = group[mid_i]
+                if (
+                    mc.get("align_method") in _MANUAL_ALIGN_METHODS
+                    or mc["align_method"] == "dual_track"
+                    or mc["confidence"] == "high"
+                ):
+                    continue
+                interp_sec = max(0, int(round(sp + span * ((mid_i - p) / step_cnt))))
+                if span >= step_cnt:
+                    interp_sec = max(sp + (mid_i - p), min(sq - (q - mid_i), interp_sec))
+                mc["start_sec"] = interp_sec
+                if can_upgrade_bracket:
+                    mc["align_method"] = "dual_track_bracket"
+                    mc["confidence"] = "medium"
+
+    if (
+        group[0].get("inning") == 1
+        and group[0].get("half_side") == "TOP"
+        and eff_start <= 90
+        and len(anchor_indices) >= 2
+    ):
+        first_a = anchor_indices[0]
+        first_sec = int(group[first_a]["start_sec"])
+        if first_a >= 3 and first_sec < first_a * 32:
+            for pre_i in range(first_a):
+                pc = group[pre_i]
+                if pc.get("align_method") in ("dual_track", "manual", "manual_override"):
+                    continue
+                pc["start_sec"] = 0
+                pc["align_method"] = "pre_broadcast"
+                pc["confidence"] = "low"
+
+    if manual_anchors and anchor_indices:
+        first_a = anchor_indices[0]
+        if first_a > 0:
+            first_sec = int(group[first_a]["start_sec"])
+            eff_hs = h_start if h_start <= first_sec - first_a else max(0, first_sec - first_a * 30)
+            for pos in range(first_a):
+                mc = group[pos]
+                if (
+                    mc.get("align_method") in _MANUAL_ALIGN_METHODS
+                    or mc.get("align_method") in ("dual_track", "pre_broadcast", "scorebug_anchor")
+                    or mc.get("confidence") == "high"
+                ):
+                    continue
+                interp_sec = max(0, int(round(eff_hs + (first_sec - eff_hs) * (pos / first_a))))
+                mc["start_sec"] = min(max(0, first_sec - (first_a - pos)), interp_sec)
+
+        last_a = anchor_indices[-1]
+        if last_a < n_pa - 1:
+            last_sec = int(group[last_a]["start_sec"])
+            rem = n_pa - last_a
+            eff_he = h_end if h_end >= last_sec + rem else last_sec + rem * 35
+            for pos in range(last_a + 1, n_pa):
+                mc = group[pos]
+                if (
+                    mc.get("align_method") in _MANUAL_ALIGN_METHODS
+                    or mc.get("align_method") in ("dual_track", "pre_broadcast", "scorebug_anchor")
+                    or mc.get("confidence") == "high"
+                ):
+                    continue
+                interp_sec = max(
+                    last_sec + (pos - last_a),
+                    int(round(last_sec + (eff_he - last_sec) * ((pos - last_a) / rem))),
+                )
+                mc["start_sec"] = interp_sec
+
+
 def _solve_batting_dp(
     group: list[dict[str, Any]],
     win_segs: list[dict[str, Any]],
@@ -1697,6 +2182,7 @@ def _solve_batting_dp(
     effective_pre_roll: float,
     matched_segments_for_db: list[dict[str, Any]],
     intro_spans: Optional[list[tuple[int, int]]] = None,
+    is_speech_rich: bool = True,
 ) -> int:
     """以半局全局動態規劃（DP）為打席序列找最高總分的單調遞增語音對齊組合。"""
     group.sort(key=lambda x: x["event_index"])
@@ -1704,7 +2190,6 @@ def _solve_batting_dp(
     if n_pa == 0:
         return 0
 
-    half_span = max(60.0, float(h_end - h_start))
     manual_anchors: list[tuple[int, float]] = [
         (idx, float(c["start_sec"]))
         for idx, c in enumerate(group)
@@ -1730,8 +2215,10 @@ def _solve_batting_dp(
             )
             continue
 
-        is_speech_pa_batting = asr_mode == "speech_pa"
-        if not is_speech_pa_batting and c["confidence"] == "high":
+        is_voice_override_batting = (asr_mode == "speech_pa") or (
+            asr_mode == "voice_first" and is_speech_rich
+        )
+        if not is_voice_override_batting and c["confidence"] == "high":
             fixed_t = float(c["start_sec"])
             conflicts_manual = any(
                 (idx_c < m_i and fixed_t >= m_t) or (idx_c > m_i and fixed_t <= m_t)
@@ -1753,84 +2240,22 @@ def _solve_batting_dp(
                 )
                 continue
 
-        matcher = matchers_by_uid.get(c["player_uid"])
-        raw_cands: list[dict[str, Any]] = []
-        is_interp_clip = c["align_method"] in ("bracket_interp", "asr_half_interp", "scorebug_half_interp")
-        orig_t = float(c["start_sec"])
-        rem_after = n_pa - 1 - idx_c
-
-        for s in win_segs:
-            if _is_prompt_hallucination(str(s.get("text") or "")):
-                continue
-            s_start = float(s["start"])
-            if intro_spans and any(sp_s - 2 <= s_start <= sp_e + 2 for sp_s, sp_e in intro_spans):
-                continue
-            if matcher:
-                for m in _find_player_matches_in_text(s["text"], matcher):
-                    exact_sec = _resolve_match_timestamp(s, m["char_pos"])
-                    if not (eff_start - 5 <= exact_sec <= eff_end + 15):
-                        continue
-                    est_start = max(0.0, exact_sec - effective_pre_roll)
-                    if any(
-                        (idx_c < m_i and est_start >= m_t) or (idx_c > m_i and est_start <= m_t)
-                        for m_i, m_t in manual_anchors
-                    ):
-                        continue
-                    raw_cands.append(
-                        {
-                            "est_start": est_start,
-                            "exact_sec": exact_sec,
-                            "raw_score": float(m["score"]),
-                            "is_fixed": False,
-                            "is_manual": False,
-                            "is_result": False,
-                            "seg": s,
-                        }
-                    )
-
-            res_m = _find_pa_result_matches(s["text"], c.get("label_short", ""), c.get("event_detail", ""))
-            if res_m and (eff_start - 5 <= s_start <= eff_end + 15):
-                est_start = max(float(max(0, eff_start)), s_start - RESULT_PRE_ROLL_SEC)
-                if not any(
-                    (idx_c < m_i and est_start >= m_t) or (idx_c > m_i and est_start <= m_t)
-                    for m_i, m_t in manual_anchors
-                ):
-                    raw_cands.append(
-                        {
-                            "est_start": est_start,
-                            "exact_sec": s_start,
-                            "raw_score": float(res_m["score"]),
-                            "is_fixed": False,
-                            "is_manual": False,
-                            "is_result": True,
-                            "seg": s,
-                        }
-                    )
-
-        # 去重：4 秒內僅保留分數較高者
-        raw_cands.sort(key=lambda x: (-x["raw_score"], x["est_start"]))
-        deduped: list[dict[str, Any]] = []
-        for rc in raw_cands:
-            if any(abs(rc["est_start"] - kept["est_start"]) < 4.0 for kept in deduped):
-                continue
-            score = rc["raw_score"]
-            if not is_interp_clip and (h_end - h_start) > 30:
-                dist = abs(rc["est_start"] - orig_t)
-                if dist <= 45.0:
-                    score += 8.0
-                elif dist <= 90.0:
-                    score += 4.0
-                elif dist > max(180.0, half_span * 0.65):
-                    score -= 15.0
-            if rem_after > 0 and rc["est_start"] > (eff_end + 15.0 - rem_after * 8.0):
-                score -= 30.0
-            if score >= 50.0:
-                rc["node_score"] = score
-                deduped.append(rc)
-
-        deduped.sort(key=lambda x: (-x["node_score"], x["est_start"]))
-        top_cands = sorted(deduped[:12], key=lambda x: (x["est_start"], x["exact_sec"]))
-        cands_per_pa.append(top_cands)
+        cands_per_pa.append(
+            _collect_pa_candidates(
+                c=c,
+                idx_c=idx_c,
+                n_pa=n_pa,
+                win_segs=win_segs,
+                matcher=matchers_by_uid.get(c["player_uid"]),
+                manual_anchors=manual_anchors,
+                eff_start=eff_start,
+                eff_end=eff_end,
+                h_start=h_start,
+                h_end=h_end,
+                effective_pre_roll=effective_pre_roll,
+                intro_spans=intro_spans,
+            )
+        )
 
     # 動態規劃求解單調遞增最大總分序列
     dp: list[list[float]] = []
@@ -1907,100 +2332,219 @@ def _solve_batting_dp(
                 }
             )
 
-    # 雙軌夾擠內插：將 manual / manual_override 與 dual_track 一併作為硬錨點，維持單調遞增
-    anchor_indices = [
-        i
-        for i, c in enumerate(group)
-        if c.get("align_method") in _MANUAL_ALIGN_METHODS
-        or c["align_method"] == "dual_track"
-        or (i in selected and selected[i]["is_fixed"])
-    ]
-    if len(anchor_indices) >= 2:
-        for pos_idx in range(len(anchor_indices) - 1):
-            p = anchor_indices[pos_idx]
-            q = anchor_indices[pos_idx + 1]
-            step_cnt = q - p
-            if step_cnt <= 1:
-                continue
-            sp = int(group[p]["start_sec"])
-            sq = int(group[q]["start_sec"])
-            span = sq - sp
-            involves_manual = (
-                group[p].get("align_method") in _MANUAL_ALIGN_METHODS
-                or group[q].get("align_method") in _MANUAL_ALIGN_METHODS
+    selected_fixed = {i for i, sel in selected.items() if sel.get("is_fixed")}
+    _postprocess_batting_half_anchors(group, h_start, h_end, eff_start, selected_fixed)
+    return upgraded
+
+
+def _solve_multi_half_batting_dp(
+    span_halves: list[dict[str, Any]],
+    segs: list[dict[str, Any]],
+    matchers_by_uid: dict[str, dict[str, Any]],
+    all_matchers: list[dict[str, Any]],
+    vid: str,
+    seg_lo: int,
+    seg_hi: int,
+    effective_pre_roll: float,
+    matched_segments_for_db: list[dict[str, Any]],
+    all_clips_by_vid_half: dict[tuple[str, str], list[dict[str, Any]]],
+    intro_spans: Optional[list[tuple[int, int]]] = None,
+) -> int:
+    """對連續無可靠 Scorebug 的多個半局從開頭逐打序執行跨半局單調全域 DP，避免半局漂移漏抓。"""
+    span_segs = [s for s in segs if (seg_lo - 10) <= float(s["start"]) <= (seg_hi + 20)]
+    flat_items: list[tuple[int, dict[str, Any], dict[str, Any]]] = []
+    for h_meta in span_halves:
+        h_ord = int(h_meta["half_order"])
+        grp = sorted(h_meta["group"], key=lambda x: x["event_index"])
+        h_meta["group"] = grp
+        for c in grp:
+            flat_items.append((h_ord, h_meta, c))
+
+    n_total = len(flat_items)
+    if n_total == 0:
+        return 0
+
+    sq = compute_speech_quality(span_segs, seg_lo, seg_hi)
+    if not sq["is_speech_rich"]:
+        upgraded = 0
+        for h_meta in span_halves:
+            h_s = int(h_meta["h_start"])
+            h_e = int(h_meta["h_end"])
+            e_s = max(seg_lo, h_s - 25)
+            e_e = min(seg_hi, h_e + 35)
+            w_segs = [s for s in span_segs if e_s <= float(s["start"]) <= e_e]
+            upgraded += _solve_batting_dp(
+                group=h_meta["group"],
+                win_segs=w_segs,
+                matchers_by_uid=matchers_by_uid,
+                all_matchers=all_matchers,
+                vid=vid,
+                eff_start=e_s,
+                eff_end=e_e,
+                h_start=h_s,
+                h_end=h_e,
+                asr_mode="voice_first",
+                effective_pre_roll=effective_pre_roll,
+                matched_segments_for_db=matched_segments_for_db,
+                intro_spans=intro_spans,
+                is_speech_rich=False,
             )
-            can_upgrade_bracket = span > 10 and (step_cnt < 2 or (span / step_cnt) >= 28.0)
-            if not can_upgrade_bracket and not (involves_manual and span > 0):
-                continue
-            for mid_i in range(p + 1, q):
-                mc = group[mid_i]
-                if (
-                    mc.get("align_method") in _MANUAL_ALIGN_METHODS
-                    or mc["align_method"] == "dual_track"
-                    or mc["confidence"] == "high"
-                ):
-                    continue
-                interp_sec = max(0, int(round(sp + span * ((mid_i - p) / step_cnt))))
-                if span >= step_cnt:
-                    interp_sec = max(sp + (mid_i - p), min(sq - (q - mid_i), interp_sec))
-                mc["start_sec"] = interp_sec
-                if can_upgrade_bracket:
-                    mc["align_method"] = "dual_track_bracket"
-                    mc["confidence"] = "medium"
+        return upgraded
 
-    # 晚開播前段漏錄偵測：1上開頭前 3+ 打席未命中且物理上不可能塞入首錨點之前時，標示為 pre_broadcast
-    if (
-        group[0].get("inning") == 1
-        and group[0].get("half_side") == "TOP"
-        and eff_start <= 90
-        and len(anchor_indices) >= 2
-    ):
-        first_a = anchor_indices[0]
-        first_sec = int(group[first_a]["start_sec"])
-        if first_a >= 3 and first_sec < first_a * 32:
-            for pre_i in range(first_a):
-                pc = group[pre_i]
-                if pc.get("align_method") in ("dual_track", "manual", "manual_override"):
-                    continue
-                pc["start_sec"] = 0
-                pc["align_method"] = "pre_broadcast"
-                pc["confidence"] = "low"
+    manual_anchors: list[tuple[int, float]] = [
+        (idx, float(c["start_sec"]))
+        for idx, (_, _, c) in enumerate(flat_items)
+        if c.get("align_method") in _MANUAL_ALIGN_METHODS and c.get("start_sec") is not None
+    ]
+    cands_per_pa: list[list[dict[str, Any]]] = []
+    for idx_c, (_, h_meta, c) in enumerate(flat_items):
+        if c.get("align_method") in _MANUAL_ALIGN_METHODS:
+            fixed_t = float(c["start_sec"])
+            cands_per_pa.append(
+                [
+                    {
+                        "est_start": fixed_t,
+                        "exact_sec": fixed_t,
+                        "node_score": 1_000_000.0,
+                        "is_fixed": True,
+                        "is_manual": True,
+                        "is_result": False,
+                        "seg": None,
+                    }
+                ]
+            )
+            continue
 
-    # 若半局含有人工硬錨點，將首錨點之前與末錨點之後未鎖定打席一併依新邊界線性重插
-    if manual_anchors and anchor_indices:
-        first_a = anchor_indices[0]
-        if first_a > 0:
-            first_sec = int(group[first_a]["start_sec"])
-            eff_hs = h_start if h_start <= first_sec - first_a else max(0, first_sec - first_a * 30)
-            for pos in range(first_a):
-                mc = group[pos]
-                if (
-                    mc.get("align_method") in _MANUAL_ALIGN_METHODS
-                    or mc.get("align_method") in ("dual_track", "pre_broadcast", "scorebug_anchor")
-                    or mc.get("confidence") == "high"
-                ):
-                    continue
-                interp_sec = max(0, int(round(eff_hs + (first_sec - eff_hs) * (pos / first_a))))
-                mc["start_sec"] = min(max(0, first_sec - (first_a - pos)), interp_sec)
+        cands_per_pa.append(
+            _collect_pa_candidates(
+                c=c,
+                idx_c=idx_c,
+                n_pa=n_total,
+                win_segs=span_segs,
+                matcher=matchers_by_uid.get(c["player_uid"]),
+                manual_anchors=manual_anchors,
+                eff_start=seg_lo,
+                eff_end=seg_hi,
+                h_start=int(h_meta["h_start"]),
+                h_end=int(h_meta["h_end"]),
+                effective_pre_roll=effective_pre_roll,
+                intro_spans=intro_spans,
+                max_cands=16,
+                apply_end_margin_penalty=False,
+            )
+        )
 
-        last_a = anchor_indices[-1]
-        if last_a < n_pa - 1:
-            last_sec = int(group[last_a]["start_sec"])
-            rem = n_pa - last_a
-            eff_he = h_end if h_end >= last_sec + rem else last_sec + rem * 35
-            for pos in range(last_a + 1, n_pa):
-                mc = group[pos]
-                if (
-                    mc.get("align_method") in _MANUAL_ALIGN_METHODS
-                    or mc.get("align_method") in ("dual_track", "pre_broadcast", "scorebug_anchor")
-                    or mc.get("confidence") == "high"
-                ):
-                    continue
-                interp_sec = max(
-                    last_sec + (pos - last_a),
-                    int(round(last_sec + (eff_he - last_sec) * ((pos - last_a) / rem))),
-                )
-                mc["start_sec"] = interp_sec
+    dp: list[list[float]] = []
+    prev_ptr: list[list[Optional[tuple[int, int]]]] = []
+    for i in range(n_total):
+        k_len = len(cands_per_pa[i])
+        dp.append([cands_per_pa[i][k]["node_score"] for k in range(k_len)])
+        prev_ptr.append([None] * k_len)
+
+    for i in range(n_total):
+        hi_ord = flat_items[i][0]
+        for k, ci in enumerate(cands_per_pa[i]):
+            for p in range(i):
+                gap_idx = i - p
+                h_diff = hi_ord - flat_items[p][0]
+                if h_diff == 0:
+                    base_min_gap = 8.0 * gap_idx if gap_idx <= 2 else 30.0 * gap_idx
+                else:
+                    base_min_gap = max(60.0 * h_diff, 15.0 * gap_idx)
+                for pk, cp in enumerate(cands_per_pa[p]):
+                    min_gap = 0.0 if (ci.get("is_manual") and cp.get("is_manual")) else base_min_gap
+                    if ci["est_start"] < cp["est_start"] + min_gap:
+                        continue
+                    if not ci["is_fixed"] and not cp["is_fixed"]:
+                        if ci["exact_sec"] < cp["exact_sec"] + 2.0:
+                            continue
+                    avg_gap = (ci["est_start"] - cp["est_start"]) / gap_idx
+                    min_bonus_avg = 25.0 if gap_idx >= 2 else 15.0
+                    gap_bonus = 5.0 if (h_diff == 0 and min_bonus_avg <= avg_gap <= 180.0) else 0.0
+                    cand_total = dp[p][pk] + ci["node_score"] + gap_bonus
+                    if cand_total > dp[i][k]:
+                        dp[i][k] = cand_total
+                        prev_ptr[i][k] = (p, pk)
+
+    best_end: Optional[tuple[int, int]] = None
+    best_total = -1.0
+    for i in range(n_total):
+        for k in range(len(cands_per_pa[i])):
+            if dp[i][k] > best_total:
+                best_total = dp[i][k]
+                best_end = (i, k)
+
+    selected: dict[int, dict[str, Any]] = {}
+    cur = best_end
+    while cur is not None:
+        ci_idx, ck_idx = cur
+        selected[ci_idx] = cands_per_pa[ci_idx][ck_idx]
+        cur = prev_ptr[ci_idx][ck_idx]
+
+    upgraded = 0
+    prev_assigned_start = -1
+    for i, (_, _, c) in enumerate(flat_items):
+        chosen = selected.get(i)
+        if chosen is None or chosen["is_fixed"]:
+            if c.get("align_method") in _MANUAL_ALIGN_METHODS or c["confidence"] == "high":
+                prev_assigned_start = max(prev_assigned_start, int(c["start_sec"]))
+            continue
+
+        new_start = max(0, int(round(chosen["est_start"])))
+        if chosen["is_result"] and prev_assigned_start >= 0:
+            new_start = max(new_start, prev_assigned_start + 6)
+        prev_assigned_start = new_start
+
+        if c["confidence"] != "high" or c["align_method"] != "dual_track":
+            upgraded += 1
+        c["start_sec"] = new_start
+        c["align_method"] = "dual_track"
+        c["confidence"] = "high"
+
+        hit_seg = chosen["seg"]
+        if hit_seg is not None:
+            matched_segments_for_db.append(
+                {
+                    "video_id": vid,
+                    "start_sec": round(float(chosen["exact_sec"]), 2),
+                    "end_sec": hit_seg["end"],
+                    "text_masked": mask_matched_names_in_text(hit_seg["text"], all_matchers),
+                    "matched_uid": c["player_uid"],
+                }
+            )
+
+    # 依各半局更新後錨點反推修正 half_start_sec / half_end_sec，並執行夾擠內插
+    prev_half_end = seg_lo
+    for h_idx, h_meta in enumerate(span_halves):
+        grp = h_meta["group"]
+        h_s = int(h_meta["h_start"])
+        h_e = int(h_meta["h_end"])
+        anchor_secs = [
+            int(c["start_sec"])
+            for c in grp
+            if c.get("align_method") in _MANUAL_ALIGN_METHODS or c.get("align_method") == "dual_track"
+        ]
+        if len(anchor_secs) >= 2:
+            next_anchor_min: Optional[int] = None
+            for nxt_meta in span_halves[h_idx + 1 :]:
+                nxt_secs = [
+                    int(nc["start_sec"])
+                    for nc in nxt_meta["group"]
+                    if nc.get("align_method") in _MANUAL_ALIGN_METHODS or nc.get("align_method") == "dual_track"
+                ]
+                if nxt_secs:
+                    next_anchor_min = min(nxt_secs)
+                    break
+            new_hs = max(prev_half_end, min(h_s, min(anchor_secs) - 10))
+            upper_bound = min(seg_hi, next_anchor_min - 20) if next_anchor_min is not None else seg_hi
+            new_he = min(upper_bound, max(h_e, max(anchor_secs) + 45))
+            if new_he > new_hs + 30:
+                h_s, h_e = new_hs, new_he
+                for hc in all_clips_by_vid_half.get((vid, h_meta["half_label"]), []):
+                    hc["half_start_sec"] = h_s
+                    hc["half_end_sec"] = h_e
+        prev_half_end = max(prev_half_end, h_e)
+        _postprocess_batting_half_anchors(grp, h_s, h_e, max(seg_lo, h_s - 20), set())
 
     return upgraded
 
@@ -2012,8 +2556,10 @@ def _refine_pitching_clips(
     matchers_by_uid: dict[str, dict[str, Any]],
     all_matchers: list[dict[str, Any]],
     matched_segments_for_db: list[dict[str, Any]],
+    asr_mode: str = "targeted",
+    speech_rich_by_half: Optional[dict[tuple[str, str], bool]] = None,
 ) -> int:
-    """獨立語音通道：精修低／中信心度投球（先發與中繼換投）時間戳記。"""
+    """獨立語音通道：精修低／中信心度投球（與 voice_first 下的中繼換投）時間戳記，保留可靠先發開局。"""
     upgraded = 0
     _batting_noise_cues = ("打擊", "打席", "打西", "打者", "棒打", "第一棒", "第二棒", "第三棒", "第四棒", "第五棒", "第六棒", "第七棒", "第八棒", "第九棒")
 
@@ -2025,20 +2571,28 @@ def _refine_pitching_clips(
         h_start = int(p_group[0]["half_start_sec"])
         h_end = int(p_group[0]["half_end_sec"])
         eff_start, eff_end = half_window_map.get((vid, hlabel), (max(0, h_start - 25), h_end + 35))
+        if asr_mode == "voice_first":
+            eff_start = min(eff_start, max(0, h_start - 25))
+            eff_end = max(eff_end, h_end + 35)
         win_segs = [s for s in segs if eff_start <= float(s["start"]) <= eff_end]
         if not win_segs:
             continue
 
+        is_rich = True if speech_rich_by_half is None else bool(speech_rich_by_half.get((vid, hlabel), True))
+        allow_reliever_override = (asr_mode == "voice_first") and is_rich
         reliever_cnt = sum(1 for pc in p_group if int(pc["event_index"]) > 1)
         min_pitch_sec = float(eff_start - 5)
         half_span = max(60.0, float(h_end - h_start))
 
         for pc in p_group:
-            if pc.get("align_method") in _MANUAL_ALIGN_METHODS or pc["confidence"] == "high":
+            am = pc.get("align_method")
+            is_protected_starter = (am == "scorebug_half_start" and pc["confidence"] == "high")
+            is_protected_reliever = (not allow_reliever_override) and (pc["confidence"] == "high")
+            if am in _MANUAL_ALIGN_METHODS or is_protected_starter or is_protected_reliever:
                 min_pitch_sec = max(min_pitch_sec, float(pc["start_sec"]) + 8.0)
                 continue
             matcher = matchers_by_uid.get(pc["player_uid"])
-            is_interp = pc["align_method"] in ("bracket_interp", "asr_half_interp", "asr_half_start", "scorebug_half_interp")
+            is_interp = am in ("bracket_interp", "asr_half_interp", "asr_half_start", "scorebug_half_interp")
             cur_est = float(pc["start_sec"])
             s_lo, s_hi = min_pitch_sec, float(eff_end + 10)
 
@@ -2081,11 +2635,12 @@ def _refine_pitching_clips(
                 best = min(candidates, key=lambda x: (-x["score"], abs(x["exact_sec"] - cur_est)))
                 ex_sec = float(best["exact_sec"])
                 new_start = max(0, int(round(ex_sec - 5.0)))
+                if pc["confidence"] != "high" or pc["align_method"] != "dual_track":
+                    upgraded += 1
                 pc["start_sec"] = new_start
                 pc["align_method"] = "dual_track"
                 pc["confidence"] = "high"
                 min_pitch_sec = ex_sec + 8.0
-                upgraded += 1
 
                 hit_seg = best["seg"]
                 matched_segments_for_db.append(
@@ -2120,6 +2675,8 @@ def _refine_fielding_clips(
     opp_roster: dict[str, dict[str, Optional[str]]],
     all_matchers: list[dict[str, Any]],
     matched_segments_for_db: list[dict[str, Any]],
+    asr_mode: str = "targeted",
+    speech_rich_by_half: Optional[dict[tuple[str, str], bool]] = None,
 ) -> int:
     """守備雙通道全局 DP 精修：F1（對手打者完整比對）＋ F2（守位詞與守備動作複合比對）。"""
     opp_matcher_cache: dict[str, dict[str, Any]] = {}
@@ -2133,9 +2690,23 @@ def _refine_fielding_clips(
         h_start = int(f_group[0]["half_start_sec"])
         h_end = int(f_group[0]["half_end_sec"])
         eff_start, eff_end = half_window_map.get((vid, hlabel), (max(0, h_start - 15), h_end + 15))
+        if asr_mode == "voice_first":
+            eff_start = min(eff_start, max(0, h_start - 25))
+            eff_end = max(eff_end, h_end + 35)
         win_segs = [s for s in segs if eff_start <= float(s["start"]) <= eff_end]
         if not win_segs:
             continue
+
+        is_rich = True if speech_rich_by_half is None else bool(speech_rich_by_half.get((vid, hlabel), True))
+        allow_sb_override = (asr_mode == "voice_first") and is_rich
+
+        def _is_editable_fielding(clip: dict[str, Any]) -> bool:
+            am = clip.get("align_method")
+            if am in _MANUAL_ALIGN_METHODS:
+                return False
+            if allow_sb_override:
+                return am != "dual_track"
+            return clip["confidence"] != "high"
 
         by_ev_idx: dict[int, list[dict[str, Any]]] = {}
         for c in f_group:
@@ -2149,12 +2720,8 @@ def _refine_fielding_clips(
         for idx_e, ev_idx in enumerate(ev_list):
             ev_clips = by_ev_idx[ev_idx]
             manual_clips = [c for c in ev_clips if c.get("align_method") in _MANUAL_ALIGN_METHODS]
-            non_high_clips = [
-                c
-                for c in ev_clips
-                if c.get("align_method") not in _MANUAL_ALIGN_METHODS and c["confidence"] != "high"
-            ]
-            if manual_clips or not non_high_clips:
+            editable_clips = [c for c in ev_clips if _is_editable_fielding(c)]
+            if manual_clips or not editable_clips:
                 fixed_t = float(manual_clips[0]["start_sec"] if manual_clips else ev_clips[0]["start_sec"])
                 cands_per_ev.append(
                     [
@@ -2169,13 +2736,16 @@ def _refine_fielding_clips(
                 )
                 continue
 
-            rep = non_high_clips[0]
+            rep = editable_clips[0]
             cur_est = float(rep["start_sec"])
             is_interp = rep["align_method"] in ("bracket_interp", "asr_half_interp", "scorebug_half_interp")
             rem_after = n_ev - 1 - idx_e
             if is_interp:
                 search_lo = max(float(eff_start), cur_est - 120.0) if (h_end - h_start) > 180 else float(eff_start)
                 search_hi = float(eff_end)
+            elif allow_sb_override:
+                search_lo = float(eff_start) if (h_start - eff_start) > 50 else max(float(eff_start), cur_est - 75.0)
+                search_hi = min(float(eff_end), cur_est + 75.0)
             else:
                 search_lo = max(float(eff_start), cur_est - 50.0)
                 search_hi = min(float(eff_end), cur_est + 60.0)
@@ -2319,19 +2889,16 @@ def _refine_fielding_clips(
             if chosen is None or chosen["is_fixed"]:
                 continue
             ev_clips = by_ev_idx[ev_idx]
-            non_high_clips = [
-                c
-                for c in ev_clips
-                if c.get("align_method") not in _MANUAL_ALIGN_METHODS and c["confidence"] != "high"
-            ]
-            if not non_high_clips:
+            editable_clips = [c for c in ev_clips if _is_editable_fielding(c)]
+            if not editable_clips:
                 continue
             new_start = max(0, int(round(chosen["start_sec"])))
-            for c in non_high_clips:
+            for c in editable_clips:
+                if c["confidence"] != "high" or c["align_method"] != "dual_track":
+                    upgraded += 1
                 c["start_sec"] = new_start
                 c["align_method"] = "dual_track"
                 c["confidence"] = "high"
-                upgraded += 1
             hit_seg = chosen["seg"]
             if hit_seg is not None:
                 matched_segments_for_db.append(
@@ -2355,7 +2922,7 @@ def _refine_clips_for_single_game(
     asr_mode: str,
     effective_pre_roll: float,
 ) -> tuple[int, list[dict[str, Any]]]:
-    """對單場比賽執行打席 DP、投球獨立通道與守備雙通道精修。"""
+    """對單場比賽執行打席 DP（含無 Scorebug 跨半局序貫 DP）、投球與守備精修。"""
     match_id = int(g["match_id"])
     order_by_uid = {
         str(r["player_uid"]): str(r["batting_order"])
@@ -2380,11 +2947,13 @@ def _refine_clips_for_single_game(
     }
     all_matchers = list(matchers_by_uid.values())
 
+    all_clips_by_vid_half: dict[tuple[str, str], list[dict[str, Any]]] = {}
     batting_by_vid_half: dict[tuple[str, str], list[dict[str, Any]]] = {}
     pitching_by_vid_half: dict[tuple[str, str], list[dict[str, Any]]] = {}
     fielding_by_vid_half: dict[tuple[str, str], list[dict[str, Any]]] = {}
     for c in m_clips:
         key = (c["video_id"], c["half_label"])
+        all_clips_by_vid_half.setdefault(key, []).append(c)
         if c["clip_type"] == "batting":
             batting_by_vid_half.setdefault(key, []).append(c)
         elif c["clip_type"] == "pitching":
@@ -2400,39 +2969,195 @@ def _refine_clips_for_single_game(
     }
     intro_spans_by_vid: dict[str, list[tuple[int, int]]] = {}
 
-    for (vid, hlabel), group in batting_by_vid_half.items():
-        has_manual = any(c.get("align_method") in _MANUAL_ALIGN_METHODS for c in group)
-        segs = transcripts_by_vid.get(vid, {}).get("segments", [])
-        if not segs and not has_manual:
-            continue
-        if segs and vid not in intro_spans_by_vid:
-            intro_spans_by_vid[vid] = _detect_all_intro_spans(
-                segs, all_matchers, dur_by_vid.get(vid, 0)
+    # 讀取各影片可靠 Scorebug 半局資訊，供混合半局硬牆與跨半局序貫 DP 分流
+    vid_set = {str(c["video_id"]) for c in m_clips}
+    sb_halves_by_vid: dict[str, list[dict[str, Any]]] = {}
+    reliable_sb_by_key: dict[tuple[str, str], tuple[int, int]] = {}
+    for vid_q in vid_set:
+        rows = conn.execute(
+            """
+            SELECT inning, half_side, start_sec, end_sec, sample_count, is_interpolated
+            FROM video_scorebug_segments
+            WHERE video_id = ?
+            ORDER BY inning ASC, CASE WHEN half_side = 'TOP' THEN 0 ELSE 1 END ASC
+            """,
+            (vid_q,),
+        ).fetchall()
+        for r in rows:
+            hl = f"{r['inning']}局{'上' if r['half_side'] == 'TOP' else '下'}"
+            is_rel = (not bool(r["is_interpolated"])) and int(r["sample_count"] or 0) >= 10
+            sb_halves_by_vid.setdefault(vid_q, []).append(
+                {
+                    "half_label": hl,
+                    "half_order": int(r["inning"]) * 2 + (0 if r["half_side"] == "TOP" else 1),
+                    "start_sec": int(r["start_sec"]),
+                    "end_sec": int(r["end_sec"]),
+                    "is_reliable": is_rel,
+                }
             )
-        h_start = int(group[0]["half_start_sec"])
-        h_end = int(group[0]["half_end_sec"])
-        if asr_mode == "speech_pa":
-            eff_start, eff_end = half_window_map.get((vid, hlabel), (max(0, h_start - 25), h_end + 35))
-        else:
-            eff_start, eff_end = (max(0, h_start - 15), h_end + 15)
-        win_segs = [s for s in segs if eff_start <= float(s["start"]) <= eff_end]
-        if not win_segs and not has_manual:
-            continue
-        upgraded += _solve_batting_dp(
-            group=group,
-            win_segs=win_segs,
-            matchers_by_uid=matchers_by_uid,
-            all_matchers=all_matchers,
-            vid=vid,
-            eff_start=eff_start,
-            eff_end=eff_end,
-            h_start=h_start,
-            h_end=h_end,
-            asr_mode=asr_mode,
-            effective_pre_roll=effective_pre_roll,
-            matched_segments_for_db=matched_segments_for_db,
-            intro_spans=intro_spans_by_vid.get(vid),
+            if is_rel:
+                reliable_sb_by_key[(vid_q, hl)] = (int(r["start_sec"]), int(r["end_sec"]))
+
+    speech_rich_by_half: dict[tuple[str, str], bool] = {}
+
+    def _is_half_reliable(vid_k: str, hl_k: str, sample_clips: list[dict[str, Any]]) -> bool:
+        if (vid_k, hl_k) in reliable_sb_by_key:
+            return True
+        if sb_halves_by_vid.get(vid_k):
+            return False
+        return not any(
+            c.get("align_method") in ("bracket_interp", "asr_half_interp", "scorebug_half_interp")
+            for c in sample_clips
         )
+
+    if asr_mode == "voice_first":
+        batting_by_vid: dict[str, list[dict[str, Any]]] = {}
+        for (vid, hlabel), group in batting_by_vid_half.items():
+            c0 = group[0]
+            h_ord = int(c0["inning"]) * 2 + (0 if c0["half_side"] == "TOP" else 1)
+            batting_by_vid.setdefault(vid, []).append(
+                {
+                    "half_label": hlabel,
+                    "half_order": h_ord,
+                    "group": group,
+                    "h_start": int(c0["half_start_sec"]),
+                    "h_end": int(c0["half_end_sec"]),
+                    "is_reliable": _is_half_reliable(vid, hlabel, group),
+                }
+            )
+
+        for vid, h_list in batting_by_vid.items():
+            h_list.sort(key=lambda x: x["half_order"])
+            segs = transcripts_by_vid.get(vid, {}).get("segments", [])
+            has_any_manual = any(
+                c.get("align_method") in _MANUAL_ALIGN_METHODS for hm in h_list for c in hm["group"]
+            )
+            if not segs and not has_any_manual:
+                continue
+            if segs and vid not in intro_spans_by_vid:
+                intro_spans_by_vid[vid] = _detect_all_intro_spans(
+                    segs, all_matchers, dur_by_vid.get(vid, 0)
+                )
+
+            rel_sb_list = [s for s in sb_halves_by_vid.get(vid, []) if s["is_reliable"]]
+            max_end_est = max(
+                [dur_by_vid.get(vid, 0)]
+                + [int(hm["h_end"]) for hm in h_list]
+                + [int(float(s.get("end") or 0)) for s in segs]
+            )
+
+            idx_h = 0
+            while idx_h < len(h_list):
+                cur_hm = h_list[idx_h]
+                if cur_hm["is_reliable"]:
+                    hl = cur_hm["half_label"]
+                    h_start, h_end = cur_hm["h_start"], cur_hm["h_end"]
+                    eff_start, eff_end = half_window_map.get((vid, hl), (max(0, h_start - 25), h_end + 35))
+                    win_segs = [s for s in segs if eff_start <= float(s["start"]) <= eff_end]
+                    sq = compute_speech_quality(win_segs, eff_start, eff_end)
+                    speech_rich_by_half[(vid, hl)] = sq["is_speech_rich"]
+                    has_manual = any(c.get("align_method") in _MANUAL_ALIGN_METHODS for c in cur_hm["group"])
+                    if win_segs or has_manual:
+                        upgraded += _solve_batting_dp(
+                            group=cur_hm["group"],
+                            win_segs=win_segs,
+                            matchers_by_uid=matchers_by_uid,
+                            all_matchers=all_matchers,
+                            vid=vid,
+                            eff_start=eff_start,
+                            eff_end=eff_end,
+                            h_start=h_start,
+                            h_end=h_end,
+                            asr_mode=asr_mode,
+                            effective_pre_roll=effective_pre_roll,
+                            matched_segments_for_db=matched_segments_for_db,
+                            intro_spans=intro_spans_by_vid.get(vid),
+                            is_speech_rich=sq["is_speech_rich"],
+                        )
+                    idx_h += 1
+                    continue
+
+                j_h = idx_h + 1
+                while j_h < len(h_list) and not h_list[j_h]["is_reliable"]:
+                    j_h += 1
+                span_run = h_list[idx_h:j_h]
+                first_ord = span_run[0]["half_order"]
+                last_ord = span_run[-1]["half_order"]
+
+                prev_walls = [s["end_sec"] for s in rel_sb_list if s["half_order"] < first_ord]
+                if idx_h > 0 and h_list[idx_h - 1]["is_reliable"]:
+                    prev_walls.append(h_list[idx_h - 1]["h_end"])
+                seg_lo = max(prev_walls) if prev_walls else 0
+
+                next_walls = [s["start_sec"] for s in rel_sb_list if s["half_order"] > last_ord]
+                if j_h < len(h_list) and h_list[j_h]["is_reliable"]:
+                    next_walls.append(h_list[j_h]["h_start"])
+                seg_hi = min(next_walls) if next_walls else max(seg_lo + 120, max_end_est)
+                if seg_hi <= seg_lo + 30:
+                    seg_lo = max(0, min(hm["h_start"] for hm in span_run) - 25)
+                    seg_hi = max(seg_lo + 60, max(hm["h_end"] for hm in span_run) + 35)
+
+                sq_span = compute_speech_quality(segs, seg_lo, seg_hi)
+                for hm in span_run:
+                    speech_rich_by_half[(vid, hm["half_label"])] = sq_span["is_speech_rich"]
+
+                upgraded += _solve_multi_half_batting_dp(
+                    span_halves=span_run,
+                    segs=segs,
+                    matchers_by_uid=matchers_by_uid,
+                    all_matchers=all_matchers,
+                    vid=vid,
+                    seg_lo=seg_lo,
+                    seg_hi=seg_hi,
+                    effective_pre_roll=effective_pre_roll,
+                    matched_segments_for_db=matched_segments_for_db,
+                    all_clips_by_vid_half=all_clips_by_vid_half,
+                    intro_spans=intro_spans_by_vid.get(vid),
+                )
+                idx_h = j_h
+    else:
+        for (vid, hlabel), group in batting_by_vid_half.items():
+            has_manual = any(c.get("align_method") in _MANUAL_ALIGN_METHODS for c in group)
+            segs = transcripts_by_vid.get(vid, {}).get("segments", [])
+            if not segs and not has_manual:
+                continue
+            if segs and vid not in intro_spans_by_vid:
+                intro_spans_by_vid[vid] = _detect_all_intro_spans(
+                    segs, all_matchers, dur_by_vid.get(vid, 0)
+                )
+            h_start = int(group[0]["half_start_sec"])
+            h_end = int(group[0]["half_end_sec"])
+            if asr_mode == "speech_pa":
+                eff_start, eff_end = half_window_map.get((vid, hlabel), (max(0, h_start - 25), h_end + 35))
+            else:
+                eff_start, eff_end = (max(0, h_start - 15), h_end + 15)
+            win_segs = [s for s in segs if eff_start <= float(s["start"]) <= eff_end]
+            if not win_segs and not has_manual:
+                continue
+            upgraded += _solve_batting_dp(
+                group=group,
+                win_segs=win_segs,
+                matchers_by_uid=matchers_by_uid,
+                all_matchers=all_matchers,
+                vid=vid,
+                eff_start=eff_start,
+                eff_end=eff_end,
+                h_start=h_start,
+                h_end=h_end,
+                asr_mode=asr_mode,
+                effective_pre_roll=effective_pre_roll,
+                matched_segments_for_db=matched_segments_for_db,
+                intro_spans=intro_spans_by_vid.get(vid),
+            )
+
+    if asr_mode == "voice_first":
+        for (vid, hlabel), clips_h in list(pitching_by_vid_half.items()) + list(fielding_by_vid_half.items()):
+            if (vid, hlabel) not in speech_rich_by_half:
+                segs = transcripts_by_vid.get(vid, {}).get("segments", [])
+                h_s = int(clips_h[0]["half_start_sec"])
+                h_e = int(clips_h[0]["half_end_sec"])
+                eff_s, eff_e = half_window_map.get((vid, hlabel), (max(0, h_s - 25), h_e + 35))
+                speech_rich_by_half[(vid, hlabel)] = compute_speech_quality(segs, eff_s, eff_e)["is_speech_rich"]
 
     upgraded += _refine_pitching_clips(
         pitching_by_vid_half=pitching_by_vid_half,
@@ -2441,6 +3166,8 @@ def _refine_clips_for_single_game(
         matchers_by_uid=matchers_by_uid,
         all_matchers=all_matchers,
         matched_segments_for_db=matched_segments_for_db,
+        asr_mode=asr_mode,
+        speech_rich_by_half=speech_rich_by_half if asr_mode == "voice_first" else None,
     )
     upgraded += _refine_fielding_clips(
         fielding_by_vid_half=fielding_by_vid_half,
@@ -2449,5 +3176,7 @@ def _refine_clips_for_single_game(
         opp_roster=g.get("opponent_roster", {}),
         all_matchers=all_matchers,
         matched_segments_for_db=matched_segments_for_db,
+        asr_mode=asr_mode,
+        speech_rich_by_half=speech_rich_by_half if asr_mode == "voice_first" else None,
     )
     return upgraded, matched_segments_for_db

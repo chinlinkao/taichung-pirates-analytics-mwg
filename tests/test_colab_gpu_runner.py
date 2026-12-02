@@ -309,6 +309,9 @@ class TestColabGpuRunner(unittest.TestCase):
             "userdata.get(\"GEMINI_API_KEY\")",
             "large-v3-turbo",
             "CLIPS_VIDEO_CACHE_DIR",
+            "CLIPS_AUDIO_CACHE_DIR",
+            "WHISPER_USE_BATCHED",
+            "voice_first",
             "CLIPS_TMP_MEDIA_DIR",
             "/content/tmp_clips_media",
             "2024-01-01",
@@ -318,12 +321,126 @@ class TestColabGpuRunner(unittest.TestCase):
             "upgrade_v3",
             "src/clips_pipeline.py",
             "src/export_clips_json.py",
+            "FORCE_SCOREBUG",
+            "--force-scorebug",
+            "114,115,118,119,122,123,131,138,139,154,155,156,157",
             "AUTO_SHUTDOWN_GPU",
             "SHUTDOWN_ON_ERROR",
             "finally:",
             "runtime.unassign()",
         ):
             self.assertIn(required_token, joined_code)
+
+    def test_audio_cache_priority_and_batched_runner_fallback(self) -> None:
+        """驗證純音軌快取優先於影片且不誤被 Scorebug 當影片讀取，並測試 BatchedInferencePipeline 降級。"""
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            aud_dir = root / "drive_audios"
+            vid_dir = root / "drive_videos"
+            aud_dir.mkdir(parents=True, exist_ok=True)
+            vid_dir.mkdir(parents=True, exist_ok=True)
+            tmp_dir = root / "tmp"
+            tmp_dir.mkdir(parents=True, exist_ok=True)
+
+            m4a_file = aud_dir / "VID_AUD_ONLY.m4a"
+            m4a_file.write_bytes(b"a" * (120 * 1024))
+            mp4_file = vid_dir / "VID_AUD_ONLY.mp4"
+            mp4_file.write_bytes(b"v" * (1_048_576 + 100))
+
+            with mock.patch.dict(
+                os.environ,
+                {"CLIPS_AUDIO_CACHE_DIR": str(aud_dir), "CLIPS_VIDEO_CACHE_DIR": str(vid_dir)},
+                clear=True,
+            ):
+                with mock.patch("subprocess.run") as run_mock:
+                    got_aud = clips_asr.download_temp_audio("VID_AUD_ONLY", tmp_dir / "VID_AUD_ONLY.audio")
+                    run_mock.assert_not_called()
+                self.assertEqual(got_aud, m4a_file)
+                # Scorebug 不可誤把純音軌目錄的 .m4a 當成影片讀取
+                self.assertIsNone(clips_scorebug.find_cached_video("VID_BOTH_MISS", cache_dir=aud_dir))
+                (aud_dir / "VID_M4A_ONLY.m4a").write_bytes(b"x" * (2 * 1024 * 1024))
+                self.assertIsNone(clips_scorebug.find_cached_video("VID_M4A_ONLY", cache_dir=aud_dir))
+
+        # BatchedInferencePipeline：CUDA 啟用、CPU 或不支援時安全退回原 model
+        class FakeBaseModel:
+            def __init__(self, is_cuda: bool) -> None:
+                self._is_cuda = is_cuda
+
+        class FakeBatchedPipeline:
+            def __init__(self, model: object) -> None:
+                self.model = model
+
+        fake_fw = types.SimpleNamespace(BatchedInferencePipeline=FakeBatchedPipeline)
+        with mock.patch.dict(sys.modules, {"faster_whisper": fake_fw}):
+            with mock.patch.dict(os.environ, {"WHISPER_USE_BATCHED": "1", "WHISPER_BATCH_SIZE": "12"}, clear=True):
+                cuda_m = FakeBaseModel(is_cuda=True)
+                runner, extra = clips_asr._get_transcribe_runner(cuda_m)
+                self.assertIsInstance(runner, FakeBatchedPipeline)
+                self.assertEqual(extra, {"batch_size": 12})
+
+                cpu_m = FakeBaseModel(is_cuda=False)
+                runner_cpu, extra_cpu = clips_asr._get_transcribe_runner(cpu_m)
+                self.assertIs(runner_cpu, cpu_m)
+                self.assertEqual(extra_cpu, {})
+
+            with mock.patch.dict(os.environ, {"WHISPER_USE_BATCHED": "0"}, clear=True):
+                cuda_m2 = FakeBaseModel(is_cuda=True)
+                runner_off, extra_off = clips_asr._get_transcribe_runner(cuda_m2)
+                self.assertIs(runner_off, cuda_m2)
+                self.assertEqual(extra_off, {})
+
+    def test_ensure_scorebug_scans_force_rescan(self) -> None:
+        """驗證 ensure_scorebug_scans(force_rescan=True) 忽略既有快取重掃並覆寫；align_only=True 仍唯讀。"""
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            cache_dir = root / "drive_videos"
+            cache_dir.mkdir(parents=True, exist_ok=True)
+            cached_mp4 = cache_dir / "VID_RESCAN.mp4"
+            cached_mp4.write_bytes(b"v" * (1_048_576 + 50))
+
+            timeline_dir = root / "timelines"
+            timeline_dir.mkdir(parents=True, exist_ok=True)
+            old_scan = {"video_id": "VID_RESCAN", "duration_sec": 60, "samples": [{"t": 0, "detected": False}]}
+            (timeline_dir / "VID_RESCAN.json").write_text(
+                json.dumps({"raw_scan": old_scan}), encoding="utf-8"
+            )
+
+            games = [
+                {
+                    "match_date_iso": "2026-10-10",
+                    "away_team": "A隊",
+                    "home_team": "B隊",
+                    "youtube_videos": [{"video_id": "VID_RESCAN"}],
+                }
+            ]
+            new_scan = {"video_id": "VID_RESCAN", "duration_sec": 60, "samples": [{"t": 5, "detected": True}]}
+
+            with mock.patch.dict(os.environ, {"CLIPS_VIDEO_CACHE_DIR": str(cache_dir)}, clear=True):
+                with mock.patch.object(clips_scorebug, "ScorebugOCR", return_value=mock.MagicMock()):
+                    with mock.patch.object(
+                        clips_scorebug,
+                        "scan_video_scorebug",
+                        new=mock.AsyncMock(return_value=new_scan),
+                    ) as scan_mock:
+                        # align_only=True 即使 force_rescan=True 也不應重掃
+                        res_ro = asyncio.run(
+                            clips_scorebug.ensure_scorebug_scans(
+                                games, timeline_dir=timeline_dir, tmp_dir=root / "tmp", align_only=True, force_rescan=True
+                            )
+                        )
+                        scan_mock.assert_not_called()
+                        self.assertEqual(res_ro["VID_RESCAN"]["samples"], old_scan["samples"])
+
+                        # force_rescan=True 且 align_only=False 應強制重掃並覆寫快取
+                        res_new = asyncio.run(
+                            clips_scorebug.ensure_scorebug_scans(
+                                games, timeline_dir=timeline_dir, tmp_dir=root / "tmp", align_only=False, force_rescan=True
+                            )
+                        )
+                        scan_mock.assert_called_once()
+                        self.assertEqual(res_new["VID_RESCAN"]["samples"], new_scan["samples"])
+                        saved = json.loads((timeline_dir / "VID_RESCAN.json").read_text(encoding="utf-8"))
+                        self.assertEqual(saved["raw_scan"]["samples"], new_scan["samples"])
 
 
 if __name__ == "__main__":

@@ -29,6 +29,7 @@ from src.clips_asr import (
     _resolve_whisper_config,
     _transcribe_audio_windows,
     _window_covered,
+    compute_missing_windows,
     download_temp_audio,
     refine_clips_with_asr,
 )
@@ -832,8 +833,9 @@ def _load_or_prepare_zero_scorebug_transcripts(
     align_only: bool,
     transcript_dir: Path = DEFAULT_TRANSCRIPT_DIR,
     tmp_dir: Optional[Path] = None,
+    force_asr: bool = False,
 ) -> dict[str, dict[str, Any]]:
-    """預載既有語音逐字稿，並在非 align-only 模式下為零偵測 Scorebug 影片補齊全片逐字稿。"""
+    """預載既有語音逐字稿；voice_first 模式預補全片缺口，其餘模式僅補零偵測 Scorebug 影片。"""
     tmp_dir = Path(tmp_dir) if tmp_dir is not None else get_tmp_media_dir()
     transcript_dir.mkdir(parents=True, exist_ok=True)
     tmp_dir.mkdir(parents=True, exist_ok=True)
@@ -861,15 +863,24 @@ def _load_or_prepare_zero_scorebug_transcripts(
         samples = scan.get("samples", [])
         det_cnt = sum(1 for s in samples if s.get("detected"))
         dur_sec = int(scan.get("duration_sec") or duration_by_vid.get(vid) or 0)
+        cached_wins = [tuple(x) for x in cached.get("windows", [])]
 
-        need_full_asr = (
+        target_wins: list[tuple[int, int]] = []
+        if not align_only and asr_mode == "voice_first" and dur_sec > 60:
+            if force_asr:
+                target_wins = [(0, dur_sec)]
+            else:
+                target_wins = compute_missing_windows(0, dur_sec, cached_wins, min_gap_sec=30)
+        elif (
             not align_only
             and asr_mode != "off"
             and det_cnt == 0
             and dur_sec > 300
-            and not _window_covered((65, dur_sec - 30), [tuple(x) for x in cached.get("windows", [])])
-        )
-        if need_full_asr:
+            and not _window_covered((65, dur_sec - 30), cached_wins)
+        ):
+            target_wins = [(65, dur_sec)]
+
+        if target_wins:
             if model is None:
                 model = _get_whisper_model(model_size)
             teams_set: set[str] = set()
@@ -885,19 +896,32 @@ def _load_or_prepare_zero_scorebug_transcripts(
                 f"常見背號：{'、'.join(sorted(jerseys_set))}號。"
                 "常見詞彙：一局上、二局下、三振、四壞球保送、一壘安打、二壘安打、游擊手、三壘手、接殺、刺殺、換投。"
             )
-            print(f"  [ASR 補轉錄] {vid} Scorebug=0 幀，預轉錄全片語音以重建半局時間軸...", flush=True)
+            reason_tag = "voice_first 全片增量補轉錄" if asr_mode == "voice_first" else "Scorebug=0 幀預轉錄全片"
+            print(f"  [ASR 補轉錄] {vid} ({reason_tag} {len(target_wins)} 區段)...", flush=True)
             t0 = time.perf_counter()
             audio_tmp = tmp_dir / f"{vid}.audio"
             actual_audio: Optional[Path] = None
             try:
                 actual_audio = download_temp_audio(vid, audio_tmp)
-                new_segs = _transcribe_audio_windows(model, actual_audio, vid, [(65, dur_sec)], prompt, tmp_dir)
-                cached["segments"] = sorted(new_segs, key=lambda s: (s["start"], s["end"]))
-                cached["windows"] = [list(x) for x in _merge_windows([(65, dur_sec)])]
+                new_segs = _transcribe_audio_windows(model, actual_audio, vid, target_wins, prompt, tmp_dir)
+                if force_asr and asr_mode == "voice_first":
+                    merged_segs = list(new_segs)
+                    merged_wins = _merge_windows(target_wins)
+                else:
+                    merged_segs = [
+                        s
+                        for s in cached.get("segments", [])
+                        if not any((ws - 1) <= float(s["start"]) <= (we + 1) for ws, we in target_wins)
+                    ]
+                    merged_segs.extend(new_segs)
+                    merged_wins = _merge_windows(cached_wins + target_wins)
+                merged_segs.sort(key=lambda s: (s["start"], s["end"]))
+                cached["segments"] = merged_segs
+                cached["windows"] = [list(x) for x in merged_wins]
                 cached["model"] = _resolve_whisper_config(model_size)[0]
                 cached["word_timestamps"] = True
                 t_cache.write_text(json.dumps(cached, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-                print(f"    -> 完成全片轉錄 {len(new_segs)} 段語音 (耗時 {time.perf_counter() - t0:.1f}s)", flush=True)
+                print(f"    -> 完成轉錄 {len(new_segs)} 段語音 (耗時 {time.perf_counter() - t0:.1f}s)", flush=True)
             except Exception as exc:
                 print(f"    -> [WARN] {vid} 補轉錄失敗 ({exc})", flush=True)
             finally:
@@ -921,9 +945,10 @@ async def run_clips_pipeline(
     since_date: Optional[str] = "2026-10-01",
     match_ids: Optional[list[int]] = None,
     video_id_filter: Optional[str] = None,
-    asr_mode: str = "targeted",
+    asr_mode: str = "voice_first",
     model_size: Optional[str] = None,
     pa_pre_roll: Optional[float] = None,
+    force_scorebug: bool = False,
     force_asr: bool = False,
     vlm_mode: str = "blind_only",
     vlm_model: str = DEFAULT_VLM_MODEL,
@@ -960,13 +985,14 @@ async def run_clips_pipeline(
 
     # 2. 軌道 A：Scorebug 掃描與初版對齊（零偵測場次改採軌道 B-0 語音半局重建）
     print("\n>>> [2/6] 軌道 A：Scorebug 視覺狀態機掃描與對齊...", flush=True)
-    raw_scans = await ensure_scorebug_scans(games, align_only=align_only)
+    raw_scans = await ensure_scorebug_scans(games, align_only=align_only, force_rescan=force_scorebug)
     transcripts_by_vid = _load_or_prepare_zero_scorebug_transcripts(
         games=games,
         raw_scans=raw_scans,
         asr_mode=asr_mode,
         model_size=model_size,
         align_only=align_only,
+        force_asr=force_asr,
     )
 
     conn = get_db_connection(db_path)
@@ -1002,7 +1028,7 @@ async def run_clips_pipeline(
             asr_mode=asr_mode,
             model_size=model_size,
             pa_pre_roll=pa_pre_roll,
-            force_asr=force_asr,
+            force_asr=(force_asr and asr_mode != "voice_first"),
             align_only=align_only,
         )
         print(
@@ -1056,9 +1082,9 @@ def main() -> None:
     parser.add_argument("--video-id", type=str, help="僅處理指定單支 video_id (測試用)")
     parser.add_argument(
         "--asr-mode",
-        choices=["targeted", "low_medium", "speech_pa", "full", "off"],
-        default="targeted",
-        help="ASR 語音精修模式 (預設 targeted；speech_pa 為打席優先採主播語音唱名)",
+        choices=["voice_first", "targeted", "low_medium", "speech_pa", "full", "off"],
+        default="voice_first",
+        help="ASR 語音精修模式 (預設 voice_first 全片語音優先；亦支援 targeted / low_medium / speech_pa / full / off)",
     )
     parser.add_argument(
         "--model",
@@ -1066,7 +1092,8 @@ def main() -> None:
         default=None,
         help="faster-whisper 模型尺寸（未指定時依 CUDA/CPU 自動選擇 large-v3-turbo 或 base）",
     )
-    parser.add_argument("--pa-pre-roll", type=float, default=None, help="打席命中唱名後往前預留秒數 (speech_pa 預設 1.0，其餘 5.0)")
+    parser.add_argument("--pa-pre-roll", type=float, default=None, help="打席命中唱名後往前預留秒數 (voice_first / speech_pa 預設 1.0，其餘 5.0)")
+    parser.add_argument("--force-scorebug", action="store_true", help="忽略既有 Scorebug 時間軸快取，強制重掃軌道 A 記分板 OCR")
     parser.add_argument("--force-asr", action="store_true", help="忽略既有語音轉錄快取，針對目標視窗強制重跑 Whisper")
     parser.add_argument(
         "--vlm-mode",
@@ -1109,6 +1136,7 @@ def main() -> None:
             asr_mode=args.asr_mode,
             model_size=args.model,
             pa_pre_roll=args.pa_pre_roll,
+            force_scorebug=args.force_scorebug,
             force_asr=args.force_asr,
             vlm_mode=args.vlm_mode,
             vlm_model=args.vlm_model,

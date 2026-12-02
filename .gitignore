@@ -44,6 +44,8 @@ data/transcripts/
 data/video_timelines/
 data/scorebug_cache/
 data/videos/
+data/audios/
+data/audios_export/
 data/tmp_clips_media/
 data/tmp_poc_videos/
 data/poc_eval/

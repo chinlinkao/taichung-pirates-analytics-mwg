@@ -8,11 +8,12 @@
 
 ```mermaid
 flowchart TD
-    S0["0. 影片配對 & 官網逐打席解析<br/>youtube_match.py / match_events.py"] --> S1["1. 軌道 A：Scorebug 視覺狀態機<br/>clips_scorebug.py"]
-    S1 -->|"Scorebug 無法辨識 (零偵測)"| S1B["軌道 B-0：ASR 半局時間軸重建<br/>clips_asr.py :: infer_half_segments_from_transcript"]
-    S1 --> S1M["前置人工硬錨點載入與同半局傳播<br/>clips_pipeline.py :: apply_manual_overrides / propagate_manual_anchors"]
-    S1B --> S1M
-    S1M --> S2["2. 軌道 B：faster-whisper 語音雙軌精修 (含硬錨點 DP)<br/>clips_asr.py :: refine_clips_with_asr"]
+    S0["0. 影片配對 & 官網逐打席解析<br/>youtube_match.py / match_events.py"] --> S1P["1a. 軌道 B-Pre：全片語音增量預轉錄 & 密度評估<br/>clips_pipeline.py / clips_asr.py (預設 voice_first)"]
+    S0 --> S1["1b. 軌道 A：Scorebug 視覺狀態機<br/>clips_scorebug.py"]
+    S1P --> S1B["混合半局骨架：可靠 SB 硬牆 + 缺失半局受約束語音重建<br/>clips_asr.py :: infer_missing_half_segments_constrained"]
+    S1 --> S1B
+    S1B --> S1M["前置人工硬錨點載入與同半局傳播<br/>clips_pipeline.py :: apply_manual_overrides / propagate_manual_anchors"]
+    S1M --> S2["2. 軌道 B (Voice-First)：語音主導精修 + 無 SB 跨半局序貫 DP<br/>clips_asr.py :: refine_clips_with_asr / _solve_multi_half_batting_dp"]
     S2 --> S3["3. 軌道 C：Targeted VLM 九宮格時間戳烙印 + OpenCV 微調<br/>clips_vlm_fallback.py :: refine_clips_with_vlm_fallback"]
     S3 --> S4["4. 單調性淨化 + 錨點傳播 + 人工覆寫保底 + 入庫保護<br/>clips_pipeline.py :: _sanitize_match_clips_monotonicity / store_player_clips_to_db"]
     S4 --> S5["5. 匯出前端靜態 JSON & UI 呈現<br/>export_clips_json.py / web/src/views/player-clips.ts"]
@@ -40,11 +41,14 @@ flowchart TD
   2. 針對同出局數桶內的打席，利用相鄰好壞球歸零點（`_find_bs_reset_near`）精準切分打席起點；若無足夠好壞球變化，則於該出局數區間內依事件比例推算。
   3. **前置緩衝（Pre-roll）**：打席 `PRE_ROLL_PA_SEC = 5` 秒、投球 `PRE_ROLL_PITCH_SEC = 5` 秒、守備 `PRE_ROLL_FIELD_SEC = 12` 秒（由 `pa_end_sec` 往前推）。
 
-### 2. 軌道 B-0 & B：faster-whisper 語音雙軌精修（[clips_asr.py](file:///c:/Users/chinl/OneDrive/文件/就是棒MWG/src/clips_asr.py)）
+### 2. 軌道 B-0 & B：faster-whisper 全片語音優先精修（[clips_asr.py](file:///c:/Users/chinl/OneDrive/文件/就是棒MWG/src/clips_asr.py)）
 
-- **語音轉錄**：針對低信心區間或零 Scorebug 影片以 `faster-whisper`（預設 `base`）轉錄至 `data/transcripts/{video_id}.json`，並透過 `_is_prompt_hallucination` 濾除靜音段重複 `initial_prompt` 的詞表幻覺（如「常見詞彙、四壘手…」）。
-- **軌道 B-0（無 Scorebug 半局重建）**（`infer_half_segments_from_transcript`）：
-  - 以 `_HALF_CUE_RE`（含「一句下半」等誤字容錯）萃取半局 `START / END / MENTION` 錨點，抑制過早孤立 `END` 誤聽與賽前先發唱名區間（`_detect_lineup_intro_span_sec`），再用全局單調 DP 重建各半局起訖。
+- **語音轉錄與純音軌快取（預設 `--asr-mode voice_first`）**：
+  - 依序優先讀取 `CLIPS_AUDIO_CACHE_DIR` / `data/audios/` 純音軌（`.m4a`，可由 `scripts/download_match_audios.py` 本機批次抓取後同步 Google Drive），次選 `CLIPS_VIDEO_CACHE_DIR` 預載影片，最後才呼叫 `yt-dlp`。
+  - 使用 `faster-whisper`（CPU 預設 `base`，CUDA 自動升級 `large-v3-turbo` 並透過 `BatchedInferencePipeline` 加速）增量補齊全片 `(0, duration_sec)` 缺漏區段至 `data/transcripts/{video_id}.json`，並以 `_is_prompt_hallucination` 濾除靜音段詞表幻覺。
+- **語音密度自適應分流（`compute_speech_quality`）**：計算區間內有效語音密度（門檻 `>= 2.5 seg/min` 且 `>= 45 chars/min`）；無播報／靜音場次自動退回軌道 A＋軌道 C 為主，避免雜訊誤配。
+- **軌道 B-0（混合半局骨架重建）**（`infer_missing_half_segments_constrained` / `infer_half_segments_from_transcript`）：
+  - 保留可靠 Scorebug 半局（`not is_interpolated and sample_count >= 10`）為不可移動硬牆；針對部分缺失或零 Scorebug 區間，以 `_HALF_CUE_RE` 萃取半局 `START / END / MENTION` 錨點（抑制先發唱名區間），在硬牆夾限內以全局單調 DP 重建各半局起訖。
 - **球員與事件語音比對器**（`build_player_matcher` / `_find_player_matches_in_text` / `_find_pa_result_matches`）：
   - **Tier 1（100 分）**：同音姓氏＋尾字拼音（`pypinyin`）。
   - **Tier 2（90 分）**：明確背號（支援國字與阿拉伯數字，且排除 `90、16號` 這類十位數頓號斷裂誤判）。
@@ -54,10 +58,12 @@ flowchart TD
   - **防誤配機制**：
     - `_has_conflicting_explicit_jersey`：鄰近出現其他明確背號（如對手 22 號）時重扣 `-70` 分排除跨隊誤配。
     - `_detect_all_intro_spans`：偵測並跳過 45 秒內含 4 個以上守備角色／先發名單介紹的播報段。
-- **三通道獨立精修**：
-  1. **打席全局 DP**（`_solve_batting_dp`）：求解半局單調遞增最大總分序列；跳棒 `gap_idx >= 3` 須滿足平均每打席 `>= 30s` 之物理間距。若打席已具備 `manual` / `manual_override`，將其鎖定為**必選硬錨點**（`node_score = 1_000_000.0`），過濾與其時間順序矛盾的 ASR 候選，強制前後路徑遵守單調遞增約束。相鄰雙軌（或人工）錨點間距合理（`>= 28s/PA`）的未命中打席夾擠升級為 `dual_track_bracket`。若 `1局上` 前 `>= 3` 棒未命中且物理上無法塞入首錨點前，標記為 `pre_broadcast`。
-  2. **投球獨立通道**（`_refine_pitching_clips`）：先發／換投語境比對（保留 `manual` / `manual_override` 不被覆寫）。
-  3. **守備雙通道**（`_refine_fielding_clips`）：同步對齊我方守備員或對方打者（含「壘上跑者…」跑壘出局，且不覆寫 `manual` / `manual_override` 或既有 `high` 錨點）。
+- **三通道獨立精修（`voice_first` 有播報時放寬直接覆寫 `scorebug_anchor`）**：
+  1. **打席全局 DP 與跨半局序貫 DP**（`_solve_batting_dp` / `_solve_multi_half_batting_dp`）：
+     - 可靠 Scorebug 半局在半局內求解單調遞增最大總分序列；連續無可靠 Scorebug 半局則改以「跨半局序貫全域 DP」從區段開頭逐打序聯立求解（跨半局強制 `>= 60s * half_diff` 換局間距），解決半局切窗漂移漏抓並反推校正半局邊界。
+     - 具播報語音時允許直接覆寫 `scorebug_anchor`；`manual` / `manual_override` 永遠鎖定為必選硬錨點（`node_score = 1_000_000.0`）。相鄰錨點間距合理（`>= 28s/PA`）的未命中打席夾擠升級為 `dual_track_bracket`，`1局上` 開頭漏錄標記為 `pre_broadcast`。
+  2. **投球獨立通道**（`_refine_pitching_clips`）：永遠保留可靠 `scorebug_half_start` 先發開局與 `manual` / `manual_override`；`voice_first` 具播報時優先精修中繼換投（`scorebug_reliever_entry`）及無 Scorebug 場先發／中繼。
+  3. **守備雙通道**（`_refine_fielding_clips`）：同步對齊我方守備員或對方打者（含「壘上跑者…」跑壘出局）；`voice_first` 具播報時放寬由雙通道直接精修覆寫 `scorebug_anchor`，僅保留 `manual` / `manual_override` 與既有 `dual_track`。
 
 ### 3. 軌道 C：Targeted VLM 九宮格時間戳烙印 ＋ OpenCV 動作微調（[clips_vlm_fallback.py](file:///c:/Users/chinl/OneDrive/文件/就是棒MWG/src/clips_vlm_fallback.py)）
 

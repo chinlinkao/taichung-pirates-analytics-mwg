@@ -10,9 +10,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from src.clips_asr import (
     _is_prompt_hallucination,
+    _refine_clips_for_single_game,
     _solve_batting_dp,
     build_player_matcher,
+    compute_speech_quality,
     infer_half_segments_from_transcript,
+    infer_missing_half_segments_constrained,
 )
 
 
@@ -383,6 +386,151 @@ class TestAsrHalfAnchor(unittest.TestCase):
         # 1下應鎖定在 592s（一句下半），2上應鎖定在 1000s 而非 412s
         self.assertGreaterEqual(res[1]["start_sec"], 550)
         self.assertGreaterEqual(res[2]["start_sec"], 950)
+
+    def test_compute_speech_quality_distinguishes_commentary_vs_silent(self) -> None:
+        """短句實況播報（如 5 句/分）應判定有播報；純靜音或幻覺句應判定為無播報。"""
+        rich_segs = [
+            {"start": 100.0, "end": 103.0, "text": "五局下半最後反攻機會"},
+            {"start": 110.0, "end": 113.0, "text": "目前兩好球沒壞球"},
+            {"start": 122.0, "end": 126.0, "text": "現在輪到第二棒高〇展"},
+            {"start": 135.0, "end": 139.0, "text": "這一球打成右外野界外"},
+            {"start": 150.0, "end": 154.0, "text": "投手準備投出下一球"},
+            {"start": 165.0, "end": 169.0, "text": "打者揮棒落空遭到三振"},
+            {"start": 180.0, "end": 184.0, "text": "抓到第一個出局數"},
+        ]
+        res_rich = compute_speech_quality(rich_segs, 90, 210)
+        self.assertTrue(res_rich["is_speech_rich"])
+
+        halluc_segs = [
+            {"start": 100.0, "end": 105.0, "text": "常見詞彙、一局上、二局下、三振、四壘手、接殺、換投"},
+            {"start": 140.0, "end": 145.0, "text": "二局下、三振、四壘手、接殺、換投。"},
+        ]
+        res_silent = compute_speech_quality(halluc_segs, 90, 270)
+        self.assertFalse(res_silent["is_speech_rich"])
+
+    def test_constrained_missing_half_reconstruction_preserves_reliable_sb_walls(self) -> None:
+        """部分 Scorebug 缺失時，可靠半局硬牆應保持不動，缺失半局由語音受約束重建且不越界。"""
+        half_segments = [
+            {"half_key": 2, "half_label": "1局上", "inning": 1, "half_side": "TOP", "start_sec": 60, "end_sec": 420, "sample_count": 40, "is_interpolated": False},
+            {"half_key": 3, "half_label": "1局下", "inning": 1, "half_side": "BOT", "start_sec": 420, "end_sec": 700, "sample_count": 0, "is_interpolated": True},
+            {"half_key": 4, "half_label": "2局上", "inning": 2, "half_side": "TOP", "start_sec": 700, "end_sec": 1200, "sample_count": 0, "is_interpolated": True},
+            {"half_key": 5, "half_label": "2局下", "inning": 2, "half_side": "BOT", "start_sec": 1200, "end_sec": 1700, "sample_count": 35, "is_interpolated": False},
+        ]
+        tr_segs = []
+        for t in range(430, 1180, 15):
+            tr_segs.append({"start": float(t), "end": float(t + 4), "text": "實況主播持續播報比賽進度與好壞球數"})
+        tr_segs.extend(
+            [
+                {"start": 445.0, "end": 448.0, "text": "比賽來到一局下半的進攻"},
+                {"start": 880.0, "end": 884.0, "text": "接下來進入二局上半"},
+                {"start": 1150.0, "end": 1154.0, "text": "結束了二局上半"},
+            ]
+        )
+        tr_segs.sort(key=lambda s: s["start"])
+        res = infer_missing_half_segments_constrained(tr_segs, half_segments, duration_sec=1800)
+        self.assertEqual(res[0]["start_sec"], 60)
+        self.assertEqual(res[0]["end_sec"], 420)
+        self.assertEqual(res[3]["start_sec"], 1200)
+        self.assertEqual(res[3]["end_sec"], 1700)
+        self.assertGreaterEqual(res[1]["start_sec"], 420)
+        self.assertLessEqual(res[2]["end_sec"], 1200)
+        self.assertGreaterEqual(res[2]["start_sec"], 820)
+
+    def test_voice_first_multi_half_dp_and_scorebug_anchor_override(self) -> None:
+        """驗證 voice_first：連續無 SB 跨半局 DP 可跨 120s 漂移鎖定，且有播報時覆寫打席/守備 scorebug_anchor（保留可靠先發投球與靜音場）。"""
+        import sqlite3
+
+        conn = sqlite3.connect(":memory:")
+        conn.row_factory = sqlite3.Row
+        conn.executescript(
+            """
+            CREATE TABLE match_lineups (match_id INTEGER, player_uid TEXT, batting_order TEXT);
+            CREATE TABLE video_scorebug_segments (
+                video_id TEXT, inning INTEGER, half_side TEXT,
+                start_sec INTEGER, end_sec INTEGER, sample_count INTEGER, is_interpolated INTEGER
+            );
+            INSERT INTO match_lineups VALUES
+                (1, '高〇展_2015-10', '1'),
+                (1, '林〇彤_2014-12', '2');
+            INSERT INTO video_scorebug_segments VALUES
+                ('VID_VF', 1, 'TOP', 60, 420, 0, 1),
+                ('VID_VF', 1, 'BOT', 420, 780, 0, 1),
+                ('VID_VF', 2, 'TOP', 900, 1300, 30, 0),
+                ('VID_VF', 2, 'BOT', 1400, 1800, 30, 0);
+            """
+        )
+
+        game = {
+            "match_id": 1,
+            "away_team": "台中小海盜",
+            "home_team": "健行小牛",
+            "youtube_videos": [{"video_id": "VID_VF", "duration_sec": 1900}],
+            "players": {
+                "高〇展_2015-10": {"masked_name": "高〇展", "jersey_number": "9"},
+                "林〇彤_2014-12": {"masked_name": "林〇彤", "jersey_number": "7"},
+            },
+            "opponent_roster": {"王〇彬": {"jersey_number": "18", "batting_order": "3"}},
+        }
+
+        # 1) 1局上/1局下無 SB，2局上打席+守備有播報且原為 scorebug_anchor，2局下為靜音 scorebug_anchor，2局上投球為 scorebug_half_start
+        m_clips = [
+            # 1上打席：實際語音在 540s（漂移超過原 1上假窗 60~420s 逾 120s！）
+            {"video_id": "VID_VF", "half_label": "1局上", "inning": 1, "half_side": "TOP", "clip_type": "batting", "event_index": 1, "player_uid": "高〇展_2015-10", "label_short": "安打", "event_detail": "高〇展擊出一壘安打", "half_start_sec": 60, "half_end_sec": 420, "start_sec": 120, "align_method": "asr_half_interp", "confidence": "low"},
+            # 1下打席：實際語音在 700s（確保跨局 >=60s）
+            {"video_id": "VID_VF", "half_label": "1局下", "inning": 1, "half_side": "BOT", "clip_type": "batting", "event_index": 1, "player_uid": "林〇彤_2014-12", "label_short": "三振", "event_detail": "林〇彤遭到三振", "half_start_sec": 420, "half_end_sec": 780, "start_sec": 500, "align_method": "asr_half_interp", "confidence": "low"},
+            # 2上打席：原為 scorebug_anchor (high)，有播報應放寬覆寫為 dual_track
+            {"video_id": "VID_VF", "half_label": "2局上", "inning": 2, "half_side": "TOP", "clip_type": "batting", "event_index": 1, "player_uid": "高〇展_2015-10", "label_short": "二安", "event_detail": "高〇展擊出二壘安打", "half_start_sec": 900, "half_end_sec": 1300, "start_sec": 930, "align_method": "scorebug_anchor", "confidence": "high"},
+            # 2上投球：scorebug_half_start (high) 必須保留不被覆寫
+            {"video_id": "VID_VF", "half_label": "2局上", "inning": 2, "half_side": "TOP", "clip_type": "pitching", "event_index": 1, "player_uid": "林〇彤_2014-12", "label_short": "先發", "event_detail": "林〇彤登板投球", "half_start_sec": 900, "half_end_sec": 1300, "start_sec": 905, "align_method": "scorebug_half_start", "confidence": "high"},
+            # 2上守備：原為 scorebug_anchor (high)，有播報應放寬覆寫為 dual_track
+            {"video_id": "VID_VF", "half_label": "2局上", "inning": 2, "half_side": "TOP", "clip_type": "fielding", "event_index": 2, "player_uid": "高〇展_2015-10", "label_short": "[游] 守備處理", "event_detail": "王〇彬打擊到游擊方向滾地刺殺", "half_start_sec": 900, "half_end_sec": 1300, "start_sec": 1060, "align_method": "scorebug_anchor", "confidence": "high"},
+            # 2下打席：靜音半局之 scorebug_anchor (high) 應受保護不被雜訊誤覆寫
+            {"video_id": "VID_VF", "half_label": "2局下", "inning": 2, "half_side": "BOT", "clip_type": "batting", "event_index": 1, "player_uid": "高〇展_2015-10", "label_short": "滾地", "event_detail": "高〇展滾地出局", "half_start_sec": 1400, "half_end_sec": 1800, "start_sec": 1450, "align_method": "scorebug_anchor", "confidence": "high"},
+        ]
+
+        segs = []
+        for t in range(80, 1280, 20):
+            segs.append({"start": float(t), "end": float(t + 4), "text": "實況轉播現場好壞球與場上守備狀況說明"})
+        segs.extend(
+            [
+                {"start": 540.0, "end": 544.0, "text": "輪到第一棒九號高〇展上場打擊"},
+                {"start": 700.0, "end": 704.0, "text": "接下來是第二棒七號林〇彤的打擊"},
+                {"start": 965.0, "end": 969.0, "text": "二局上高〇展再度上來打擊"},
+                {"start": 1090.0, "end": 1094.0, "text": "輪到十八號王〇彬打成游擊手滾地球刺殺"},
+                {"start": 1500.0, "end": 1504.0, "text": "九號高〇展"},  # 2下僅極稀疏 1 句，屬靜音場雜訊
+            ]
+        )
+        segs.sort(key=lambda s: s["start"])
+        half_wmap = {("VID_VF", "2局上"): (875, 1335), ("VID_VF", "2局下"): (1375, 1835)}
+
+        upgraded, _ = _refine_clips_for_single_game(
+            g=game,
+            m_clips=m_clips,
+            conn=conn,
+            transcripts_by_vid={"VID_VF": {"segments": segs}},
+            half_window_map=half_wmap,
+            asr_mode="voice_first",
+            effective_pre_roll=1.0,
+        )
+        self.assertGreaterEqual(upgraded, 2)
+        # 1上打席跨越原假窗 420s 命中 540s
+        self.assertEqual(m_clips[0]["align_method"], "dual_track")
+        self.assertAlmostEqual(m_clips[0]["start_sec"], 539, delta=3)
+        # 1下打席命中 700s
+        self.assertEqual(m_clips[1]["align_method"], "dual_track")
+        self.assertAlmostEqual(m_clips[1]["start_sec"], 699, delta=3)
+        # 2上打席與守備之 scorebug_anchor 被語音直接覆寫
+        self.assertEqual(m_clips[2]["align_method"], "dual_track")
+        self.assertAlmostEqual(m_clips[2]["start_sec"], 964, delta=3)
+        self.assertEqual(m_clips[4]["align_method"], "dual_track")
+        self.assertAlmostEqual(m_clips[4]["start_sec"], 1087, delta=5)
+        # 2上可靠 scorebug_half_start 投球開局保留不動
+        self.assertEqual(m_clips[3]["align_method"], "scorebug_half_start")
+        self.assertEqual(m_clips[3]["start_sec"], 905)
+        # 2下靜音半局 scorebug_anchor 受保護不被覆寫
+        self.assertEqual(m_clips[5]["align_method"], "scorebug_anchor")
+        self.assertEqual(m_clips[5]["start_sec"], 1450)
+        conn.close()
 
 
 if __name__ == "__main__":
