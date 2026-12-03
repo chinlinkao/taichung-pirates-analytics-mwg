@@ -10,44 +10,53 @@
     "total_events": 86,
     "total_clips": 40,
     "linked_events": 38,
-    "error": 1,
-    "warning": 1,
-    "info": 0,
-    "missing_clips": 1
+    "error": 2,
+    "warning": 0,
+    "info": 1,
+    "missing_clips": 0
   },
   "findings": [
     {
       "rule_id": "MISSING_PIRATE_CLIP",
-      "severity": "warning",
+      "severity": "info",
       "inning": 3,
       "half_side": "BOT",
       "event_index": 4,
       "clip_ids": [],
-      "title": "海盜守備動作缺少影片片段",
-      "detail": "3局下 #04 含明確海盜守備處理（壘上跑者柯〇瀚在二壘遭到觸殺(牽制)出局），但資料庫無對應 fielding 片段。",
-      "pipeline_hint": "檢查 match_events.py 是否因局中換投／守位互換未更新守備位置表，導致守備員無法歸戶。"
+      "title": "官網未載明守備員，無法歸戶片段",
+      "detail": "3局下 #04（壘上跑者柯〇瀚在二壘遭到觸殺(牽制)出局）未寫明實際守備位置，依保守原則不猜測歸戶。",
+      "pipeline_hint": "此類紀錄僅為官網文字未指名守備員（如跑者失誤或牽制），屬正常資訊標註。"
+    },
+    {
+      "rule_id": "TIME_REVERSAL",
+      "severity": "error",
+      "inning": 4,
+      "half_side": "BOT",
+      "event_index": 1,
+      "clip_ids": [
+        32084,
+        32105,
+        32107
+      ],
+      "title": "時間軸倒置異常",
+      "detail": "4局下 #01 (1:04:50) 早於較前事件 4局上 #08 (1:12:38) 達 468s。",
+      "pipeline_hint": "檢查 _sanitize_match_clips_monotonicity 與軌道 B/C 誤鎖相鄰相似姓名或幻覺句。"
     },
     {
       "rule_id": "TIME_REVERSAL",
       "severity": "error",
       "inning": 5,
-      "half_side": "TOP",
-      "event_index": 6,
+      "half_side": "BOT",
+      "event_index": 1,
       "clip_ids": [
-        32093
+        32106
       ],
       "title": "時間軸倒置異常",
-      "detail": "5局上 #06 (1:14:40) 早於較前事件 5局上 #03 (1:15:51) 達 71s。",
+      "detail": "5局下 #01 (1:18:13) 早於較前事件 5局上 #08 (1:24:10) 達 357s。",
       "pipeline_hint": "檢查 _sanitize_match_clips_monotonicity 與軌道 B/C 誤鎖相鄰相似姓名或幻覺句。"
     }
   ],
-  "missing_clip_keys": [
-    [
-      3,
-      "BOT",
-      4
-    ]
-  ],
+  "missing_clip_keys": [],
   "pipeline_recommendations": [
     {
       "track": "文字解析與守備歸戶 (match_events.py)",

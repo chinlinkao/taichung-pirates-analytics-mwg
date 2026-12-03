@@ -17,6 +17,7 @@ from src.match_events import (
     _infer_event_flags,
     _store_match_events_to_db,
     extract_all_players_involvement,
+    fetch_and_parse_matches,
 )
 
 
@@ -340,6 +341,62 @@ class TestMatchEventsFixes(unittest.TestCase):
             self.assertEqual(fb_plays[0]["role"], "刺殺參與(接傳)")
         finally:
             conn.close()
+
+    def test_fetch_and_parse_matches_parse_only_skips_missing_html(self) -> None:
+        """parse_only=True 遇到缺少本地 HTML 快取的未完賽場次應安全略過，不中斷其餘場次解析。"""
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            db_path = tmp_path / "test_pirates.db"
+            cache_dir = tmp_path / "raw_matches"
+            cache_dir.mkdir(parents=True, exist_ok=True)
+
+            conn = sqlite3.connect(db_path)
+            conn.execute("PRAGMA foreign_keys = ON;")
+            conn.executescript(SCHEMA_SQL)
+            conn.execute(
+                "INSERT INTO leagues VALUES (467, '2026 秋季U10大聯盟', 2026, '秋季', '例行賽', 'U10', '大聯盟')"
+            )
+            conn.execute(
+                "INSERT INTO teams (team_id, league_id, csv_row_no, team_name, team_group, source_url) "
+                "VALUES (4030, 467, 1, '台中小海盜', '海盜本隊', 'https://myscore.games/test')"
+            )
+            conn.execute(
+                "INSERT INTO players (player_uid, masked_name, birth_ym) VALUES ('許〇恩_2015-03', '許〇恩', '2015-03')"
+            )
+            conn.execute(
+                "INSERT INTO team_rosters (team_id, player_uid, jersey_number) VALUES (4030, '許〇恩_2015-03', '7')"
+            )
+            conn.execute(
+                "INSERT INTO matches (id, team_id, league_id, match_date, match_date_iso, match_time, away_team, home_team, away_score, home_score, boxscore_url, pbp_url) "
+                "VALUES (100, 4030, 467, '11/21', '2026-11-21', '10:00', '台中小海盜', '健行小牛', 5, 2, "
+                "'https://myscore.games/show_record.php?id=1001&game_id=467', 'https://myscore.games/show_text.php?id=1001&game_id=467')"
+            )
+            conn.execute(
+                "INSERT INTO matches (id, team_id, league_id, match_date, match_date_iso, match_time, away_team, home_team, away_score, home_score, boxscore_url, pbp_url) "
+                "VALUES (3848, 4030, 467, '11/28', '2026-11-28', '14:00', '台中小海盜', '台中道奇Major', NULL, NULL, "
+                "'https://myscore.games/show_record.php?id=3848&game_id=467', 'https://myscore.games/show_text.php?id=3848&game_id=467')"
+            )
+            conn.commit()
+            conn.close()
+
+            (cache_dir / "467_1001_record.html").write_text(
+                "<table><tr><th>台中小海盜打者成績</th></tr><tr><th>球員</th><th>PA</th><th>R</th></tr><tr><td>7 許〇恩</td><td>1</td><td>0</td></tr></table>",
+                encoding="utf-8",
+            )
+            (cache_dir / "467_1001_text.html").write_text(
+                "<div class='col-lg-6 border-bottom'>1局上<br>許〇恩打擊出一壘安打</div>",
+                encoding="utf-8",
+            )
+
+            games = fetch_and_parse_matches(
+                db_path=db_path,
+                since_date="2024-01-01",
+                parse_only=True,
+                cache_dir=cache_dir,
+                raw_team_html_dir=tmp_path,
+            )
+            self.assertEqual(len(games), 1)
+            self.assertEqual(games[0]["match_id"], 100)
 
 
 if __name__ == "__main__":

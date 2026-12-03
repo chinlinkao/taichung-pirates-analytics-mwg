@@ -10,32 +10,12 @@
     "total_events": 78,
     "total_clips": 33,
     "linked_events": 32,
-    "error": 1,
+    "error": 0,
     "warning": 0,
     "info": 0,
     "missing_clips": 0
   },
-  "findings": [
-    {
-      "rule_id": "HALF_SWITCH_TOO_SHORT",
-      "severity": "error",
-      "inning": 2,
-      "half_side": "BOT",
-      "event_index": 1,
-      "clip_ids": [
-        32794
-      ],
-      "title": "跨半局換場間隔過短",
-      "detail": "2局上 #19 (50:07) 到 2局下 #01 (50:43) 僅相隔 36s。",
-      "pipeline_hint": "軌道 A scorebug_half_start 常見於三出局當下計分板提前切換；若為 VLM/ASR，須加上跨半局攻守交換 >= 50s 約束。"
-    }
-  ],
+  "findings": [],
   "missing_clip_keys": [],
-  "pipeline_recommendations": [
-    {
-      "track": "軌道 A (clips_scorebug.py)",
-      "issue": "Scorebug 換局瞬間即切至下一半局，導致 scorebug_half_start 與首棒內插系統性早標",
-      "suggestion": "勿直接以計分板半局首幀 - 5s 當作開打時間；應在該半局尋找第一個好壞球變化點 (bs != '0-0') 作為實際首球錨點，且必須與上一半局最後事件或三出局點拉開至少 50~60s 攻守交替緩衝。"
-    }
-  ]
+  "pipeline_recommendations": []
 }

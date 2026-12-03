@@ -1192,6 +1192,131 @@ class TestVlmFallback(unittest.TestCase):
         self.assertEqual(clips[1]["align_method"], "vlm_fallback")
         self.assertEqual(clips[1]["confidence"], "medium")
 
+    def test_align_only_applies_cached_window_and_skips_uncached_api_calls(self) -> None:
+        """align_only=True 且 vlm_mode='blind_only' 時，應套用既有快取但跳過未快取盲區，不下載也不呼叫 VLM API。"""
+        conn = sqlite3.connect(":memory:")
+        conn.execute(
+            "CREATE TABLE video_scorebug_segments (video_id TEXT, inning INTEGER, half_side TEXT, start_sec INTEGER, end_sec INTEGER, sample_count INTEGER, is_interpolated INTEGER)"
+        )
+        conn.execute("INSERT INTO video_scorebug_segments VALUES ('vid_cached', 1, 'TOP', 0, 120, 0, 1)")
+        conn.execute("INSERT INTO video_scorebug_segments VALUES ('vid_uncached', 1, 'TOP', 0, 120, 0, 1)")
+
+        games = [
+            {
+                "match_id": 910,
+                "away_team": "A",
+                "home_team": "B",
+                "youtube_videos": [{"video_id": "vid_cached", "duration_sec": 120}],
+                "half_innings": [
+                    {
+                        "half_label": "1局上",
+                        "inning": 1,
+                        "half_side": "TOP",
+                        "events": [{"event_index": 2, "is_plate_appearance": True, "text": "安打"}],
+                    }
+                ],
+            },
+            {
+                "match_id": 911,
+                "away_team": "C",
+                "home_team": "D",
+                "youtube_videos": [{"video_id": "vid_uncached", "duration_sec": 120}],
+                "half_innings": [
+                    {
+                        "half_label": "1局上",
+                        "inning": 1,
+                        "half_side": "TOP",
+                        "events": [{"event_index": 2, "is_plate_appearance": True, "text": "三振"}],
+                    }
+                ],
+            },
+        ]
+        clips_by_match = {
+            910: [
+                {
+                    "match_id": 910,
+                    "player_uid": "P1",
+                    "video_id": "vid_cached",
+                    "clip_type": "batting",
+                    "inning": 1,
+                    "half_side": "TOP",
+                    "half_label": "1局上",
+                    "event_index": 2,
+                    "start_sec": 10,
+                    "align_method": "bracket_interp",
+                    "confidence": "low",
+                }
+            ],
+            911: [
+                {
+                    "match_id": 911,
+                    "player_uid": "P2",
+                    "video_id": "vid_uncached",
+                    "clip_type": "batting",
+                    "inning": 1,
+                    "half_side": "TOP",
+                    "half_label": "1局上",
+                    "event_index": 2,
+                    "start_sec": 15,
+                    "align_method": "bracket_interp",
+                    "confidence": "low",
+                }
+            ],
+        }
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp = Path(tmpdir)
+            cache_dir = tmp / "vlm_cache"
+            cache_dir.mkdir(parents=True, exist_ok=True)
+            (cache_dir / "vid_cached.json").write_text(
+                json.dumps(
+                    {
+                        "video_id": "vid_cached",
+                        "windows": {
+                            f"0_120_{PROMPT_VERSION}": {
+                                "coarse_grid_hit_rate": 0.9,
+                                "half_boundaries": {"1局上": {"start_sec": 45, "end_sec": 120}},
+                                "events": [
+                                    {
+                                        "half_label": "1局上",
+                                        "event_index": 2,
+                                        "start_sec": 50,
+                                        "end_sec": 75,
+                                        "matched_by_vlm": True,
+                                        "opencv_refined": False,
+                                    }
+                                ],
+                            }
+                        },
+                    }
+                ),
+                encoding="utf-8",
+            )
+
+            mock_caller = mock.MagicMock()
+            with mock.patch("src.clips_vlm_fallback._download_blind_section") as mock_dl:
+                stats = refine_clips_with_vlm_fallback(
+                    games,
+                    clips_by_match,
+                    conn,
+                    vlm_mode="blind_only",
+                    use_opencv_refine=False,
+                    align_only=True,
+                    cache_dir=cache_dir,
+                    tmp_dir=tmp / "media",
+                    vlm_caller=mock_caller,
+                )
+
+            self.assertEqual(stats["cache_hits"], 1)
+            self.assertEqual(stats["vlm_calls"], 0)
+            self.assertEqual(mock_caller.call_count, 0)
+            self.assertEqual(mock_dl.call_count, 0)
+            self.assertEqual(clips_by_match[910][0]["start_sec"], 48)
+            self.assertEqual(clips_by_match[910][0]["align_method"], "vlm_fallback")
+            self.assertEqual(clips_by_match[911][0]["start_sec"], 15)
+            self.assertEqual(clips_by_match[911][0]["align_method"], "bracket_interp")
+            self.assertFalse((cache_dir / "vid_uncached.json").exists())
+
 
 if __name__ == "__main__":
     unittest.main()

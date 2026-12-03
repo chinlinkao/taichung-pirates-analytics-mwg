@@ -11,86 +11,72 @@
     "total_clips": 45,
     "linked_events": 38,
     "error": 3,
-    "warning": 6,
-    "info": 1,
-    "missing_clips": 4
+    "warning": 1,
+    "info": 5,
+    "missing_clips": 1
   },
   "findings": [
     {
-      "rule_id": "HALF_SWITCH_TOO_SHORT",
+      "rule_id": "TIME_REVERSAL",
       "severity": "error",
-      "inning": 2,
-      "half_side": "TOP",
-      "event_index": 1,
+      "inning": 1,
+      "half_side": "BOT",
+      "event_index": 2,
       "clip_ids": [
-        33769,
-        33775
+        33765
       ],
-      "title": "跨半局換場間隔過短",
-      "detail": "1局下 #06 (27:50) 到 2局上 #01 (28:09) 僅相隔 19s。",
-      "pipeline_hint": "軌道 A scorebug_half_start 常見於三出局當下計分板提前切換；若為 VLM/ASR，須加上跨半局攻守交換 >= 50s 約束。"
-    },
-    {
-      "rule_id": "EARLY_HALF_START_GAP",
-      "severity": "warning",
-      "inning": 2,
-      "half_side": "TOP",
-      "event_index": 1,
-      "clip_ids": [
-        33769,
-        33775
-      ],
-      "title": "疑似 Scorebug 切局過早導致半局首事件早標",
-      "detail": "2局上 #01 標記於 28:09 (scorebug_half_start, dual_track)：語音時間訊號顯示 2局上 開局播報約在 31:14（早標約 185s）。",
-      "pipeline_hint": "軌道 A (clips_scorebug.py) 不應直接取換局首幀 - 5s，應等待首次 bs != '0-0' 球數變動或跨局最小緩衝。"
+      "title": "時間軸倒置異常",
+      "detail": "1局下 #02 (03:02) 早於較前事件 1局上 #26 (21:50) 達 1128s。",
+      "pipeline_hint": "檢查 _sanitize_match_clips_monotonicity 與軌道 B/C 誤鎖相鄰相似姓名或幻覺句。"
     },
     {
       "rule_id": "EARLY_HALF_START_GAP",
       "severity": "warning",
       "inning": 3,
-      "half_side": "BOT",
-      "event_index": 1,
-      "clip_ids": [
-        33800
-      ],
-      "title": "疑似 Scorebug 切局過早導致半局首事件早標",
-      "detail": "3局下 #01 標記於 44:39 (scorebug_anchor_interp)：語音時間訊號顯示 3局下 開局播報約在 46:20（早標約 101s）。",
-      "pipeline_hint": "軌道 A (clips_scorebug.py) 不應直接取換局首幀 - 5s，應等待首次 bs != '0-0' 球數變動或跨局最小緩衝。"
-    },
-    {
-      "rule_id": "HALF_SWITCH_TOO_SHORT",
-      "severity": "error",
-      "inning": 4,
       "half_side": "TOP",
       "event_index": 1,
       "clip_ids": [
-        33771
+        33770,
+        33789
       ],
-      "title": "跨半局換場間隔過短",
-      "detail": "3局下 #15 (59:04) 到 4局上 #01 (59:34) 僅相隔 30s。",
-      "pipeline_hint": "軌道 A scorebug_half_start 常見於三出局當下計分板提前切換；若為 VLM/ASR，須加上跨半局攻守交換 >= 50s 約束。"
+      "title": "疑似 Scorebug 切局過早導致半局首事件早標",
+      "detail": "3局上 #01 標記於 42:27 (scorebug_half_interp, scorebug_half_start)：語音時間訊號顯示 3局上 開局播報約在 46:20（早標約 233s）。",
+      "pipeline_hint": "軌道 A (clips_scorebug.py) 不應直接取換局首幀 - 5s，應等待首次 bs != '0-0' 球數變動或跨局最小緩衝。"
+    },
+    {
+      "rule_id": "TIME_REVERSAL",
+      "severity": "error",
+      "inning": 3,
+      "half_side": "BOT",
+      "event_index": 2,
+      "clip_ids": [
+        33803
+      ],
+      "title": "時間軸倒置異常",
+      "detail": "3局下 #02 (48:43) 早於較前事件 3局下 #01 (49:02) 達 19s。",
+      "pipeline_hint": "檢查 _sanitize_match_clips_monotonicity 與軌道 B/C 誤鎖相鄰相似姓名或幻覺句。"
     },
     {
       "rule_id": "MISSING_PIRATE_CLIP",
-      "severity": "warning",
+      "severity": "info",
       "inning": 4,
       "half_side": "TOP",
       "event_index": 7,
       "clip_ids": [],
-      "title": "海盜守備動作缺少影片片段",
-      "detail": "4局上 #07 含明確海盜守備處理（壘上跑者鄭〇義因守備失誤回本壘得分），但資料庫無對應 fielding 片段。",
-      "pipeline_hint": "檢查 match_events.py 是否因局中換投／守位互換未更新守備位置表，導致守備員無法歸戶。"
+      "title": "官網未載明守備員，無法歸戶片段",
+      "detail": "4局上 #07（壘上跑者鄭〇義因守備失誤回本壘得分）未寫明實際守備位置，依保守原則不猜測歸戶。",
+      "pipeline_hint": "此類紀錄僅為官網文字未指名守備員（如跑者失誤或牽制），屬正常資訊標註。"
     },
     {
       "rule_id": "MISSING_PIRATE_CLIP",
-      "severity": "warning",
+      "severity": "info",
       "inning": 4,
       "half_side": "TOP",
       "event_index": 8,
       "clip_ids": [],
-      "title": "海盜守備動作缺少影片片段",
-      "detail": "4局上 #08 含明確海盜守備處理（壘上跑者楊〇勳在一壘遭到觸殺(牽制)出局），但資料庫無對應 fielding 片段。",
-      "pipeline_hint": "檢查 match_events.py 是否因局中換投／守位互換未更新守備位置表，導致守備員無法歸戶。"
+      "title": "官網未載明守備員，無法歸戶片段",
+      "detail": "4局上 #08（壘上跑者楊〇勳在一壘遭到觸殺(牽制)出局）未寫明實際守備位置，依保守原則不猜測歸戶。",
+      "pipeline_hint": "此類紀錄僅為官網文字未指名守備員（如跑者失誤或牽制），屬正常資訊標註。"
     },
     {
       "rule_id": "HALF_SWITCH_TOO_SHORT",
@@ -102,30 +88,30 @@
         33798
       ],
       "title": "跨半局換場間隔過短",
-      "detail": "4局上 #04 (1:08:38) 到 4局下 #01 (1:08:36) 僅相隔 -2s。",
+      "detail": "4局上 #04 (1:08:38) 到 4局下 #01 (1:08:40) 僅相隔 2s。",
       "pipeline_hint": "軌道 A scorebug_half_start 常見於三出局當下計分板提前切換；若為 VLM/ASR，須加上跨半局攻守交換 >= 50s 約束。"
     },
     {
       "rule_id": "MISSING_PIRATE_CLIP",
-      "severity": "warning",
+      "severity": "info",
       "inning": 5,
       "half_side": "TOP",
       "event_index": 13,
       "clip_ids": [],
-      "title": "海盜守備動作缺少影片片段",
-      "detail": "5局上 #13 含明確海盜守備處理（張〇睿擊出外野飛球形成高飛犧牲打，但靠中外野手接球失誤上壘，帶有1分打點），但資料庫無對應 fielding 片段。",
-      "pipeline_hint": "檢查 match_events.py 是否因局中換投／守位互換未更新守備位置表，導致守備員無法歸戶。"
+      "title": "因換投移防官網未載明補位人選",
+      "detail": "5局上 #13（張〇睿擊出外野飛球形成高飛犧牲打，但靠中外野手接球失誤上壘，帶有1分打點）涉及守位 中，但先前換投移防後官網未載明補位球員，依保守原則不猜測歸戶。",
+      "pipeline_hint": "局中換投移防未記補位人選時保留空白，避免誤歸戶他人數據。"
     },
     {
       "rule_id": "MISSING_PIRATE_CLIP",
-      "severity": "warning",
+      "severity": "info",
       "inning": 5,
       "half_side": "TOP",
       "event_index": 17,
       "clip_ids": [],
-      "title": "海盜守備動作缺少影片片段",
-      "detail": "5局上 #17 含明確海盜守備處理（壘上跑者張〇睿因守備失誤回本壘得分），但資料庫無對應 fielding 片段。",
-      "pipeline_hint": "檢查 match_events.py 是否因局中換投／守位互換未更新守備位置表，導致守備員無法歸戶。"
+      "title": "官網未載明守備員，無法歸戶片段",
+      "detail": "5局上 #17（壘上跑者張〇睿因守備失誤回本壘得分）未寫明實際守備位置，依保守原則不猜測歸戶。",
+      "pipeline_hint": "此類紀錄僅為官網文字未指名守備員（如跑者失誤或牽制），屬正常資訊標註。"
     },
     {
       "rule_id": "MISSING_PIRATE_CLIP",
@@ -143,24 +129,9 @@
   ],
   "missing_clip_keys": [
     [
-      4,
-      "TOP",
-      7
-    ],
-    [
-      4,
-      "TOP",
-      8
-    ],
-    [
       5,
       "TOP",
       13
-    ],
-    [
-      5,
-      "TOP",
-      17
     ]
   ],
   "pipeline_recommendations": [

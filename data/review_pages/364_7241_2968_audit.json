@@ -11,7 +11,7 @@
     "total_clips": 34,
     "linked_events": 31,
     "error": 1,
-    "warning": 2,
+    "warning": 1,
     "info": 0,
     "missing_clips": 0
   },
@@ -30,30 +30,17 @@
       "pipeline_hint": "建議點擊確認是否包含完整攻守交換與半局開打首球。"
     },
     {
-      "rule_id": "HALF_SWITCH_TOO_SHORT",
+      "rule_id": "MULTI_EVENT_COMPRESSION",
       "severity": "error",
       "inning": 3,
-      "half_side": "TOP",
-      "event_index": 1,
-      "clip_ids": [
-        30865
-      ],
-      "title": "跨半局換場間隔過短",
-      "detail": "2局下 #05 (49:46) 到 3局上 #01 (49:53) 僅相隔 7s。",
-      "pipeline_hint": "軌道 A scorebug_half_start 常見於三出局當下計分板提前切換；若為 VLM/ASR，須加上跨半局攻守交換 >= 50s 約束。"
-    },
-    {
-      "rule_id": "HALF_SWITCH_TOO_SHORT",
-      "severity": "warning",
-      "inning": 3,
       "half_side": "BOT",
-      "event_index": 1,
+      "event_index": 4,
       "clip_ids": [
-        30860
+        30867
       ],
-      "title": "跨半局換場間隔偏緊",
-      "detail": "3局上 #03 (54:33) 到 3局下 #01 (55:18) 相隔 45s（低於 70s）。",
-      "pipeline_hint": "建議點擊確認是否包含完整攻守交換與半局開打首球。"
+      "title": "跨多打席事件時間嚴重壓縮",
+      "detail": "3局下 #01 (59:13) 到 #04 (59:59) 中間隔了 1 個完整打席與 1 個跑壘/其他事件，但時間僅差 46s。",
+      "pipeline_hint": "軌道 C (VLM) 或軌道 A 內插未加入跨打席物理耗時下限 (skipped_pa + 1) * 25s。"
     }
   ],
   "missing_clip_keys": [],
@@ -62,6 +49,11 @@
       "track": "軌道 A (clips_scorebug.py)",
       "issue": "Scorebug 換局瞬間即切至下一半局，導致 scorebug_half_start 與首棒內插系統性早標",
       "suggestion": "勿直接以計分板半局首幀 - 5s 當作開打時間；應在該半局尋找第一個好壞球變化點 (bs != '0-0') 作為實際首球錨點，且必須與上一半局最後事件或三出局點拉開至少 50~60s 攻守交替緩衝。"
+    },
+    {
+      "track": "軌道 C (clips_vlm_fallback.py)",
+      "issue": "Scorebug 缺漏半局的 VLM 定位未強制檢查跨多打席最小物理耗時",
+      "suggestion": "在 VLM 後處理與 DP 路徑約束中，若兩筆鎖定事件之間隔了 k 個未鎖定打席，強制要求時間差 >= (k + 1) * 25s，避免相鄰數個事件被壓縮在同一格九宮格時間窗內。"
     }
   ]
 }

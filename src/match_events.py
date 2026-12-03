@@ -1162,7 +1162,10 @@ def fetch_and_parse_matches(
                     if idx % 10 == 0 or idx == len(to_fetch):
                         print(f"  - 官網快取進度: [{idx}/{len(to_fetch)}]", flush=True)
         elif to_fetch and parse_only:
-            raise RuntimeError(f"--parse-only 模式下仍有 {len(to_fetch)} 份單場快取缺失: {to_fetch[0][1]}")
+            print(
+                f"  [WARN] --parse-only 模式下有 {len(to_fetch)} 份單場 HTML 快取缺失，將略過缺檔場次...",
+                flush=True,
+            )
 
         # 解析並入庫
         results: list[dict[str, Any]] = []
@@ -1170,6 +1173,12 @@ def fetch_and_parse_matches(
             site_id = extract_site_match_id(m["boxscore_url"]) or str(m["match_id"])
             rec_path = cache_dir / f"{m['league_id']}_{site_id}_record.html"
             txt_path = cache_dir / f"{m['league_id']}_{site_id}_text.html"
+            if not rec_path.exists() or not txt_path.exists():
+                print(
+                    f"  [SKIP] match_id={m['match_id']} ({m['match_date_iso']} {m['away_team']} vs {m['home_team']}) 缺少本地 HTML 快取，略過",
+                    flush=True,
+                )
+                continue
 
             pirate_side, opponent_team = resolve_pirate_side(m["team_name"], m["away_team"], m["home_team"])
             m["pirate_side"] = pirate_side

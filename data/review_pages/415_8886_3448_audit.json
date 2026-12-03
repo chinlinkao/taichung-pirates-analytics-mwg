@@ -10,12 +10,25 @@
     "total_events": 78,
     "total_clips": 27,
     "linked_events": 26,
-    "error": 0,
-    "warning": 3,
-    "info": 0,
-    "missing_clips": 2
+    "error": 1,
+    "warning": 1,
+    "info": 1,
+    "missing_clips": 1
   },
   "findings": [
+    {
+      "rule_id": "HALF_SWITCH_TOO_SHORT",
+      "severity": "error",
+      "inning": 1,
+      "half_side": "BOT",
+      "event_index": 2,
+      "clip_ids": [
+        34139
+      ],
+      "title": "跨半局換場間隔過短",
+      "detail": "1局上 #06 (08:15) 到 1局下 #02 (08:22) 僅相隔 7s。",
+      "pipeline_hint": "軌道 A scorebug_half_start 常見於三出局當下計分板提前切換；若為 VLM/ASR，須加上跨半局攻守交換 >= 50s 約束。"
+    },
     {
       "rule_id": "MISSING_PIRATE_CLIP",
       "severity": "warning",
@@ -25,31 +38,18 @@
       "clip_ids": [],
       "title": "海盜守備動作缺少影片片段",
       "detail": "2局上 #13 含明確海盜守備處理（壘上跑者古〇任在本壘遭到投手觸殺出局），但資料庫無對應 fielding 片段。",
-      "pipeline_hint": "檢查 match_events.py 是否因局中換投／守位互換未更新守備位置表，導致守備員無法歸戶。"
+      "pipeline_hint": "檢查 match_events.py 是否漏抓守位關鍵字或守備員歸戶異常。"
     },
     {
       "rule_id": "MISSING_PIRATE_CLIP",
-      "severity": "warning",
+      "severity": "info",
       "inning": 3,
       "half_side": "TOP",
       "event_index": 9,
       "clip_ids": [],
-      "title": "海盜守備動作缺少影片片段",
-      "detail": "3局上 #09 含明確海盜守備處理（壘上跑者顏〇宇因守備失誤回本壘得分），但資料庫無對應 fielding 片段。",
-      "pipeline_hint": "檢查 match_events.py 是否因局中換投／守位互換未更新守備位置表，導致守備員無法歸戶。"
-    },
-    {
-      "rule_id": "EARLY_HALF_START_GAP",
-      "severity": "warning",
-      "inning": 3,
-      "half_side": "BOT",
-      "event_index": 1,
-      "clip_ids": [
-        34160
-      ],
-      "title": "疑似 Scorebug 切局過早導致半局首事件早標",
-      "detail": "3局下 #01 標記於 1:11:59 (scorebug_anchor_interp)：語音時間訊號顯示 3局下 開局播報約在 1:15:11（早標約 192s）。",
-      "pipeline_hint": "軌道 A (clips_scorebug.py) 不應直接取換局首幀 - 5s，應等待首次 bs != '0-0' 球數變動或跨局最小緩衝。"
+      "title": "官網未載明守備員，無法歸戶片段",
+      "detail": "3局上 #09（壘上跑者顏〇宇因守備失誤回本壘得分）未寫明實際守備位置，依保守原則不猜測歸戶。",
+      "pipeline_hint": "此類紀錄僅為官網文字未指名守備員（如跑者失誤或牽制），屬正常資訊標註。"
     }
   ],
   "missing_clip_keys": [
@@ -57,11 +57,6 @@
       2,
       "TOP",
       13
-    ],
-    [
-      3,
-      "TOP",
-      9
     ]
   ],
   "pipeline_recommendations": [

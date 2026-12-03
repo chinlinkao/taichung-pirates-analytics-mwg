@@ -10,10 +10,10 @@
     "total_events": 78,
     "total_clips": 42,
     "linked_events": 41,
-    "error": 2,
-    "warning": 3,
-    "info": 0,
-    "missing_clips": 2
+    "error": 3,
+    "warning": 0,
+    "info": 2,
+    "missing_clips": 0
   },
   "findings": [
     {
@@ -30,28 +30,15 @@
       "pipeline_hint": "軌道 C (VLM) 或軌道 A 內插未加入跨打席物理耗時下限 (skipped_pa + 1) * 25s。"
     },
     {
-      "rule_id": "DUPLICATE_OR_STACKED_TIMESTAMP",
-      "severity": "warning",
-      "inning": 1,
-      "half_side": "BOT",
-      "event_index": 8,
-      "clip_ids": [
-        30459
-      ],
-      "title": "不同事件時間戳過近或堆疊",
-      "detail": "1局下 #08 (12:41) 與 #07 (12:35) 僅差 6s。",
-      "pipeline_hint": "檢查是否為同秒堆疊 (VLM / Scorebug 未區分相鄰打席) 或半局首投掛在首打席造成。"
-    },
-    {
       "rule_id": "MISSING_PIRATE_CLIP",
-      "severity": "warning",
+      "severity": "info",
       "inning": 3,
       "half_side": "BOT",
       "event_index": 8,
       "clip_ids": [],
-      "title": "海盜守備動作缺少影片片段",
-      "detail": "3局下 #08 含明確海盜守備處理（壘上跑者李〇因守備失誤回本壘得分），但資料庫無對應 fielding 片段。",
-      "pipeline_hint": "檢查 match_events.py 是否因局中換投／守位互換未更新守備位置表，導致守備員無法歸戶。"
+      "title": "官網未載明守備員，無法歸戶片段",
+      "detail": "3局下 #08（壘上跑者李〇因守備失誤回本壘得分）未寫明實際守備位置，依保守原則不猜測歸戶。",
+      "pipeline_hint": "此類紀錄僅為官網文字未指名守備員（如跑者失誤或牽制），屬正常資訊標註。"
     },
     {
       "rule_id": "MULTI_EVENT_COMPRESSION",
@@ -63,33 +50,35 @@
         30437
       ],
       "title": "跨多打席事件時間嚴重壓縮",
-      "detail": "3局下 #02 (43:53) 到 #09 (44:54) 中間隔了 3 個完整打席與 3 個跑壘/其他事件，但時間僅差 61s。",
+      "detail": "3局下 #02 (43:53) 到 #09 (45:11) 中間隔了 3 個完整打席與 3 個跑壘/其他事件，但時間僅差 78s。",
       "pipeline_hint": "軌道 C (VLM) 或軌道 A 內插未加入跨打席物理耗時下限 (skipped_pa + 1) * 25s。"
     },
     {
       "rule_id": "MISSING_PIRATE_CLIP",
-      "severity": "warning",
+      "severity": "info",
       "inning": 3,
       "half_side": "BOT",
       "event_index": 12,
       "clip_ids": [],
-      "title": "海盜守備動作缺少影片片段",
-      "detail": "3局下 #12 含明確海盜守備處理（壘上跑者陳〇瑜因守備失誤回本壘得分），但資料庫無對應 fielding 片段。",
-      "pipeline_hint": "檢查 match_events.py 是否因局中換投／守位互換未更新守備位置表，導致守備員無法歸戶。"
+      "title": "官網未載明守備員，無法歸戶片段",
+      "detail": "3局下 #12（壘上跑者陳〇瑜因守備失誤回本壘得分）未寫明實際守備位置，依保守原則不猜測歸戶。",
+      "pipeline_hint": "此類紀錄僅為官網文字未指名守備員（如跑者失誤或牽制），屬正常資訊標註。"
+    },
+    {
+      "rule_id": "MULTI_EVENT_COMPRESSION",
+      "severity": "error",
+      "inning": 3,
+      "half_side": "BOT",
+      "event_index": 14,
+      "clip_ids": [
+        30431
+      ],
+      "title": "跨多打席事件時間嚴重壓縮",
+      "detail": "3局下 #09 (45:11) 到 #14 (45:57) 中間隔了 1 個完整打席與 3 個跑壘/其他事件，但時間僅差 46s。",
+      "pipeline_hint": "軌道 C (VLM) 或軌道 A 內插未加入跨打席物理耗時下限 (skipped_pa + 1) * 25s。"
     }
   ],
-  "missing_clip_keys": [
-    [
-      3,
-      "BOT",
-      8
-    ],
-    [
-      3,
-      "BOT",
-      12
-    ]
-  ],
+  "missing_clip_keys": [],
   "pipeline_recommendations": [
     {
       "track": "軌道 C (clips_vlm_fallback.py)",

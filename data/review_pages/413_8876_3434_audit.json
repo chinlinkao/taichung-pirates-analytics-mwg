@@ -8,41 +8,67 @@
   "pirate_side": "away",
   "summary_counts": {
     "total_events": 79,
-    "total_clips": 25,
+    "total_clips": 26,
     "linked_events": 24,
-    "error": 2,
-    "warning": 2,
-    "info": 1,
-    "missing_clips": 2
+    "error": 1,
+    "warning": 3,
+    "info": 2,
+    "missing_clips": 0
   },
   "findings": [
     {
-      "rule_id": "TIME_REVERSAL",
-      "severity": "error",
+      "rule_id": "MULTI_EVENT_COMPRESSION",
+      "severity": "warning",
       "inning": 1,
       "half_side": "TOP",
-      "event_index": 10,
+      "event_index": 14,
       "clip_ids": [
-        34069
+        34071
       ],
-      "title": "時間軸倒置異常",
-      "detail": "1局上 #10 (07:01) 早於較前事件 1局上 #08 (14:33) 達 452s。",
-      "pipeline_hint": "檢查 _sanitize_match_clips_monotonicity 與軌道 B/C 誤鎖相鄰相似姓名或幻覺句。"
+      "title": "跨多個跑壘事件時間過緊",
+      "detail": "1局上 #10 (14:52) 到 #14 (15:08) 間隔 3 個跑壘事件卻僅差 16s。",
+      "pipeline_hint": "建議複核跑壘推進／暴投／得分之間的實際時間跨度。"
+    },
+    {
+      "rule_id": "DUPLICATE_OR_STACKED_TIMESTAMP",
+      "severity": "warning",
+      "inning": 1,
+      "half_side": "TOP",
+      "event_index": 28,
+      "clip_ids": [
+        34060
+      ],
+      "title": "不同事件時間戳過近或堆疊",
+      "detail": "1局上 #28 (16:16) 與 #25 (16:08) 僅差 8s。",
+      "pipeline_hint": "檢查是否為同秒堆疊 (VLM / Scorebug 未區分相鄰打席) 或半局首投掛在首打席造成。"
+    },
+    {
+      "rule_id": "HALF_SWITCH_TOO_SHORT",
+      "severity": "error",
+      "inning": 1,
+      "half_side": "BOT",
+      "event_index": 1,
+      "clip_ids": [
+        34061
+      ],
+      "title": "跨半局換場間隔過短",
+      "detail": "1局上 #28 (16:16) 到 1局下 #01 (16:34) 僅相隔 18s。",
+      "pipeline_hint": "軌道 A scorebug_half_start 常見於三出局當下計分板提前切換；若為 VLM/ASR，須加上跨半局攻守交換 >= 50s 約束。"
     },
     {
       "rule_id": "MISSING_PIRATE_CLIP",
-      "severity": "warning",
+      "severity": "info",
       "inning": 2,
       "half_side": "BOT",
       "event_index": 2,
       "clip_ids": [],
-      "title": "海盜守備動作缺少影片片段",
-      "detail": "2局下 #02 含明確海盜守備處理（壘上跑者謝〇均因牽制失誤上到二壘），但資料庫無對應 fielding 片段。",
-      "pipeline_hint": "檢查 match_events.py 是否因局中換投／守位互換未更新守備位置表，導致守備員無法歸戶。"
+      "title": "官網未載明守備員，無法歸戶片段",
+      "detail": "2局下 #02（壘上跑者謝〇均因牽制失誤上到二壘）未寫明實際守備位置，依保守原則不猜測歸戶。",
+      "pipeline_hint": "此類紀錄僅為官網文字未指名守備員（如跑者失誤或牽制），屬正常資訊標註。"
     },
     {
       "rule_id": "RELIEVER_ENTRY_TOO_CLOSE",
-      "severity": "error",
+      "severity": "warning",
       "inning": 2,
       "half_side": "BOT",
       "event_index": 10,
@@ -50,7 +76,7 @@
         34073
       ],
       "title": "中繼換投與前一事件間隔過短",
-      "detail": "2局下 #10 換投 (45:18) 距離上一事件 #06 (45:08) 僅 10s，不足以完成守備結束與換投熱身。",
+      "detail": "2局下 #10 換投 (45:45) 距離上一事件 #06 (45:08) 僅 37s，不足以完成守備結束與換投熱身。",
       "pipeline_hint": "軌道 A (scorebug_reliever_entry) 應設定相對前事件 >= 35~45s 的最小換投緩衝。"
     },
     {
@@ -58,39 +84,25 @@
       "severity": "info",
       "inning": 2,
       "half_side": "BOT",
-      "event_index": 14,
-      "clip_ids": [
-        34058
-      ],
-      "title": "傳一壘刺殺未同步產出一壘手接傳片段",
-      "detail": "2局下 #14（賴〇棨打擊到內野的滾地球，三壘手接到後傳向一壘刺殺打者出局，帶有1分打點）已標記主要守備處理，但未同時產出 [一] 刺殺參與片段（與同場其餘傳一壘滾地標準不一致）。",
-      "pipeline_hint": "檢查 match_events.py 傳向一壘刺殺參與規則之關鍵字匹配條件。"
-    },
-    {
-      "rule_id": "MISSING_PIRATE_CLIP",
-      "severity": "warning",
-      "inning": 2,
-      "half_side": "BOT",
       "event_index": 27,
       "clip_ids": [],
-      "title": "海盜守備動作缺少影片片段",
-      "detail": "2局下 #27 含明確海盜守備處理（壘上跑者謝〇均在二壘遭到觸殺(牽制)出局），但資料庫無對應 fielding 片段。",
-      "pipeline_hint": "檢查 match_events.py 是否因局中換投／守位互換未更新守備位置表，導致守備員無法歸戶。"
+      "title": "官網未載明守備員，無法歸戶片段",
+      "detail": "2局下 #27（壘上跑者謝〇均在二壘遭到觸殺(牽制)出局）未寫明實際守備位置，依保守原則不猜測歸戶。",
+      "pipeline_hint": "此類紀錄僅為官網文字未指名守備員（如跑者失誤或牽制），屬正常資訊標註。"
     }
   ],
-  "missing_clip_keys": [
-    [
-      2,
-      "BOT",
-      2
-    ],
-    [
-      2,
-      "BOT",
-      27
-    ]
-  ],
+  "missing_clip_keys": [],
   "pipeline_recommendations": [
+    {
+      "track": "軌道 A (clips_scorebug.py)",
+      "issue": "Scorebug 換局瞬間即切至下一半局，導致 scorebug_half_start 與首棒內插系統性早標",
+      "suggestion": "勿直接以計分板半局首幀 - 5s 當作開打時間；應在該半局尋找第一個好壞球變化點 (bs != '0-0') 作為實際首球錨點，且必須與上一半局最後事件或三出局點拉開至少 50~60s 攻守交替緩衝。"
+    },
+    {
+      "track": "軌道 C (clips_vlm_fallback.py)",
+      "issue": "Scorebug 缺漏半局的 VLM 定位未強制檢查跨多打席最小物理耗時",
+      "suggestion": "在 VLM 後處理與 DP 路徑約束中，若兩筆鎖定事件之間隔了 k 個未鎖定打席，強制要求時間差 >= (k + 1) * 25s，避免相鄰數個事件被壓縮在同一格九宮格時間窗內。"
+    },
     {
       "track": "軌道 A / 中繼換投 (clips_scorebug.py)",
       "issue": "中繼換投登板點緊貼前一守備／打席事件，忽略換投熱身與守位交替時間",

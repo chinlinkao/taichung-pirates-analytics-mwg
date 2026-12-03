@@ -11,9 +11,9 @@
     "total_clips": 34,
     "linked_events": 31,
     "error": 3,
-    "warning": 3,
-    "info": 0,
-    "missing_clips": 2
+    "warning": 0,
+    "info": 2,
+    "missing_clips": 0
   },
   "findings": [
     {
@@ -32,28 +32,14 @@
     },
     {
       "rule_id": "MISSING_PIRATE_CLIP",
-      "severity": "warning",
+      "severity": "info",
       "inning": 3,
       "half_side": "TOP",
       "event_index": 9,
       "clip_ids": [],
-      "title": "海盜守備動作缺少影片片段",
-      "detail": "3局上 #09 含明確海盜守備處理（壘上跑者王〇凱因守備失誤回本壘得分），但資料庫無對應 fielding 片段。",
-      "pipeline_hint": "檢查 match_events.py 是否因局中換投／守位互換未更新守備位置表，導致守備員無法歸戶。"
-    },
-    {
-      "rule_id": "DUPLICATE_OR_STACKED_TIMESTAMP",
-      "severity": "warning",
-      "inning": 4,
-      "half_side": "TOP",
-      "event_index": 5,
-      "clip_ids": [
-        28976,
-        28981
-      ],
-      "title": "不同事件時間戳過近或堆疊",
-      "detail": "4局上 #05 (1:04:51) 與 #04 (1:04:55) 僅差 -4s。",
-      "pipeline_hint": "檢查是否為同秒堆疊 (VLM / Scorebug 未區分相鄰打席) 或半局首投掛在首打席造成。"
+      "title": "官網未載明守備員，無法歸戶片段",
+      "detail": "3局上 #09（壘上跑者王〇凱因守備失誤回本壘得分）未寫明實際守備位置，依保守原則不猜測歸戶。",
+      "pipeline_hint": "此類紀錄僅為官網文字未指名守備員（如跑者失誤或牽制），屬正常資訊標註。"
     },
     {
       "rule_id": "HALF_SWITCH_TOO_SHORT",
@@ -65,19 +51,19 @@
         28968
       ],
       "title": "跨半局換場間隔過短",
-      "detail": "4局上 #07 (1:08:43) 到 4局下 #02 (1:09:18) 僅相隔 35s。",
+      "detail": "4局上 #07 (1:08:43) 到 4局下 #02 (1:09:22) 僅相隔 39s。",
       "pipeline_hint": "軌道 A scorebug_half_start 常見於三出局當下計分板提前切換；若為 VLM/ASR，須加上跨半局攻守交換 >= 50s 約束。"
     },
     {
       "rule_id": "MISSING_PIRATE_CLIP",
-      "severity": "warning",
+      "severity": "info",
       "inning": 5,
       "half_side": "TOP",
       "event_index": 2,
       "clip_ids": [],
-      "title": "海盜守備動作缺少影片片段",
-      "detail": "5局上 #02 含明確海盜守備處理（壘上跑者劉〇囯在一壘遭到觸殺(牽制)出局），但資料庫無對應 fielding 片段。",
-      "pipeline_hint": "檢查 match_events.py 是否因局中換投／守位互換未更新守備位置表，導致守備員無法歸戶。"
+      "title": "官網未載明守備員，無法歸戶片段",
+      "detail": "5局上 #02（壘上跑者劉〇囯在一壘遭到觸殺(牽制)出局）未寫明實際守備位置，依保守原則不猜測歸戶。",
+      "pipeline_hint": "此類紀錄僅為官網文字未指名守備員（如跑者失誤或牽制），屬正常資訊標註。"
     },
     {
       "rule_id": "HALF_SWITCH_TOO_SHORT",
@@ -89,22 +75,11 @@
         28986
       ],
       "title": "跨半局換場間隔過短",
-      "detail": "5局上 #04 (1:18:00) 到 5局下 #01 (1:17:58) 僅相隔 -2s。",
+      "detail": "5局上 #04 (1:18:00) 到 5局下 #01 (1:18:02) 僅相隔 2s。",
       "pipeline_hint": "軌道 A scorebug_half_start 常見於三出局當下計分板提前切換；若為 VLM/ASR，須加上跨半局攻守交換 >= 50s 約束。"
     }
   ],
-  "missing_clip_keys": [
-    [
-      3,
-      "TOP",
-      9
-    ],
-    [
-      5,
-      "TOP",
-      2
-    ]
-  ],
+  "missing_clip_keys": [],
   "pipeline_recommendations": [
     {
       "track": "軌道 A (clips_scorebug.py)",

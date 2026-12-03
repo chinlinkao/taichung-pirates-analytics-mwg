@@ -8,39 +8,41 @@
   "pirate_side": "away",
   "summary_counts": {
     "total_events": 71,
-    "total_clips": 33,
+    "total_clips": 34,
     "linked_events": 31,
-    "error": 2,
+    "error": 3,
     "warning": 0,
-    "info": 1,
+    "info": 0,
     "missing_clips": 0
   },
   "findings": [
     {
-      "rule_id": "TIME_REVERSAL",
+      "rule_id": "HALF_SWITCH_TOO_SHORT",
       "severity": "error",
-      "inning": 2,
-      "half_side": "BOT",
-      "event_index": 4,
+      "inning": 3,
+      "half_side": "TOP",
+      "event_index": 1,
       "clip_ids": [
-        29047
+        29063
       ],
-      "title": "時間軸倒置異常",
-      "detail": "2局下 #04 (29:44) 早於較前事件 2局下 #02 (37:13) 達 449s。",
-      "pipeline_hint": "檢查 _sanitize_match_clips_monotonicity 與軌道 B/C 誤鎖相鄰相似姓名或幻覺句。"
+      "title": "跨半局換場間隔過短",
+      "detail": "2局下 #04 (29:44) 到 3局上 #01 (30:11) 僅相隔 27s。",
+      "pipeline_hint": "軌道 A scorebug_half_start 常見於三出局當下計分板提前切換；若為 VLM/ASR，須加上跨半局攻守交換 >= 50s 約束。"
     },
     {
-      "rule_id": "MISSING_PIRATE_CLIP",
-      "severity": "info",
+      "rule_id": "TIME_REVERSAL",
+      "severity": "error",
       "inning": 3,
       "half_side": "BOT",
       "event_index": 1,
       "clip_ids": [
-        29054
+        29048,
+        29054,
+        40846
       ],
-      "title": "傳一壘刺殺未同步產出一壘手接傳片段",
-      "detail": "3局下 #01（侯〇巽打擊成滾地球，游擊手接到球傳向一壘刺殺打者出局）已標記主要守備處理，但未同時產出 [一] 刺殺參與片段（與同場其餘傳一壘滾地標準不一致）。",
-      "pipeline_hint": "檢查 match_events.py 傳向一壘刺殺參與規則之關鍵字匹配條件。"
+      "title": "時間軸倒置異常",
+      "detail": "3局下 #01 (44:07) 早於較前事件 3局上 #03 (46:09) 達 122s。",
+      "pipeline_hint": "檢查 _sanitize_match_clips_monotonicity 與軌道 B/C 誤鎖相鄰相似姓名或幻覺句。"
     },
     {
       "rule_id": "HALF_SWITCH_TOO_SHORT",
@@ -62,11 +64,6 @@
       "track": "軌道 A (clips_scorebug.py)",
       "issue": "Scorebug 換局瞬間即切至下一半局，導致 scorebug_half_start 與首棒內插系統性早標",
       "suggestion": "勿直接以計分板半局首幀 - 5s 當作開打時間；應在該半局尋找第一個好壞球變化點 (bs != '0-0') 作為實際首球錨點，且必須與上一半局最後事件或三出局點拉開至少 50~60s 攻守交替緩衝。"
-    },
-    {
-      "track": "文字解析與守備歸戶 (match_events.py)",
-      "issue": "局中換投／守備異動後未追蹤最新守位，且部分傳一壘刺殺未統一產生一壘手接傳參與片段",
-      "suggestion": "在 parse_show_text_html 與事件拆解時維護各半局即時守位映射表（換投／守備交換時即時更新），確保如 4下 換投後的新任游擊手守備接殺能正確歸戶，並統一補齊傳一壘刺殺之 [一] 參與片段。"
     }
   ]
 }

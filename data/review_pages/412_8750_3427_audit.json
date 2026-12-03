@@ -10,48 +10,33 @@
     "total_events": 61,
     "total_clips": 26,
     "linked_events": 24,
-    "error": 2,
-    "warning": 2,
-    "info": 0,
-    "missing_clips": 2
+    "error": 1,
+    "warning": 0,
+    "info": 2,
+    "missing_clips": 0
   },
   "findings": [
     {
       "rule_id": "MISSING_PIRATE_CLIP",
-      "severity": "warning",
+      "severity": "info",
       "inning": 1,
       "half_side": "BOT",
       "event_index": 23,
       "clip_ids": [],
-      "title": "海盜守備動作缺少影片片段",
-      "detail": "1局下 #23 含明確海盜守備處理（壘上跑者張〇紳因守備失誤回本壘得分），但資料庫無對應 fielding 片段。",
-      "pipeline_hint": "檢查 match_events.py 是否因局中換投／守位互換未更新守備位置表，導致守備員無法歸戶。"
-    },
-    {
-      "rule_id": "HALF_SWITCH_TOO_SHORT",
-      "severity": "error",
-      "inning": 2,
-      "half_side": "BOT",
-      "event_index": 1,
-      "clip_ids": [
-        33823,
-        33824,
-        33831
-      ],
-      "title": "跨半局換場間隔過短",
-      "detail": "2局上 #04 (51:31) 到 2局下 #01 (52:02) 僅相隔 31s。",
-      "pipeline_hint": "軌道 A scorebug_half_start 常見於三出局當下計分板提前切換；若為 VLM/ASR，須加上跨半局攻守交換 >= 50s 約束。"
+      "title": "官網未載明守備員，無法歸戶片段",
+      "detail": "1局下 #23（壘上跑者張〇紳因守備失誤回本壘得分）未寫明實際守備位置，依保守原則不猜測歸戶。",
+      "pipeline_hint": "此類紀錄僅為官網文字未指名守備員（如跑者失誤或牽制），屬正常資訊標註。"
     },
     {
       "rule_id": "MISSING_PIRATE_CLIP",
-      "severity": "warning",
+      "severity": "info",
       "inning": 2,
       "half_side": "BOT",
       "event_index": 10,
       "clip_ids": [],
-      "title": "海盜守備動作缺少影片片段",
-      "detail": "2局下 #10 含明確海盜守備處理（壘上跑者吳〇綸因守備失誤上到二壘），但資料庫無對應 fielding 片段。",
-      "pipeline_hint": "檢查 match_events.py 是否因局中換投／守位互換未更新守備位置表，導致守備員無法歸戶。"
+      "title": "官網未載明守備員，無法歸戶片段",
+      "detail": "2局下 #10（壘上跑者吳〇綸因守備失誤上到二壘）未寫明實際守備位置，依保守原則不猜測歸戶。",
+      "pipeline_hint": "此類紀錄僅為官網文字未指名守備員（如跑者失誤或牽制），屬正常資訊標註。"
     },
     {
       "rule_id": "HALF_SWITCH_TOO_SHORT",
@@ -67,18 +52,7 @@
       "pipeline_hint": "軌道 A scorebug_half_start 常見於三出局當下計分板提前切換；若為 VLM/ASR，須加上跨半局攻守交換 >= 50s 約束。"
     }
   ],
-  "missing_clip_keys": [
-    [
-      1,
-      "BOT",
-      23
-    ],
-    [
-      2,
-      "BOT",
-      10
-    ]
-  ],
+  "missing_clip_keys": [],
   "pipeline_recommendations": [
     {
       "track": "軌道 A (clips_scorebug.py)",

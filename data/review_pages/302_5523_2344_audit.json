@@ -8,49 +8,49 @@
   "pirate_side": "home",
   "summary_counts": {
     "total_events": 94,
-    "total_clips": 29,
-    "linked_events": 26,
-    "error": 2,
-    "warning": 11,
-    "info": 0,
-    "missing_clips": 10
+    "total_clips": 32,
+    "linked_events": 29,
+    "error": 4,
+    "warning": 1,
+    "info": 7,
+    "missing_clips": 0
   },
   "findings": [
     {
       "rule_id": "MISSING_PIRATE_CLIP",
-      "severity": "warning",
+      "severity": "info",
       "inning": 1,
       "half_side": "TOP",
       "event_index": 8,
       "clip_ids": [],
-      "title": "海盜守備動作缺少影片片段",
-      "detail": "1局上 #08 含明確海盜守備處理（壘上跑者林〇倫因守備失誤回本壘得分），但資料庫無對應 fielding 片段。",
-      "pipeline_hint": "檢查 match_events.py 是否因局中換投／守位互換未更新守備位置表，導致守備員無法歸戶。"
+      "title": "官網未載明守備員，無法歸戶片段",
+      "detail": "1局上 #08（壘上跑者林〇倫因守備失誤回本壘得分）未寫明實際守備位置，依保守原則不猜測歸戶。",
+      "pipeline_hint": "此類紀錄僅為官網文字未指名守備員（如跑者失誤或牽制），屬正常資訊標註。"
     },
     {
       "rule_id": "MISSING_PIRATE_CLIP",
-      "severity": "warning",
+      "severity": "info",
       "inning": 1,
       "half_side": "TOP",
       "event_index": 28,
       "clip_ids": [],
-      "title": "海盜守備動作缺少影片片段",
-      "detail": "1局上 #28 含明確海盜守備處理（壘上跑者鄭〇宸因守備失誤回本壘得分），但資料庫無對應 fielding 片段。",
-      "pipeline_hint": "檢查 match_events.py 是否因局中換投／守位互換未更新守備位置表，導致守備員無法歸戶。"
+      "title": "官網未載明守備員，無法歸戶片段",
+      "detail": "1局上 #28（壘上跑者鄭〇宸因守備失誤回本壘得分）未寫明實際守備位置，依保守原則不猜測歸戶。",
+      "pipeline_hint": "此類紀錄僅為官網文字未指名守備員（如跑者失誤或牽制），屬正常資訊標註。"
     },
     {
       "rule_id": "MISSING_PIRATE_CLIP",
-      "severity": "warning",
+      "severity": "info",
       "inning": 1,
       "half_side": "TOP",
       "event_index": 30,
       "clip_ids": [],
-      "title": "海盜守備動作缺少影片片段",
-      "detail": "1局上 #30 含明確海盜守備處理（壘上跑者林〇倫因守備失誤回本壘得分），但資料庫無對應 fielding 片段。",
-      "pipeline_hint": "檢查 match_events.py 是否因局中換投／守位互換未更新守備位置表，導致守備員無法歸戶。"
+      "title": "官網未載明守備員，無法歸戶片段",
+      "detail": "1局上 #30（壘上跑者林〇倫因守備失誤回本壘得分）未寫明實際守備位置，依保守原則不猜測歸戶。",
+      "pipeline_hint": "此類紀錄僅為官網文字未指名守備員（如跑者失誤或牽制），屬正常資訊標註。"
     },
     {
-      "rule_id": "TIME_REVERSAL",
+      "rule_id": "RELIEVER_ENTRY_TOO_CLOSE",
       "severity": "error",
       "inning": 1,
       "half_side": "TOP",
@@ -58,9 +58,9 @@
       "clip_ids": [
         28792
       ],
-      "title": "時間軸倒置異常",
-      "detail": "1局上 #31 (25:52) 早於較前事件 1局上 #29 (26:17) 達 25s。",
-      "pipeline_hint": "檢查 _sanitize_match_clips_monotonicity 與軌道 B/C 誤鎖相鄰相似姓名或幻覺句。"
+      "title": "中繼換投與前一事件間隔過短",
+      "detail": "1局上 #31 換投 (25:52) 距離上一事件 #29 (25:59) 僅 -7s，不足以完成守備結束與換投熱身。",
+      "pipeline_hint": "軌道 A (scorebug_reliever_entry) 應設定相對前事件 >= 35~45s 的最小換投緩衝。"
     },
     {
       "rule_id": "DUPLICATE_OR_STACKED_TIMESTAMP",
@@ -77,26 +77,28 @@
       "pipeline_hint": "檢查是否為同秒堆疊 (VLM / Scorebug 未區分相鄰打席) 或半局首投掛在首打席造成。"
     },
     {
-      "rule_id": "MISSING_PIRATE_CLIP",
-      "severity": "warning",
-      "inning": 2,
-      "half_side": "TOP",
-      "event_index": 4,
-      "clip_ids": [],
-      "title": "海盜守備動作缺少影片片段",
-      "detail": "2局上 #04 含明確海盜守備處理（林〇舜打擊成滾地球，游擊手接到球傳向一壘刺殺打者出局，帶有1分打點），但資料庫無對應 fielding 片段。",
-      "pipeline_hint": "檢查 match_events.py 是否因局中換投／守位互換未更新守備位置表，導致守備員無法歸戶。"
+      "rule_id": "TIME_REVERSAL",
+      "severity": "error",
+      "inning": 1,
+      "half_side": "BOT",
+      "event_index": 2,
+      "clip_ids": [
+        28778
+      ],
+      "title": "時間軸倒置異常",
+      "detail": "1局下 #02 (04:40) 早於較前事件 1局上 #33 (30:09) 達 1529s。",
+      "pipeline_hint": "檢查 _sanitize_match_clips_monotonicity 與軌道 B/C 誤鎖相鄰相似姓名或幻覺句。"
     },
     {
       "rule_id": "MISSING_PIRATE_CLIP",
-      "severity": "warning",
+      "severity": "info",
       "inning": 2,
       "half_side": "TOP",
       "event_index": 13,
       "clip_ids": [],
-      "title": "海盜守備動作缺少影片片段",
-      "detail": "2局上 #13 含明確海盜守備處理（壘上跑者李〇凡在三壘遭到觸殺(牽制)出局），但資料庫無對應 fielding 片段。",
-      "pipeline_hint": "檢查 match_events.py 是否因局中換投／守位互換未更新守備位置表，導致守備員無法歸戶。"
+      "title": "官網未載明守備員，無法歸戶片段",
+      "detail": "2局上 #13（壘上跑者李〇凡在三壘遭到觸殺(牽制)出局）未寫明實際守備位置，依保守原則不猜測歸戶。",
+      "pipeline_hint": "此類紀錄僅為官網文字未指名守備員（如跑者失誤或牽制），屬正常資訊標註。"
     },
     {
       "rule_id": "HALF_SWITCH_TOO_SHORT",
@@ -115,117 +117,62 @@
     },
     {
       "rule_id": "MISSING_PIRATE_CLIP",
-      "severity": "warning",
+      "severity": "info",
       "inning": 3,
       "half_side": "TOP",
       "event_index": 4,
       "clip_ids": [],
-      "title": "海盜守備動作缺少影片片段",
-      "detail": "3局上 #04 含明確海盜守備處理（壘上跑者林〇倫因守備失誤上到三壘），但資料庫無對應 fielding 片段。",
-      "pipeline_hint": "檢查 match_events.py 是否因局中換投／守位互換未更新守備位置表，導致守備員無法歸戶。"
+      "title": "官網未載明守備員，無法歸戶片段",
+      "detail": "3局上 #04（壘上跑者林〇倫因守備失誤上到三壘）未寫明實際守備位置，依保守原則不猜測歸戶。",
+      "pipeline_hint": "此類紀錄僅為官網文字未指名守備員（如跑者失誤或牽制），屬正常資訊標註。"
+    },
+    {
+      "rule_id": "TIME_REVERSAL",
+      "severity": "error",
+      "inning": 4,
+      "half_side": "TOP",
+      "event_index": 1,
+      "clip_ids": [
+        28795
+      ],
+      "title": "時間軸倒置異常",
+      "detail": "4局上 #01 (1:21:04) 早於較前事件 3局下 #04 (1:25:29) 達 265s。",
+      "pipeline_hint": "檢查 _sanitize_match_clips_monotonicity 與軌道 B/C 誤鎖相鄰相似姓名或幻覺句。"
     },
     {
       "rule_id": "MISSING_PIRATE_CLIP",
-      "severity": "warning",
+      "severity": "info",
       "inning": 4,
       "half_side": "TOP",
       "event_index": 2,
       "clip_ids": [],
-      "title": "海盜守備動作缺少影片片段",
-      "detail": "4局上 #02 含明確海盜守備處理（壘上跑者黃〇棠因牽制失誤上到三壘），但資料庫無對應 fielding 片段。",
-      "pipeline_hint": "檢查 match_events.py 是否因局中換投／守位互換未更新守備位置表，導致守備員無法歸戶。"
+      "title": "官網未載明守備員，無法歸戶片段",
+      "detail": "4局上 #02（壘上跑者黃〇棠因牽制失誤上到三壘）未寫明實際守備位置，依保守原則不猜測歸戶。",
+      "pipeline_hint": "此類紀錄僅為官網文字未指名守備員（如跑者失誤或牽制），屬正常資訊標註。"
     },
     {
       "rule_id": "MISSING_PIRATE_CLIP",
-      "severity": "warning",
-      "inning": 4,
-      "half_side": "TOP",
-      "event_index": 3,
-      "clip_ids": [],
-      "title": "海盜守備動作缺少影片片段",
-      "detail": "4局上 #03 含明確海盜守備處理（王〇凱打擊成滾地球，游擊手接到球傳向一壘刺殺打者出局，帶有1分打點），但資料庫無對應 fielding 片段。",
-      "pipeline_hint": "檢查 match_events.py 是否因局中換投／守位互換未更新守備位置表，導致守備員無法歸戶。"
-    },
-    {
-      "rule_id": "MISSING_PIRATE_CLIP",
-      "severity": "warning",
+      "severity": "info",
       "inning": 4,
       "half_side": "TOP",
       "event_index": 10,
       "clip_ids": [],
-      "title": "海盜守備動作缺少影片片段",
-      "detail": "4局上 #10 含明確海盜守備處理（壘上跑者林〇舜因守備失誤回本壘得分），但資料庫無對應 fielding 片段。",
-      "pipeline_hint": "檢查 match_events.py 是否因局中換投／守位互換未更新守備位置表，導致守備員無法歸戶。"
-    },
-    {
-      "rule_id": "MISSING_PIRATE_CLIP",
-      "severity": "warning",
-      "inning": 4,
-      "half_side": "TOP",
-      "event_index": 17,
-      "clip_ids": [],
-      "title": "海盜守備動作缺少影片片段",
-      "detail": "4局上 #17 含明確海盜守備處理（林〇倫打擊成滾地球，游擊手接到球傳向一壘刺殺打者出局），但資料庫無對應 fielding 片段。",
-      "pipeline_hint": "檢查 match_events.py 是否因局中換投／守位互換未更新守備位置表，導致守備員無法歸戶。"
+      "title": "官網未載明守備員，無法歸戶片段",
+      "detail": "4局上 #10（壘上跑者林〇舜因守備失誤回本壘得分）未寫明實際守備位置，依保守原則不猜測歸戶。",
+      "pipeline_hint": "此類紀錄僅為官網文字未指名守備員（如跑者失誤或牽制），屬正常資訊標註。"
     }
   ],
-  "missing_clip_keys": [
-    [
-      1,
-      "TOP",
-      8
-    ],
-    [
-      1,
-      "TOP",
-      28
-    ],
-    [
-      1,
-      "TOP",
-      30
-    ],
-    [
-      2,
-      "TOP",
-      4
-    ],
-    [
-      2,
-      "TOP",
-      13
-    ],
-    [
-      3,
-      "TOP",
-      4
-    ],
-    [
-      4,
-      "TOP",
-      2
-    ],
-    [
-      4,
-      "TOP",
-      3
-    ],
-    [
-      4,
-      "TOP",
-      10
-    ],
-    [
-      4,
-      "TOP",
-      17
-    ]
-  ],
+  "missing_clip_keys": [],
   "pipeline_recommendations": [
     {
       "track": "軌道 A (clips_scorebug.py)",
       "issue": "Scorebug 換局瞬間即切至下一半局，導致 scorebug_half_start 與首棒內插系統性早標",
       "suggestion": "勿直接以計分板半局首幀 - 5s 當作開打時間；應在該半局尋找第一個好壞球變化點 (bs != '0-0') 作為實際首球錨點，且必須與上一半局最後事件或三出局點拉開至少 50~60s 攻守交替緩衝。"
+    },
+    {
+      "track": "軌道 A / 中繼換投 (clips_scorebug.py)",
+      "issue": "中繼換投登板點緊貼前一守備／打席事件，忽略換投熱身與守位交替時間",
+      "suggestion": "計算 scorebug_reliever_entry 時，除計分板或打序變化外，應確保距離前一事件至少 >= 35~45s，並與換投後首位打者的首次 bs != '0-0' 球數變化對齊。"
     },
     {
       "track": "文字解析與守備歸戶 (match_events.py)",

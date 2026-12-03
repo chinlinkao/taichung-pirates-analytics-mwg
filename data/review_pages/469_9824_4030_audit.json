@@ -10,35 +10,48 @@
     "total_events": 53,
     "total_clips": 22,
     "linked_events": 22,
-    "error": 1,
-    "warning": 1,
-    "info": 0,
+    "error": 0,
+    "warning": 2,
+    "info": 1,
     "missing_clips": 1
   },
   "findings": [
     {
-      "rule_id": "TIME_REVERSAL",
-      "severity": "error",
+      "rule_id": "DUPLICATE_OR_STACKED_TIMESTAMP",
+      "severity": "warning",
       "inning": 1,
       "half_side": "BOT",
       "event_index": 6,
       "clip_ids": [
         35369
       ],
-      "title": "時間軸倒置異常",
-      "detail": "1局下 #06 (22:51) 早於較前事件 1局下 #05 (26:39) 達 228s。",
-      "pipeline_hint": "檢查 _sanitize_match_clips_monotonicity 與軌道 B/C 誤鎖相鄰相似姓名或幻覺句。"
+      "title": "不同事件時間戳過近或堆疊",
+      "detail": "1局下 #06 (26:51) 與 #05 (26:43) 僅差 8s。",
+      "pipeline_hint": "檢查是否為同秒堆疊 (VLM / Scorebug 未區分相鄰打席) 或半局首投掛在首打席造成。"
+    },
+    {
+      "rule_id": "DUPLICATE_OR_STACKED_TIMESTAMP",
+      "severity": "warning",
+      "inning": 1,
+      "half_side": "BOT",
+      "event_index": 7,
+      "clip_ids": [
+        35372
+      ],
+      "title": "不同事件時間戳過近或堆疊",
+      "detail": "1局下 #07 (26:59) 與 #06 (26:51) 僅差 8s。",
+      "pipeline_hint": "檢查是否為同秒堆疊 (VLM / Scorebug 未區分相鄰打席) 或半局首投掛在首打席造成。"
     },
     {
       "rule_id": "MISSING_PIRATE_CLIP",
-      "severity": "warning",
+      "severity": "info",
       "inning": 3,
       "half_side": "TOP",
       "event_index": 6,
       "clip_ids": [],
-      "title": "海盜守備動作缺少影片片段",
-      "detail": "3局上 #06 含明確海盜守備處理（簡〇蔚打擊成飛球遭到游擊手接殺出局），但資料庫無對應 fielding 片段。",
-      "pipeline_hint": "檢查 match_events.py 是否因局中換投／守位互換未更新守備位置表，導致守備員無法歸戶。"
+      "title": "因換投移防官網未載明補位人選",
+      "detail": "3局上 #06（簡〇蔚打擊成飛球遭到游擊手接殺出局）涉及守位 游，但先前換投移防後官網未載明補位球員，依保守原則不猜測歸戶。",
+      "pipeline_hint": "局中換投移防未記補位人選時保留空白，避免誤歸戶他人數據。"
     }
   ],
   "missing_clip_keys": [

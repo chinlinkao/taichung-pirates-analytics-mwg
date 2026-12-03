@@ -8,27 +8,27 @@
   "pirate_side": "home",
   "summary_counts": {
     "total_events": 90,
-    "total_clips": 52,
-    "linked_events": 46,
-    "error": 3,
-    "warning": 4,
-    "info": 1,
-    "missing_clips": 4
+    "total_clips": 54,
+    "linked_events": 47,
+    "error": 2,
+    "warning": 0,
+    "info": 3,
+    "missing_clips": 1
   },
   "findings": [
     {
       "rule_id": "MISSING_PIRATE_CLIP",
-      "severity": "warning",
+      "severity": "info",
       "inning": 1,
       "half_side": "TOP",
       "event_index": 6,
       "clip_ids": [],
-      "title": "海盜守備動作缺少影片片段",
-      "detail": "1局上 #06 含明確海盜守備處理（壘上跑者鄭〇宸因守備失誤回本壘得分），但資料庫無對應 fielding 片段。",
-      "pipeline_hint": "檢查 match_events.py 是否因局中換投／守位互換未更新守備位置表，導致守備員無法歸戶。"
+      "title": "官網未載明守備員，無法歸戶片段",
+      "detail": "1局上 #06（壘上跑者鄭〇宸因守備失誤回本壘得分）未寫明實際守備位置，依保守原則不猜測歸戶。",
+      "pipeline_hint": "此類紀錄僅為官網文字未指名守備員（如跑者失誤或牽制），屬正常資訊標註。"
     },
     {
-      "rule_id": "HALF_SWITCH_TOO_SHORT",
+      "rule_id": "TIME_REVERSAL",
       "severity": "error",
       "inning": 1,
       "half_side": "BOT",
@@ -36,44 +36,20 @@
       "clip_ids": [
         32319
       ],
-      "title": "跨半局換場間隔過短",
-      "detail": "1局上 #11 (11:35) 到 1局下 #02 (12:02) 僅相隔 27s。",
-      "pipeline_hint": "軌道 A scorebug_half_start 常見於三出局當下計分板提前切換；若為 VLM/ASR，須加上跨半局攻守交換 >= 50s 約束。"
-    },
-    {
-      "rule_id": "MISSING_PIRATE_CLIP",
-      "severity": "warning",
-      "inning": 2,
-      "half_side": "TOP",
-      "event_index": 4,
-      "clip_ids": [],
-      "title": "海盜守備動作缺少影片片段",
-      "detail": "2局上 #04 含明確海盜守備處理（壘上跑者林〇舜因守備失誤回本壘得分），但資料庫無對應 fielding 片段。",
-      "pipeline_hint": "檢查 match_events.py 是否因局中換投／守位互換未更新守備位置表，導致守備員無法歸戶。"
-    },
-    {
-      "rule_id": "MISSING_PIRATE_CLIP",
-      "severity": "warning",
-      "inning": 2,
-      "half_side": "TOP",
-      "event_index": 8,
-      "clip_ids": [],
-      "title": "海盜守備動作缺少影片片段",
-      "detail": "2局上 #08 含明確海盜守備處理（鄭〇宸打擊到內野的滾地球，三壘手接到後傳向一壘刺殺打者出局），但資料庫無對應 fielding 片段。",
-      "pipeline_hint": "檢查 match_events.py 是否因局中換投／守位互換未更新守備位置表，導致守備員無法歸戶。"
+      "title": "時間軸倒置異常",
+      "detail": "1局下 #02 (07:10) 早於較前事件 1局上 #11 (11:35) 達 265s。",
+      "pipeline_hint": "檢查 _sanitize_match_clips_monotonicity 與軌道 B/C 誤鎖相鄰相似姓名或幻覺句。"
     },
     {
       "rule_id": "MISSING_PIRATE_CLIP",
       "severity": "info",
-      "inning": 4,
+      "inning": 2,
       "half_side": "TOP",
-      "event_index": 3,
-      "clip_ids": [
-        32324
-      ],
-      "title": "傳一壘刺殺未同步產出一壘手接傳片段",
-      "detail": "4局上 #03（林〇舜打擊成滾地球，游擊手接到球傳向一壘刺殺打者出局）已標記主要守備處理，但未同時產出 [一] 刺殺參與片段（與同場其餘傳一壘滾地標準不一致）。",
-      "pipeline_hint": "檢查 match_events.py 傳向一壘刺殺參與規則之關鍵字匹配條件。"
+      "event_index": 4,
+      "clip_ids": [],
+      "title": "官網未載明守備員，無法歸戶片段",
+      "detail": "2局上 #04（壘上跑者林〇舜因守備失誤回本壘得分）未寫明實際守備位置，依保守原則不猜測歸戶。",
+      "pipeline_hint": "此類紀錄僅為官網文字未指名守備員（如跑者失誤或牽制），屬正常資訊標註。"
     },
     {
       "rule_id": "HALF_SWITCH_TOO_SHORT",
@@ -85,50 +61,22 @@
         32368
       ],
       "title": "跨半局換場間隔過短",
-      "detail": "4局上 #03 (52:11) 到 4局下 #02 (52:54) 僅相隔 43s（語音時間訊號顯示上一半局結束口播約在 52:59，幾乎無換場時間）。",
+      "detail": "4局上 #03 (55:23) 到 4局下 #02 (55:13) 僅相隔 -10s。",
       "pipeline_hint": "軌道 A scorebug_half_start 常見於三出局當下計分板提前切換；若為 VLM/ASR，須加上跨半局攻守交換 >= 50s 約束。"
     },
     {
       "rule_id": "MISSING_PIRATE_CLIP",
-      "severity": "warning",
+      "severity": "info",
       "inning": 6,
       "half_side": "TOP",
       "event_index": 12,
       "clip_ids": [],
-      "title": "海盜守備動作缺少影片片段",
-      "detail": "6局上 #12 含明確海盜守備處理（張〇浚打擊成飛球遭到三壘手接殺出局），但資料庫無對應 fielding 片段。",
-      "pipeline_hint": "檢查 match_events.py 是否因局中換投／守位互換未更新守備位置表，導致守備員無法歸戶。"
-    },
-    {
-      "rule_id": "TIME_REVERSAL",
-      "severity": "error",
-      "inning": 7,
-      "half_side": "TOP",
-      "event_index": 4,
-      "clip_ids": [
-        32325
-      ],
-      "title": "時間軸倒置異常",
-      "detail": "7局上 #04 (1:46:03) 早於較前事件 7局上 #03 (1:46:32) 達 29s。",
-      "pipeline_hint": "檢查 _sanitize_match_clips_monotonicity 與軌道 B/C 誤鎖相鄰相似姓名或幻覺句。"
+      "title": "因換投移防官網未載明補位人選",
+      "detail": "6局上 #12（張〇浚打擊成飛球遭到三壘手接殺出局）涉及守位 三，但先前換投移防後官網未載明補位球員，依保守原則不猜測歸戶。",
+      "pipeline_hint": "局中換投移防未記補位人選時保留空白，避免誤歸戶他人數據。"
     }
   ],
   "missing_clip_keys": [
-    [
-      1,
-      "TOP",
-      6
-    ],
-    [
-      2,
-      "TOP",
-      4
-    ],
-    [
-      2,
-      "TOP",
-      8
-    ],
     [
       6,
       "TOP",

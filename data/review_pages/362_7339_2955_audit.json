@@ -10,35 +10,35 @@
     "total_events": 69,
     "total_clips": 34,
     "linked_events": 30,
-    "error": 3,
-    "warning": 2,
-    "info": 0,
-    "missing_clips": 1
+    "error": 2,
+    "warning": 1,
+    "info": 1,
+    "missing_clips": 0
   },
   "findings": [
     {
-      "rule_id": "HALF_SWITCH_TOO_SHORT",
-      "severity": "error",
-      "inning": 1,
-      "half_side": "BOT",
-      "event_index": 1,
-      "clip_ids": [
-        31008
-      ],
-      "title": "跨半局換場間隔過短",
-      "detail": "1局上 #08 (08:20) 到 1局下 #01 (09:19) 僅相隔 59s（語音時間訊號顯示上一半局結束口播約在 09:04，幾乎無換場時間）。",
-      "pipeline_hint": "軌道 A scorebug_half_start 常見於三出局當下計分板提前切換；若為 VLM/ASR，須加上跨半局攻守交換 >= 50s 約束。"
-    },
-    {
       "rule_id": "MISSING_PIRATE_CLIP",
-      "severity": "warning",
+      "severity": "info",
       "inning": 1,
       "half_side": "BOT",
       "event_index": 15,
       "clip_ids": [],
-      "title": "海盜守備動作缺少影片片段",
-      "detail": "1局下 #15 含明確海盜守備處理（壘上跑者葉〇穎因守備失誤回本壘得分），但資料庫無對應 fielding 片段。",
-      "pipeline_hint": "檢查 match_events.py 是否因局中換投／守位互換未更新守備位置表，導致守備員無法歸戶。"
+      "title": "官網未載明守備員，無法歸戶片段",
+      "detail": "1局下 #15（壘上跑者葉〇穎因守備失誤回本壘得分）未寫明實際守備位置，依保守原則不猜測歸戶。",
+      "pipeline_hint": "此類紀錄僅為官網文字未指名守備員（如跑者失誤或牽制），屬正常資訊標註。"
+    },
+    {
+      "rule_id": "HALF_SWITCH_TOO_SHORT",
+      "severity": "error",
+      "inning": 2,
+      "half_side": "BOT",
+      "event_index": 1,
+      "clip_ids": [
+        31015
+      ],
+      "title": "跨半局換場間隔過短",
+      "detail": "2局上 #03 (37:22) 到 2局下 #01 (38:19) 僅相隔 57s（語音時間訊號顯示上一半局結束口播約在 38:13，幾乎無換場時間）。",
+      "pipeline_hint": "軌道 A scorebug_half_start 常見於三出局當下計分板提前切換；若為 VLM/ASR，須加上跨半局攻守交換 >= 50s 約束。"
     },
     {
       "rule_id": "DUPLICATE_OR_STACKED_TIMESTAMP",
@@ -64,30 +64,11 @@
         31029
       ],
       "title": "跨半局換場間隔過短",
-      "detail": "4局上 #09 (1:20:56) 到 4局下 #01 (1:21:51) 僅相隔 55s（語音時間訊號顯示上一半局結束口播約在 1:21:55，幾乎無換場時間）。",
-      "pipeline_hint": "軌道 A scorebug_half_start 常見於三出局當下計分板提前切換；若為 VLM/ASR，須加上跨半局攻守交換 >= 50s 約束。"
-    },
-    {
-      "rule_id": "HALF_SWITCH_TOO_SHORT",
-      "severity": "error",
-      "inning": 5,
-      "half_side": "TOP",
-      "event_index": 2,
-      "clip_ids": [
-        31037
-      ],
-      "title": "跨半局換場間隔過短",
-      "detail": "4局下 #03 (1:27:20) 到 5局上 #02 (1:27:31) 僅相隔 11s。",
+      "detail": "4局上 #09 (1:21:00) 到 4局下 #01 (1:21:51) 僅相隔 51s（語音時間訊號顯示上一半局結束口播約在 1:21:55，幾乎無換場時間）。",
       "pipeline_hint": "軌道 A scorebug_half_start 常見於三出局當下計分板提前切換；若為 VLM/ASR，須加上跨半局攻守交換 >= 50s 約束。"
     }
   ],
-  "missing_clip_keys": [
-    [
-      1,
-      "BOT",
-      15
-    ]
-  ],
+  "missing_clip_keys": [],
   "pipeline_recommendations": [
     {
       "track": "軌道 A (clips_scorebug.py)",

@@ -10,36 +10,49 @@
     "total_events": 55,
     "total_clips": 33,
     "linked_events": 31,
-    "error": 1,
-    "warning": 1,
+    "error": 3,
+    "warning": 0,
     "info": 0,
     "missing_clips": 0
   },
   "findings": [
     {
-      "rule_id": "DUPLICATE_OR_STACKED_TIMESTAMP",
-      "severity": "warning",
-      "inning": 3,
-      "half_side": "TOP",
-      "event_index": 2,
+      "rule_id": "TIME_REVERSAL",
+      "severity": "error",
+      "inning": 2,
+      "half_side": "BOT",
+      "event_index": 1,
       "clip_ids": [
-        34501
+        34512
       ],
-      "title": "不同事件時間戳過近或堆疊",
-      "detail": "3局上 #02 (1:11:24) 與 #01 (1:11:33) 僅差 -9s。",
-      "pipeline_hint": "檢查是否為同秒堆疊 (VLM / Scorebug 未區分相鄰打席) 或半局首投掛在首打席造成。"
+      "title": "時間軸倒置異常",
+      "detail": "2局下 #01 (1:03:27) 早於較前事件 2局上 #03 (1:21:48) 達 1101s。",
+      "pipeline_hint": "檢查 _sanitize_match_clips_monotonicity 與軌道 B/C 誤鎖相鄰相似姓名或幻覺句。"
     },
     {
       "rule_id": "TIME_REVERSAL",
       "severity": "error",
       "inning": 3,
-      "half_side": "TOP",
-      "event_index": 11,
+      "half_side": "BOT",
+      "event_index": 1,
       "clip_ids": [
-        34519
+        34513
       ],
       "title": "時間軸倒置異常",
-      "detail": "3局上 #11 (1:20:54) 早於較前事件 3局上 #09 (1:21:44) 達 50s。",
+      "detail": "3局下 #01 (1:27:46) 早於較前事件 3局上 #12 (1:50:03) 達 1337s。",
+      "pipeline_hint": "檢查 _sanitize_match_clips_monotonicity 與軌道 B/C 誤鎖相鄰相似姓名或幻覺句。"
+    },
+    {
+      "rule_id": "TIME_REVERSAL",
+      "severity": "error",
+      "inning": 4,
+      "half_side": "BOT",
+      "event_index": 1,
+      "clip_ids": [
+        34514
+      ],
+      "title": "時間軸倒置異常",
+      "detail": "4局下 #01 (1:45:49) 早於較前事件 4局上 #07 (2:19:55) 達 2046s。",
       "pipeline_hint": "檢查 _sanitize_match_clips_monotonicity 與軌道 B/C 誤鎖相鄰相似姓名或幻覺句。"
     }
   ],

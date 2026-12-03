@@ -10,35 +10,22 @@
     "total_events": 83,
     "total_clips": 33,
     "linked_events": 30,
-    "error": 3,
-    "warning": 4,
-    "info": 0,
-    "missing_clips": 4
+    "error": 2,
+    "warning": 0,
+    "info": 4,
+    "missing_clips": 0
   },
   "findings": [
     {
-      "rule_id": "TIME_REVERSAL",
-      "severity": "error",
-      "inning": 2,
-      "half_side": "TOP",
-      "event_index": 2,
-      "clip_ids": [
-        29351
-      ],
-      "title": "時間軸倒置異常",
-      "detail": "2局上 #02 (29:32) 早於較前事件 2局上 #01 (29:51) 達 19s。",
-      "pipeline_hint": "檢查 _sanitize_match_clips_monotonicity 與軌道 B/C 誤鎖相鄰相似姓名或幻覺句。"
-    },
-    {
       "rule_id": "MISSING_PIRATE_CLIP",
-      "severity": "warning",
+      "severity": "info",
       "inning": 2,
       "half_side": "BOT",
       "event_index": 11,
       "clip_ids": [],
-      "title": "海盜守備動作缺少影片片段",
-      "detail": "2局下 #11 含明確海盜守備處理（壘上跑者蔡〇湛因守備失誤上到二壘），但資料庫無對應 fielding 片段。",
-      "pipeline_hint": "檢查 match_events.py 是否因局中換投／守位互換未更新守備位置表，導致守備員無法歸戶。"
+      "title": "官網未載明守備員，無法歸戶片段",
+      "detail": "2局下 #11（壘上跑者蔡〇湛因守備失誤上到二壘）未寫明實際守備位置，依保守原則不猜測歸戶。",
+      "pipeline_hint": "此類紀錄僅為官網文字未指名守備員（如跑者失誤或牽制），屬正常資訊標註。"
     },
     {
       "rule_id": "HALF_SWITCH_TOO_SHORT",
@@ -50,78 +37,57 @@
         29325
       ],
       "title": "跨半局換場間隔過短",
-      "detail": "2局下 #13 (49:07) 到 3局上 #02 (49:23) 僅相隔 16s。",
+      "detail": "2局下 #13 (49:07) 到 3局上 #02 (49:27) 僅相隔 20s。",
       "pipeline_hint": "軌道 A scorebug_half_start 常見於三出局當下計分板提前切換；若為 VLM/ASR，須加上跨半局攻守交換 >= 50s 約束。"
     },
     {
-      "rule_id": "TIME_REVERSAL",
+      "rule_id": "HALF_SWITCH_TOO_SHORT",
       "severity": "error",
       "inning": 4,
       "half_side": "TOP",
-      "event_index": 7,
+      "event_index": 1,
       "clip_ids": [
-        29329
+        29352
       ],
-      "title": "時間軸倒置異常",
-      "detail": "4局上 #07 (1:21:53) 早於較前事件 4局上 #05 (1:22:51) 達 58s。",
-      "pipeline_hint": "檢查 _sanitize_match_clips_monotonicity 與軌道 B/C 誤鎖相鄰相似姓名或幻覺句。"
+      "title": "跨半局換場間隔過短",
+      "detail": "3局下 #04 (1:14:49) 到 4局上 #01 (1:15:07) 僅相隔 18s。",
+      "pipeline_hint": "軌道 A scorebug_half_start 常見於三出局當下計分板提前切換；若為 VLM/ASR，須加上跨半局攻守交換 >= 50s 約束。"
     },
     {
       "rule_id": "MISSING_PIRATE_CLIP",
-      "severity": "warning",
+      "severity": "info",
       "inning": 4,
       "half_side": "BOT",
       "event_index": 2,
       "clip_ids": [],
-      "title": "海盜守備動作缺少影片片段",
-      "detail": "4局下 #02 含明確海盜守備處理（壘上跑者黃〇昊因守備失誤上到二壘），但資料庫無對應 fielding 片段。",
-      "pipeline_hint": "檢查 match_events.py 是否因局中換投／守位互換未更新守備位置表，導致守備員無法歸戶。"
+      "title": "官網未載明守備員，無法歸戶片段",
+      "detail": "4局下 #02（壘上跑者黃〇昊因守備失誤上到二壘）未寫明實際守備位置，依保守原則不猜測歸戶。",
+      "pipeline_hint": "此類紀錄僅為官網文字未指名守備員（如跑者失誤或牽制），屬正常資訊標註。"
     },
     {
       "rule_id": "MISSING_PIRATE_CLIP",
-      "severity": "warning",
+      "severity": "info",
       "inning": 4,
       "half_side": "BOT",
       "event_index": 8,
       "clip_ids": [],
-      "title": "海盜守備動作缺少影片片段",
-      "detail": "4局下 #08 含明確海盜守備處理（壘上跑者蔡〇湛因守備失誤回本壘得分），但資料庫無對應 fielding 片段。",
-      "pipeline_hint": "檢查 match_events.py 是否因局中換投／守位互換未更新守備位置表，導致守備員無法歸戶。"
+      "title": "官網未載明守備員，無法歸戶片段",
+      "detail": "4局下 #08（壘上跑者蔡〇湛因守備失誤回本壘得分）未寫明實際守備位置，依保守原則不猜測歸戶。",
+      "pipeline_hint": "此類紀錄僅為官網文字未指名守備員（如跑者失誤或牽制），屬正常資訊標註。"
     },
     {
       "rule_id": "MISSING_PIRATE_CLIP",
-      "severity": "warning",
+      "severity": "info",
       "inning": 4,
       "half_side": "BOT",
       "event_index": 12,
       "clip_ids": [],
-      "title": "海盜守備動作缺少影片片段",
-      "detail": "4局下 #12 含明確海盜守備處理（壘上跑者陳〇昊因守備失誤上到二壘），但資料庫無對應 fielding 片段。",
-      "pipeline_hint": "檢查 match_events.py 是否因局中換投／守位互換未更新守備位置表，導致守備員無法歸戶。"
+      "title": "官網未載明守備員，無法歸戶片段",
+      "detail": "4局下 #12（壘上跑者陳〇昊因守備失誤上到二壘）未寫明實際守備位置，依保守原則不猜測歸戶。",
+      "pipeline_hint": "此類紀錄僅為官網文字未指名守備員（如跑者失誤或牽制），屬正常資訊標註。"
     }
   ],
-  "missing_clip_keys": [
-    [
-      2,
-      "BOT",
-      11
-    ],
-    [
-      4,
-      "BOT",
-      2
-    ],
-    [
-      4,
-      "BOT",
-      8
-    ],
-    [
-      4,
-      "BOT",
-      12
-    ]
-  ],
+  "missing_clip_keys": [],
   "pipeline_recommendations": [
     {
       "track": "軌道 A (clips_scorebug.py)",

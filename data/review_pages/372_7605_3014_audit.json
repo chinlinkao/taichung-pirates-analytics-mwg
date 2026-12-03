@@ -10,32 +10,45 @@
     "total_events": 75,
     "total_clips": 30,
     "linked_events": 29,
-    "error": 0,
-    "warning": 1,
-    "info": 0,
-    "missing_clips": 1
+    "error": 1,
+    "warning": 0,
+    "info": 1,
+    "missing_clips": 0
   },
   "findings": [
     {
+      "rule_id": "MULTI_EVENT_COMPRESSION",
+      "severity": "error",
+      "inning": 2,
+      "half_side": "BOT",
+      "event_index": 4,
+      "clip_ids": [
+        31951,
+        31955
+      ],
+      "title": "跨多打席事件時間嚴重壓縮",
+      "detail": "2局下 #02 (39:13) 到 #04 (39:56) 中間隔了 1 個完整打席與 0 個跑壘/其他事件，但時間僅差 43s。",
+      "pipeline_hint": "軌道 C (VLM) 或軌道 A 內插未加入跨打席物理耗時下限 (skipped_pa + 1) * 25s。"
+    },
+    {
       "rule_id": "MISSING_PIRATE_CLIP",
-      "severity": "warning",
+      "severity": "info",
       "inning": 3,
       "half_side": "BOT",
       "event_index": 11,
       "clip_ids": [],
-      "title": "海盜守備動作缺少影片片段",
-      "detail": "3局下 #11 含明確海盜守備處理（壘上跑者羅〇宣在三壘遭到觸殺(牽制)出局），但資料庫無對應 fielding 片段。",
-      "pipeline_hint": "檢查 match_events.py 是否因局中換投／守位互換未更新守備位置表，導致守備員無法歸戶。"
+      "title": "官網未載明守備員，無法歸戶片段",
+      "detail": "3局下 #11（壘上跑者羅〇宣在三壘遭到觸殺(牽制)出局）未寫明實際守備位置，依保守原則不猜測歸戶。",
+      "pipeline_hint": "此類紀錄僅為官網文字未指名守備員（如跑者失誤或牽制），屬正常資訊標註。"
     }
   ],
-  "missing_clip_keys": [
-    [
-      3,
-      "BOT",
-      11
-    ]
-  ],
+  "missing_clip_keys": [],
   "pipeline_recommendations": [
+    {
+      "track": "軌道 C (clips_vlm_fallback.py)",
+      "issue": "Scorebug 缺漏半局的 VLM 定位未強制檢查跨多打席最小物理耗時",
+      "suggestion": "在 VLM 後處理與 DP 路徑約束中，若兩筆鎖定事件之間隔了 k 個未鎖定打席，強制要求時間差 >= (k + 1) * 25s，避免相鄰數個事件被壓縮在同一格九宮格時間窗內。"
+    },
     {
       "track": "文字解析與守備歸戶 (match_events.py)",
       "issue": "局中換投／守備異動後未追蹤最新守位，且部分傳一壘刺殺未統一產生一壘手接傳參與片段",

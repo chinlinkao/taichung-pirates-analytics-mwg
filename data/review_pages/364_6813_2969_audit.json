@@ -38,7 +38,7 @@
       "clip_ids": [],
       "title": "海盜守備動作缺少影片片段",
       "detail": "3局上 #15 含明確海盜守備處理（壘上跑者謝〇禾在本壘遭到投手觸殺出局），但資料庫無對應 fielding 片段。",
-      "pipeline_hint": "檢查 match_events.py 是否因局中換投／守位互換未更新守備位置表，導致守備員無法歸戶。"
+      "pipeline_hint": "檢查 match_events.py 是否漏抓守位關鍵字或守備員歸戶異常。"
     },
     {
       "rule_id": "HALF_SWITCH_TOO_SHORT",

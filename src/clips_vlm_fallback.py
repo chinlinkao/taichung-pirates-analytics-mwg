@@ -1535,6 +1535,8 @@ def refine_clips_with_vlm_fallback(
                 sec_video = _download_blind_section(vid, win["win_start"], win["win_end"], tmp_dir=tmp_dir)
                 vlm_result = estimate_blind_window_cv_only(win, sec_video)
             else:
+                if align_only:
+                    continue
                 if vlm_mode == "upgrade_v3" and legacy_v2_key in windows_cache:
                     print(
                         f"  [VLM 升級 v3] {vid} 盲區 {win['win_start']}s~{win['win_end']}s 略過舊版 v2 快取，重新以 {PROMPT_VERSION} 判讀...",

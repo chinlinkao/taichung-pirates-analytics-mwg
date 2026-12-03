@@ -8,50 +8,37 @@
   "pirate_side": "home",
   "summary_counts": {
     "total_events": 80,
-    "total_clips": 36,
+    "total_clips": 37,
     "linked_events": 34,
-    "error": 3,
-    "warning": 9,
+    "error": 2,
+    "warning": 7,
     "info": 1,
-    "missing_clips": 1
+    "missing_clips": 0
   },
   "findings": [
-    {
-      "rule_id": "MISSING_PIRATE_CLIP",
-      "severity": "warning",
-      "inning": 1,
-      "half_side": "TOP",
-      "event_index": 5,
-      "clip_ids": [],
-      "title": "海盜守備動作缺少影片片段",
-      "detail": "1局上 #05 含明確海盜守備處理（壘上跑者林〇皓因守備失誤回本壘得分），但資料庫無對應 fielding 片段。",
-      "pipeline_hint": "檢查 match_events.py 是否因局中換投／守位互換未更新守備位置表，導致守備員無法歸戶。"
-    },
     {
       "rule_id": "MISSING_PIRATE_CLIP",
       "severity": "info",
       "inning": 1,
       "half_side": "TOP",
-      "event_index": 6,
-      "clip_ids": [
-        30818
-      ],
-      "title": "傳一壘刺殺未同步產出一壘手接傳片段",
-      "detail": "1局上 #06（江〇叡打擊成滾地球，游擊手接到球傳向一壘刺殺打者出局）已標記主要守備處理，但未同時產出 [一] 刺殺參與片段（與同場其餘傳一壘滾地標準不一致）。",
-      "pipeline_hint": "檢查 match_events.py 傳向一壘刺殺參與規則之關鍵字匹配條件。"
+      "event_index": 5,
+      "clip_ids": [],
+      "title": "官網未載明守備員，無法歸戶片段",
+      "detail": "1局上 #05（壘上跑者林〇皓因守備失誤回本壘得分）未寫明實際守備位置，依保守原則不猜測歸戶。",
+      "pipeline_hint": "此類紀錄僅為官網文字未指名守備員（如跑者失誤或牽制），屬正常資訊標註。"
     },
     {
-      "rule_id": "TIME_REVERSAL",
-      "severity": "error",
+      "rule_id": "DUPLICATE_OR_STACKED_TIMESTAMP",
+      "severity": "warning",
       "inning": 1,
       "half_side": "BOT",
       "event_index": 5,
       "clip_ids": [
         30824
       ],
-      "title": "時間軸倒置異常",
-      "detail": "1局下 #05 (12:56) 早於較前事件 1局下 #03 (13:23) 達 27s。",
-      "pipeline_hint": "檢查 _sanitize_match_clips_monotonicity 與軌道 B/C 誤鎖相鄰相似姓名或幻覺句。"
+      "title": "不同事件時間戳過近或堆疊",
+      "detail": "1局下 #05 (13:30) 與 #03 (13:27) 僅差 3s。",
+      "pipeline_hint": "檢查是否為同秒堆疊 (VLM / Scorebug 未區分相鄰打席) 或半局首投掛在首打席造成。"
     },
     {
       "rule_id": "MULTI_EVENT_COMPRESSION",
@@ -63,7 +50,7 @@
         30827
       ],
       "title": "跨多個跑壘事件時間過緊",
-      "detail": "1局下 #05 (12:56) 到 #09 (12:58) 間隔 3 個跑壘事件卻僅差 2s。",
+      "detail": "1局下 #05 (13:30) 到 #09 (13:33) 間隔 3 個跑壘事件卻僅差 3s。",
       "pipeline_hint": "建議複核跑壘推進／暴投／得分之間的實際時間跨度。"
     },
     {
@@ -76,7 +63,7 @@
         30831
       ],
       "title": "不同事件時間戳過近或堆疊",
-      "detail": "1局下 #11 (13:00) 與 #09 (12:58) 僅差 2s。",
+      "detail": "1局下 #11 (13:36) 與 #09 (13:33) 僅差 3s。",
       "pipeline_hint": "檢查是否為同秒堆疊 (VLM / Scorebug 未區分相鄰打席) 或半局首投掛在首打席造成。"
     },
     {
@@ -89,34 +76,21 @@
         30841
       ],
       "title": "不同事件時間戳過近或堆疊",
-      "detail": "1局下 #14 (13:02) 與 #11 (13:00) 僅差 2s。",
+      "detail": "1局下 #14 (13:38) 與 #11 (13:36) 僅差 2s。",
       "pipeline_hint": "檢查是否為同秒堆疊 (VLM / Scorebug 未區分相鄰打席) 或半局首投掛在首打席造成。"
     },
     {
-      "rule_id": "HALF_SWITCH_TOO_SHORT",
-      "severity": "error",
-      "inning": 3,
-      "half_side": "TOP",
-      "event_index": 1,
-      "clip_ids": [
-        30836
-      ],
-      "title": "跨半局換場間隔過短",
-      "detail": "2局下 #11 (38:31) 到 3局上 #01 (39:09) 僅相隔 38s。",
-      "pipeline_hint": "軌道 A scorebug_half_start 常見於三出局當下計分板提前切換；若為 VLM/ASR，須加上跨半局攻守交換 >= 50s 約束。"
-    },
-    {
-      "rule_id": "EARLY_HALF_START_GAP",
+      "rule_id": "DUPLICATE_OR_STACKED_TIMESTAMP",
       "severity": "warning",
-      "inning": 3,
-      "half_side": "TOP",
-      "event_index": 1,
+      "inning": 1,
+      "half_side": "BOT",
+      "event_index": 17,
       "clip_ids": [
-        30836
+        30844
       ],
-      "title": "疑似 Scorebug 切局過早導致半局首事件早標",
-      "detail": "3局上 #01 標記於 39:09 (scorebug_half_start)：語音時間訊號顯示 3局上 開局播報約在 41:13（早標約 124s）。",
-      "pipeline_hint": "軌道 A (clips_scorebug.py) 不應直接取換局首幀 - 5s，應等待首次 bs != '0-0' 球數變動或跨局最小緩衝。"
+      "title": "不同事件時間戳過近或堆疊",
+      "detail": "1局下 #17 (13:46) 與 #14 (13:38) 僅差 8s。",
+      "pipeline_hint": "檢查是否為同秒堆疊 (VLM / Scorebug 未區分相鄰打席) 或半局首投掛在首打席造成。"
     },
     {
       "rule_id": "HALF_SWITCH_TOO_SHORT",
@@ -141,56 +115,38 @@
         30845
       ],
       "title": "不同事件時間戳過近或堆疊",
-      "detail": "3局下 #03 (45:41) 與 #01 (45:39) 僅差 2s。",
+      "detail": "3局下 #03 (45:47) 與 #01 (45:39) 僅差 8s。",
       "pipeline_hint": "檢查是否為同秒堆疊 (VLM / Scorebug 未區分相鄰打席) 或半局首投掛在首打席造成。"
     },
     {
-      "rule_id": "DUPLICATE_OR_STACKED_TIMESTAMP",
-      "severity": "warning",
-      "inning": 3,
-      "half_side": "BOT",
-      "event_index": 6,
+      "rule_id": "MULTI_EVENT_COMPRESSION",
+      "severity": "error",
+      "inning": 4,
+      "half_side": "TOP",
+      "event_index": 7,
       "clip_ids": [
-        30848
+        30823,
+        30840
       ],
-      "title": "不同事件時間戳過近或堆疊",
-      "detail": "3局下 #06 (45:43) 與 #03 (45:41) 僅差 2s。",
-      "pipeline_hint": "檢查是否為同秒堆疊 (VLM / Scorebug 未區分相鄰打席) 或半局首投掛在首打席造成。"
+      "title": "跨多打席事件時間嚴重壓縮",
+      "detail": "4局上 #01 (1:00:59) 到 #07 (1:01:37) 中間隔了 1 個完整打席與 4 個跑壘/其他事件，但時間僅差 38s。",
+      "pipeline_hint": "軌道 C (VLM) 或軌道 A 內插未加入跨打席物理耗時下限 (skipped_pa + 1) * 25s。"
     },
     {
-      "rule_id": "DUPLICATE_OR_STACKED_TIMESTAMP",
+      "rule_id": "MULTI_EVENT_COMPRESSION",
       "severity": "warning",
-      "inning": 3,
+      "inning": 4,
       "half_side": "BOT",
       "event_index": 7,
       "clip_ids": [
-        30850
+        30829
       ],
-      "title": "不同事件時間戳過近或堆疊",
-      "detail": "3局下 #07 (45:45) 與 #06 (45:43) 僅差 2s。",
-      "pipeline_hint": "檢查是否為同秒堆疊 (VLM / Scorebug 未區分相鄰打席) 或半局首投掛在首打席造成。"
-    },
-    {
-      "rule_id": "DUPLICATE_OR_STACKED_TIMESTAMP",
-      "severity": "warning",
-      "inning": 3,
-      "half_side": "BOT",
-      "event_index": 8,
-      "clip_ids": [
-        30817
-      ],
-      "title": "不同事件時間戳過近或堆疊",
-      "detail": "3局下 #08 (45:47) 與 #07 (45:45) 僅差 2s。",
-      "pipeline_hint": "檢查是否為同秒堆疊 (VLM / Scorebug 未區分相鄰打席) 或半局首投掛在首打席造成。"
+      "title": "跨多個跑壘事件時間過緊",
+      "detail": "4局下 #02 (1:18:44) 到 #07 (1:18:59) 間隔 3 個跑壘事件卻僅差 15s。",
+      "pipeline_hint": "建議複核跑壘推進／暴投／得分之間的實際時間跨度。"
     }
   ],
-  "missing_clip_keys": [
-    [
-      1,
-      "TOP",
-      5
-    ]
-  ],
+  "missing_clip_keys": [],
   "pipeline_recommendations": [
     {
       "track": "軌道 A (clips_scorebug.py)",
