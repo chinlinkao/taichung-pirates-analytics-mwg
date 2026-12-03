@@ -1705,11 +1705,12 @@ def generate_all_pbp_reviews(
     }
 
 
-def main() -> None:
+def main(argv: Optional[list[str]] = None) -> None:
     parser = argparse.ArgumentParser(description="單場與全庫文字紀錄複刻網頁與影片審核產生器")
     parser.add_argument("--db", type=Path, default=DEFAULT_DB_PATH, help="SQLite 資料庫路徑")
     parser.add_argument("--all", action="store_true", help="批次產出全庫所有有逐打席事件的比賽")
     parser.add_argument("--match-id", type=int, default=None, help="資料庫內部 match_id")
+    parser.add_argument("--match-ids", type=str, default=None, help="批次產出指定之 match_id 清單（逗號分隔）")
     parser.add_argument("--site-match-id", type=str, default=None, help="官網單場 id 參數（如 9685）")
     parser.add_argument("--game-id", type=str, default=None, help="官網聯賽 game_id 參數（如 468）")
     parser.add_argument("--html-dir", type=Path, default=DEFAULT_HTML_DIR, help="本地快取 HTML 目錄")
@@ -1718,7 +1719,7 @@ def main() -> None:
     parser.add_argument("--output-dir", type=Path, default=None, help="同時指定單場 HTML 與 JSON 輸出目錄")
     parser.add_argument("--out", type=Path, default=None, help="指定單場完整 HTML 輸出路徑")
     parser.add_argument("--no-audit-json", action="store_true", help="不額外寫出 *_audit.json")
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
 
     if args.all:
         res = generate_all_pbp_reviews(
@@ -1731,6 +1732,39 @@ def main() -> None:
         print(f"已完成全庫批次產出：{res['totals']}")
         print(f"全庫彙總 JSON：{res['summary_json_path']}")
         print(f"全庫彙總 CSV ：{res['summary_csv_path']}")
+        return
+
+    if args.match_ids:
+        id_list = [int(x.strip()) for x in args.match_ids.split(",") if x.strip()]
+        totals = {
+            "matches": 0,
+            "total_events": 0,
+            "total_clips": 0,
+            "error": 0,
+            "warning": 0,
+            "info": 0,
+            "missing_clips": 0,
+        }
+        for mid in id_list:
+            html_path, json_path, report = generate_pbp_review(
+                db_path=args.db,
+                match_id=mid,
+                html_dir=args.html_dir,
+                output_dir=args.output_dir,
+                write_audit_json=not args.no_audit_json,
+                html_output_dir=args.html_output_dir,
+                audit_output_dir=args.audit_output_dir,
+            )
+            sc = report.summary_counts
+            totals["matches"] += 1
+            totals["total_events"] += int(sc.get("total_events", 0))
+            totals["total_clips"] += int(sc.get("total_clips", 0))
+            totals["error"] += int(sc.get("error", 0))
+            totals["warning"] += int(sc.get("warning", 0))
+            totals["info"] += int(sc.get("info", 0))
+            totals["missing_clips"] += int(sc.get("missing_clips", 0))
+            print(f"[match_id={mid}] 網頁={html_path} | 摘要={sc}")
+        print(f"已完成 {totals['matches']} 場批次產出彙總：{totals}")
         return
 
     html_path, json_path, report = generate_pbp_review(

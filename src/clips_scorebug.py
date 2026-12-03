@@ -1251,6 +1251,50 @@ def _build_game_lineup_matchers(
     return matchers
 
 
+def _estimate_effective_play_start(
+    half_samples: list[dict[str, Any]],
+    h_start: int,
+    h_end: int,
+    prev_half_end: Optional[int] = None,
+    is_first_half: bool = False,
+) -> int:
+    """偵測可靠 Scorebug 半局的實質開打時間，跳過導播提前切局的攻守交換空檔。"""
+    if not half_samples or h_end - h_start < 30:
+        return h_start
+
+    candidates: list[int] = []
+    for s in half_samples:
+        t_val = int(s["t"])
+        if s.get("bs") not in (None, "", "0-0"):
+            candidates.append(t_val - 12)
+            break
+    for s in half_samples:
+        t_val = int(s["t"])
+        if any(s.get("bases") or []):
+            candidates.append(t_val - 18)
+            break
+    for s in half_samples:
+        t_val = int(s["t"])
+        if s.get("outs") in (1, 2):
+            candidates.append(t_val - 45)
+            break
+
+    eff_start = h_start
+    t_signal = min(candidates) if candidates else None
+    if t_signal is not None and t_signal > h_start + 35 and t_signal < h_end - 20:
+        eff_start = min(t_signal, h_end - 20)
+    elif (
+        not is_first_half
+        and prev_half_end is not None
+        and (h_start - prev_half_end) < 45
+        and (h_end - prev_half_end) >= 90
+        and (t_signal is None or t_signal > prev_half_end + 50)
+    ):
+        eff_start = min(h_end - 25, prev_half_end + 50)
+
+    return max(h_start, min(eff_start, max(h_start, h_end - 15)))
+
+
 def align_game_all_players(
     game: dict[str, Any],
     raw_scans_by_vid: dict[str, dict[str, Any]],
@@ -1326,6 +1370,7 @@ def align_game_all_players(
     # 計算該場每個事件 (half_label, event_index) 的時間窗
     ev_time_map: dict[tuple[str, int], dict[str, Any]] = {}
     half_time_map: dict[str, dict[str, Any]] = {}
+    prev_half_end_by_vid: dict[str, int] = {}
 
     for hi in game["half_innings"]:
         hlabel = hi["half_label"]
@@ -1337,14 +1382,6 @@ def align_game_all_players(
         is_asr_half = seg.get("source") == "asr_anchor"
         is_interp_half = bool(seg.get("is_interpolated")) or is_asr_half
         half_samples = [] if is_interp_half else [s for s in samples if h_start <= s["t"] <= h_end]
-        half_time_map[hlabel] = {
-            "video_id": vid,
-            "start_sec": h_start,
-            "end_sec": h_end,
-            "sample_count": int(seg.get("sample_count") or 0),
-            "is_interpolated": is_interp_half,
-            "is_asr_anchor": is_asr_half,
-        }
 
         t_out1: Optional[int] = None
         t_out2: Optional[int] = None
@@ -1353,6 +1390,31 @@ def align_game_all_players(
                 t_out1 = s["t"]
             elif s["outs"] == 2 and t_out2 is None:
                 t_out2 = s["t"]
+
+        is_first_half_in_vid = vid not in prev_half_end_by_vid
+        if is_interp_half:
+            eff_h_start = h_start
+        else:
+            eff_h_start = _estimate_effective_play_start(
+                half_samples=half_samples,
+                h_start=h_start,
+                h_end=h_end,
+                prev_half_end=prev_half_end_by_vid.get(vid),
+                is_first_half=is_first_half_in_vid,
+            )
+            if t_out1 is not None and t_out1 < eff_h_start + 8:
+                eff_h_start = max(h_start, t_out1 - 8)
+        prev_half_end_by_vid[vid] = h_end
+
+        half_time_map[hlabel] = {
+            "video_id": vid,
+            "start_sec": h_start,
+            "effective_start_sec": eff_h_start,
+            "end_sec": h_end,
+            "sample_count": int(seg.get("sample_count") or 0),
+            "is_interpolated": is_interp_half,
+            "is_asr_anchor": is_asr_half,
+        }
 
         events = hi["events"]
         pa_events = [e for e in events if e["is_plate_appearance"]]
@@ -1376,16 +1438,16 @@ def align_game_all_players(
 
         has_real_out1 = t_out1 is not None
         has_real_out2 = t_out2 is not None
-        span = max(20, h_end - h_start)
+        eff_span = max(20, h_end - eff_h_start)
         total_pa = max(1, len(pa_events))
         if t_out1 is None and (pa_buckets[1] or pa_buckets[2]):
-            t_out1 = int(h_start + span * (max(1, len(pa_buckets[0])) / total_pa))
+            t_out1 = int(eff_h_start + eff_span * (max(1, len(pa_buckets[0])) / total_pa))
         if t_out2 is None and pa_buckets[2]:
-            t_out2 = int(h_start + span * (max(1, len(pa_buckets[0]) + len(pa_buckets[1])) / total_pa))
+            t_out2 = int(eff_h_start + eff_span * (max(1, len(pa_buckets[0]) + len(pa_buckets[1])) / total_pa))
 
         bucket_ranges: dict[int, tuple[int, int]] = {}
         b0_end = t_out1 if t_out1 is not None else h_end
-        bucket_ranges[0] = (h_start, max(h_start + 8, b0_end))
+        bucket_ranges[0] = (eff_h_start, max(eff_h_start + 8, b0_end))
         b1_start = bucket_ranges[0][1]
         b1_end = t_out2 if t_out2 is not None else h_end
         bucket_ranges[1] = (b1_start, max(b1_start + 8, b1_end))
@@ -1426,7 +1488,7 @@ def align_game_all_players(
                     if k == 1 and has_hard_anchor:
                         method = "scorebug_anchor"
                         conf = "high"
-                    elif has_hard_anchor:
+                    elif has_hard_anchor or (k == 1 and outs_b == 0 and has_real_out2):
                         method = "scorebug_anchor_interp"
                         conf = "medium"
                     else:
@@ -1444,7 +1506,7 @@ def align_game_all_players(
                     "confidence": conf,
                 }
 
-        last_pa_end = h_start
+        last_pa_end = eff_h_start
         for idx_ev, ev in enumerate(events):
             key = (hlabel, ev["event_index"])
             if key in ev_time_map:
@@ -1538,7 +1600,8 @@ def align_game_all_players(
                 continue
 
             if st_idx <= 1:
-                start_sec = max(0, h_info["start_sec"] - PRE_ROLL_PITCH_SEC)
+                eff_pitch_start = int(h_info.get("effective_start_sec", h_info["start_sec"]))
+                start_sec = max(0, eff_pitch_start - PRE_ROLL_PITCH_SEC)
                 if h_info.get("is_asr_anchor"):
                     method = "asr_half_start"
                     conf = "medium"
@@ -1555,13 +1618,36 @@ def align_game_all_players(
                     if (hl, cand) in ev_time_map:
                         prev_t = ev_time_map[(hl, cand)]
                         break
+                next_t = None
+                later_cands = sorted(
+                    idx_k for (h_k, idx_k) in ev_time_map.keys() if h_k == hl and idx_k > st_idx
+                )
+                if later_cands:
+                    next_t = ev_time_map[(hl, later_cands[0])]
                 if prev_t:
-                    start_sec = max(0, prev_t["pa_end_sec"] - 2)
+                    # 預留守備結束與換投熱身緩衝 (+35s)，同時避免貼近前事件 (<30s)
+                    raw_entry = prev_t["pa_end_sec"] + 35
+                    next_is_hard = bool(
+                        next_t and next_t.get("method") in ("scorebug_anchor", "scorebug_bs_reset")
+                    )
+                    if next_t and next_is_hard:
+                        upper_bound = next_t["pa_start_sec"] - 5
+                    else:
+                        upper_bound = max(
+                            prev_t["pa_end_sec"] + 25,
+                            (next_t["pa_start_sec"] - 5) if next_t else (h_info["end_sec"] - 15),
+                        )
+                        upper_bound = min(upper_bound, h_info["end_sec"] - 10)
+                    if upper_bound >= prev_t["pa_end_sec"] + 20:
+                        start_sec = max(0, min(raw_entry, upper_bound))
+                    else:
+                        start_sec = max(0, min(h_info["end_sec"], prev_t["pa_end_sec"] + 20))
                     method = "scorebug_reliever_entry"
                     conf = prev_t["confidence"]
                     vid = prev_t["video_id"]
                 else:
-                    start_sec = max(0, h_info["start_sec"] - PRE_ROLL_PITCH_SEC)
+                    eff_pitch_start = int(h_info.get("effective_start_sec", h_info["start_sec"]))
+                    start_sec = max(0, eff_pitch_start - PRE_ROLL_PITCH_SEC)
                     method = "scorebug_half_interp"
                     conf = "low"
                     vid = h_info["video_id"]

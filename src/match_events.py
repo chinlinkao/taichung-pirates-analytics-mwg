@@ -196,6 +196,9 @@ def _infer_event_flags(text: str, known_players: set[str]) -> dict[str, Any]:
     for pos_code, kws in POSITION_KEYWORDS.items():
         if any(kw in text for kw in kws):
             involved_positions.append(pos_code)
+    if "一" not in involved_positions and ("傳向一壘" in text or "傳一壘" in text):
+        if any(k in text for k in ("刺殺", "封殺", "出局", "雙殺", "接到", "失誤")):
+            involved_positions.append("一")
 
     outs_delta = 0
     if "雙殺" in text:

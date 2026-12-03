@@ -282,6 +282,65 @@ class TestMatchEventsFixes(unittest.TestCase):
         finally:
             conn.close()
 
+    def test_throw_to_first_base_produces_first_baseman_assist_clip(self) -> None:
+        """驗證「傳向一壘」滾地出局同時產出主要守備處理與 [一] 刺殺參與(接傳) 片段。"""
+        conn = self._create_temp_db()
+        try:
+            conn.execute("INSERT INTO players (player_uid, masked_name, birth_ym) VALUES ('林〇彤_2014-12', '林〇彤', '2014-12')")
+            conn.execute("INSERT INTO players (player_uid, masked_name, birth_ym) VALUES ('高〇展_2015-10', '高〇展', '2015-10')")
+            conn.execute("INSERT INTO team_rosters (team_id, player_uid, jersey_number) VALUES (4030, '林〇彤_2014-12', '7')")
+            conn.execute("INSERT INTO team_rosters (team_id, player_uid, jersey_number) VALUES (4030, '高〇展_2015-10', '79')")
+            match_meta = {"match_id": 118, "team_id": 4030, "team_name": "台中小海盜", "pirate_side": "away"}
+            record_data = {"batting_by_team": {"台中小海盜": []}, "pitching_by_team": {}}
+            txt = "敵〇打擊成滾地球，游擊手接到球傳向一壘刺殺打者出局"
+            from src.match_events import _infer_event_flags
+            flags = _infer_event_flags(txt, set())
+            self.assertIn("游", flags["involved_positions"])
+            self.assertIn("一", flags["involved_positions"])
+
+            text_data = {
+                "lineups": {
+                    "台中小海盜": [
+                        {"order": "1", "masked_name": "林〇彤", "position": "游"},
+                        {"order": "2", "masked_name": "高〇展", "position": "一"},
+                    ]
+                },
+                "half_innings": [
+                    {
+                        "half_label": "1局下",
+                        "inning": 1,
+                        "half_side": "BOT",
+                        "events": [
+                            {
+                                "event_index": 2,
+                                "event_type": "pa",
+                                "is_pitching_change": False,
+                                "pitcher_name": None,
+                                "pitcher_jersey": None,
+                                "is_runner_event": False,
+                                "runner_name": None,
+                                "is_sub_event": False,
+                                "is_plate_appearance": True,
+                                "batter_name": "敵〇",
+                                "outs_delta": 1,
+                                "runs_scored": 0,
+                                "involved_positions": flags["involved_positions"],
+                                "text": txt,
+                            }
+                        ],
+                    }
+                ],
+            }
+            parsed = extract_all_players_involvement(match_meta, record_data, text_data, conn)
+            ss_plays = parsed["players"]["林〇彤_2014-12"]["fielding_plays"]
+            fb_plays = parsed["players"]["高〇展_2015-10"]["fielding_plays"]
+            self.assertEqual(len(ss_plays), 1)
+            self.assertEqual(ss_plays[0]["role"], "守備處理")
+            self.assertEqual(len(fb_plays), 1)
+            self.assertEqual(fb_plays[0]["role"], "刺殺參與(接傳)")
+        finally:
+            conn.close()
+
 
 if __name__ == "__main__":
     unittest.main()

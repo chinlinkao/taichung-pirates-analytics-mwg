@@ -643,6 +643,45 @@ class TestAsrHalfAnchor(unittest.TestCase):
         self.assertEqual(m_clips[5]["start_sec"], 1450)
         conn.close()
 
+    def test_early_scorebug_half_start_corrected_only_on_large_gap(self) -> None:
+        """驗證疑似早標 scorebug_half_start (>= +65s) 依明確開局播報修正，正常開局則保持鎖定。"""
+        from src.clips_asr import _refine_pitching_clips
+
+        pitching_map = {
+            ("v_early", "2局上"): [
+                {
+                    "player_uid": "P1", "clip_type": "pitching", "inning": 2, "half_side": "TOP",
+                    "half_label": "2局上", "event_index": 1, "start_sec": 858,
+                    "half_start_sec": 863, "half_end_sec": 1563,
+                    "align_method": "scorebug_half_start", "confidence": "high",
+                }
+            ],
+            ("v_ok", "2局上"): [
+                {
+                    "player_uid": "P1", "clip_type": "pitching", "inning": 2, "half_side": "TOP",
+                    "half_label": "2局上", "event_index": 1, "start_sec": 900,
+                    "half_start_sec": 905, "half_end_sec": 1300,
+                    "align_method": "scorebug_half_start", "confidence": "high",
+                }
+            ],
+        }
+        transcripts = {
+            "v_early": {"segments": [{"start": 1057.0, "end": 1061.0, "text": "比賽來到二局上半"}]},
+            "v_ok": {"segments": [{"start": 940.0, "end": 944.0, "text": "比賽來到二局上半"}]},
+        }
+        _refine_pitching_clips(
+            pitching_by_vid_half=pitching_map,
+            transcripts_by_vid=transcripts,
+            half_window_map={("v_early", "2局上"): (838, 1598), ("v_ok", "2局上"): (880, 1335)},
+            matchers_by_uid={"P1": build_player_matcher("P1", "陳〇翔", "29")},
+            all_matchers=[],
+            matched_segments_for_db=[],
+            asr_mode="voice_first",
+        )
+        # 早標 199s 的被修正到 1057 - 5 = 1052s；僅差 40s 的維持原值 900s
+        self.assertEqual(pitching_map[("v_early", "2局上")][0]["start_sec"], 1052)
+        self.assertEqual(pitching_map[("v_ok", "2局上")][0]["start_sec"], 900)
+
 
 if __name__ == "__main__":
     unittest.main()

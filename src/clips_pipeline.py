@@ -606,6 +606,194 @@ def _sanitize_match_clips_monotonicity(clips: list[dict[str, Any]]) -> int:
     if sanitized_halves:
         _sync_derived_clips_from_batting(clips, target_halves=sanitized_halves)
 
+    # Stage 2：守備半局聯合單調性淨化（pitching + fielding 依 event_index 合併檢核）
+    _DEFENSE_METHOD_WEIGHTS: dict[str, int] = {
+        "manual": 10000,
+        "manual_override": 10000,
+        "dual_track": 100,
+        "scorebug_half_start": 60,
+        "scorebug_anchor": 60,
+        "scorebug_bs_reset": 60,
+        "vlm_cv_refined": 40,
+        "vlm_fallback": 40,
+        "scorebug_reliever_entry": 20,
+        "scorebug_anchor_interp": 20,
+        "dual_track_bracket": 20,
+    }
+    def_by_vh: dict[tuple[str, str], list[dict[str, Any]]] = {}
+    for c in clips:
+        if c.get("clip_type") in ("pitching", "fielding") and c.get("video_id"):
+            vh = (str(c["video_id"]), _resolve_half_label(c))
+            def_by_vh.setdefault(vh, []).append(c)
+
+    for (vid, hl), d_clips in def_by_vh.items():
+        by_ev: dict[int, list[dict[str, Any]]] = {}
+        for c in d_clips:
+            by_ev.setdefault(int(c["event_index"]), []).append(c)
+        ev_keys = sorted(by_ev.keys())
+        nodes: list[dict[str, Any]] = []
+        for ev_idx in ev_keys:
+            ev_cs = by_ev[ev_idx]
+            rep = max(
+                ev_cs,
+                key=lambda x: (
+                    _DEFENSE_METHOD_WEIGHTS.get(str(x.get("align_method") or ""), 5),
+                    _CONF_RANK.get(str(x.get("confidence") or "low"), 0),
+                ),
+            )
+            w = _DEFENSE_METHOD_WEIGHTS.get(str(rep.get("align_method") or ""), 5)
+            nodes.append(
+                {
+                    "event_index": ev_idx,
+                    "clips": ev_cs,
+                    "start_sec": int(rep["start_sec"]),
+                    "weight": w,
+                    "is_manual": any(c.get("align_method") in _MANUAL_ALIGN_METHODS for c in ev_cs),
+                    "has_pitching": any(c.get("clip_type") == "pitching" for c in ev_cs),
+                }
+            )
+
+        m = len(nodes)
+        if m >= 2:
+            dp_s = [nd["weight"] for nd in nodes]
+            prev_nd = [-1] * m
+            for i in range(m):
+                si = nodes[i]["start_sec"]
+                is_man_i = nodes[i]["is_manual"]
+                for p in range(i):
+                    sp = nodes[p]["start_sec"]
+                    is_man_p = nodes[p]["is_manual"]
+                    if is_man_i and is_man_p:
+                        ok_ord = si >= sp
+                    elif is_man_i or is_man_p:
+                        ok_ord = si > sp
+                    else:
+                        ok_ord = si >= sp - 10
+                    if ok_ord and dp_s[p] + nodes[i]["weight"] > dp_s[i]:
+                        dp_s[i] = dp_s[p] + nodes[i]["weight"]
+                        prev_nd[i] = p
+
+            best_i = max(range(m), key=lambda k: (dp_s[k], k))
+            keep_pos: set[int] = {idx for idx, nd in enumerate(nodes) if nd["is_manual"]}
+            cur = best_i
+            while cur != -1:
+                keep_pos.add(cur)
+                cur = prev_nd[cur]
+
+            kept_sorted = sorted(keep_pos)
+            manual_pos = [idx for idx, nd in enumerate(nodes) if nd["is_manual"]]
+            def_outliers: set[int] = set()
+            for pos in range(m):
+                if pos in keep_pos or nodes[pos]["is_manual"]:
+                    continue
+                st = nodes[pos]["start_sec"]
+                prev_k = [k for k in kept_sorted if k < pos]
+                next_k = [k for k in kept_sorted if k > pos]
+                bad_prev = prev_k and st < nodes[prev_k[-1]]["start_sec"] - 25
+                bad_next = next_k and st > nodes[next_k[0]]["start_sec"] + 25
+                bad_manual = any(
+                    (mp < pos and st <= nodes[mp]["start_sec"])
+                    or (mp > pos and st >= nodes[mp]["start_sec"])
+                    for mp in manual_pos
+                )
+                if bad_prev or bad_next or bad_manual:
+                    def_outliers.add(pos)
+
+            if def_outliers:
+                good_pos = [pos for pos in range(m) if pos not in def_outliers]
+                hs = int(d_clips[0].get("half_start_sec") or 0)
+                he = int(d_clips[0].get("half_end_sec") or hs + 60)
+                for pos in sorted(def_outliers):
+                    nd = nodes[pos]
+                    left_g = [gp for gp in good_pos if gp < pos]
+                    right_g = [gp for gp in good_pos if gp > pos]
+                    if left_g and right_g:
+                        lp, rp = left_g[-1], right_g[0]
+                        ls, rs = nodes[lp]["start_sec"], nodes[rp]["start_sec"]
+                        new_sec = max(0, int(round(ls + (rs - ls) * ((pos - lp) / (rp - lp)))))
+                    elif right_g:
+                        rp = right_g[0]
+                        rs = nodes[rp]["start_sec"]
+                        eff_hs = hs if hs <= rs - rp else max(0, rs - rp * 30)
+                        new_sec = max(0, int(round(eff_hs + (rs - eff_hs) * (pos / rp))))
+                    elif left_g:
+                        lp = left_g[-1]
+                        ls = nodes[lp]["start_sec"]
+                        rem = m - lp
+                        eff_he = he if he >= ls + rem else ls + rem * 35
+                        new_sec = max(ls + (pos - lp), int(round(ls + (eff_he - ls) * ((pos - lp) / rem))))
+                    else:
+                        span = max(30, he - hs)
+                        new_sec = max(0, int(round(hs + span * (pos / max(1, m)))))
+
+                    if nd["has_pitching"] and nd["event_index"] > 1 and pos > 0:
+                        prev_sec = nodes[pos - 1]["start_sec"]
+                        next_bound = nodes[right_g[0]]["start_sec"] - 5 if right_g else None
+                        target_min = prev_sec + 25
+                        if next_bound is None or target_min <= next_bound:
+                            new_sec = max(new_sec, target_min)
+                        elif prev_sec + 10 <= next_bound:
+                            new_sec = max(new_sec, prev_sec + 10)
+
+                    nd["start_sec"] = new_sec
+                    for c in nd["clips"]:
+                        if c.get("align_method") in _MANUAL_ALIGN_METHODS:
+                            continue
+                        c["start_sec"] = new_sec
+                        if c.get("align_method") == "dual_track":
+                            c["align_method"] = (
+                                "scorebug_reliever_entry"
+                                if c.get("clip_type") == "pitching"
+                                else "scorebug_anchor_interp"
+                            )
+                            c["confidence"] = "medium"
+                        sanitized += 1
+
+        # Stage 3a：守備半局相鄰不同事件防堆疊微調
+        for pos in range(1, m):
+            nd = nodes[pos]
+            if nd["is_manual"]:
+                continue
+            if nd["has_pitching"] and nd["event_index"] <= 1:
+                continue
+            if any(c.get("align_method") == "dual_track" for c in nd["clips"]):
+                continue
+            prev_sec = nodes[pos - 1]["start_sec"]
+            cur_sec = nd["start_sec"]
+            if cur_sec <= prev_sec or (cur_sec - prev_sec) < 8:
+                next_sec = nodes[pos + 1]["start_sec"] if pos + 1 < m else None
+                target = prev_sec + 8
+                if next_sec is not None and target >= next_sec:
+                    target = prev_sec + 1 if prev_sec + 1 < next_sec else cur_sec
+                if target > cur_sec:
+                    nd["start_sec"] = target
+                    for c in nd["clips"]:
+                        if c.get("align_method") not in _MANUAL_ALIGN_METHODS:
+                            c["start_sec"] = target
+                            sanitized += 1
+
+    # Stage 3b：同半局相鄰打席防堆疊微調
+    bat_by_vh: dict[tuple[str, str], list[dict[str, Any]]] = {}
+    for c in clips:
+        if c.get("clip_type") == "batting" and c.get("video_id"):
+            bat_by_vh.setdefault((str(c["video_id"]), _resolve_half_label(c)), []).append(c)
+    for b_list in bat_by_vh.values():
+        b_list.sort(key=lambda x: int(x["event_index"]))
+        for pos in range(1, len(b_list)):
+            cur_c = b_list[pos]
+            if cur_c.get("align_method") in _MANUAL_ALIGN_METHODS or cur_c.get("align_method") == "dual_track":
+                continue
+            prev_sec = int(b_list[pos - 1]["start_sec"])
+            cur_sec = int(cur_c["start_sec"])
+            if cur_sec <= prev_sec or (cur_sec - prev_sec) < 8:
+                next_sec = int(b_list[pos + 1]["start_sec"]) if pos + 1 < len(b_list) else None
+                target = prev_sec + 8
+                if next_sec is not None and target >= next_sec:
+                    target = prev_sec + 1 if prev_sec + 1 < next_sec else cur_sec
+                if target > cur_sec:
+                    cur_c["start_sec"] = target
+                    sanitized += 1
+
     return sanitized
 
 
@@ -680,39 +868,41 @@ def store_player_clips_to_db(
                 vid, start_sec, align_method, conf = orig_tuple
                 used_old = False
 
-                if preserve_higher_confidence and align_method not in ("manual", "manual_override"):
+                if align_method not in ("manual", "manual_override"):
                     old = existing_by_key.get(k)
                     if old is not None and old[0] == vid:
-                        if align_method == "pre_broadcast" and old[2] not in ("manual", "manual_override"):
-                            # 開播前已結束之漏錄標記允許直接覆寫非人工紀錄
-                            pass
-                        elif align_method in _VLM_METHODS and old[2] in PROTECTED_ALIGN_METHODS:
+                        hs = c.get("half_start_sec")
+                        he = c.get("half_end_sec")
+                        in_half_bounds = True
+                        if (
+                            old[2] not in ("manual", "manual_override")
+                            and hs is not None
+                            and he is not None
+                            and int(he) > int(hs)
+                        ):
+                            if old[1] < int(hs) - 45 or old[1] > int(he) + 45:
+                                in_half_bounds = False
+
+                        # 硬保護：即使在 --force-realign 下，既有保護錨點若位於新半局邊界內，嚴禁被 VLM 覆寫或降級
+                        if align_method in _VLM_METHODS and old[2] in PROTECTED_ALIGN_METHODS and in_half_bounds:
                             vid, start_sec, align_method, conf = old
                             used_old = True
-                        elif allow_vlm_rollback and old[2] in _VLM_METHODS and align_method not in _VLM_METHODS:
-                            pass
-                        else:
-                            is_vlm_upgrade = (
-                                align_method in _VLM_METHODS
-                                and old[2] not in PROTECTED_ALIGN_METHODS
-                                and old[2] != "vlm_cv_refined"
-                            )
-                            if not is_vlm_upgrade and _CONF_RANK.get(conf, 0) < _CONF_RANK.get(old[3], 0):
-                                # 規則 A：舊定位不得超出當次重算之半局邊界 ±45s
-                                hs = c.get("half_start_sec")
-                                he = c.get("half_end_sec")
-                                in_half_bounds = True
-                                if (
-                                    old[2] not in ("manual", "manual_override")
-                                    and hs is not None
-                                    and he is not None
-                                    and int(he) > int(hs)
-                                ):
-                                    if old[1] < int(hs) - 45 or old[1] > int(he) + 45:
-                                        in_half_bounds = False
-                                if in_half_bounds:
-                                    vid, start_sec, align_method, conf = old
-                                    used_old = True
+                        elif preserve_higher_confidence:
+                            if align_method == "pre_broadcast" and old[2] not in ("manual", "manual_override"):
+                                # 開播前已結束之漏錄標記允許直接覆寫非人工紀錄
+                                pass
+                            elif allow_vlm_rollback and old[2] in _VLM_METHODS and align_method not in _VLM_METHODS:
+                                pass
+                            else:
+                                is_vlm_upgrade = (
+                                    align_method in _VLM_METHODS
+                                    and old[2] not in PROTECTED_ALIGN_METHODS
+                                    and old[2] != "vlm_cv_refined"
+                                )
+                                if not is_vlm_upgrade and _CONF_RANK.get(conf, 0) < _CONF_RANK.get(old[3], 0):
+                                    if in_half_bounds:
+                                        vid, start_sec, align_method, conf = old
+                                        used_old = True
 
                 resolved.append(
                     {

@@ -27,6 +27,7 @@ from src.clips_pipeline import (
     store_player_clips_to_db,
 )
 from src.clips_scorebug import (
+    _estimate_effective_play_start,
     _parse_style_a_bar_text,
     _parse_style_b_ocr,
     _partition_halves_across_videos,
@@ -786,6 +787,125 @@ class TestClipsP1(unittest.TestCase):
         self.assertEqual(inn_b.ndim, 3)
         self.assertEqual(full_b.shape[0], 48)  # target_h=40 + 4*2 padding
         self.assertEqual(inn_b.shape[0], 48)
+
+    def test_effective_play_start_reliever_buffer_and_defense_monotonicity(self) -> None:
+        """驗證 Scorebug 有效開打點、換投緩衝、守備半局聯合單調性與強制重算 VLM 保護。"""
+        # 1) _estimate_effective_play_start：前段 150s 全 0-0 空檔，1020s 首度出現 bs='1-0' -> 應推進至 ~1008s
+        samples = [{"t": t, "outs": 0, "bs": "0-0", "bases": [0, 0, 0]} for t in range(860, 1020, 5)]
+        samples.extend([{"t": t, "outs": 0, "bs": "1-0", "bases": [0, 0, 0]} for t in range(1020, 1300, 5)])
+        eff_st = _estimate_effective_play_start(samples, 860, 1300, prev_half_end=860, is_first_half=False)
+        self.assertGreaterEqual(eff_st, 1000)
+        self.assertLessEqual(eff_st, 1015)
+
+        # 2) align_game_all_players 中繼換投應保留 +35s 物理緩衝，不再緊貼上一事件
+        game = {
+            "match_id": 888,
+            "away_team": "敵隊",
+            "home_team": "台中小海盜(黑)",
+            "youtube_videos": [{"video_id": "v_rel", "duration_sec": 900}],
+            "half_innings": [
+                {
+                    "half_label": "1局上",
+                    "inning": 1,
+                    "half_side": "TOP",
+                    "events": [
+                        {"event_index": 1, "is_plate_appearance": False, "outs_delta": 0, "text": "先發：投手甲(1)"},
+                        {"event_index": 2, "is_plate_appearance": True, "outs_delta": 1, "text": "敵1游擊滾地出局"},
+                        {"event_index": 3, "is_plate_appearance": False, "outs_delta": 0, "text": "換投：投手乙(2)"},
+                        {"event_index": 4, "is_plate_appearance": True, "outs_delta": 1, "text": "敵2三振"},
+                        {"event_index": 5, "is_plate_appearance": True, "outs_delta": 1, "text": "敵3三振"},
+                    ],
+                }
+            ],
+            "players": {
+                "甲_2015-01": {
+                    "masked_name": "甲",
+                    "jersey_number": "1",
+                    "plate_appearances": [],
+                    "pitching_stints": [{"half_label": "1局上", "inning": 1, "half_side": "TOP", "start_event_index": 1, "batters_faced_in_half": 1}],
+                    "fielding_plays": [],
+                },
+                "乙_2015-02": {
+                    "masked_name": "乙",
+                    "jersey_number": "2",
+                    "plate_appearances": [],
+                    "pitching_stints": [{"half_label": "1局上", "inning": 1, "half_side": "TOP", "start_event_index": 3, "batters_faced_in_half": 2}],
+                    "fielding_plays": [],
+                },
+                "游_2015-03": {
+                    "masked_name": "游",
+                    "jersey_number": "3",
+                    "plate_appearances": [],
+                    "pitching_stints": [],
+                    "fielding_plays": [{"half_label": "1局上", "inning": 1, "half_side": "TOP", "event_index": 2, "position": "游", "role": "守備處理", "event_text": "敵1游擊滾地出局"}],
+                },
+            },
+        }
+        raw_scan = {
+            "video_id": "v_rel",
+            "duration_sec": 900,
+            "sample_interval_sec": 5,
+            "samples": [
+                {"t": t, "detected": True, "half": "TOP", "inning": 1, "outs": (0 if t < 200 else (1 if t < 350 else 2)), "bs": "0-1", "bases": [0, 0, 0]}
+                for t in range(100, 500, 5)
+            ],
+        }
+        rel_clips = align_game_all_players(game, {"v_rel": raw_scan})
+        fld_c = next(c for c in rel_clips if c["clip_type"] == "fielding")
+        rel_c = next(c for c in rel_clips if c["clip_type"] == "pitching" and c["event_index"] == 3)
+        self.assertGreaterEqual(rel_c["start_sec"] - fld_c["start_sec"], 30)
+
+        # 3) _sanitize_match_clips_monotonicity 守備半局聯合單調性（pitching + fielding 倒置 >25s 應被淨化）
+        def_clips = [
+            {"clip_type": "pitching", "video_id": "v_d", "inning": 5, "half_side": "TOP", "half_label": "5局上", "event_index": 1, "start_sec": 3688, "half_start_sec": 3680, "half_end_sec": 4330, "align_method": "scorebug_half_start", "confidence": "high"},
+            {"clip_type": "fielding", "video_id": "v_d", "inning": 5, "half_side": "TOP", "half_label": "5局上", "event_index": 5, "start_sec": 3830, "half_start_sec": 3680, "half_end_sec": 4330, "align_method": "scorebug_anchor_interp", "confidence": "medium"},
+            {"clip_type": "fielding", "video_id": "v_d", "inning": 5, "half_side": "TOP", "half_label": "5局上", "event_index": 7, "start_sec": 4204, "half_start_sec": 3680, "half_end_sec": 4330, "align_method": "dual_track", "confidence": "high"},
+            {"clip_type": "pitching", "video_id": "v_d", "inning": 5, "half_side": "TOP", "half_label": "5局上", "event_index": 12, "start_sec": 3981, "half_start_sec": 3680, "half_end_sec": 4330, "align_method": "scorebug_reliever_entry", "confidence": "medium"},
+            {"clip_type": "pitching", "video_id": "v_d", "inning": 5, "half_side": "TOP", "half_label": "5局上", "event_index": 19, "start_sec": 4125, "half_start_sec": 3680, "half_end_sec": 4330, "align_method": "scorebug_reliever_entry", "confidence": "medium"},
+        ]
+        san_cnt = _sanitize_match_clips_monotonicity(def_clips)
+        self.assertGreater(san_cnt, 0)
+        # 無論誰調整，#05 <= #07 <= #12 <= #19 必須不再有 >25s 倒置
+        secs_def = [def_clips[i]["start_sec"] for i in range(5)]
+        for idx_s in range(len(secs_def) - 1):
+            self.assertLessEqual(secs_def[idx_s], secs_def[idx_s + 1] + 25)
+
+        # 4) --force-realign (preserve_higher_confidence=False) 下，既有保護錨點仍禁止被 VLM 覆寫
+        conn = sqlite3.connect(":memory:")
+        conn.execute(
+            """
+            CREATE TABLE player_video_clips (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                match_id INTEGER NOT NULL, player_uid TEXT NOT NULL, video_id TEXT NOT NULL,
+                clip_type TEXT NOT NULL, inning INTEGER NOT NULL, half_side TEXT NOT NULL,
+                event_index INTEGER NOT NULL, label_short TEXT NOT NULL, event_detail TEXT NOT NULL,
+                start_sec INTEGER NOT NULL, align_method TEXT NOT NULL, confidence TEXT NOT NULL,
+                UNIQUE(match_id, player_uid, clip_type, inning, half_side, event_index)
+            )
+            """
+        )
+        conn.execute(
+            "INSERT INTO player_video_clips (match_id, player_uid, video_id, clip_type, inning, half_side, event_index, label_short, event_detail, start_sec, align_method, confidence) "
+            "VALUES (115, 'p1', 'v1', 'batting', 1, 'TOP', 2, '滾地', 'd', 83, 'scorebug_anchor', 'high')"
+        )
+        store_player_clips_to_db(
+            conn,
+            {
+                115: [
+                    {
+                        "player_uid": "p1", "video_id": "v1", "clip_type": "batting",
+                        "inning": 1, "half_side": "TOP", "event_index": 2,
+                        "label_short": "滾地", "event_detail": "d",
+                        "start_sec": 43, "half_start_sec": 37, "half_end_sec": 561,
+                        "align_method": "vlm_cv_refined", "confidence": "medium",
+                    }
+                ]
+            },
+            preserve_higher_confidence=False,
+        )
+        row_115 = conn.execute("SELECT start_sec, align_method, confidence FROM player_video_clips WHERE match_id=115").fetchone()
+        self.assertEqual(row_115, (83, "scorebug_anchor", "high"))
+        conn.close()
 
 
 if __name__ == "__main__":

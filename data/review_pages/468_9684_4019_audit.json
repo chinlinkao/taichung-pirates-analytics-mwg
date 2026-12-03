@@ -8,104 +8,29 @@
   "pirate_side": "home",
   "summary_counts": {
     "total_events": 105,
-    "total_clips": 32,
+    "total_clips": 35,
     "linked_events": 29,
-    "error": 1,
-    "warning": 2,
-    "info": 3,
+    "error": 0,
+    "warning": 1,
+    "info": 0,
     "missing_clips": 0
   },
   "findings": [
     {
-      "rule_id": "MISSING_PIRATE_CLIP",
-      "severity": "info",
+      "rule_id": "DUPLICATE_OR_STACKED_TIMESTAMP",
+      "severity": "warning",
       "inning": 1,
       "half_side": "TOP",
       "event_index": 2,
       "clip_ids": [
-        35178
+        35178,
+        40412
       ],
-      "title": "傳一壘刺殺未同步產出一壘手接傳片段",
-      "detail": "1局上 #02（林〇祺打擊成滾地球，游擊手接到球傳向一壘刺殺打者出局）已標記主要守備處理，但未同時產出 [一] 刺殺參與片段（與同場其餘傳一壘滾地標準不一致）。",
-      "pipeline_hint": "檢查 match_events.py 傳向一壘刺殺參與規則之關鍵字匹配條件。"
-    },
-    {
-      "rule_id": "MISSING_PIRATE_CLIP",
-      "severity": "info",
-      "inning": 1,
-      "half_side": "TOP",
-      "event_index": 16,
-      "clip_ids": [
-        35183
-      ],
-      "title": "傳一壘刺殺未同步產出一壘手接傳片段",
-      "detail": "1局上 #16（江〇叡打擊到內野的滾地球，三壘手接到後傳向一壘刺殺打者出局）已標記主要守備處理，但未同時產出 [一] 刺殺參與片段（與同場其餘傳一壘滾地標準不一致）。",
-      "pipeline_hint": "檢查 match_events.py 傳向一壘刺殺參與規則之關鍵字匹配條件。"
-    },
-    {
-      "rule_id": "TIME_REVERSAL",
-      "severity": "error",
-      "inning": 1,
-      "half_side": "BOT",
-      "event_index": 4,
-      "clip_ids": [
-        35181
-      ],
-      "title": "時間軸倒置異常",
-      "detail": "1局下 #04 (09:42) 早於較前事件 1局下 #03 (11:21) 達 99s。",
-      "pipeline_hint": "檢查 _sanitize_match_clips_monotonicity 與軌道 B/C 誤鎖相鄰相似姓名或幻覺句。"
-    },
-    {
-      "rule_id": "EARLY_HALF_START_GAP",
-      "severity": "warning",
-      "inning": 2,
-      "half_side": "TOP",
-      "event_index": 1,
-      "clip_ids": [
-        35203
-      ],
-      "title": "疑似 Scorebug 切局過早導致半局首事件早標",
-      "detail": "2局上 #01 標記於 19:47 (scorebug_half_start)：計分板直到 48:47 才首次出現球數變化 (早了 1740s)。",
-      "pipeline_hint": "軌道 A (clips_scorebug.py) 不應直接取換局首幀 - 5s，應等待首次 bs != '0-0' 球數變動或跨局最小緩衝。"
-    },
-    {
-      "rule_id": "SCOREBUG_BOUNDARY_MISMATCH",
-      "severity": "warning",
-      "inning": 3,
-      "half_side": "TOP",
-      "event_index": 10,
-      "clip_ids": [
-        35184
-      ],
-      "title": "超出可靠 Scorebug 半局區間",
-      "detail": "3局上 #10 (1:13:55, dual_track) 超出可靠計分板半局區間 [1:08:37–1:12:42] ±30s。",
-      "pipeline_hint": "檢查軌道 B/C 是否將該片段誤對齊到相鄰半局或賽前唱名。"
-    },
-    {
-      "rule_id": "MISSING_PIRATE_CLIP",
-      "severity": "info",
-      "inning": 3,
-      "half_side": "TOP",
-      "event_index": 10,
-      "clip_ids": [
-        35184
-      ],
-      "title": "傳一壘刺殺未同步產出一壘手接傳片段",
-      "detail": "3局上 #10（林〇祺打擊到內野的滾地球，三壘手接到後傳向一壘刺殺打者出局）已標記主要守備處理，但未同時產出 [一] 刺殺參與片段（與同場其餘傳一壘滾地標準不一致）。",
-      "pipeline_hint": "檢查 match_events.py 傳向一壘刺殺參與規則之關鍵字匹配條件。"
+      "title": "不同事件時間戳過近或堆疊",
+      "detail": "1局上 #02 (01:00) 與 #01 (01:02) 僅差 -2s。",
+      "pipeline_hint": "檢查是否為同秒堆疊 (VLM / Scorebug 未區分相鄰打席) 或半局首投掛在首打席造成。"
     }
   ],
   "missing_clip_keys": [],
-  "pipeline_recommendations": [
-    {
-      "track": "軌道 A (clips_scorebug.py)",
-      "issue": "Scorebug 換局瞬間即切至下一半局，導致 scorebug_half_start 與首棒內插系統性早標",
-      "suggestion": "勿直接以計分板半局首幀 - 5s 當作開打時間；應在該半局尋找第一個好壞球變化點 (bs != '0-0') 作為實際首球錨點，且必須與上一半局最後事件或三出局點拉開至少 50~60s 攻守交替緩衝。"
-    },
-    {
-      "track": "文字解析與守備歸戶 (match_events.py)",
-      "issue": "局中換投／守備異動後未追蹤最新守位，且部分傳一壘刺殺未統一產生一壘手接傳參與片段",
-      "suggestion": "在 parse_show_text_html 與事件拆解時維護各半局即時守位映射表（換投／守備交換時即時更新），確保如 4下 換投後的新任游擊手守備接殺能正確歸戶，並統一補齊傳一壘刺殺之 [一] 參與片段。"
-    }
-  ]
+  "pipeline_recommendations": []
 }

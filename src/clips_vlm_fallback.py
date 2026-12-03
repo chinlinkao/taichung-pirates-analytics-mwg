@@ -1172,6 +1172,13 @@ def _apply_vlm_alignment_to_clips(
     }
     hb_map: dict[str, dict[str, int]] = vlm_result.get("half_boundaries", {})
     coarse_hit_rate = float(vlm_result.get("coarse_grid_hit_rate", 1.0))
+    vlm_events = vlm_result.get("events", [])
+    total_vlm_evs = len(vlm_events)
+    matched_vlm_evs = sum(
+        1 for e in vlm_events if e.get("matched_by_vlm") and e.get("start_sec") is not None
+    )
+    matched_ratio = matched_vlm_evs / max(1, total_vlm_evs)
+    is_low_quality_window = (coarse_hit_rate < 0.35) or (total_vlm_evs >= 4 and matched_ratio < 0.30)
 
     # 預先整理該影片在同場次所有不可覆寫之既定錨點
     protected_anchors: list[tuple[tuple[int, int, int], int]] = []
@@ -1261,6 +1268,9 @@ def _apply_vlm_alignment_to_clips(
                     base_sec = max(0, raw_start - min(2, PRE_ROLL_PA_SEC))
 
             base_sec = int(base_sec)
+            # 閘門 5b：VLM 低品質視窗熔斷（低吻合率或極低匹配覆蓋率時，拒絕覆蓋既有 medium/high 片段，且最高僅給 medium）
+            if is_low_quality_window and c.get("confidence") in ("high", "medium"):
+                continue
             if not _passes_post_guards(c, hl, ev_idx, base_sec):
                 continue
 
@@ -1270,10 +1280,17 @@ def _apply_vlm_alignment_to_clips(
             c["start_sec"] = base_sec
             was_refined = bool(use_opencv_refine and ev_res.get("opencv_refined"))
             c["align_method"] = "vlm_cv_refined" if was_refined else "vlm_fallback"
-            is_high = bool(ev_res.get("matched_by_vlm")) and (not bool(ev_res.get("is_piled"))) and (coarse_hit_rate >= 0.5)
+            is_high = (
+                (not is_low_quality_window)
+                and bool(ev_res.get("matched_by_vlm"))
+                and (not bool(ev_res.get("is_piled")))
+                and (coarse_hit_rate >= 0.5)
+            )
             c["confidence"] = "high" if is_high else "medium"
             upgraded += 1
         elif c.get("clip_type") == "pitching" and ev_idx <= 1 and hb:
+            if is_low_quality_window and c.get("confidence") in ("high", "medium"):
+                continue
             base_sec = max(0, int(hb["start_sec"]) - PRE_ROLL_PITCH_SEC)
             if not _passes_post_guards(c, hl, ev_idx, base_sec):
                 continue
@@ -1666,6 +1683,8 @@ def refine_clips_with_vlm_fallback(
                         ev_r["opencv_refined"] = did_refine
                         ev_r["opencv_refined_sec"] = ref_sec
 
+                vlm_result["prompt_version"] = PROMPT_VERSION
+                vlm_result["model"] = actual_model
                 vlm_result["actual_model"] = actual_model
                 vlm_result["pass_type"] = "coarse_and_fine" if fine_ranges else "coarse_only"
                 vlm_result["fine_ranges"] = fine_ranges

@@ -654,6 +654,43 @@ def detect_transcript_halves(
     return {c["inning"] * 2 + (0 if c["half_side"] == "TOP" else 1) for c in cues}
 
 
+def _parse_inning_half_from_clip(
+    clip: dict[str, Any],
+    fallback_label: Optional[str] = None,
+) -> Optional[tuple[int, str]]:
+    """安全擷取片段的 (inning, half_side)，相容僅提供 half_label 的測試資料。"""
+    inn_raw = clip.get("inning")
+    side_raw = clip.get("half_side")
+    if inn_raw is not None and side_raw in ("TOP", "BOT"):
+        return int(inn_raw), str(side_raw)
+    lbl = str(clip.get("half_label") or fallback_label or "")
+    m = re.match(r"(\d+)\s*局\s*(上|下)", lbl)
+    if m:
+        return int(m.group(1)), ("TOP" if m.group(2) == "上" else "BOT")
+    return None
+
+
+def _find_asr_half_open_sec(
+    win_segs: list[dict[str, Any]],
+    inning: int,
+    half_side: str,
+    h_start: int,
+    h_end: int,
+) -> Optional[int]:
+    """從半局語音片段萃取明確開局播報秒數，用於修正 Scorebug 提前切局早標。"""
+    if not win_segs or h_end - h_start < 60:
+        return None
+    cues = _extract_half_cues_from_segments(win_segs, {(half_side, int(inning))})
+    lo_t = h_start + 35
+    hi_t = h_end - 25
+    start_cands = [
+        int(c["t"])
+        for c in cues
+        if c["kind"] == "START" and lo_t <= int(c["t"]) <= hi_t
+    ]
+    return min(start_cands) if start_cands else None
+
+
 def _detect_lineup_intro_span_sec(
     transcript_segments: list[dict[str, Any]],
     lineup_matchers: Optional[list[dict[str, Any]]],
@@ -2154,6 +2191,7 @@ def _postprocess_batting_half_anchors(
     h_end: int,
     eff_start: int,
     selected_fixed_indices: set[int],
+    asr_open_sec: Optional[int] = None,
 ) -> None:
     """在半局內依已定錨點執行雙軌夾擠內插、1上開播漏錄標記與人工錨點線性重插。"""
     n_pa = len(group)
@@ -2220,6 +2258,28 @@ def _postprocess_batting_half_anchors(
                 pc["start_sec"] = 0
                 pc["align_method"] = "pre_broadcast"
                 pc["confidence"] = "low"
+
+    if (
+        asr_open_sec is not None
+        and group[0].get("align_method") not in ("manual", "manual_override", "dual_track", "pre_broadcast")
+        and int(group[0]["start_sec"]) < asr_open_sec - 65
+    ):
+        eff_open = max(0, int(asr_open_sec) - 5)
+        later_anchors = [i for i in anchor_indices if i > 0]
+        if later_anchors:
+            first_a = later_anchors[0]
+            first_sec = int(group[first_a]["start_sec"])
+            if eff_open <= first_sec - first_a:
+                for pos in range(first_a):
+                    mc = group[pos]
+                    if (
+                        mc.get("align_method") in ("manual", "manual_override", "dual_track", "pre_broadcast")
+                        or mc.get("confidence") == "high"
+                    ):
+                        continue
+                    mc["start_sec"] = max(0, int(round(eff_open + (first_sec - eff_open) * (pos / first_a))))
+        elif n_pa == 1 or eff_open < int(group[1]["start_sec"]) - 3:
+            group[0]["start_sec"] = eff_open
 
     if manual_anchors and anchor_indices:
         first_a = anchor_indices[0]
@@ -2422,7 +2482,20 @@ def _solve_batting_dp(
             )
 
     selected_fixed = {i for i, sel in selected.items() if sel.get("is_fixed")}
-    _postprocess_batting_half_anchors(group, h_start, h_end, eff_start, selected_fixed)
+    ih_pair = _parse_inning_half_from_clip(group[0])
+    asr_open_sec = (
+        _find_asr_half_open_sec(win_segs, ih_pair[0], ih_pair[1], h_start, h_end)
+        if ih_pair is not None
+        else None
+    )
+    _postprocess_batting_half_anchors(
+        group,
+        h_start,
+        h_end,
+        eff_start,
+        selected_fixed,
+        asr_open_sec=asr_open_sec,
+    )
     return upgraded
 
 
@@ -2655,8 +2728,9 @@ def _refine_pitching_clips(
     matched_segments_for_db: list[dict[str, Any]],
     asr_mode: str = "targeted",
     speech_rich_by_half: Optional[dict[tuple[str, str], bool]] = None,
+    fielding_by_vid_half: Optional[dict[tuple[str, str], list[dict[str, Any]]]] = None,
 ) -> int:
-    """獨立語音通道：精修低／中信心度投球（與 voice_first 下的中繼換投）時間戳記，保留可靠先發開局。"""
+    """獨立語音通道：精修低／中信心度投球（與 voice_first 下的中繼換投及早標先發）時間戳記。"""
     upgraded = 0
     _batting_noise_cues = ("打擊", "打席", "打西", "打者", "棒打", "第一棒", "第二棒", "第三棒", "第四棒", "第五棒", "第六棒", "第七棒", "第八棒", "第九棒")
 
@@ -2684,10 +2758,25 @@ def _refine_pitching_clips(
         reliever_cnt = sum(1 for pc in p_group if int(pc["event_index"]) > 1)
         min_pitch_sec = float(eff_start - 5)
         half_span = max(60.0, float(h_end - h_start))
+        ih_pair = _parse_inning_half_from_clip(p_group[0], fallback_label=hlabel)
+        asr_open_sec = (
+            _find_asr_half_open_sec(win_segs, ih_pair[0], ih_pair[1], h_start, h_end)
+            if ih_pair is not None
+            else None
+        )
 
         for pc in p_group:
             am = pc.get("align_method")
-            is_protected_starter = (am == "scorebug_half_start" and pc["confidence"] == "high")
+            is_early_starter = (
+                int(pc["event_index"]) <= 1
+                and am == "scorebug_half_start"
+                and asr_open_sec is not None
+                and asr_open_sec >= int(pc["start_sec"]) + 65
+            )
+            is_protected_starter = (
+                (am == "scorebug_half_start" and pc["confidence"] == "high")
+                and not is_early_starter
+            )
             is_protected_reliever = (not allow_reliever_override) and (pc["confidence"] == "high")
             if am in _MANUAL_ALIGN_METHODS or is_protected_starter or is_protected_reliever:
                 min_pitch_sec = max(min_pitch_sec, float(pc["start_sec"]) + 8.0)
@@ -2695,7 +2784,11 @@ def _refine_pitching_clips(
             matcher = matchers_by_uid.get(pc["player_uid"])
             is_interp = am in ("bracket_interp", "asr_half_interp", "asr_half_start", "scorebug_half_interp")
             cur_est = float(pc["start_sec"])
-            s_lo, s_hi = min_pitch_sec, float(eff_end + 10)
+            if is_early_starter and asr_open_sec is not None:
+                s_lo = max(float(h_start), float(asr_open_sec) - 25.0)
+                s_hi = min(float(eff_end + 10), float(asr_open_sec) + 75.0)
+            else:
+                s_lo, s_hi = min_pitch_sec, float(eff_end + 10)
 
             candidates: list[dict[str, Any]] = []
             for s in win_segs:
@@ -2753,6 +2846,9 @@ def _refine_pitching_clips(
                         "matched_uid": pc["player_uid"],
                     }
                 )
+            elif is_early_starter and asr_open_sec is not None:
+                pc["start_sec"] = max(0, int(round(float(asr_open_sec) - 5.0)))
+                min_pitch_sec = float(asr_open_sec) + 8.0
     return upgraded
 
 
@@ -2778,6 +2874,7 @@ def _refine_fielding_clips(
     matched_segments_for_db: list[dict[str, Any]],
     asr_mode: str = "targeted",
     speech_rich_by_half: Optional[dict[tuple[str, str], bool]] = None,
+    pitching_anchors_by_half: Optional[dict[tuple[str, str], list[tuple[int, int]]]] = None,
 ) -> int:
     """守備雙通道全局 DP 精修：F1（對手打者完整比對）＋ F2（守位詞與守備動作複合比對）。"""
     opp_matcher_cache: dict[str, dict[str, Any]] = {}
@@ -2854,6 +2951,19 @@ def _refine_fielding_clips(
             else:
                 search_lo = max(float(eff_start), cur_est - 50.0)
                 search_hi = min(float(eff_end), cur_est + 60.0)
+
+            p_anchors = (pitching_anchors_by_half or {}).get((vid, hlabel), [])
+            if p_anchors:
+                prev_ps = [p_sec for p_idx, p_sec in p_anchors if p_idx < ev_idx]
+                next_ps = [p_sec for p_idx, p_sec in p_anchors if p_idx > ev_idx]
+                if prev_ps:
+                    p_lo = float(max(prev_ps)) - 5.0
+                    if p_lo < search_hi:
+                        search_lo = max(search_lo, p_lo)
+                if next_ps:
+                    p_hi = float(min(next_ps)) + 12.0
+                    if search_lo < p_hi:
+                        search_hi = min(search_hi, p_hi)
 
             raw_cands: list[dict[str, Any]] = []
             is_runner_fielding = rep["event_detail"].strip().startswith("壘上跑者")
@@ -3281,7 +3391,17 @@ def _refine_clips_for_single_game(
         matched_segments_for_db=matched_segments_for_db,
         asr_mode=asr_mode,
         speech_rich_by_half=speech_rich_by_half if asr_mode == "voice_first" else None,
+        fielding_by_vid_half=fielding_by_vid_half,
     )
+    pitching_anchors_by_half: dict[tuple[str, str], list[tuple[int, int]]] = {}
+    for vh_key, p_list in pitching_by_vid_half.items():
+        anchors = [
+            (int(pc["event_index"]), int(pc["start_sec"]))
+            for pc in p_list
+            if int(pc["event_index"]) > 1 and pc.get("confidence") in ("high", "medium")
+        ]
+        if anchors:
+            pitching_anchors_by_half[vh_key] = sorted(anchors)
     upgraded += _refine_fielding_clips(
         fielding_by_vid_half=fielding_by_vid_half,
         transcripts_by_vid=transcripts_by_vid,
@@ -3291,5 +3411,6 @@ def _refine_clips_for_single_game(
         matched_segments_for_db=matched_segments_for_db,
         asr_mode=asr_mode,
         speech_rich_by_half=speech_rich_by_half if asr_mode == "voice_first" else None,
+        pitching_anchors_by_half=pitching_anchors_by_half,
     )
     return upgraded, matched_segments_for_db

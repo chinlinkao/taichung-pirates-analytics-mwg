@@ -1171,6 +1171,27 @@ class TestVlmFallback(unittest.TestCase):
                 self.assertEqual(clips[0]["start_sec"], 48)
                 self.assertEqual(clips[0]["align_method"], "vlm_fallback")
 
+    def test_low_quality_vlm_window_circuit_breaker(self) -> None:
+        """驗證閘門 5b：VLM 低吻合率 (<0.35) 或極低覆蓋率 (<0.30) 時不得覆寫 medium/high，對 low 最高僅標 medium。"""
+        clips = [
+            {"video_id": "v_q", "inning": 1, "half_side": "TOP", "half_label": "1局上", "clip_type": "batting", "event_index": 2, "start_sec": 120, "align_method": "scorebug_anchor_interp", "confidence": "medium"},
+            {"video_id": "v_q", "inning": 1, "half_side": "TOP", "half_label": "1局上", "clip_type": "batting", "event_index": 3, "start_sec": 180, "align_method": "scorebug_half_interp", "confidence": "low"},
+        ]
+        bad_vlm = {
+            "coarse_grid_hit_rate": 0.25,
+            "half_boundaries": {"1局上": {"start_sec": 40, "end_sec": 400}},
+            "events": [
+                {"half_label": "1局上", "event_index": 2, "start_sec": 60, "end_sec": 90, "matched_by_vlm": True},
+                {"half_label": "1局上", "event_index": 3, "start_sec": 190, "end_sec": 220, "matched_by_vlm": True},
+            ],
+        }
+        up = _apply_vlm_alignment_to_clips(clips, vid="v_q", vlm_result=bad_vlm, use_opencv_refine=False)
+        self.assertEqual(up, 1)
+        self.assertEqual(clips[0]["start_sec"], 120)
+        self.assertEqual(clips[0]["align_method"], "scorebug_anchor_interp")
+        self.assertEqual(clips[1]["align_method"], "vlm_fallback")
+        self.assertEqual(clips[1]["confidence"], "medium")
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -29,6 +29,17 @@ _HALF_ORDER = {"TOP": 0, "BOT": 1}
 _FIELDING_ACTION_RE = re.compile(r"(接殺|刺殺|觸殺|失誤|傳給|傳向|雙殺|三殺)")
 _PURE_NON_FIELDING_RE = re.compile(r"(暴投|盜壘成功)")
 _FIRST_BASE_ASSIST_RE = re.compile(r"(傳給一壘手|傳向一壘|傳一壘)")
+_DEFENSE_POS_KEYWORDS: dict[str, tuple[str, ...]] = {
+    "投": ("投手",),
+    "捕": ("捕手",),
+    "一": ("一壘手", "傳向一壘", "傳一壘"),
+    "二": ("二壘手",),
+    "三": ("三壘手",),
+    "游": ("游擊手",),
+    "左": ("左外野手",),
+    "中": ("中外野手",),
+    "右": ("右外野手",),
+}
 
 _HALF_END_CUE_RE = re.compile(
     r"(三上三下|結束|留下.*殘壘|三分進|進帳|領先|平手|半局結束|局上半結束|局下半結束)"
@@ -388,6 +399,7 @@ def audit_match_timeline(
     samples_by_vid: Optional[dict[str, list[dict[str, Any]]]] = None,
     transcript_segs_by_vid: Optional[dict[str, list[dict[str, Any]]]] = None,
     video_durations: Optional[dict[str, int]] = None,
+    lineups: Optional[list[dict[str, Any]]] = None,
 ) -> MatchAuditReport:
     """執行單場比賽從開始到結束的全場時間軸合理性審核。"""
     half_segments_by_vid = half_segments_by_vid or {}
@@ -810,7 +822,30 @@ def audit_match_timeline(
                     )
                 )
 
-    # 規則 8：海盜進攻／守備事件缺漏檢查
+    # 規則 8：海盜進攻／守備事件缺漏檢查（追蹤換投移防導致的空缺守位，並區分無守位詞紀錄）
+    active_pos_by_uid: dict[str, str] = {}
+    vacated_positions: set[str] = set()
+    has_lineup_tracking = False
+    if lineups:
+        match_team_id = match_info.get("team_id")
+        match_team_name = str(match_info.get("team_name") or "")
+        for row in lineups:
+            uid = str(row.get("player_uid") or "").strip()
+            pos = str(row.get("position") or "").strip()
+            if not uid or not pos:
+                continue
+            r_tid = row.get("team_id")
+            r_tname = str(row.get("roster_team_name") or "")
+            is_pirate_row = (
+                (match_team_id is not None and r_tid == match_team_id)
+                or (match_team_name and r_tname == match_team_name)
+                or ("海盜" in r_tname)
+            )
+            if is_pirate_row:
+                has_lineup_tracking = True
+                if str(row.get("batting_order") or "") != "投手" or uid not in active_pos_by_uid:
+                    active_pos_by_uid[uid] = pos
+
     missing_clip_keys: list[tuple[int, str, int]] = []
     for ev in ordered_events:
         in_num = int(ev["inning"])
@@ -821,6 +856,15 @@ def audit_match_timeline(
         ev_text = str(ev.get("event_text") or "")
         ev_clips = clips_by_key.get(k, [])
         hlabel = half_label_zh(in_num, hside)
+
+        if has_lineup_tracking and pirate_defense_half and hside == pirate_defense_half and ev_type == "pitch_change":
+            p_uid = str(ev.get("pitcher_uid") or "").strip()
+            if p_uid:
+                old_pos = active_pos_by_uid.get(p_uid)
+                if old_pos and old_pos != "投":
+                    vacated_positions.add(old_pos)
+                active_pos_by_uid[p_uid] = "投"
+                vacated_positions.discard("投")
 
         if pirate_batting_half and hside == pirate_batting_half:
             if ev_type == "pa" and not any(c.get("clip_type") == "batting" for c in ev_clips):
@@ -845,20 +889,58 @@ def audit_match_timeline(
             is_pure_non_fielding = bool(_PURE_NON_FIELDING_RE.search(ev_text)) and not has_fielding_action
 
             if has_fielding_action and not is_pure_non_fielding and not field_clips:
-                missing_clip_keys.append(k)
-                findings.append(
-                    AuditFinding(
-                        rule_id="MISSING_PIRATE_CLIP",
-                        severity="warning",
-                        inning=in_num,
-                        half_side=hside,
-                        event_index=ev_idx,
-                        clip_ids=[],
-                        title="海盜守備動作缺少影片片段",
-                        detail=f"{hlabel} #{ev_idx:02d} 含明確海盜守備處理（{ev_text}），但資料庫無對應 fielding 片段。",
-                        pipeline_hint="檢查 match_events.py 是否因局中換投／守位互換未更新守備位置表，導致守備員無法歸戶。",
+                mentioned_pos = [
+                    p for p, kws in _DEFENSE_POS_KEYWORDS.items() if any(kw in ev_text for kw in kws)
+                ]
+                if not mentioned_pos:
+                    findings.append(
+                        AuditFinding(
+                            rule_id="MISSING_PIRATE_CLIP",
+                            severity="info",
+                            inning=in_num,
+                            half_side=hside,
+                            event_index=ev_idx,
+                            clip_ids=[],
+                            title="官網未載明守備員，無法歸戶片段",
+                            detail=f"{hlabel} #{ev_idx:02d}（{ev_text}）未寫明實際守備位置，依保守原則不猜測歸戶。",
+                            pipeline_hint="此類紀錄僅為官網文字未指名守備員（如跑者失誤或牽制），屬正常資訊標註。",
+                        )
                     )
-                )
+                elif has_lineup_tracking and all(
+                    p in vacated_positions or p not in active_pos_by_uid.values() for p in mentioned_pos
+                ):
+                    missing_clip_keys.append(k)
+                    findings.append(
+                        AuditFinding(
+                            rule_id="MISSING_PIRATE_CLIP",
+                            severity="info",
+                            inning=in_num,
+                            half_side=hside,
+                            event_index=ev_idx,
+                            clip_ids=[],
+                            title="因換投移防官網未載明補位人選",
+                            detail=(
+                                f"{hlabel} #{ev_idx:02d}（{ev_text}）涉及守位 {'/'.join(mentioned_pos)}，"
+                                "但先前換投移防後官網未載明補位球員，依保守原則不猜測歸戶。"
+                            ),
+                            pipeline_hint="局中換投移防未記補位人選時保留空白，避免誤歸戶他人數據。",
+                        )
+                    )
+                else:
+                    missing_clip_keys.append(k)
+                    findings.append(
+                        AuditFinding(
+                            rule_id="MISSING_PIRATE_CLIP",
+                            severity="warning",
+                            inning=in_num,
+                            half_side=hside,
+                            event_index=ev_idx,
+                            clip_ids=[],
+                            title="海盜守備動作缺少影片片段",
+                            detail=f"{hlabel} #{ev_idx:02d} 含明確海盜守備處理（{ev_text}），但資料庫無對應 fielding 片段。",
+                            pipeline_hint="檢查 match_events.py 是否漏抓守位關鍵字或守備員歸戶異常。",
+                        )
+                    )
             elif field_clips and _FIRST_BASE_ASSIST_RE.search(ev_text):
                 if not any("[一]" in str(c.get("label_short") or "") for c in field_clips):
                     findings.append(
@@ -930,6 +1012,7 @@ def audit_match(
         samples_by_vid=inputs["samples_by_vid"],
         transcript_segs_by_vid=inputs["transcript_segs_by_vid"],
         video_durations=inputs["video_durations"],
+        lineups=inputs["lineups"],
     )
     return inputs, report
 
