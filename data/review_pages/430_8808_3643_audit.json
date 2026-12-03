@@ -11,7 +11,7 @@
     "total_clips": 36,
     "linked_events": 32,
     "error": 0,
-    "warning": 0,
+    "warning": 1,
     "info": 1,
     "missing_clips": 0
   },
@@ -26,6 +26,20 @@
       "title": "官網未載明守備員，無法歸戶片段",
       "detail": "1局下 #07（壘上跑者楊〇樂因守備失誤回本壘得分）未寫明實際守備位置，依保守原則不猜測歸戶。",
       "pipeline_hint": "此類紀錄僅為官網文字未指名守備員（如跑者失誤或牽制），屬正常資訊標註。"
+    },
+    {
+      "rule_id": "DUPLICATE_OR_STACKED_TIMESTAMP",
+      "severity": "warning",
+      "inning": 4,
+      "half_side": "BOT",
+      "event_index": 2,
+      "clip_ids": [
+        33843,
+        33848
+      ],
+      "title": "不同事件時間戳過近或堆疊",
+      "detail": "4局下 #02 (1:28:01) 與 #01 (1:28:04) 僅差 -3s。",
+      "pipeline_hint": "檢查是否為同秒堆疊 (VLM / Scorebug 未區分相鄰打席) 或半局首投掛在首打席造成。"
     }
   ],
   "missing_clip_keys": [],

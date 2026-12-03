@@ -11,7 +11,7 @@
     "total_clips": 26,
     "linked_events": 25,
     "error": 0,
-    "warning": 2,
+    "warning": 1,
     "info": 4,
     "missing_clips": 0
   },
@@ -72,19 +72,6 @@
       "title": "官網未載明守備員，無法歸戶片段",
       "detail": "4局上 #07（壘上跑者黃〇紘因守備失誤上到二壘）未寫明實際守備位置，依保守原則不猜測歸戶。",
       "pipeline_hint": "此類紀錄僅為官網文字未指名守備員（如跑者失誤或牽制），屬正常資訊標註。"
-    },
-    {
-      "rule_id": "HALF_SWITCH_TOO_SHORT",
-      "severity": "warning",
-      "inning": 4,
-      "half_side": "BOT",
-      "event_index": 1,
-      "clip_ids": [
-        34905
-      ],
-      "title": "跨半局換場間隔偏緊",
-      "detail": "4局上 #19 (1:24:18) 到 4局下 #01 (1:25:15) 相隔 57s（低於 70s）。",
-      "pipeline_hint": "建議點擊確認是否包含完整攻守交換與半局開打首球。"
     }
   ],
   "missing_clip_keys": [],

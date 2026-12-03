@@ -11,7 +11,7 @@
     "total_clips": 40,
     "linked_events": 34,
     "error": 1,
-    "warning": 0,
+    "warning": 1,
     "info": 0,
     "missing_clips": 0
   },
@@ -28,6 +28,19 @@
       "title": "跨半局換場間隔過短",
       "detail": "1局上 #07 (06:56) 到 1局下 #01 (07:23) 僅相隔 27s（語音時間訊號顯示上一半局結束口播約在 07:27，幾乎無換場時間）。",
       "pipeline_hint": "軌道 A scorebug_half_start 常見於三出局當下計分板提前切換；若為 VLM/ASR，須加上跨半局攻守交換 >= 50s 約束。"
+    },
+    {
+      "rule_id": "EARLY_HALF_START_GAP",
+      "severity": "warning",
+      "inning": 3,
+      "half_side": "BOT",
+      "event_index": 1,
+      "clip_ids": [
+        30535
+      ],
+      "title": "疑似 Scorebug 切局過早導致半局首事件早標",
+      "detail": "3局下 #01 標記於 55:03 (scorebug_half_start)：語音時間訊號顯示 3局下 開局播報約在 58:21（早標約 198s）。",
+      "pipeline_hint": "軌道 A (clips_scorebug.py) 不應直接取換局首幀 - 5s，應等待首次 bs != '0-0' 球數變動或跨局最小緩衝。"
     }
   ],
   "missing_clip_keys": [],

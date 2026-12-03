@@ -10,8 +10,8 @@
     "total_events": 91,
     "total_clips": 64,
     "linked_events": 54,
-    "error": 5,
-    "warning": 0,
+    "error": 3,
+    "warning": 2,
     "info": 1,
     "missing_clips": 0
   },
@@ -19,27 +19,15 @@
     {
       "rule_id": "MULTI_EVENT_COMPRESSION",
       "severity": "error",
-      "inning": 2,
-      "half_side": "BOT",
-      "event_index": 4,
-      "clip_ids": [
-        33504
-      ],
-      "title": "跨多打席事件時間嚴重壓縮",
-      "detail": "2局下 #02 (32:26) 到 #04 (33:01) 中間隔了 1 個完整打席與 0 個跑壘/其他事件，但時間僅差 35s。",
-      "pipeline_hint": "軌道 C (VLM) 或軌道 A 內插未加入跨打席物理耗時下限 (skipped_pa + 1) * 25s。"
-    },
-    {
-      "rule_id": "MULTI_EVENT_COMPRESSION",
-      "severity": "error",
-      "inning": 2,
+      "inning": 1,
       "half_side": "BOT",
       "event_index": 6,
       "clip_ids": [
-        33505
+        33481,
+        45430
       ],
       "title": "跨多打席事件時間嚴重壓縮",
-      "detail": "2局下 #04 (33:01) 到 #06 (33:36) 中間隔了 1 個完整打席與 0 個跑壘/其他事件，但時間僅差 35s。",
+      "detail": "1局下 #03 (11:34) 到 #06 (12:24) 中間隔了 2 個完整打席與 0 個跑壘/其他事件，但時間僅差 50s。",
       "pipeline_hint": "軌道 C (VLM) 或軌道 A 內插未加入跨打席物理耗時下限 (skipped_pa + 1) * 25s。"
     },
     {
@@ -53,21 +41,21 @@
         33487
       ],
       "title": "跨多打席事件時間嚴重壓縮",
-      "detail": "2局下 #06 (33:36) 到 #08 (34:11) 中間隔了 1 個完整打席與 0 個跑壘/其他事件，但時間僅差 35s。",
+      "detail": "2局下 #06 (29:22) 到 #08 (29:28) 中間隔了 1 個完整打席與 0 個跑壘/其他事件，但時間僅差 6s。",
       "pipeline_hint": "軌道 C (VLM) 或軌道 A 內插未加入跨打席物理耗時下限 (skipped_pa + 1) * 25s。"
     },
     {
-      "rule_id": "TIME_REVERSAL",
-      "severity": "error",
+      "rule_id": "HALF_SWITCH_TOO_SHORT",
+      "severity": "warning",
       "inning": 3,
       "half_side": "TOP",
       "event_index": 1,
       "clip_ids": [
         33479
       ],
-      "title": "時間軸倒置異常",
-      "detail": "3局上 #01 (32:51) 早於較前事件 2局下 #09 (34:46) 達 115s。",
-      "pipeline_hint": "檢查 _sanitize_match_clips_monotonicity 與軌道 B/C 誤鎖相鄰相似姓名或幻覺句。"
+      "title": "跨半局換場間隔偏緊",
+      "detail": "2局下 #09 (31:54) 到 3局上 #01 (32:51) 相隔 57s（低於 70s）。",
+      "pipeline_hint": "建議點擊確認是否包含完整攻守交換與半局開打首球。"
     },
     {
       "rule_id": "TIME_REVERSAL",
@@ -92,10 +80,29 @@
       "title": "官網未載明守備員，無法歸戶片段",
       "detail": "3局下 #06（壘上跑者王〇侖在三壘遭到觸殺(牽制)出局）未寫明實際守備位置，依保守原則不猜測歸戶。",
       "pipeline_hint": "此類紀錄僅為官網文字未指名守備員（如跑者失誤或牽制），屬正常資訊標註。"
+    },
+    {
+      "rule_id": "DUPLICATE_OR_STACKED_TIMESTAMP",
+      "severity": "warning",
+      "inning": 3,
+      "half_side": "BOT",
+      "event_index": 8,
+      "clip_ids": [
+        33491,
+        33519
+      ],
+      "title": "不同事件時間戳過近或堆疊",
+      "detail": "3局下 #08 (44:21) 與 #07 (44:22) 僅差 -1s。",
+      "pipeline_hint": "檢查是否為同秒堆疊 (VLM / Scorebug 未區分相鄰打席) 或半局首投掛在首打席造成。"
     }
   ],
   "missing_clip_keys": [],
   "pipeline_recommendations": [
+    {
+      "track": "軌道 A (clips_scorebug.py)",
+      "issue": "Scorebug 換局瞬間即切至下一半局，導致 scorebug_half_start 與首棒內插系統性早標",
+      "suggestion": "勿直接以計分板半局首幀 - 5s 當作開打時間；應在該半局尋找第一個好壞球變化點 (bs != '0-0') 作為實際首球錨點，且必須與上一半局最後事件或三出局點拉開至少 50~60s 攻守交替緩衝。"
+    },
     {
       "track": "軌道 C (clips_vlm_fallback.py)",
       "issue": "Scorebug 缺漏半局的 VLM 定位未強制檢查跨多打席最小物理耗時",

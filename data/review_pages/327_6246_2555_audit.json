@@ -10,24 +10,24 @@
     "total_events": 75,
     "total_clips": 41,
     "linked_events": 36,
-    "error": 3,
-    "warning": 3,
+    "error": 4,
+    "warning": 2,
     "info": 0,
     "missing_clips": 0
   },
   "findings": [
     {
-      "rule_id": "DUPLICATE_OR_STACKED_TIMESTAMP",
-      "severity": "warning",
+      "rule_id": "TIME_REVERSAL",
+      "severity": "error",
       "inning": 1,
       "half_side": "TOP",
-      "event_index": 4,
+      "event_index": 3,
       "clip_ids": [
-        29255
+        29249
       ],
-      "title": "不同事件時間戳過近或堆疊",
-      "detail": "1局上 #04 (01:15) 與 #03 (01:08) 僅差 7s。",
-      "pipeline_hint": "檢查是否為同秒堆疊 (VLM / Scorebug 未區分相鄰打席) 或半局首投掛在首打席造成。"
+      "title": "時間軸倒置異常",
+      "detail": "1局上 #03 (00:37) 早於較前事件 1局上 #02 (00:55) 達 18s。",
+      "pipeline_hint": "檢查 _sanitize_match_clips_monotonicity 與軌道 B/C 誤鎖相鄰相似姓名或幻覺句。"
     },
     {
       "rule_id": "MULTI_EVENT_COMPRESSION",

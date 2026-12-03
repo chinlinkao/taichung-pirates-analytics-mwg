@@ -10,8 +10,8 @@
     "total_events": 123,
     "total_clips": 41,
     "linked_events": 36,
-    "error": 7,
-    "warning": 2,
+    "error": 5,
+    "warning": 3,
     "info": 3,
     "missing_clips": 1
   },
@@ -40,34 +40,8 @@
         34626
       ],
       "title": "跨多打席事件時間嚴重壓縮",
-      "detail": "1局上 #02 (17:10) 到 #14 (17:45) 中間隔了 4 個完整打席與 7 個跑壘/其他事件，但時間僅差 35s。",
+      "detail": "1局上 #02 (10:52) 到 #14 (11:52) 中間隔了 4 個完整打席與 7 個跑壘/其他事件，但時間僅差 60s。",
       "pipeline_hint": "軌道 C (VLM) 或軌道 A 內插未加入跨打席物理耗時下限 (skipped_pa + 1) * 25s。"
-    },
-    {
-      "rule_id": "MULTI_EVENT_COMPRESSION",
-      "severity": "error",
-      "inning": 1,
-      "half_side": "TOP",
-      "event_index": 20,
-      "clip_ids": [
-        34616
-      ],
-      "title": "跨多打席事件時間嚴重壓縮",
-      "detail": "1局上 #14 (17:45) 到 #20 (18:20) 中間隔了 2 個完整打席與 3 個跑壘/其他事件，但時間僅差 35s。",
-      "pipeline_hint": "軌道 C (VLM) 或軌道 A 內插未加入跨打席物理耗時下限 (skipped_pa + 1) * 25s。"
-    },
-    {
-      "rule_id": "TIME_REVERSAL",
-      "severity": "error",
-      "inning": 1,
-      "half_side": "BOT",
-      "event_index": 2,
-      "clip_ids": [
-        34599
-      ],
-      "title": "時間軸倒置異常",
-      "detail": "1局下 #02 (17:52) 早於較前事件 1局上 #20 (18:20) 達 28s。",
-      "pipeline_hint": "檢查 _sanitize_match_clips_monotonicity 與軌道 B/C 誤鎖相鄰相似姓名或幻覺句。"
     },
     {
       "rule_id": "EARLY_HALF_START_GAP",
@@ -107,6 +81,20 @@
       "pipeline_hint": "軌道 A scorebug_half_start 常見於三出局當下計分板提前切換；若為 VLM/ASR，須加上跨半局攻守交換 >= 50s 約束。"
     },
     {
+      "rule_id": "MULTI_EVENT_COMPRESSION",
+      "severity": "error",
+      "inning": 3,
+      "half_side": "TOP",
+      "event_index": 4,
+      "clip_ids": [
+        34617,
+        34628
+      ],
+      "title": "跨多打席事件時間嚴重壓縮",
+      "detail": "3局上 #01 (1:04:31) 到 #04 (1:04:56) 中間隔了 1 個完整打席與 1 個跑壘/其他事件，但時間僅差 25s。",
+      "pipeline_hint": "軌道 C (VLM) 或軌道 A 內插未加入跨打席物理耗時下限 (skipped_pa + 1) * 25s。"
+    },
+    {
       "rule_id": "MISSING_PIRATE_CLIP",
       "severity": "info",
       "inning": 4,
@@ -127,7 +115,7 @@
         34622
       ],
       "title": "跨多打席事件時間嚴重壓縮",
-      "detail": "4局上 #01 (1:41:46) 到 #07 (1:42:16) 中間隔了 2 個完整打席與 3 個跑壘/其他事件，但時間僅差 30s。",
+      "detail": "4局上 #01 (1:41:46) 到 #07 (1:42:29) 中間隔了 2 個完整打席與 3 個跑壘/其他事件，但時間僅差 43s。",
       "pipeline_hint": "軌道 C (VLM) 或軌道 A 內插未加入跨打席物理耗時下限 (skipped_pa + 1) * 25s。"
     },
     {
@@ -151,21 +139,21 @@
         34637
       ],
       "title": "跨多打席事件時間嚴重壓縮",
-      "detail": "4局上 #07 (1:42:16) 到 #29 (1:44:56) 中間隔了 9 個完整打席與 12 個跑壘/其他事件，但時間僅差 160s。",
+      "detail": "4局上 #07 (1:42:29) 到 #29 (1:45:51) 中間隔了 9 個完整打席與 12 個跑壘/其他事件，但時間僅差 202s。",
       "pipeline_hint": "軌道 C (VLM) 或軌道 A 內插未加入跨打席物理耗時下限 (skipped_pa + 1) * 25s。"
     },
     {
       "rule_id": "HALF_SWITCH_TOO_SHORT",
-      "severity": "error",
+      "severity": "warning",
       "inning": 4,
       "half_side": "BOT",
       "event_index": 1,
       "clip_ids": [
         34601
       ],
-      "title": "跨半局換場間隔過短",
-      "detail": "4局上 #31 (1:48:09) 到 4局下 #01 (1:48:16) 僅相隔 7s。",
-      "pipeline_hint": "軌道 A scorebug_half_start 常見於三出局當下計分板提前切換；若為 VLM/ASR，須加上跨半局攻守交換 >= 50s 約束。"
+      "title": "跨半局換場間隔偏緊",
+      "detail": "4局上 #31 (1:47:23) 到 4局下 #01 (1:48:16) 相隔 53s（低於 70s）。",
+      "pipeline_hint": "建議點擊確認是否包含完整攻守交換與半局開打首球。"
     }
   ],
   "missing_clip_keys": [

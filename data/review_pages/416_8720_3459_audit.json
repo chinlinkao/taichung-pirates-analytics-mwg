@@ -10,8 +10,8 @@
     "total_events": 99,
     "total_clips": 60,
     "linked_events": 56,
-    "error": 4,
-    "warning": 4,
+    "error": 3,
+    "warning": 3,
     "info": 2,
     "missing_clips": 0
   },
@@ -37,7 +37,7 @@
         33417
       ],
       "title": "跨半局換場間隔偏緊",
-      "detail": "1局上 #14 (06:12) 到 1局下 #02 (07:09) 相隔 57s（低於 70s）。",
+      "detail": "1局上 #14 (06:00) 到 1局下 #02 (07:09) 相隔 69s（低於 70s）。",
       "pipeline_hint": "建議點擊確認是否包含完整攻守交換與半局開打首球。"
     },
     {
@@ -106,19 +106,6 @@
       "pipeline_hint": "檢查是否為同秒堆疊 (VLM / Scorebug 未區分相鄰打席) 或半局首投掛在首打席造成。"
     },
     {
-      "rule_id": "HALF_SWITCH_TOO_SHORT",
-      "severity": "warning",
-      "inning": 3,
-      "half_side": "BOT",
-      "event_index": 1,
-      "clip_ids": [
-        33419
-      ],
-      "title": "跨半局換場間隔偏緊",
-      "detail": "3局上 #12 (32:56) 到 3局下 #01 (34:03) 相隔 67s（低於 70s）。",
-      "pipeline_hint": "建議點擊確認是否包含完整攻守交換與半局開打首球。"
-    },
-    {
       "rule_id": "MISSING_PIRATE_CLIP",
       "severity": "info",
       "inning": 4,
@@ -128,19 +115,6 @@
       "title": "官網未載明守備員，無法歸戶片段",
       "detail": "4局上 #09（壘上跑者黃〇綸因守備失誤上到三壘）未寫明實際守備位置，依保守原則不猜測歸戶。",
       "pipeline_hint": "此類紀錄僅為官網文字未指名守備員（如跑者失誤或牽制），屬正常資訊標註。"
-    },
-    {
-      "rule_id": "HALF_SWITCH_TOO_SHORT",
-      "severity": "error",
-      "inning": 4,
-      "half_side": "BOT",
-      "event_index": 1,
-      "clip_ids": [
-        33420
-      ],
-      "title": "跨半局換場間隔過短",
-      "detail": "4局上 #07 (47:27) 到 4局下 #01 (47:19) 僅相隔 -8s。",
-      "pipeline_hint": "軌道 A scorebug_half_start 常見於三出局當下計分板提前切換；若為 VLM/ASR，須加上跨半局攻守交換 >= 50s 約束。"
     }
   ],
   "missing_clip_keys": [],

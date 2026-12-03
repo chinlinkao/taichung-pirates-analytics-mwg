@@ -10,12 +10,38 @@
     "total_events": 101,
     "total_clips": 42,
     "linked_events": 39,
-    "error": 2,
+    "error": 4,
     "warning": 1,
     "info": 2,
     "missing_clips": 0
   },
   "findings": [
+    {
+      "rule_id": "TIME_REVERSAL",
+      "severity": "error",
+      "inning": 1,
+      "half_side": "BOT",
+      "event_index": 9,
+      "clip_ids": [
+        32051
+      ],
+      "title": "時間軸倒置異常",
+      "detail": "1局下 #09 (19:27) 早於較前事件 1局下 #08 (19:55) 達 28s。",
+      "pipeline_hint": "檢查 _sanitize_match_clips_monotonicity 與軌道 B/C 誤鎖相鄰相似姓名或幻覺句。"
+    },
+    {
+      "rule_id": "MULTI_EVENT_COMPRESSION",
+      "severity": "error",
+      "inning": 3,
+      "half_side": "TOP",
+      "event_index": 5,
+      "clip_ids": [
+        32047
+      ],
+      "title": "跨多打席事件時間嚴重壓縮",
+      "detail": "3局上 #01 (48:24) 到 #05 (48:32) 中間隔了 1 個完整打席與 2 個跑壘/其他事件，但時間僅差 8s。",
+      "pipeline_hint": "軌道 C (VLM) 或軌道 A 內插未加入跨打席物理耗時下限 (skipped_pa + 1) * 25s。"
+    },
     {
       "rule_id": "MULTI_EVENT_COMPRESSION",
       "severity": "error",
@@ -27,7 +53,7 @@
         43897
       ],
       "title": "跨多打席事件時間嚴重壓縮",
-      "detail": "3局上 #05 (49:14) 到 #10 (49:40) 中間隔了 1 個完整打席與 3 個跑壘/其他事件，但時間僅差 26s。",
+      "detail": "3局上 #05 (48:32) 到 #10 (48:39) 中間隔了 1 個完整打席與 3 個跑壘/其他事件，但時間僅差 7s。",
       "pipeline_hint": "軌道 C (VLM) 或軌道 A 內插未加入跨打席物理耗時下限 (skipped_pa + 1) * 25s。"
     },
     {

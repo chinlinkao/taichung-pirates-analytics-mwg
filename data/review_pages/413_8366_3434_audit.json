@@ -11,7 +11,7 @@
     "total_events": 116,
     "total_clips": 27,
     "linked_events": 27,
-    "error": 1,
+    "error": 3,
     "warning": 0,
     "info": 3,
     "missing_clips": 0
@@ -40,6 +40,19 @@
       "pipeline_hint": "此類紀錄僅為官網文字未指名守備員（如跑者失誤或牽制），屬正常資訊標註。"
     },
     {
+      "rule_id": "RELIEVER_ENTRY_TOO_CLOSE",
+      "severity": "error",
+      "inning": 2,
+      "half_side": "TOP",
+      "event_index": 32,
+      "clip_ids": [
+        32834
+      ],
+      "title": "中繼換投與前一事件間隔過短",
+      "detail": "2局上 #32 換投 (52:30) 距離上一事件 #29 (52:33) 僅 -3s，不足以完成守備結束與換投熱身。",
+      "pipeline_hint": "軌道 A (scorebug_reliever_entry) 應設定相對前事件 >= 35~45s 的最小換投緩衝。"
+    },
+    {
       "rule_id": "MISSING_PIRATE_CLIP",
       "severity": "info",
       "inning": 3,
@@ -49,6 +62,19 @@
       "title": "官網未載明守備員，無法歸戶片段",
       "detail": "3局上 #15（壘上跑者蔡〇熙因牽制失誤上到二壘）未寫明實際守備位置，依保守原則不猜測歸戶。",
       "pipeline_hint": "此類紀錄僅為官網文字未指名守備員（如跑者失誤或牽制），屬正常資訊標註。"
+    },
+    {
+      "rule_id": "MULTI_EVENT_COMPRESSION",
+      "severity": "error",
+      "inning": 3,
+      "half_side": "TOP",
+      "event_index": 17,
+      "clip_ids": [
+        32846
+      ],
+      "title": "跨多打席事件時間嚴重壓縮",
+      "detail": "3局上 #09 (1:23:55) 到 #17 (1:25:16) 中間隔了 3 個完整打席與 4 個跑壘/其他事件，但時間僅差 81s。",
+      "pipeline_hint": "軌道 C (VLM) 或軌道 A 內插未加入跨打席物理耗時下限 (skipped_pa + 1) * 25s。"
     },
     {
       "rule_id": "TIME_REVERSAL",
@@ -66,6 +92,16 @@
   ],
   "missing_clip_keys": [],
   "pipeline_recommendations": [
+    {
+      "track": "軌道 C (clips_vlm_fallback.py)",
+      "issue": "Scorebug 缺漏半局的 VLM 定位未強制檢查跨多打席最小物理耗時",
+      "suggestion": "在 VLM 後處理與 DP 路徑約束中，若兩筆鎖定事件之間隔了 k 個未鎖定打席，強制要求時間差 >= (k + 1) * 25s，避免相鄰數個事件被壓縮在同一格九宮格時間窗內。"
+    },
+    {
+      "track": "軌道 A / 中繼換投 (clips_scorebug.py)",
+      "issue": "中繼換投登板點緊貼前一守備／打席事件，忽略換投熱身與守位交替時間",
+      "suggestion": "計算 scorebug_reliever_entry 時，除計分板或打序變化外，應確保距離前一事件至少 >= 35~45s，並與換投後首位打者的首次 bs != '0-0' 球數變化對齊。"
+    },
     {
       "track": "文字解析與守備歸戶 (match_events.py)",
       "issue": "局中換投／守備異動後未追蹤最新守位，且部分傳一壘刺殺未統一產生一壘手接傳參與片段",

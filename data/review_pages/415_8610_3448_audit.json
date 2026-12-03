@@ -10,8 +10,8 @@
     "total_events": 84,
     "total_clips": 38,
     "linked_events": 37,
-    "error": 0,
-    "warning": 3,
+    "error": 1,
+    "warning": 2,
     "info": 1,
     "missing_clips": 0
   },
@@ -55,7 +55,7 @@
     },
     {
       "rule_id": "RELIEVER_ENTRY_TOO_CLOSE",
-      "severity": "warning",
+      "severity": "error",
       "inning": 3,
       "half_side": "BOT",
       "event_index": 6,
@@ -63,7 +63,7 @@
         33202
       ],
       "title": "中繼換投與前一事件間隔過短",
-      "detail": "3局下 #06 換投 (1:34:42) 距離上一事件 #02 (1:33:57) 僅 45s，不足以完成守備結束與換投熱身。",
+      "detail": "3局下 #06 換投 (1:32:38) 距離上一事件 #02 (1:32:20) 僅 18s，不足以完成守備結束與換投熱身。",
       "pipeline_hint": "軌道 A (scorebug_reliever_entry) 應設定相對前事件 >= 35~45s 的最小換投緩衝。"
     }
   ],

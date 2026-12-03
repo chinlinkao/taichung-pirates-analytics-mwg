@@ -10,38 +10,24 @@
     "total_events": 69,
     "total_clips": 39,
     "linked_events": 35,
-    "error": 0,
-    "warning": 2,
+    "error": 1,
+    "warning": 1,
     "info": 3,
     "missing_clips": 0
   },
   "findings": [
     {
-      "rule_id": "DUPLICATE_OR_STACKED_TIMESTAMP",
-      "severity": "warning",
+      "rule_id": "TIME_REVERSAL",
+      "severity": "error",
       "inning": 1,
       "half_side": "BOT",
-      "event_index": 6,
+      "event_index": 1,
       "clip_ids": [
-        34169
+        34194
       ],
-      "title": "不同事件時間戳過近或堆疊",
-      "detail": "1局下 #06 (15:48) 與 #04 (15:39) 僅差 9s。",
-      "pipeline_hint": "檢查是否為同秒堆疊 (VLM / Scorebug 未區分相鄰打席) 或半局首投掛在首打席造成。"
-    },
-    {
-      "rule_id": "DUPLICATE_OR_STACKED_TIMESTAMP",
-      "severity": "warning",
-      "inning": 1,
-      "half_side": "BOT",
-      "event_index": 7,
-      "clip_ids": [
-        34185,
-        46125
-      ],
-      "title": "不同事件時間戳過近或堆疊",
-      "detail": "1局下 #07 (15:56) 與 #06 (15:48) 僅差 8s。",
-      "pipeline_hint": "檢查是否為同秒堆疊 (VLM / Scorebug 未區分相鄰打席) 或半局首投掛在首打席造成。"
+      "title": "時間軸倒置異常",
+      "detail": "1局下 #01 (11:19) 早於較前事件 1局上 #10 (15:31) 達 252s。",
+      "pipeline_hint": "檢查 _sanitize_match_clips_monotonicity 與軌道 B/C 誤鎖相鄰相似姓名或幻覺句。"
     },
     {
       "rule_id": "MISSING_PIRATE_CLIP",
@@ -66,6 +52,19 @@
       "pipeline_hint": "此類紀錄僅為官網文字未指名守備員（如跑者失誤或牽制），屬正常資訊標註。"
     },
     {
+      "rule_id": "EARLY_HALF_START_GAP",
+      "severity": "warning",
+      "inning": 4,
+      "half_side": "BOT",
+      "event_index": 1,
+      "clip_ids": [
+        34175
+      ],
+      "title": "疑似 Scorebug 切局過早導致半局首事件早標",
+      "detail": "4局下 #01 標記於 1:05:23 (scorebug_half_start)：語音時間訊號顯示 4局下 開局播報約在 1:07:34（早標約 131s）。",
+      "pipeline_hint": "軌道 A (clips_scorebug.py) 不應直接取換局首幀 - 5s，應等待首次 bs != '0-0' 球數變動或跨局最小緩衝。"
+    },
+    {
       "rule_id": "MISSING_PIRATE_CLIP",
       "severity": "info",
       "inning": 4,
@@ -79,6 +78,11 @@
   ],
   "missing_clip_keys": [],
   "pipeline_recommendations": [
+    {
+      "track": "軌道 A (clips_scorebug.py)",
+      "issue": "Scorebug 換局瞬間即切至下一半局，導致 scorebug_half_start 與首棒內插系統性早標",
+      "suggestion": "勿直接以計分板半局首幀 - 5s 當作開打時間；應在該半局尋找第一個好壞球變化點 (bs != '0-0') 作為實際首球錨點，且必須與上一半局最後事件或三出局點拉開至少 50~60s 攻守交替緩衝。"
+    },
     {
       "track": "文字解析與守備歸戶 (match_events.py)",
       "issue": "局中換投／守備異動後未追蹤最新守位，且部分傳一壘刺殺未統一產生一壘手接傳參與片段",

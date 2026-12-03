@@ -10,12 +10,25 @@
     "total_events": 72,
     "total_clips": 50,
     "linked_events": 46,
-    "error": 6,
-    "warning": 5,
+    "error": 7,
+    "warning": 4,
     "info": 2,
     "missing_clips": 0
   },
   "findings": [
+    {
+      "rule_id": "DUPLICATE_OR_STACKED_TIMESTAMP",
+      "severity": "warning",
+      "inning": 1,
+      "half_side": "TOP",
+      "event_index": 6,
+      "clip_ids": [
+        30480
+      ],
+      "title": "不同事件時間戳過近或堆疊",
+      "detail": "1局上 #06 (01:46) 與 #05 (01:38) 僅差 8s。",
+      "pipeline_hint": "檢查是否為同秒堆疊 (VLM / Scorebug 未區分相鄰打席) 或半局首投掛在首打席造成。"
+    },
     {
       "rule_id": "TIME_REVERSAL",
       "severity": "error",
@@ -121,6 +134,19 @@
       "pipeline_hint": "檢查是否為同秒堆疊 (VLM / Scorebug 未區分相鄰打席) 或半局首投掛在首打席造成。"
     },
     {
+      "rule_id": "TIME_REVERSAL",
+      "severity": "error",
+      "inning": 3,
+      "half_side": "TOP",
+      "event_index": 5,
+      "clip_ids": [
+        30473
+      ],
+      "title": "時間軸倒置異常",
+      "detail": "3局上 #05 (20:31) 早於較前事件 3局上 #03 (20:52) 達 21s。",
+      "pipeline_hint": "檢查 _sanitize_match_clips_monotonicity 與軌道 B/C 誤鎖相鄰相似姓名或幻覺句。"
+    },
+    {
       "rule_id": "MISSING_PIRATE_CLIP",
       "severity": "info",
       "inning": 3,
@@ -141,32 +167,6 @@
       "title": "官網未載明守備員，無法歸戶片段",
       "detail": "3局上 #10（壘上跑者張〇元在二壘遭到觸殺(牽制)出局）未寫明實際守備位置，依保守原則不猜測歸戶。",
       "pipeline_hint": "此類紀錄僅為官網文字未指名守備員（如跑者失誤或牽制），屬正常資訊標註。"
-    },
-    {
-      "rule_id": "DUPLICATE_OR_STACKED_TIMESTAMP",
-      "severity": "warning",
-      "inning": 3,
-      "half_side": "TOP",
-      "event_index": 12,
-      "clip_ids": [
-        30496
-      ],
-      "title": "不同事件時間戳過近或堆疊",
-      "detail": "3局上 #12 (24:25) 與 #11 (24:17) 僅差 8s。",
-      "pipeline_hint": "檢查是否為同秒堆疊 (VLM / Scorebug 未區分相鄰打席) 或半局首投掛在首打席造成。"
-    },
-    {
-      "rule_id": "HALF_SWITCH_TOO_SHORT",
-      "severity": "warning",
-      "inning": 3,
-      "half_side": "BOT",
-      "event_index": 1,
-      "clip_ids": [
-        30465
-      ],
-      "title": "跨半局換場間隔偏緊",
-      "detail": "3局上 #12 (24:25) 到 3局下 #01 (25:21) 相隔 56s（低於 70s）。",
-      "pipeline_hint": "建議點擊確認是否包含完整攻守交換與半局開打首球。"
     },
     {
       "rule_id": "TIME_REVERSAL",

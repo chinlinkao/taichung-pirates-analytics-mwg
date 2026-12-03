@@ -10,7 +10,7 @@
     "total_events": 94,
     "total_clips": 41,
     "linked_events": 38,
-    "error": 1,
+    "error": 2,
     "warning": 1,
     "info": 2,
     "missing_clips": 0
@@ -50,6 +50,19 @@
       "title": "跨半局換場間隔過短",
       "detail": "3局上 #07 (48:59) 到 3局下 #01 (49:31) 僅相隔 32s。",
       "pipeline_hint": "軌道 A scorebug_half_start 常見於三出局當下計分板提前切換；若為 VLM/ASR，須加上跨半局攻守交換 >= 50s 約束。"
+    },
+    {
+      "rule_id": "TIME_REVERSAL",
+      "severity": "error",
+      "inning": 5,
+      "half_side": "TOP",
+      "event_index": 1,
+      "clip_ids": [
+        29170
+      ],
+      "title": "時間軸倒置異常",
+      "detail": "5局上 #01 (1:18:18) 早於較前事件 4局下 #13 (1:35:05) 達 1007s。",
+      "pipeline_hint": "檢查 _sanitize_match_clips_monotonicity 與軌道 B/C 誤鎖相鄰相似姓名或幻覺句。"
     },
     {
       "rule_id": "RELIEVER_ENTRY_TOO_CLOSE",

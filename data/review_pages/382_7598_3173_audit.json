@@ -10,26 +10,12 @@
     "total_events": 92,
     "total_clips": 48,
     "linked_events": 41,
-    "error": 3,
+    "error": 2,
     "warning": 0,
     "info": 5,
     "missing_clips": 4
   },
   "findings": [
-    {
-      "rule_id": "MULTI_EVENT_COMPRESSION",
-      "severity": "error",
-      "inning": 1,
-      "half_side": "TOP",
-      "event_index": 5,
-      "clip_ids": [
-        31652,
-        31660
-      ],
-      "title": "跨多打席事件時間嚴重壓縮",
-      "detail": "1局上 #01 (04:02) 到 #05 (04:40) 中間隔了 1 個完整打席與 2 個跑壘/其他事件，但時間僅差 38s。",
-      "pipeline_hint": "軌道 C (VLM) 或軌道 A 內插未加入跨打席物理耗時下限 (skipped_pa + 1) * 25s。"
-    },
     {
       "rule_id": "MISSING_PIRATE_CLIP",
       "severity": "info",
@@ -63,7 +49,7 @@
         31692
       ],
       "title": "跨多打席事件時間嚴重壓縮",
-      "detail": "4局上 #01 (1:14:02) 到 #04 (1:14:40) 中間隔了 1 個完整打席與 1 個跑壘/其他事件，但時間僅差 38s。",
+      "detail": "4局上 #01 (1:14:02) 到 #04 (1:14:19) 中間隔了 1 個完整打席與 1 個跑壘/其他事件，但時間僅差 17s。",
       "pipeline_hint": "軌道 C (VLM) 或軌道 A 內插未加入跨打席物理耗時下限 (skipped_pa + 1) * 25s。"
     },
     {

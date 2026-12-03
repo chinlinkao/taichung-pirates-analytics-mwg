@@ -12,24 +12,11 @@
     "total_clips": 58,
     "linked_events": 51,
     "error": 2,
-    "warning": 3,
+    "warning": 1,
     "info": 0,
     "missing_clips": 0
   },
   "findings": [
-    {
-      "rule_id": "HALF_SWITCH_TOO_SHORT",
-      "severity": "warning",
-      "inning": 2,
-      "half_side": "BOT",
-      "event_index": 1,
-      "clip_ids": [
-        30631
-      ],
-      "title": "跨半局換場間隔偏緊",
-      "detail": "2局上 #13 (20:24) 到 2局下 #01 (21:21) 相隔 57s（低於 70s）。",
-      "pipeline_hint": "建議點擊確認是否包含完整攻守交換與半局開打首球。"
-    },
     {
       "rule_id": "MULTI_EVENT_COMPRESSION",
       "severity": "error",
@@ -40,33 +27,21 @@
         30643
       ],
       "title": "跨多打席事件時間嚴重壓縮",
-      "detail": "3局上 #01 (28:00) 到 #05 (28:08) 中間隔了 2 個完整打席與 1 個跑壘/其他事件，但時間僅差 8s。",
+      "detail": "3局上 #01 (28:52) 到 #05 (29:37) 中間隔了 2 個完整打席與 1 個跑壘/其他事件，但時間僅差 45s。",
       "pipeline_hint": "軌道 C (VLM) 或軌道 A 內插未加入跨打席物理耗時下限 (skipped_pa + 1) * 25s。"
     },
     {
       "rule_id": "DUPLICATE_OR_STACKED_TIMESTAMP",
       "severity": "warning",
-      "inning": 3,
+      "inning": 4,
       "half_side": "TOP",
-      "event_index": 6,
+      "event_index": 2,
       "clip_ids": [
-        30634
+        30675,
+        42478
       ],
       "title": "不同事件時間戳過近或堆疊",
-      "detail": "3局上 #06 (28:09) 與 #05 (28:08) 僅差 1s。",
-      "pipeline_hint": "檢查是否為同秒堆疊 (VLM / Scorebug 未區分相鄰打席) 或半局首投掛在首打席造成。"
-    },
-    {
-      "rule_id": "DUPLICATE_OR_STACKED_TIMESTAMP",
-      "severity": "warning",
-      "inning": 3,
-      "half_side": "TOP",
-      "event_index": 8,
-      "clip_ids": [
-        30653
-      ],
-      "title": "不同事件時間戳過近或堆疊",
-      "detail": "3局上 #08 (28:14) 與 #06 (28:09) 僅差 5s。",
+      "detail": "4局上 #02 (05:55) 與 #01 (05:54) 僅差 1s。",
       "pipeline_hint": "檢查是否為同秒堆疊 (VLM / Scorebug 未區分相鄰打席) 或半局首投掛在首打席造成。"
     },
     {
@@ -85,11 +60,6 @@
   ],
   "missing_clip_keys": [],
   "pipeline_recommendations": [
-    {
-      "track": "軌道 A (clips_scorebug.py)",
-      "issue": "Scorebug 換局瞬間即切至下一半局，導致 scorebug_half_start 與首棒內插系統性早標",
-      "suggestion": "勿直接以計分板半局首幀 - 5s 當作開打時間；應在該半局尋找第一個好壞球變化點 (bs != '0-0') 作為實際首球錨點，且必須與上一半局最後事件或三出局點拉開至少 50~60s 攻守交替緩衝。"
-    },
     {
       "track": "軌道 C (clips_vlm_fallback.py)",
       "issue": "Scorebug 缺漏半局的 VLM 定位未強制檢查跨多打席最小物理耗時",

@@ -11,11 +11,25 @@
     "total_clips": 37,
     "linked_events": 34,
     "error": 2,
-    "warning": 7,
+    "warning": 8,
     "info": 1,
     "missing_clips": 0
   },
   "findings": [
+    {
+      "rule_id": "DUPLICATE_OR_STACKED_TIMESTAMP",
+      "severity": "warning",
+      "inning": 1,
+      "half_side": "TOP",
+      "event_index": 2,
+      "clip_ids": [
+        30822,
+        30838
+      ],
+      "title": "不同事件時間戳過近或堆疊",
+      "detail": "1局上 #02 (03:29) 與 #01 (03:24) 僅差 5s。",
+      "pipeline_hint": "檢查是否為同秒堆疊 (VLM / Scorebug 未區分相鄰打席) 或半局首投掛在首打席造成。"
+    },
     {
       "rule_id": "MISSING_PIRATE_CLIP",
       "severity": "info",

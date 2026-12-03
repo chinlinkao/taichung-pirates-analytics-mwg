@@ -12,7 +12,7 @@
     "total_clips": 51,
     "linked_events": 39,
     "error": 3,
-    "warning": 4,
+    "warning": 3,
     "info": 3,
     "missing_clips": 0
   },
@@ -118,20 +118,7 @@
       "pipeline_hint": "此類紀錄僅為官網文字未指名守備員（如跑者失誤或牽制），屬正常資訊標註。"
     },
     {
-      "rule_id": "DUPLICATE_OR_STACKED_TIMESTAMP",
-      "severity": "warning",
-      "inning": 4,
-      "half_side": "TOP",
-      "event_index": 11,
-      "clip_ids": [
-        30591
-      ],
-      "title": "不同事件時間戳過近或堆疊",
-      "detail": "4局上 #11 (39:16) 與 #08 (39:07) 僅差 9s。",
-      "pipeline_hint": "檢查是否為同秒堆疊 (VLM / Scorebug 未區分相鄰打席) 或半局首投掛在首打席造成。"
-    },
-    {
-      "rule_id": "MULTI_EVENT_COMPRESSION",
+      "rule_id": "TIME_REVERSAL",
       "severity": "error",
       "inning": 5,
       "half_side": "TOP",
@@ -139,9 +126,9 @@
       "clip_ids": [
         30613
       ],
-      "title": "跨多打席事件時間嚴重壓縮",
-      "detail": "5局上 #01 (1:02:43) 到 #10 (1:03:21) 中間隔了 2 個完整打席與 6 個跑壘/其他事件，但時間僅差 38s。",
-      "pipeline_hint": "軌道 C (VLM) 或軌道 A 內插未加入跨打席物理耗時下限 (skipped_pa + 1) * 25s。"
+      "title": "時間軸倒置異常",
+      "detail": "5局上 #10 (1:02:26) 早於較前事件 5局上 #01 (1:02:43) 達 17s。",
+      "pipeline_hint": "檢查 _sanitize_match_clips_monotonicity 與軌道 B/C 誤鎖相鄰相似姓名或幻覺句。"
     }
   ],
   "missing_clip_keys": [],
@@ -150,11 +137,6 @@
       "track": "軌道 A (clips_scorebug.py)",
       "issue": "Scorebug 換局瞬間即切至下一半局，導致 scorebug_half_start 與首棒內插系統性早標",
       "suggestion": "勿直接以計分板半局首幀 - 5s 當作開打時間；應在該半局尋找第一個好壞球變化點 (bs != '0-0') 作為實際首球錨點，且必須與上一半局最後事件或三出局點拉開至少 50~60s 攻守交替緩衝。"
-    },
-    {
-      "track": "軌道 C (clips_vlm_fallback.py)",
-      "issue": "Scorebug 缺漏半局的 VLM 定位未強制檢查跨多打席最小物理耗時",
-      "suggestion": "在 VLM 後處理與 DP 路徑約束中，若兩筆鎖定事件之間隔了 k 個未鎖定打席，強制要求時間差 >= (k + 1) * 25s，避免相鄰數個事件被壓縮在同一格九宮格時間窗內。"
     },
     {
       "track": "軌道 A / 中繼換投 (clips_scorebug.py)",

@@ -10,8 +10,8 @@
     "total_events": 91,
     "total_clips": 37,
     "linked_events": 33,
-    "error": 1,
-    "warning": 0,
+    "error": 0,
+    "warning": 1,
     "info": 2,
     "missing_clips": 0
   },
@@ -28,17 +28,18 @@
       "pipeline_hint": "此類紀錄僅為官網文字未指名守備員（如跑者失誤或牽制），屬正常資訊標註。"
     },
     {
-      "rule_id": "HALF_SWITCH_TOO_SHORT",
-      "severity": "error",
-      "inning": 2,
+      "rule_id": "DUPLICATE_OR_STACKED_TIMESTAMP",
+      "severity": "warning",
+      "inning": 3,
       "half_side": "TOP",
-      "event_index": 1,
+      "event_index": 2,
       "clip_ids": [
-        34587
+        34571,
+        34576
       ],
-      "title": "跨半局換場間隔過短",
-      "detail": "1局下 #11 (25:44) 到 2局上 #01 (25:49) 僅相隔 5s（語音時間訊號顯示上一半局結束口播約在 25:45，幾乎無換場時間）。",
-      "pipeline_hint": "軌道 A scorebug_half_start 常見於三出局當下計分板提前切換；若為 VLM/ASR，須加上跨半局攻守交換 >= 50s 約束。"
+      "title": "不同事件時間戳過近或堆疊",
+      "detail": "3局上 #02 (59:39) 與 #01 (59:34) 僅差 5s。",
+      "pipeline_hint": "檢查是否為同秒堆疊 (VLM / Scorebug 未區分相鄰打席) 或半局首投掛在首打席造成。"
     },
     {
       "rule_id": "MISSING_PIRATE_CLIP",
@@ -54,11 +55,6 @@
   ],
   "missing_clip_keys": [],
   "pipeline_recommendations": [
-    {
-      "track": "軌道 A (clips_scorebug.py)",
-      "issue": "Scorebug 換局瞬間即切至下一半局，導致 scorebug_half_start 與首棒內插系統性早標",
-      "suggestion": "勿直接以計分板半局首幀 - 5s 當作開打時間；應在該半局尋找第一個好壞球變化點 (bs != '0-0') 作為實際首球錨點，且必須與上一半局最後事件或三出局點拉開至少 50~60s 攻守交替緩衝。"
-    },
     {
       "track": "文字解析與守備歸戶 (match_events.py)",
       "issue": "局中換投／守備異動後未追蹤最新守位，且部分傳一壘刺殺未統一產生一壘手接傳參與片段",

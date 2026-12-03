@@ -10,12 +10,25 @@
     "total_events": 108,
     "total_clips": 62,
     "linked_events": 55,
-    "error": 3,
-    "warning": 1,
+    "error": 5,
+    "warning": 2,
     "info": 2,
     "missing_clips": 0
   },
   "findings": [
+    {
+      "rule_id": "TIME_REVERSAL",
+      "severity": "error",
+      "inning": 1,
+      "half_side": "TOP",
+      "event_index": 5,
+      "clip_ids": [
+        34355
+      ],
+      "title": "時間軸倒置異常",
+      "detail": "1局上 #05 (02:29) 早於較前事件 1局上 #03 (02:47) 達 18s。",
+      "pipeline_hint": "檢查 _sanitize_match_clips_monotonicity 與軌道 B/C 誤鎖相鄰相似姓名或幻覺句。"
+    },
     {
       "rule_id": "DUPLICATE_OR_STACKED_TIMESTAMP",
       "severity": "warning",
@@ -30,6 +43,19 @@
       "pipeline_hint": "檢查是否為同秒堆疊 (VLM / Scorebug 未區分相鄰打席) 或半局首投掛在首打席造成。"
     },
     {
+      "rule_id": "MULTI_EVENT_COMPRESSION",
+      "severity": "error",
+      "inning": 2,
+      "half_side": "BOT",
+      "event_index": 4,
+      "clip_ids": [
+        34348
+      ],
+      "title": "跨多打席事件時間嚴重壓縮",
+      "detail": "2局下 #02 (35:18) 到 #04 (35:49) 中間隔了 1 個完整打席與 0 個跑壘/其他事件，但時間僅差 31s。",
+      "pipeline_hint": "軌道 C (VLM) 或軌道 A 內插未加入跨打席物理耗時下限 (skipped_pa + 1) * 25s。"
+    },
+    {
       "rule_id": "MISSING_PIRATE_CLIP",
       "severity": "info",
       "inning": 2,
@@ -39,6 +65,20 @@
       "title": "官網未載明守備員，無法歸戶片段",
       "detail": "2局下 #08（壘上跑者陳〇昊在三壘遭到觸殺(牽制)出局）未寫明實際守備位置，依保守原則不猜測歸戶。",
       "pipeline_hint": "此類紀錄僅為官網文字未指名守備員（如跑者失誤或牽制），屬正常資訊標註。"
+    },
+    {
+      "rule_id": "MULTI_EVENT_COMPRESSION",
+      "severity": "error",
+      "inning": 2,
+      "half_side": "BOT",
+      "event_index": 9,
+      "clip_ids": [
+        34374,
+        34392
+      ],
+      "title": "跨多打席事件時間嚴重壓縮",
+      "detail": "2局下 #04 (35:49) 到 #09 (36:19) 中間隔了 2 個完整打席與 2 個跑壘/其他事件，但時間僅差 30s。",
+      "pipeline_hint": "軌道 C (VLM) 或軌道 A 內插未加入跨打席物理耗時下限 (skipped_pa + 1) * 25s。"
     },
     {
       "rule_id": "MULTI_EVENT_COMPRESSION",
@@ -67,19 +107,6 @@
       "pipeline_hint": "軌道 A scorebug_half_start 常見於三出局當下計分板提前切換；若為 VLM/ASR，須加上跨半局攻守交換 >= 50s 約束。"
     },
     {
-      "rule_id": "TIME_REVERSAL",
-      "severity": "error",
-      "inning": 4,
-      "half_side": "TOP",
-      "event_index": 1,
-      "clip_ids": [
-        34344
-      ],
-      "title": "時間軸倒置異常",
-      "detail": "4局上 #01 (50:53) 早於較前事件 3局下 #08 (51:35) 達 42s。",
-      "pipeline_hint": "檢查 _sanitize_match_clips_monotonicity 與軌道 B/C 誤鎖相鄰相似姓名或幻覺句。"
-    },
-    {
       "rule_id": "MISSING_PIRATE_CLIP",
       "severity": "info",
       "inning": 4,
@@ -89,6 +116,20 @@
       "title": "官網未載明守備員，無法歸戶片段",
       "detail": "4局下 #04（壘上跑者楊〇城因守備失誤上到二壘）未寫明實際守備位置，依保守原則不猜測歸戶。",
       "pipeline_hint": "此類紀錄僅為官網文字未指名守備員（如跑者失誤或牽制），屬正常資訊標註。"
+    },
+    {
+      "rule_id": "DUPLICATE_OR_STACKED_TIMESTAMP",
+      "severity": "warning",
+      "inning": 4,
+      "half_side": "BOT",
+      "event_index": 9,
+      "clip_ids": [
+        34360,
+        34369
+      ],
+      "title": "不同事件時間戳過近或堆疊",
+      "detail": "4局下 #09 (1:09:10) 與 #08 (1:09:10) 僅差 0s。",
+      "pipeline_hint": "檢查是否為同秒堆疊 (VLM / Scorebug 未區分相鄰打席) 或半局首投掛在首打席造成。"
     }
   ],
   "missing_clip_keys": [],

@@ -11,7 +11,7 @@
     "total_clips": 35,
     "linked_events": 33,
     "error": 1,
-    "warning": 6,
+    "warning": 2,
     "info": 1,
     "missing_clips": 0
   },
@@ -30,69 +30,17 @@
       "pipeline_hint": "檢查 _sanitize_match_clips_monotonicity 與軌道 B/C 誤鎖相鄰相似姓名或幻覺句。"
     },
     {
-      "rule_id": "DUPLICATE_OR_STACKED_TIMESTAMP",
+      "rule_id": "EARLY_HALF_START_GAP",
       "severity": "warning",
-      "inning": 3,
-      "half_side": "TOP",
-      "event_index": 2,
+      "inning": 2,
+      "half_side": "BOT",
+      "event_index": 1,
       "clip_ids": [
-        35260
+        35275
       ],
-      "title": "不同事件時間戳過近或堆疊",
-      "detail": "3局上 #02 (55:50) 與 #01 (55:42) 僅差 8s。",
-      "pipeline_hint": "檢查是否為同秒堆疊 (VLM / Scorebug 未區分相鄰打席) 或半局首投掛在首打席造成。"
-    },
-    {
-      "rule_id": "DUPLICATE_OR_STACKED_TIMESTAMP",
-      "severity": "warning",
-      "inning": 3,
-      "half_side": "TOP",
-      "event_index": 3,
-      "clip_ids": [
-        35263
-      ],
-      "title": "不同事件時間戳過近或堆疊",
-      "detail": "3局上 #03 (55:51) 與 #02 (55:50) 僅差 1s。",
-      "pipeline_hint": "檢查是否為同秒堆疊 (VLM / Scorebug 未區分相鄰打席) 或半局首投掛在首打席造成。"
-    },
-    {
-      "rule_id": "DUPLICATE_OR_STACKED_TIMESTAMP",
-      "severity": "warning",
-      "inning": 3,
-      "half_side": "TOP",
-      "event_index": 5,
-      "clip_ids": [
-        35266
-      ],
-      "title": "不同事件時間戳過近或堆疊",
-      "detail": "3局上 #05 (55:59) 與 #03 (55:51) 僅差 8s。",
-      "pipeline_hint": "檢查是否為同秒堆疊 (VLM / Scorebug 未區分相鄰打席) 或半局首投掛在首打席造成。"
-    },
-    {
-      "rule_id": "DUPLICATE_OR_STACKED_TIMESTAMP",
-      "severity": "warning",
-      "inning": 3,
-      "half_side": "TOP",
-      "event_index": 8,
-      "clip_ids": [
-        35280
-      ],
-      "title": "不同事件時間戳過近或堆疊",
-      "detail": "3局上 #08 (56:08) 與 #05 (55:59) 僅差 9s。",
-      "pipeline_hint": "檢查是否為同秒堆疊 (VLM / Scorebug 未區分相鄰打席) 或半局首投掛在首打席造成。"
-    },
-    {
-      "rule_id": "DUPLICATE_OR_STACKED_TIMESTAMP",
-      "severity": "warning",
-      "inning": 3,
-      "half_side": "TOP",
-      "event_index": 12,
-      "clip_ids": [
-        35281
-      ],
-      "title": "不同事件時間戳過近或堆疊",
-      "detail": "3局上 #12 (56:28) 與 #09 (56:20) 僅差 8s。",
-      "pipeline_hint": "檢查是否為同秒堆疊 (VLM / Scorebug 未區分相鄰打席) 或半局首投掛在首打席造成。"
+      "title": "疑似 Scorebug 切局過早導致半局首事件早標",
+      "detail": "2局下 #01 標記於 40:51 (scorebug_half_start)：語音時間訊號顯示 2局下 開局播報約在 44:09（早標約 198s）。",
+      "pipeline_hint": "軌道 A (clips_scorebug.py) 不應直接取換局首幀 - 5s，應等待首次 bs != '0-0' 球數變動或跨局最小緩衝。"
     },
     {
       "rule_id": "MISSING_PIRATE_CLIP",
@@ -122,6 +70,11 @@
   ],
   "missing_clip_keys": [],
   "pipeline_recommendations": [
+    {
+      "track": "軌道 A (clips_scorebug.py)",
+      "issue": "Scorebug 換局瞬間即切至下一半局，導致 scorebug_half_start 與首棒內插系統性早標",
+      "suggestion": "勿直接以計分板半局首幀 - 5s 當作開打時間；應在該半局尋找第一個好壞球變化點 (bs != '0-0') 作為實際首球錨點，且必須與上一半局最後事件或三出局點拉開至少 50~60s 攻守交替緩衝。"
+    },
     {
       "track": "文字解析與守備歸戶 (match_events.py)",
       "issue": "局中換投／守備異動後未追蹤最新守位，且部分傳一壘刺殺未統一產生一壘手接傳參與片段",

@@ -11,44 +11,11 @@
     "total_clips": 41,
     "linked_events": 38,
     "error": 0,
-    "warning": 2,
+    "warning": 0,
     "info": 0,
     "missing_clips": 0
   },
-  "findings": [
-    {
-      "rule_id": "HALF_SWITCH_TOO_SHORT",
-      "severity": "warning",
-      "inning": 1,
-      "half_side": "BOT",
-      "event_index": 2,
-      "clip_ids": [
-        30345
-      ],
-      "title": "跨半局換場間隔偏緊",
-      "detail": "1局上 #14 (08:04) 到 1局下 #02 (09:01) 相隔 57s（低於 70s）。",
-      "pipeline_hint": "建議點擊確認是否包含完整攻守交換與半局開打首球。"
-    },
-    {
-      "rule_id": "HALF_SWITCH_TOO_SHORT",
-      "severity": "warning",
-      "inning": 3,
-      "half_side": "BOT",
-      "event_index": 1,
-      "clip_ids": [
-        30347
-      ],
-      "title": "跨半局換場間隔偏緊",
-      "detail": "3局上 #13 (43:21) 到 3局下 #01 (44:18) 相隔 57s（低於 70s）。",
-      "pipeline_hint": "建議點擊確認是否包含完整攻守交換與半局開打首球。"
-    }
-  ],
+  "findings": [],
   "missing_clip_keys": [],
-  "pipeline_recommendations": [
-    {
-      "track": "軌道 A (clips_scorebug.py)",
-      "issue": "Scorebug 換局瞬間即切至下一半局，導致 scorebug_half_start 與首棒內插系統性早標",
-      "suggestion": "勿直接以計分板半局首幀 - 5s 當作開打時間；應在該半局尋找第一個好壞球變化點 (bs != '0-0') 作為實際首球錨點，且必須與上一半局最後事件或三出局點拉開至少 50~60s 攻守交替緩衝。"
-    }
-  ]
+  "pipeline_recommendations": []
 }

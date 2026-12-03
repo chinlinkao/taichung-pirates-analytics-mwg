@@ -10,7 +10,7 @@
     "total_events": 64,
     "total_clips": 44,
     "linked_events": 39,
-    "error": 1,
+    "error": 0,
     "warning": 1,
     "info": 1,
     "missing_clips": 0
@@ -26,19 +26,6 @@
       "title": "官網未載明守備員，無法歸戶片段",
       "detail": "1局上 #12（壘上跑者林〇廷因守備失誤回本壘得分）未寫明實際守備位置，依保守原則不猜測歸戶。",
       "pipeline_hint": "此類紀錄僅為官網文字未指名守備員（如跑者失誤或牽制），屬正常資訊標註。"
-    },
-    {
-      "rule_id": "HALF_SWITCH_TOO_SHORT",
-      "severity": "error",
-      "inning": 2,
-      "half_side": "BOT",
-      "event_index": 1,
-      "clip_ids": [
-        31592
-      ],
-      "title": "跨半局換場間隔過短",
-      "detail": "2局上 #06 (30:32) 到 2局下 #01 (30:44) 僅相隔 12s（語音時間訊號顯示上一半局結束口播約在 30:44，幾乎無換場時間）。",
-      "pipeline_hint": "軌道 A scorebug_half_start 常見於三出局當下計分板提前切換；若為 VLM/ASR，須加上跨半局攻守交換 >= 50s 約束。"
     },
     {
       "rule_id": "EARLY_HALF_START_GAP",

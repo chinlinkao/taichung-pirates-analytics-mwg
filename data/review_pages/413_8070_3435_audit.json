@@ -11,7 +11,7 @@
     "total_clips": 27,
     "linked_events": 27,
     "error": 2,
-    "warning": 1,
+    "warning": 2,
     "info": 2,
     "missing_clips": 2
   },
@@ -26,8 +26,21 @@
         32175
       ],
       "title": "跨多打席事件時間嚴重壓縮",
-      "detail": "1局上 #05 (09:56) 到 #07 (10:36) 中間隔了 1 個完整打席與 0 個跑壘/其他事件，但時間僅差 40s。",
+      "detail": "1局上 #05 (09:56) 到 #07 (09:56) 中間隔了 1 個完整打席與 0 個跑壘/其他事件，但時間僅差 0s。",
       "pipeline_hint": "軌道 C (VLM) 或軌道 A 內插未加入跨打席物理耗時下限 (skipped_pa + 1) * 25s。"
+    },
+    {
+      "rule_id": "MULTI_EVENT_COMPRESSION",
+      "severity": "warning",
+      "inning": 1,
+      "half_side": "TOP",
+      "event_index": 11,
+      "clip_ids": [
+        32170
+      ],
+      "title": "跨多個跑壘事件時間過緊",
+      "detail": "1局上 #07 (09:56) 到 #11 (09:57) 間隔 3 個跑壘事件卻僅差 1s。",
+      "pipeline_hint": "建議複核跑壘推進／暴投／得分之間的實際時間跨度。"
     },
     {
       "rule_id": "MISSING_PIRATE_CLIP",

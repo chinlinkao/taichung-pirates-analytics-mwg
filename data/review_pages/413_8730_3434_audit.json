@@ -11,25 +11,12 @@
     "total_events": 88,
     "total_clips": 38,
     "linked_events": 33,
-    "error": 3,
+    "error": 2,
     "warning": 0,
     "info": 2,
     "missing_clips": 0
   },
   "findings": [
-    {
-      "rule_id": "TIME_REVERSAL",
-      "severity": "error",
-      "inning": 1,
-      "half_side": "BOT",
-      "event_index": 1,
-      "clip_ids": [
-        33731
-      ],
-      "title": "時間軸倒置異常",
-      "detail": "1局下 #01 (08:54) 早於較前事件 1局上 #09 (16:38) 達 464s。",
-      "pipeline_hint": "檢查 _sanitize_match_clips_monotonicity 與軌道 B/C 誤鎖相鄰相似姓名或幻覺句。"
-    },
     {
       "rule_id": "MISSING_PIRATE_CLIP",
       "severity": "info",
@@ -67,7 +54,7 @@
       "pipeline_hint": "此類紀錄僅為官網文字未指名守備員（如跑者失誤或牽制），屬正常資訊標註。"
     },
     {
-      "rule_id": "HALF_SWITCH_TOO_SHORT",
+      "rule_id": "TIME_REVERSAL",
       "severity": "error",
       "inning": 2,
       "half_side": "TOP",
@@ -75,18 +62,13 @@
       "clip_ids": [
         33741
       ],
-      "title": "跨半局換場間隔過短",
-      "detail": "1局下 #36 (19:24) 到 2局上 #01 (19:46) 僅相隔 22s。",
-      "pipeline_hint": "軌道 A scorebug_half_start 常見於三出局當下計分板提前切換；若為 VLM/ASR，須加上跨半局攻守交換 >= 50s 約束。"
+      "title": "時間軸倒置異常",
+      "detail": "2局上 #01 (05:43) 早於較前事件 1局下 #36 (19:24) 達 821s。",
+      "pipeline_hint": "檢查 _sanitize_match_clips_monotonicity 與軌道 B/C 誤鎖相鄰相似姓名或幻覺句。"
     }
   ],
   "missing_clip_keys": [],
   "pipeline_recommendations": [
-    {
-      "track": "軌道 A (clips_scorebug.py)",
-      "issue": "Scorebug 換局瞬間即切至下一半局，導致 scorebug_half_start 與首棒內插系統性早標",
-      "suggestion": "勿直接以計分板半局首幀 - 5s 當作開打時間；應在該半局尋找第一個好壞球變化點 (bs != '0-0') 作為實際首球錨點，且必須與上一半局最後事件或三出局點拉開至少 50~60s 攻守交替緩衝。"
-    },
     {
       "track": "軌道 C (clips_vlm_fallback.py)",
       "issue": "Scorebug 缺漏半局的 VLM 定位未強制檢查跨多打席最小物理耗時",

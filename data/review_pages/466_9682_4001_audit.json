@@ -10,7 +10,7 @@
     "total_events": 82,
     "total_clips": 52,
     "linked_events": 46,
-    "error": 7,
+    "error": 8,
     "warning": 0,
     "info": 3,
     "missing_clips": 1
@@ -51,6 +51,20 @@
       ],
       "title": "時間軸倒置異常",
       "detail": "3局上 #02 (34:38) 早於較前事件 3局上 #01 (37:51) 達 193s。",
+      "pipeline_hint": "檢查 _sanitize_match_clips_monotonicity 與軌道 B/C 誤鎖相鄰相似姓名或幻覺句。"
+    },
+    {
+      "rule_id": "TIME_REVERSAL",
+      "severity": "error",
+      "inning": 4,
+      "half_side": "BOT",
+      "event_index": 1,
+      "clip_ids": [
+        35155,
+        35159
+      ],
+      "title": "時間軸倒置異常",
+      "detail": "4局下 #01 (1:02:03) 早於較前事件 4局上 #04 (1:07:48) 達 345s。",
       "pipeline_hint": "檢查 _sanitize_match_clips_monotonicity 與軌道 B/C 誤鎖相鄰相似姓名或幻覺句。"
     },
     {

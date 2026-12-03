@@ -10,37 +10,23 @@
     "total_events": 87,
     "total_clips": 33,
     "linked_events": 32,
-    "error": 3,
-    "warning": 2,
+    "error": 2,
+    "warning": 1,
     "info": 1,
     "missing_clips": 1
   },
   "findings": [
     {
-      "rule_id": "DUPLICATE_OR_STACKED_TIMESTAMP",
-      "severity": "warning",
-      "inning": 1,
-      "half_side": "BOT",
-      "event_index": 2,
-      "clip_ids": [
-        32014
-      ],
-      "title": "不同事件時間戳過近或堆疊",
-      "detail": "1局下 #02 (08:52) 與 #01 (08:44) 僅差 8s。",
-      "pipeline_hint": "檢查是否為同秒堆疊 (VLM / Scorebug 未區分相鄰打席) 或半局首投掛在首打席造成。"
-    },
-    {
       "rule_id": "MULTI_EVENT_COMPRESSION",
       "severity": "error",
-      "inning": 1,
+      "inning": 2,
       "half_side": "BOT",
-      "event_index": 6,
+      "event_index": 9,
       "clip_ids": [
-        32010,
-        32027
+        32029
       ],
       "title": "跨多打席事件時間嚴重壓縮",
-      "detail": "1局下 #02 (08:52) 到 #06 (09:04) 中間隔了 1 個完整打席與 2 個跑壘/其他事件，但時間僅差 12s。",
+      "detail": "2局下 #07 (29:56) 到 #09 (30:12) 中間隔了 1 個完整打席與 0 個跑壘/其他事件，但時間僅差 16s。",
       "pipeline_hint": "軌道 C (VLM) 或軌道 A 內插未加入跨打席物理耗時下限 (skipped_pa + 1) * 25s。"
     },
     {
@@ -77,19 +63,6 @@
       "title": "海盜守備動作缺少影片片段",
       "detail": "3局下 #17 含明確海盜守備處理（壘上跑者劉〇右在本壘遭到投手觸殺出局），但資料庫無對應 fielding 片段。",
       "pipeline_hint": "檢查 match_events.py 是否漏抓守位關鍵字或守備員歸戶異常。"
-    },
-    {
-      "rule_id": "RELIEVER_ENTRY_TOO_CLOSE",
-      "severity": "error",
-      "inning": 4,
-      "half_side": "BOT",
-      "event_index": 18,
-      "clip_ids": [
-        32001
-      ],
-      "title": "中繼換投與前一事件間隔過短",
-      "detail": "4局下 #18 換投 (1:25:20) 距離上一事件 #11 (1:25:12) 僅 8s，不足以完成守備結束與換投熱身。",
-      "pipeline_hint": "軌道 A (scorebug_reliever_entry) 應設定相對前事件 >= 35~45s 的最小換投緩衝。"
     }
   ],
   "missing_clip_keys": [
@@ -104,11 +77,6 @@
       "track": "軌道 C (clips_vlm_fallback.py)",
       "issue": "Scorebug 缺漏半局的 VLM 定位未強制檢查跨多打席最小物理耗時",
       "suggestion": "在 VLM 後處理與 DP 路徑約束中，若兩筆鎖定事件之間隔了 k 個未鎖定打席，強制要求時間差 >= (k + 1) * 25s，避免相鄰數個事件被壓縮在同一格九宮格時間窗內。"
-    },
-    {
-      "track": "軌道 A / 中繼換投 (clips_scorebug.py)",
-      "issue": "中繼換投登板點緊貼前一守備／打席事件，忽略換投熱身與守位交替時間",
-      "suggestion": "計算 scorebug_reliever_entry 時，除計分板或打序變化外，應確保距離前一事件至少 >= 35~45s，並與換投後首位打者的首次 bs != '0-0' 球數變化對齊。"
     },
     {
       "track": "文字解析與守備歸戶 (match_events.py)",

@@ -10,7 +10,7 @@
     "total_events": 76,
     "total_clips": 29,
     "linked_events": 27,
-    "error": 1,
+    "error": 2,
     "warning": 1,
     "info": 3,
     "missing_clips": 1
@@ -39,6 +39,19 @@
       "title": "因換投移防官網未載明補位人選",
       "detail": "3局下 #08（何〇帆擊出球造成三壘手接球失誤上壘）涉及守位 三，但先前換投移防後官網未載明補位球員，依保守原則不猜測歸戶。",
       "pipeline_hint": "局中換投移防未記補位人選時保留空白，避免誤歸戶他人數據。"
+    },
+    {
+      "rule_id": "MULTI_EVENT_COMPRESSION",
+      "severity": "error",
+      "inning": 3,
+      "half_side": "BOT",
+      "event_index": 9,
+      "clip_ids": [
+        31927
+      ],
+      "title": "跨多打席事件時間嚴重壓縮",
+      "detail": "3局下 #05 (58:12) 到 #09 (59:05) 中間隔了 2 個完整打席與 1 個跑壘/其他事件，但時間僅差 53s。",
+      "pipeline_hint": "軌道 C (VLM) 或軌道 A 內插未加入跨打席物理耗時下限 (skipped_pa + 1) * 25s。"
     },
     {
       "rule_id": "MISSING_PIRATE_CLIP",
@@ -84,6 +97,11 @@
     ]
   ],
   "pipeline_recommendations": [
+    {
+      "track": "軌道 C (clips_vlm_fallback.py)",
+      "issue": "Scorebug 缺漏半局的 VLM 定位未強制檢查跨多打席最小物理耗時",
+      "suggestion": "在 VLM 後處理與 DP 路徑約束中，若兩筆鎖定事件之間隔了 k 個未鎖定打席，強制要求時間差 >= (k + 1) * 25s，避免相鄰數個事件被壓縮在同一格九宮格時間窗內。"
+    },
     {
       "track": "軌道 A / 中繼換投 (clips_scorebug.py)",
       "issue": "中繼換投登板點緊貼前一守備／打席事件，忽略換投熱身與守位交替時間",

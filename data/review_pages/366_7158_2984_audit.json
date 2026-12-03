@@ -10,25 +10,12 @@
     "total_events": 86,
     "total_clips": 36,
     "linked_events": 34,
-    "error": 2,
-    "warning": 1,
+    "error": 0,
+    "warning": 0,
     "info": 2,
     "missing_clips": 0
   },
   "findings": [
-    {
-      "rule_id": "MULTI_EVENT_COMPRESSION",
-      "severity": "error",
-      "inning": 1,
-      "half_side": "BOT",
-      "event_index": 9,
-      "clip_ids": [
-        30406
-      ],
-      "title": "跨多打席事件時間嚴重壓縮",
-      "detail": "1局下 #05 (16:58) 到 #09 (17:06) 中間隔了 1 個完整打席與 2 個跑壘/其他事件，但時間僅差 8s。",
-      "pipeline_hint": "軌道 C (VLM) 或軌道 A 內插未加入跨打席物理耗時下限 (skipped_pa + 1) * 25s。"
-    },
     {
       "rule_id": "MISSING_PIRATE_CLIP",
       "severity": "info",
@@ -39,32 +26,6 @@
       "title": "官網未載明守備員，無法歸戶片段",
       "detail": "1局下 #12（壘上跑者張〇樂在三壘遭到觸殺(牽制)出局）未寫明實際守備位置，依保守原則不猜測歸戶。",
       "pipeline_hint": "此類紀錄僅為官網文字未指名守備員（如跑者失誤或牽制），屬正常資訊標註。"
-    },
-    {
-      "rule_id": "MULTI_EVENT_COMPRESSION",
-      "severity": "error",
-      "inning": 1,
-      "half_side": "BOT",
-      "event_index": 13,
-      "clip_ids": [
-        30388
-      ],
-      "title": "跨多打席事件時間嚴重壓縮",
-      "detail": "1局下 #09 (17:06) 到 #13 (17:14) 中間隔了 1 個完整打席與 2 個跑壘/其他事件，但時間僅差 8s。",
-      "pipeline_hint": "軌道 C (VLM) 或軌道 A 內插未加入跨打席物理耗時下限 (skipped_pa + 1) * 25s。"
-    },
-    {
-      "rule_id": "HALF_SWITCH_TOO_SHORT",
-      "severity": "warning",
-      "inning": 2,
-      "half_side": "TOP",
-      "event_index": 1,
-      "clip_ids": [
-        30386
-      ],
-      "title": "跨半局換場間隔偏緊",
-      "detail": "1局下 #13 (17:14) 到 2局上 #01 (18:01) 相隔 47s（低於 70s）。",
-      "pipeline_hint": "建議點擊確認是否包含完整攻守交換與半局開打首球。"
     },
     {
       "rule_id": "MISSING_PIRATE_CLIP",
@@ -80,16 +41,6 @@
   ],
   "missing_clip_keys": [],
   "pipeline_recommendations": [
-    {
-      "track": "軌道 A (clips_scorebug.py)",
-      "issue": "Scorebug 換局瞬間即切至下一半局，導致 scorebug_half_start 與首棒內插系統性早標",
-      "suggestion": "勿直接以計分板半局首幀 - 5s 當作開打時間；應在該半局尋找第一個好壞球變化點 (bs != '0-0') 作為實際首球錨點，且必須與上一半局最後事件或三出局點拉開至少 50~60s 攻守交替緩衝。"
-    },
-    {
-      "track": "軌道 C (clips_vlm_fallback.py)",
-      "issue": "Scorebug 缺漏半局的 VLM 定位未強制檢查跨多打席最小物理耗時",
-      "suggestion": "在 VLM 後處理與 DP 路徑約束中，若兩筆鎖定事件之間隔了 k 個未鎖定打席，強制要求時間差 >= (k + 1) * 25s，避免相鄰數個事件被壓縮在同一格九宮格時間窗內。"
-    },
     {
       "track": "文字解析與守備歸戶 (match_events.py)",
       "issue": "局中換投／守備異動後未追蹤最新守位，且部分傳一壘刺殺未統一產生一壘手接傳參與片段",
