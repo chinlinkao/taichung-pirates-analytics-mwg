@@ -1024,6 +1024,7 @@ def _load_or_prepare_zero_scorebug_transcripts(
     transcript_dir: Path = DEFAULT_TRANSCRIPT_DIR,
     tmp_dir: Optional[Path] = None,
     force_asr: bool = False,
+    upgrade_asr_model: bool = False,
 ) -> dict[str, dict[str, Any]]:
     """預載既有語音逐字稿；voice_first 模式預補全片缺口，其餘模式僅補零偵測 Scorebug 影片。"""
     tmp_dir = Path(tmp_dir) if tmp_dir is not None else get_tmp_media_dir()
@@ -1041,6 +1042,7 @@ def _load_or_prepare_zero_scorebug_transcripts(
 
     transcripts_by_vid: dict[str, dict[str, Any]] = {}
     model: Any = None
+    resolved_model_name = _resolve_whisper_config(model_size)[0]
 
     for vid, v_games in sorted(games_by_vid.items()):
         t_cache = transcript_dir / f"{vid}.json"
@@ -1054,10 +1056,14 @@ def _load_or_prepare_zero_scorebug_transcripts(
         det_cnt = sum(1 for s in samples if s.get("detected"))
         dur_sec = int(scan.get("duration_sec") or duration_by_vid.get(vid) or 0)
         cached_wins = [tuple(x) for x in cached.get("windows", [])]
+        cached_model = str(cached.get("model") or "").strip()
+        need_full_retranscribe = bool(
+            force_asr or (upgrade_asr_model and cached_model != resolved_model_name)
+        )
 
         target_wins: list[tuple[int, int]] = []
         if not align_only and asr_mode == "voice_first" and dur_sec > 60:
-            if force_asr:
+            if need_full_retranscribe:
                 target_wins = [(0, dur_sec)]
             else:
                 target_wins = compute_missing_windows(0, dur_sec, cached_wins, min_gap_sec=30)
@@ -1086,7 +1092,13 @@ def _load_or_prepare_zero_scorebug_transcripts(
                 f"常見背號：{'、'.join(sorted(jerseys_set))}號。"
                 "常見詞彙：一局上、二局下、三振、四壞球保送、一壘安打、二壘安打、游擊手、三壘手、接殺、刺殺、換投。"
             )
-            reason_tag = "voice_first 全片增量補轉錄" if asr_mode == "voice_first" else "Scorebug=0 幀預轉錄全片"
+            if asr_mode == "voice_first":
+                if upgrade_asr_model and not force_asr and cached_model != resolved_model_name:
+                    reason_tag = f"voice_first 模型升級重轉 ({cached_model or 'none'} -> {resolved_model_name})"
+                else:
+                    reason_tag = "voice_first 全片增量補轉錄"
+            else:
+                reason_tag = "Scorebug=0 幀預轉錄全片"
             print(f"  [ASR 補轉錄] {vid} ({reason_tag} {len(target_wins)} 區段)...", flush=True)
             t0 = time.perf_counter()
             audio_tmp = tmp_dir / f"{vid}.audio"
@@ -1094,7 +1106,7 @@ def _load_or_prepare_zero_scorebug_transcripts(
             try:
                 actual_audio = download_temp_audio(vid, audio_tmp)
                 new_segs = _transcribe_audio_windows(model, actual_audio, vid, target_wins, prompt, tmp_dir)
-                if force_asr and asr_mode == "voice_first":
+                if need_full_retranscribe and asr_mode == "voice_first":
                     merged_segs = list(new_segs)
                     merged_wins = _merge_windows(target_wins)
                 else:
@@ -1108,7 +1120,7 @@ def _load_or_prepare_zero_scorebug_transcripts(
                 merged_segs.sort(key=lambda s: (s["start"], s["end"]))
                 cached["segments"] = merged_segs
                 cached["windows"] = [list(x) for x in merged_wins]
-                cached["model"] = _resolve_whisper_config(model_size)[0]
+                cached["model"] = resolved_model_name
                 cached["word_timestamps"] = True
                 t_cache.write_text(json.dumps(cached, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
                 print(f"    -> 完成轉錄 {len(new_segs)} 段語音 (耗時 {time.perf_counter() - t0:.1f}s)", flush=True)
@@ -1140,6 +1152,7 @@ async def run_clips_pipeline(
     pa_pre_roll: Optional[float] = None,
     force_scorebug: bool = False,
     force_asr: bool = False,
+    upgrade_asr_model: bool = False,
     force_realign: bool = False,
     vlm_mode: str = "blind_only",
     vlm_model: str = DEFAULT_VLM_MODEL,
@@ -1184,6 +1197,7 @@ async def run_clips_pipeline(
         model_size=model_size,
         align_only=align_only,
         force_asr=force_asr,
+        upgrade_asr_model=upgrade_asr_model,
     )
 
     conn = get_db_connection(db_path)
@@ -1287,6 +1301,11 @@ def main() -> None:
     parser.add_argument("--force-scorebug", action="store_true", help="忽略既有 Scorebug 時間軸快取，強制重掃軌道 A 記分板 OCR")
     parser.add_argument("--force-asr", action="store_true", help="忽略既有語音轉錄快取，針對目標視窗強制重跑 Whisper")
     parser.add_argument(
+        "--upgrade-asr-model",
+        action="store_true",
+        help="僅針對逐字稿 model != 目前解析模型（如 small/base 升 large-v3-turbo）的影片重轉全片，已完成升級者只補缺口（支援斷點續跑）",
+    )
+    parser.add_argument(
         "--force-realign",
         action="store_true",
         help="允許以本次重算結果覆寫資料庫既有高可信度片段（保留人工覆寫），無須重轉錄音軌",
@@ -1334,6 +1353,7 @@ def main() -> None:
             pa_pre_roll=args.pa_pre_roll,
             force_scorebug=args.force_scorebug,
             force_asr=args.force_asr,
+            upgrade_asr_model=args.upgrade_asr_model,
             force_realign=args.force_realign,
             vlm_mode=args.vlm_mode,
             vlm_model=args.vlm_model,

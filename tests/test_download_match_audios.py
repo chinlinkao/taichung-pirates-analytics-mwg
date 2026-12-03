@@ -172,6 +172,79 @@ class TestDownloadMatchAudios(unittest.TestCase):
             self.assertTrue((out_dir / "VID_REDL.m4a").exists())
             self.assertGreater((out_dir / "VID_REDL.m4a").stat().st_size, dma.MIN_CACHED_AUDIO_BYTES)
 
+    def test_query_target_audios_non_turbo_only_and_video_cache_skip(self) -> None:
+        """non_turbo_only 應排除已完整 large-v3-turbo 與已存在 >1MB MP4 的影片，並僅選有逐打席場次。"""
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            db_path = root / "test_c2.db"
+            tr_dir = root / "transcripts"
+            vid_dir = root / "videos"
+            tr_dir.mkdir(parents=True, exist_ok=True)
+            vid_dir.mkdir(parents=True, exist_ok=True)
+
+            conn = sqlite3.connect(str(db_path))
+            conn.execute("PRAGMA foreign_keys = ON;")
+            conn.executescript(
+                """
+                CREATE TABLE matches (id INTEGER PRIMARY KEY, match_date_iso TEXT);
+                CREATE TABLE youtube_videos (
+                    video_id TEXT PRIMARY KEY,
+                    title TEXT NOT NULL,
+                    duration_sec INTEGER,
+                    broadcast_date_iso TEXT
+                );
+                CREATE TABLE match_videos (
+                    match_id INTEGER NOT NULL REFERENCES matches(id),
+                    video_id TEXT NOT NULL REFERENCES youtube_videos(video_id),
+                    PRIMARY KEY (match_id, video_id)
+                );
+                CREATE TABLE video_scorebug_segments (
+                    video_id TEXT NOT NULL, inning INTEGER NOT NULL, half_side TEXT NOT NULL,
+                    start_sec INTEGER NOT NULL, end_sec INTEGER NOT NULL,
+                    sample_count INTEGER NOT NULL, is_interpolated INTEGER NOT NULL
+                );
+                CREATE TABLE match_events (id INTEGER PRIMARY KEY, match_id INTEGER NOT NULL);
+                INSERT INTO matches (id, match_date_iso) VALUES (101, '2026-10-10'), (102, '2026-11-21'), (103, '2026-11-28');
+                INSERT INTO match_events (id, match_id) VALUES (1, 101), (2, 102);
+                INSERT INTO youtube_videos (video_id, title, duration_sec, broadcast_date_iso) VALUES
+                    ('VID_TURBO_FULL', '已完成turbo全片', 3600, '2026-10-10'),
+                    ('VID_TURBO_GAP', 'turbo有缺口', 3600, '2026-10-10'),
+                    ('VID_SMALL_FULL', 'small全片需升級', 3600, '2026-11-21'),
+                    ('VID_HAS_MP4', '已有預載MP4', 3600, '2026-11-21'),
+                    ('VID_NO_PBP', '無逐打席事件', 3600, '2026-11-28');
+                INSERT INTO match_videos (match_id, video_id) VALUES
+                    (101, 'VID_TURBO_FULL'),
+                    (101, 'VID_TURBO_GAP'),
+                    (102, 'VID_SMALL_FULL'),
+                    (102, 'VID_HAS_MP4'),
+                    (103, 'VID_NO_PBP');
+                """
+            )
+            conn.commit()
+            conn.close()
+
+            (tr_dir / "VID_TURBO_FULL.json").write_text(
+                json.dumps({"video_id": "VID_TURBO_FULL", "model": "large-v3-turbo", "windows": [[0, 3580]], "segments": []}),
+                encoding="utf-8",
+            )
+            (tr_dir / "VID_TURBO_GAP.json").write_text(
+                json.dumps({"video_id": "VID_TURBO_GAP", "model": "large-v3-turbo", "windows": [[0, 2000]], "segments": []}),
+                encoding="utf-8",
+            )
+            (tr_dir / "VID_SMALL_FULL.json").write_text(
+                json.dumps({"video_id": "VID_SMALL_FULL", "model": "small", "windows": [[0, 3600]], "segments": []}),
+                encoding="utf-8",
+            )
+            (vid_dir / "VID_HAS_MP4.mp4").write_bytes(b"v" * (1_048_576 + 100))
+
+            res = dma.query_target_audios(
+                db_path,
+                non_turbo_only=True,
+                video_cache_dir=vid_dir,
+                transcript_dir=tr_dir,
+            )
+            self.assertEqual({x["video_id"] for x in res}, {"VID_TURBO_GAP", "VID_SMALL_FULL"})
+
 
 if __name__ == "__main__":
     unittest.main()

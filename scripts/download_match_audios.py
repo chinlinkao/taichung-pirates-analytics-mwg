@@ -34,7 +34,7 @@ from scripts.download_match_videos import (  # noqa: E402
     _parse_csv_list,
     query_target_videos,
 )
-from src.clips_scorebug import _get_yt_cookies_args  # noqa: E402
+from src.clips_scorebug import _get_yt_cookies_args, find_cached_video  # noqa: E402
 
 DEFAULT_DB_PATH = Path("data/pirates.db")
 DEFAULT_TRANSCRIPT_DIR = Path("data/transcripts")
@@ -79,11 +79,17 @@ def query_target_audios(
     video_ids: Optional[list[str]] = None,
     fetch_all: bool = False,
     missing_transcript_only: bool = False,
+    non_turbo_only: bool = False,
+    target_model: str = "large-v3-turbo",
+    pbp_only: bool = False,
+    video_cache_dir: Optional[Path] = None,
     transcript_dir: Path = DEFAULT_TRANSCRIPT_DIR,
     min_coverage_ratio: float = 0.95,
 ) -> list[dict[str, Any]]:
-    """從唯讀 SQLite 查詢待抓取純音軌清單，可選僅保留逐字稿尚未涵蓋全片的影片。"""
-    effective_all = bool(fetch_all or (missing_transcript_only and not (match_ids or since_date or video_ids)))
+    """從唯讀 SQLite 查詢待抓取純音軌清單，可選僅保留逐字稿缺口或非目標模型影片。"""
+    effective_all = bool(
+        fetch_all or ((missing_transcript_only or non_turbo_only) and not (match_ids or since_date or video_ids))
+    )
     items = query_target_videos(
         db_path,
         match_ids=match_ids,
@@ -103,21 +109,45 @@ def query_target_audios(
             ).fetchall()
             if r["max_end"] is not None
         }
+        pbp_vids: Optional[set[str]] = None
+        if pbp_only or non_turbo_only:
+            has_events_tbl = conn.execute(
+                "SELECT 1 FROM sqlite_master WHERE type='table' AND name='match_events'"
+            ).fetchone()
+            if has_events_tbl:
+                pbp_vids = {
+                    str(r[0])
+                    for r in conn.execute(
+                        """
+                        SELECT DISTINCT mv.video_id
+                        FROM match_videos mv
+                        INNER JOIN match_events me ON me.match_id = mv.match_id
+                        WHERE mv.video_id IS NOT NULL AND mv.video_id != ''
+                        """
+                    ).fetchall()
+                }
     finally:
         conn.close()
 
     out: list[dict[str, Any]] = []
     for it in items:
         vid = it["video_id"]
+        if pbp_vids is not None and vid not in pbp_vids:
+            continue
+        if video_cache_dir is not None and find_cached_video(vid, cache_dir=video_cache_dir) is not None:
+            continue
         dur = it.get("duration_sec") or sb_dur_map.get(vid) or 0
         t_path = Path(transcript_dir) / f"{vid}.json"
         covered_sec = 0
+        transcript_model = ""
         if t_path.is_file():
             try:
                 t_data = json.loads(t_path.read_text(encoding="utf-8"))
                 covered_sec = _merge_covered_seconds(t_data.get("windows", []))
+                transcript_model = str(t_data.get("model") or "").strip()
             except (OSError, json.JSONDecodeError):
                 covered_sec = 0
+                transcript_model = ""
 
         ratio = (covered_sec / dur) if dur > 0 else (1.0 if covered_sec > 0 else 0.0)
         missing_sec = max(0, int(dur) - int(covered_sec)) if dur > 0 else 0
@@ -127,9 +157,16 @@ def query_target_audios(
             "covered_sec": covered_sec,
             "missing_sec": missing_sec,
             "coverage_ratio": round(ratio, 3),
+            "transcript_model": transcript_model,
         }
         if missing_transcript_only:
             if t_path.is_file() and dur > 0 and ratio >= min_coverage_ratio:
+                continue
+        if non_turbo_only:
+            is_complete = (dur > 0 and (ratio >= min_coverage_ratio or missing_sec <= 30)) or (
+                dur == 0 and covered_sec > 0
+            )
+            if t_path.is_file() and transcript_model == target_model and is_complete:
                 continue
         out.append(enriched)
     return out
@@ -435,6 +472,9 @@ def run_batch_audio_download(
     video_ids: Optional[list[str]] = None,
     fetch_all: bool = False,
     missing_transcript_only: bool = False,
+    non_turbo_only: bool = False,
+    pbp_only: bool = False,
+    video_cache_dir: Optional[Path] = None,
     limit: Optional[int] = None,
     fragments: int = DEFAULT_FRAGMENTS,
     sleep_sec: float = DEFAULT_SLEEP_SEC,
@@ -452,7 +492,7 @@ def run_batch_audio_download(
             print(f"❌ {bin_err}", flush=True)
             return 1
         target_ids: Optional[list[str]] = None
-        if match_ids or since_date or video_ids or fetch_all or missing_transcript_only:
+        if match_ids or since_date or video_ids or fetch_all or missing_transcript_only or non_turbo_only:
             items = query_target_audios(
                 db_path,
                 match_ids=match_ids,
@@ -460,6 +500,9 @@ def run_batch_audio_download(
                 video_ids=video_ids,
                 fetch_all=fetch_all,
                 missing_transcript_only=missing_transcript_only,
+                non_turbo_only=non_turbo_only,
+                pbp_only=pbp_only,
+                video_cache_dir=video_cache_dir,
                 transcript_dir=transcript_dir,
             )
             target_ids = [it["video_id"] for it in items]
@@ -473,6 +516,9 @@ def run_batch_audio_download(
         video_ids=video_ids,
         fetch_all=fetch_all,
         missing_transcript_only=missing_transcript_only,
+        non_turbo_only=non_turbo_only,
+        pbp_only=pbp_only,
+        video_cache_dir=video_cache_dir,
         transcript_dir=transcript_dir,
     )
     if not items:
@@ -620,6 +666,22 @@ def main(argv: Optional[list[str]] = None) -> int:
         action="store_true",
         help="僅抓取逐字稿覆蓋率尚未達 95%% 的比賽音軌（補齊缺口）",
     )
+    parser.add_argument(
+        "--non-turbo-only",
+        action="store_true",
+        help="僅抓取尚有逐打席紀錄且未以 large-v3-turbo 完整覆蓋之比賽音軌（C2 方案）",
+    )
+    parser.add_argument(
+        "--pbp-only",
+        action="store_true",
+        help="僅篩選具備逐打席事件 (match_events) 之比賽音軌",
+    )
+    parser.add_argument(
+        "--video-cache-dir",
+        type=str,
+        default=None,
+        help="既有 MP4/MKV/WEBM 預載影片目錄（若已存在 >1MB 影片檔則略過不重複抓音軌）",
+    )
     parser.add_argument("--limit", type=int, default=None, help="限制本次最多下載幾支待抓音軌")
     parser.add_argument(
         "--output-dir",
@@ -647,15 +709,23 @@ def main(argv: Optional[list[str]] = None) -> int:
     match_ids = [int(x) for x in match_id_strs] if match_id_strs else None
     video_ids = _parse_csv_list(args.video_ids)
 
-    if not (match_ids or args.since or video_ids or args.fetch_all or args.missing_transcript_only or args.verify_only):
+    if not (
+        match_ids
+        or args.since
+        or video_ids
+        or args.fetch_all
+        or args.missing_transcript_only
+        or args.non_turbo_only
+        or args.verify_only
+    ):
         parser.print_help()
         print("\n常用範例：")
         print("  1) 預覽全庫 179 支純音軌容量（供 Colab large-v3-turbo 全庫升級）：")
         print("     .venv\\Scripts\\python.exe scripts/download_match_audios.py --all --dry-run")
         print("  2) 預覽逐字稿缺口音軌清單（僅補齊 68.1 小時缺口）：")
         print("     .venv\\Scripts\\python.exe scripts/download_match_audios.py --missing-transcript-only --dry-run")
-        print("  3) 開始批次抓取全部純音軌至 data/audios_export/：")
-        print("     .venv\\Scripts\\python.exe scripts/download_match_audios.py --all")
+        print("  3) 預覽 C2 方案（排除已完整 large-v3-turbo 與 Drive 已有 MP4）：")
+        print("     .venv\\Scripts\\python.exe scripts/download_match_audios.py --non-turbo-only --video-cache-dir G:\\我的雲端硬碟\\pirates_baseball\\videos --dry-run")
         return 0
 
     return run_batch_audio_download(
@@ -667,6 +737,9 @@ def main(argv: Optional[list[str]] = None) -> int:
         video_ids=video_ids,
         fetch_all=args.fetch_all,
         missing_transcript_only=args.missing_transcript_only,
+        non_turbo_only=args.non_turbo_only,
+        pbp_only=args.pbp_only,
+        video_cache_dir=Path(args.video_cache_dir) if args.video_cache_dir else None,
         limit=args.limit,
         fragments=args.fragments,
         sleep_sec=args.sleep,

@@ -323,6 +323,8 @@ class TestColabGpuRunner(unittest.TestCase):
             "src/export_clips_json.py",
             "FORCE_SCOREBUG",
             "--force-scorebug",
+            "UPGRADE_ASR_MODEL",
+            "--upgrade-asr-model",
             "FORCE_REALIGN",
             "--force-realign",
             "run_streaming",
@@ -526,6 +528,83 @@ class TestColabGpuRunner(unittest.TestCase):
                 )
         store_mock.assert_called_once()
         self.assertFalse(store_mock.call_args.kwargs.get("preserve_higher_confidence"))
+
+    def test_upgrade_asr_model_resumes_skipping_already_upgraded_videos(self) -> None:
+        """upgrade_asr_model=True 應僅重轉非目標模型 (small->large-v3-turbo)，並跳過已完成升級之影片。"""
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            tr_dir = root / "transcripts"
+            tr_dir.mkdir(parents=True, exist_ok=True)
+            tmp_dir = root / "tmp"
+            tmp_dir.mkdir(parents=True, exist_ok=True)
+
+            (tr_dir / "VID_DONE.json").write_text(
+                json.dumps(
+                    {
+                        "video_id": "VID_DONE",
+                        "model": "large-v3-turbo",
+                        "windows": [[0, 600]],
+                        "segments": [{"start": 10.0, "end": 12.0, "text": "舊turbo保留"}],
+                    }
+                ),
+                encoding="utf-8",
+            )
+            (tr_dir / "VID_SMALL.json").write_text(
+                json.dumps(
+                    {
+                        "video_id": "VID_SMALL",
+                        "model": "small",
+                        "windows": [[0, 600]],
+                        "segments": [{"start": 10.0, "end": 12.0, "text": "舊small應被替換"}],
+                    }
+                ),
+                encoding="utf-8",
+            )
+
+            games = [
+                {
+                    "away_team": "A",
+                    "home_team": "B",
+                    "players": {},
+                    "youtube_videos": [
+                        {"video_id": "VID_DONE", "duration_sec": 600},
+                        {"video_id": "VID_SMALL", "duration_sec": 600},
+                    ],
+                }
+            ]
+            raw_scans = {
+                "VID_DONE": {"duration_sec": 600, "samples": [{"detected": True}]},
+                "VID_SMALL": {"duration_sec": 600, "samples": [{"detected": True}]},
+            }
+
+            transcribed_vids: list[str] = []
+
+            def fake_transcribe(model, audio_path, vid, windows, prompt, tdir):
+                transcribed_vids.append(vid)
+                return [{"start": 25.0, "end": 28.0, "text": f"upgraded_{vid}", "words": []}]
+
+            with (
+                mock.patch.object(clips_pipeline, "_resolve_whisper_config", return_value=("large-v3-turbo", "cuda", "float16")),
+                mock.patch.object(clips_pipeline, "_get_whisper_model", return_value=mock.MagicMock()),
+                mock.patch.object(clips_pipeline, "download_temp_audio", return_value=root / "dummy.m4a"),
+                mock.patch.object(clips_pipeline, "_transcribe_audio_windows", side_effect=fake_transcribe),
+            ):
+                res = clips_pipeline._load_or_prepare_zero_scorebug_transcripts(
+                    games=games,
+                    raw_scans=raw_scans,
+                    asr_mode="voice_first",
+                    model_size=None,
+                    align_only=False,
+                    transcript_dir=tr_dir,
+                    tmp_dir=tmp_dir,
+                    force_asr=False,
+                    upgrade_asr_model=True,
+                )
+
+            self.assertEqual(transcribed_vids, ["VID_SMALL"])
+            self.assertEqual(res["VID_DONE"]["segments"][0]["text"], "舊turbo保留")
+            self.assertEqual(res["VID_SMALL"]["model"], "large-v3-turbo")
+            self.assertEqual(res["VID_SMALL"]["segments"][0]["text"], "upgraded_VID_SMALL")
 
 
 if __name__ == "__main__":
