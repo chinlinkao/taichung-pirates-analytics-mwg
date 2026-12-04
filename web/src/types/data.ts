@@ -70,6 +70,7 @@ export interface PlayerClipMatchRecord {
   starting_position: string | null;
   boxscore_url: string | null;
   pbp_url: string | null;
+  gameday_url?: string | null;
   batting_clips: PlayerClipItem[];
   pitching_clips: PlayerClipItem[];
   fielding_clips: PlayerClipItem[];

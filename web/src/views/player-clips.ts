@@ -160,7 +160,10 @@ function renderClipListCell(
   return wrap;
 }
 
-function renderMatchInfoCell(row: PlayerClipMatchRecord): Node {
+function renderMatchInfoCell(
+  row: PlayerClipMatchRecord,
+  gamedayUrl: string | null
+): Node {
   const wrap = document.createElement("div");
   wrap.className = "clip-match-cell";
 
@@ -178,21 +181,30 @@ function renderMatchInfoCell(row: PlayerClipMatchRecord): Node {
   leagueSpan.textContent = row.league_title;
   subRow.append(leagueSpan);
 
-  if (row.pbp_url) {
-    const pbpLink = document.createElement("a");
-    pbpLink.className = "ext-link clip-pbp-link";
-    pbpLink.href = row.pbp_url;
-    pbpLink.target = "_blank";
-    pbpLink.rel = "noopener noreferrer";
-    pbpLink.textContent = "文字紀錄 ↗";
-    subRow.append(pbpLink);
+  if (gamedayUrl) {
+    const gamedayLink = document.createElement("a");
+    gamedayLink.className = "ext-link ext-link--gameday clip-gameday-link";
+    gamedayLink.href = gamedayUrl;
+    gamedayLink.target = "_blank";
+    gamedayLink.rel = "noopener noreferrer";
+    gamedayLink.textContent = "Gameday";
+    const dateLabel = row.match_date_iso ?? "";
+    const oppLabel = row.opponent_team ?? "";
+    gamedayLink.setAttribute(
+      "aria-label",
+      `Gameday：${dateLabel} ${row.team_name} 對 ${oppLabel} 逐打席文字與影片紀錄（開啟新分頁）`.trim()
+    );
+    subRow.append(gamedayLink);
   }
 
   wrap.append(titleEl, subRow);
   return wrap;
 }
 
-function buildColumns(filterMode: ClipFilterMode): readonly TableColumn<PlayerClipMatchRecord>[] {
+function buildColumns(
+  filterMode: ClipFilterMode,
+  resolveGamedayUrl: (row: PlayerClipMatchRecord) => string | null
+): readonly TableColumn<PlayerClipMatchRecord>[] {
   const cols: TableColumn<PlayerClipMatchRecord>[] = [
     {
       key: "matchDate",
@@ -208,7 +220,7 @@ function buildColumns(filterMode: ClipFilterMode): readonly TableColumn<PlayerCl
       label: "賽事與對戰比數",
       type: "string",
       sortValue: (r) => `${r.away_team} ${r.home_team}`,
-      renderCell: (r) => renderMatchInfoCell(r),
+      renderCell: (r) => renderMatchInfoCell(r, resolveGamedayUrl(r)),
     },
     {
       key: "position",
@@ -377,6 +389,11 @@ export function createPlayerClipsView(
     index: DatasetIndex;
     clipsState: PlayerClipsViewState;
   } | null = null;
+
+  const resolveGamedayUrl = (row: PlayerClipMatchRecord): string | null =>
+    row.gameday_url ??
+    lastRenderCtx?.index.matchById.get(row.match_id)?.gameday_url ??
+    null;
 
   const syncFilterButtons = (): void => {
     for (const [mode, btn] of filterButtons.entries()) {
@@ -660,7 +677,7 @@ export function createPlayerClipsView(
       tableMode = filterMode;
       clipsTable = createDataTable<PlayerClipMatchRecord>({
         caption: tableCaption,
-        columns: buildColumns(filterMode),
+        columns: buildColumns(filterMode, resolveGamedayUrl),
         rows: visibleGames,
         emptyMessage: "在目前類型篩選下無符合片段，請切換上方片段類型。",
         initialSort: { key: "matchDate", direction: "descending" },

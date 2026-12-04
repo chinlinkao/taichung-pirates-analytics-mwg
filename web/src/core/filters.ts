@@ -60,6 +60,7 @@ export interface DatasetIndex {
   leagueById: Map<number, LeagueRecord>;
   teamById: Map<number, TeamRecord>;
   playerById: Map<string, PlayerRecord>;
+  matchById: Map<number, MatchRecord>;
   rosterCountByTeamId: Map<number, number>;
 }
 
@@ -80,6 +81,11 @@ export function createDatasetIndex(dataset: PiratesDataset): DatasetIndex {
     playerById.set(player.player_uid, player);
   }
 
+  const matchById = new Map<number, MatchRecord>();
+  for (const match of dataset.matches) {
+    matchById.set(match.id, match);
+  }
+
   const rosterCountByTeamId = new Map<number, number>();
   for (const roster of dataset.rosters) {
     rosterCountByTeamId.set(
@@ -88,7 +94,7 @@ export function createDatasetIndex(dataset: PiratesDataset): DatasetIndex {
     );
   }
 
-  return { leagueById, teamById, playerById, rosterCountByTeamId };
+  return { leagueById, teamById, playerById, matchById, rosterCountByTeamId };
 }
 
 function sortAgeGroups(ageGroups: Iterable<AgeGroup>): AgeGroup[] {

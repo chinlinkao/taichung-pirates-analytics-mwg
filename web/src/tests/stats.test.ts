@@ -425,12 +425,21 @@ describe("第五頁籤：球員影片集合靜態資料與 URL 狀態同步", ()
     expect(gao?.total_batting).toBeGreaterThanOrEqual(8);
     expect(gao?.total_pitching).toBeGreaterThanOrEqual(5);
 
+    const checkedGamedayFiles = new Set<string>();
     for (const p of Object.values(clipsData.players)) {
       expect(p.total_matches).toBe(p.matches.length);
       expect(p.total_batting).toBe(p.matches.reduce((acc, m) => acc + m.batting_clips.length, 0));
       expect(p.total_pitching).toBe(p.matches.reduce((acc, m) => acc + m.pitching_clips.length, 0));
       expect(p.total_fielding).toBe(p.matches.reduce((acc, m) => acc + m.fielding_clips.length, 0));
       for (const m of p.matches) {
+        expect(m.gameday_url).toMatch(/^\.\/gameday\/\d+_\d+_\d+\.html$/);
+        if (m.gameday_url && !checkedGamedayFiles.has(m.gameday_url)) {
+          const rel = m.gameday_url.replace(/^\.\//, "public/");
+          expect(existsSync(resolve(process.cwd(), rel))).toBe(true);
+          checkedGamedayFiles.add(m.gameday_url);
+        }
+        expect(m.gameday_url).toBe(index.matchById.get(m.match_id)?.gameday_url ?? null);
+
         const allClips = [...m.batting_clips, ...m.pitching_clips, ...m.fielding_clips];
         for (const c of allClips) {
           expect(c.start_sec).toBeGreaterThanOrEqual(0);

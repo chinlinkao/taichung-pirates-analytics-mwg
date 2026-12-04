@@ -913,7 +913,7 @@ table.data-table tbody th.is-sticky-col {
   color: var(--color-text-muted);
 }
 
-.clip-pbp-link {
+.clip-gameday-link {
   min-block-size: var(--target-size);
   padding: 0.1rem 0.45rem;
   font-size: 0.75rem;

@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import sqlite3
 import sys
 from datetime import datetime, timezone
@@ -17,7 +18,7 @@ from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from src.db import DEFAULT_DB_PATH
-from src.export_json import get_readonly_connection, resolve_pirate_side
+from src.export_json import DEFAULT_GAMEDAY_DIR, get_readonly_connection, resolve_pirate_side
 
 COACH_PITCH_UID = "coach_pitch_888"
 CLIPS_SCHEMA_VERSION = "1.0.0"
@@ -34,7 +35,10 @@ def fmt_mmss(sec: int) -> str:
     return f"{m:02d}:{sec_rem:02d}"
 
 
-def build_clips_dataset(conn: sqlite3.Connection) -> dict[str, Any]:
+def build_clips_dataset(
+    conn: sqlite3.Connection,
+    gameday_dir: Path = DEFAULT_GAMEDAY_DIR,
+) -> dict[str, Any]:
     """組裝第五頁籤靜態 JSON 資料結構（按 player_uid 索引）。"""
     rows = conn.execute(
         """
@@ -73,6 +77,10 @@ def build_clips_dataset(conn: sqlite3.Connection) -> dict[str, Any]:
     ).fetchall():
         lineup_pos_map[(int(lr["match_id"]), str(lr["player_uid"]))] = str(lr["position"])
 
+    existing_gameday_files: set[str] = set()
+    if gameday_dir.exists() and gameday_dir.is_dir():
+        existing_gameday_files = {p.name for p in gameday_dir.glob("*.html")}
+
     players_by_uid: dict[str, dict[str, Any]] = {}
     match_ids_covered: set[int] = set()
     video_ids_covered: set[str] = set()
@@ -110,6 +118,13 @@ def build_clips_dataset(conn: sqlite3.Connection) -> dict[str, Any]:
             pirate_side, opponent_team = resolve_pirate_side(
                 r["team_name"], r["away_team"], r["home_team"]
             )
+            gameday_url: str | None = None
+            src_url = r["pbp_url"] or r["boxscore_url"] or ""
+            m_site = re.search(r"[?&]id=(\d+)", str(src_url))
+            if m_site:
+                candidate_name = f"{int(r['league_id'])}_{m_site.group(1)}_{int(r['team_id'])}.html"
+                if candidate_name in existing_gameday_files:
+                    gameday_url = f"./gameday/{candidate_name}"
             m_entry = {
                 "match_id": match_id,
                 "team_id": int(r["team_id"]),
@@ -128,6 +143,7 @@ def build_clips_dataset(conn: sqlite3.Connection) -> dict[str, Any]:
                 "starting_position": lineup_pos_map.get((match_id, uid)),
                 "boxscore_url": r["boxscore_url"],
                 "pbp_url": r["pbp_url"],
+                "gameday_url": gameday_url,
                 "batting_clips": [],
                 "pitching_clips": [],
                 "fielding_clips": [],
@@ -197,11 +213,12 @@ def build_clips_dataset(conn: sqlite3.Connection) -> dict[str, Any]:
 def export_clips_json(
     db_path: Path | str = DEFAULT_DB_PATH,
     output_path: Path | str = DEFAULT_CLIPS_OUTPUT_PATH,
+    gameday_dir: Path | str = DEFAULT_GAMEDAY_DIR,
 ) -> Path:
     """從唯讀 SQLite 資料庫匯出 player-clips.json。"""
     conn = get_readonly_connection(db_path)
     try:
-        dataset = build_clips_dataset(conn)
+        dataset = build_clips_dataset(conn, gameday_dir=Path(gameday_dir))
     finally:
         conn.close()
 
