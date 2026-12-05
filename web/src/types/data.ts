@@ -13,7 +13,7 @@ export type TournamentType = "例行賽" | "季後賽" | "台灣大賽";
 export type Division = "大聯盟" | "小聯盟" | "一般";
 
 export type EraInnings = 7 | 9;
-export type TabId = "overview" | "leaderboards" | "player" | "opponents" | "clips";
+export type TabId = "opponents" | "clips" | "player" | "leaderboards" | "overview";
 export type LeaderboardMode = "career" | "season";
 
 export type ClipType = "batting" | "pitching" | "fielding";

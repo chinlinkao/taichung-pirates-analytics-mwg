@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
+import { MAIN_TABS } from "../components/tabs";
 import { buildCsvContent, escapeCsvCell } from "../core/csv";
 import {
   computeBattingLeaderboard,
@@ -148,19 +149,104 @@ describe("棒球數據模型鐵則與邊界案例", () => {
     expect(formatRate2(linSingle?.era ?? null)).toBe("-");
 
     // 跨隊全資料合併時，必須計入 team_id=3439 的 1 分責失（不可先過濾 0 局紀錄）
+    const linRecords = dataset.pitching_stats.filter(
+      (p) => p.player_uid === "林〇晏_2017-11"
+    );
+    expect(linRecords.some((p) => p.outs === 0 && p.er > 0)).toBe(true);
+    expect(linRecords.some((p) => p.outs > 0)).toBe(true);
+
+    const expectedOuts = linRecords.reduce((acc, p) => acc + p.outs, 0);
+    const expectedEr = linRecords.reduce((acc, p) => acc + p.er, 0);
+    const erWithoutZeroOut = linRecords
+      .filter((p) => p.outs > 0)
+      .reduce((acc, p) => acc + p.er, 0);
+    expect(expectedEr).toBeGreaterThan(erWithoutZeroOut);
+
+    const expectedH = linRecords.reduce((acc, p) => acc + p.h, 0);
+    const expectedBb = linRecords.reduce((acc, p) => acc + p.bb, 0);
+    const expectedSo = linRecords.reduce((acc, p) => acc + p.so, 0);
+
     const careerRows7 = computePitchingLeaderboard(dataset, allTeamIds, "career", 0, 7, index);
     const careerRows9 = computePitchingLeaderboard(dataset, allTeamIds, "career", 0, 9, index);
     const linCareer7 = careerRows7.find((r) => r.playerUid === "林〇晏_2017-11");
     const linCareer9 = careerRows9.find((r) => r.playerUid === "林〇晏_2017-11");
 
-    expect(linCareer7?.outs).toBe(6);
-    expect(linCareer7?.er).toBe(1);
-    expect(linCareer7?.era).toBe(calcEra(1, 6, 7));
-    expect(linCareer7?.era).toBe(3.5);
-    expect(linCareer9?.era).toBe(calcEra(1, 6, 9));
-    expect(linCareer9?.era).toBe(4.5);
-    expect(linCareer7?.whip).toBe(calcWhip(linCareer7?.h ?? 0, linCareer7?.bb ?? 0, 6));
-    expect(linCareer7?.k7).toBe(calcK7(linCareer7?.so ?? 0, 6));
+    expect(linCareer7?.outs).toBe(expectedOuts);
+    expect(linCareer7?.er).toBe(expectedEr);
+    expect(linCareer7?.era).toBe(calcEra(expectedEr, expectedOuts, 7));
+    expect(linCareer9?.era).toBe(calcEra(expectedEr, expectedOuts, 9));
+    expect(linCareer7?.whip).toBe(calcWhip(expectedH, expectedBb, expectedOuts));
+    expect(linCareer7?.k7).toBe(calcK7(expectedSo, expectedOuts));
+
+    // 以最小合成資料固定驗證 0 局責失併入後之精確 7 局 / 9 局 ERA 算式（與真實賽季累積脫鉤）
+    const syntheticZeroOutDataset: PiratesDataset = {
+      ...dataset,
+      pitching_stats: [
+        {
+          team_id: 3439,
+          player_uid: "林〇晏_2017-11",
+          jersey_number: "49",
+          w: 0,
+          l: 1,
+          sv: 0,
+          g: 1,
+          outs: 0,
+          ip_raw: "0.00",
+          ab: 1,
+          h: 0,
+          doubles: 0,
+          triples: 0,
+          hr: 0,
+          bb: 1,
+          so: 0,
+          r: 1,
+          er: 1,
+        },
+        {
+          team_id: 4030,
+          player_uid: "林〇晏_2017-11",
+          jersey_number: "6",
+          w: 0,
+          l: 0,
+          sv: 0,
+          g: 1,
+          outs: 6,
+          ip_raw: "2.00",
+          ab: 14,
+          h: 3,
+          doubles: 0,
+          triples: 1,
+          hr: 0,
+          bb: 3,
+          so: 4,
+          r: 4,
+          er: 0,
+        },
+      ],
+    };
+    const synthRows7 = computePitchingLeaderboard(
+      syntheticZeroOutDataset,
+      new Set([3439, 4030]),
+      "career",
+      0,
+      7
+    );
+    const synthRows9 = computePitchingLeaderboard(
+      syntheticZeroOutDataset,
+      new Set([3439, 4030]),
+      "career",
+      0,
+      9
+    );
+    const synthLin7 = synthRows7.find((r) => r.playerUid === "林〇晏_2017-11");
+    const synthLin9 = synthRows9.find((r) => r.playerUid === "林〇晏_2017-11");
+
+    expect(synthLin7?.outs).toBe(6);
+    expect(synthLin7?.er).toBe(1);
+    expect(synthLin7?.era).toBe(3.5);
+    expect(synthLin9?.era).toBe(4.5);
+    expect(synthLin7?.whip).toBe(calcWhip(3, 4, 6));
+    expect(synthLin7?.k7).toBe(calcK7(4, 6));
   });
 
   it("投手排行榜與球員選單嚴格排除 coach_pitch_888", () => {
@@ -246,12 +332,20 @@ describe("棒球數據模型鐵則與邊界案例", () => {
     expect(opponents.winRate).toBeNull();
     expect(players).toEqual([]);
 
-    // 2. 有名冊但無賽程與攻守數據之隊伍 (4037)
-    const rosterOnlyOverview = computeOverview(dataset, new Set([4037]), index);
+    // 2. 模擬有名冊但無賽程與攻守數據之隊伍 (4037)
+    const rosterOnly4037Dataset: PiratesDataset = {
+      ...dataset,
+      batting_stats: dataset.batting_stats.filter((b) => b.team_id !== 4037),
+      pitching_stats: dataset.pitching_stats.filter((p) => p.team_id !== 4037),
+      matches: dataset.matches.filter((m) => m.team_id !== 4037),
+    };
+    const rosterOnlyOverview = computeOverview(rosterOnly4037Dataset, new Set([4037]));
     expect(rosterOnlyOverview.teamCount).toBe(1);
     expect(rosterOnlyOverview.totalMatches).toBe(0);
     expect(rosterOnlyOverview.teams[0]?.rosterCount).toBeGreaterThan(0);
-    expect(computeBattingLeaderboard(dataset, new Set([4037]), "career", 0, index)).toEqual([]);
+    expect(
+      computeBattingLeaderboard(rosterOnly4037Dataset, new Set([4037]), "career", 0)
+    ).toEqual([]);
 
     // 3. 模擬早期 team_id=4046 尚未開賽零資料狀態
     const empty4046Dataset: PiratesDataset = {
@@ -312,14 +406,44 @@ describe("CSV 匯出與 URL Query 狀態同步", () => {
     const reparsed = parseStateFromSearch(search, dataset);
     expect(reparsed).toEqual(parsed);
 
-    // 預設狀態應產出精簡空字串
+    // 預設狀態應以 opponents 為首頁且產出精簡空字串
     const def = createDefaultState(dataset);
+    expect(def.tab).toBe("opponents");
     expect(serializeStateToSearch(def, dataset)).toBe("");
+
+    // 指定 ?tab=overview 與 ?tab=opponents&opp=... 皆可正確解析並來回序列化
+    const overviewState = parseStateFromSearch("?tab=overview", dataset);
+    expect(overviewState.tab).toBe("overview");
+    expect(serializeStateToSearch(overviewState, dataset)).toBe("?tab=overview");
+
+    const oppState = parseStateFromSearch("?tab=opponents&opp=%E6%B8%AC%E8%A9%A6%E5%B0%8D%E6%89%8B", dataset);
+    expect(oppState.tab).toBe("opponents");
+    expect(oppState.selectedOpponent).toBe("測試對手");
+    const oppSearch = serializeStateToSearch(oppState, dataset);
+    expect(oppSearch).not.toContain("tab=");
+    expect(parseStateFromSearch(oppSearch, dataset)).toEqual(oppState);
 
     // 空篩選條件需正確保留空陣列，不可退回全選
     const emptyAge = parseStateFromSearch("?age=", dataset);
     expect(emptyAge.filters.ageGroups).toEqual([]);
     expect(serializeStateToSearch(emptyAge, dataset)).toContain("age=");
+  });
+
+  it("網站主頁籤順序符合指定排列（賽程戰果與對手分析 → 球員影片集合 → 球員跨屆成長檔案 → 投打排行榜 → 分隊戰情總覽）", () => {
+    expect(MAIN_TABS.map((t) => t.id)).toEqual([
+      "opponents",
+      "clips",
+      "player",
+      "leaderboards",
+      "overview",
+    ]);
+    expect(MAIN_TABS.map((t) => t.label)).toEqual([
+      "⚔️ 賽程戰果與對手分析",
+      "🎬 球員影片集合",
+      "👤 球員跨屆成長檔案",
+      "🏆 投打排行榜",
+      "📊 分隊戰情總覽",
+    ]);
   });
 });
 
@@ -396,7 +520,7 @@ describe("YouTube 比賽影片連結資料完整性與賽程視角整合", () =>
   });
 });
 
-describe("第五頁籤：球員影片集合靜態資料與 URL 狀態同步", () => {
+describe("球員影片集合靜態資料與 URL 狀態同步", () => {
   it("URL Query 可精準還原並序列化 ?tab=clips&uid=...", () => {
     const parsed = parseStateFromSearch(
       "?tab=clips&uid=%E9%AB%98%E3%80%87%E5%B1%95_2015-10",

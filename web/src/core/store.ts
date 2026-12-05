@@ -16,12 +16,14 @@ import {
   type TournamentType,
 } from "../types/data";
 
+const DEFAULT_TAB: TabId = "opponents";
+
 const VALID_TABS: readonly TabId[] = [
-  "overview",
-  "leaderboards",
-  "player",
   "opponents",
   "clips",
+  "player",
+  "leaderboards",
+  "overview",
 ];
 
 const DEFAULT_HIGHLIGHT_PLAYER_UID = "蔡〇宇_2015-11";
@@ -55,7 +57,7 @@ export function resolveDefaultPlayerUid(dataset: PiratesDataset): string | null 
 /** 建立初始全域狀態 */
 export function createDefaultState(dataset: PiratesDataset): AppState {
   return {
-    tab: "overview",
+    tab: DEFAULT_TAB,
     eraInnings: 7,
     filters: createDefaultFilters(dataset),
     selectedPlayerUid: resolveDefaultPlayerUid(dataset),
@@ -175,7 +177,7 @@ export function serializeStateToSearch(
   const params = new URLSearchParams();
   const opts = dataset.meta.filter_options;
 
-  if (state.tab !== "overview") {
+  if (state.tab !== DEFAULT_TAB) {
     params.set("tab", state.tab);
   }
   if ((state.tab === "player" || state.tab === "clips") && state.selectedPlayerUid) {

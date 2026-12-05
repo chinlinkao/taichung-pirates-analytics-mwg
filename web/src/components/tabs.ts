@@ -15,11 +15,11 @@ export interface TabDefinition {
 }
 
 export const MAIN_TABS: readonly TabDefinition[] = [
-  { id: "overview", label: "📊 分隊戰情總覽" },
-  { id: "leaderboards", label: "🏆 投打排行榜" },
-  { id: "player", label: "👤 球員跨屆成長檔案" },
   { id: "opponents", label: "⚔️ 賽程戰果與對手分析" },
   { id: "clips", label: "🎬 球員影片集合" },
+  { id: "player", label: "👤 球員跨屆成長檔案" },
+  { id: "leaderboards", label: "🏆 投打排行榜" },
+  { id: "overview", label: "📊 分隊戰情總覽" },
 ];
 
 export interface TabsOptions {
