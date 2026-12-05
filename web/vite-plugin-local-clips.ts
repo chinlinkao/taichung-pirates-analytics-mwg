@@ -1,8 +1,8 @@
 /**
- * 本機開發伺服器專屬外掛：球員影片片段三軌定位與 Git 自動同步 (vite-plugin-local-clips.ts)
+ * 本機開發伺服器專屬外掛：球員影片片段三軌定位、GameDay 網頁產出與 Git 自動同步 (vite-plugin-local-clips.ts)
  * - 透過 apply: "serve" 僅於 vite 開發模式掛載，正式建置 (vite build) 與 vitest 完全隔離
  * - 僅允許來自本機迴環介面 (127.0.0.1 / ::1) 的請求
- * - 依序執行：git pull --rebase → clips_pipeline.py → 實質異動檢查 → 精準 git add/commit/push
+ * - 依序執行：git pull --rebase → clips_pipeline.py → GameDay 網頁與 JSON 同步 → 實質異動檢查 → 精準 git add/commit/push
  */
 
 import { spawn, type ChildProcess } from "node:child_process";
@@ -25,7 +25,7 @@ const ALLOWED_MODELS = new Set(["tiny", "base", "small", "medium"]);
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
 type JobStatus = "idle" | "running" | "succeeded" | "no_changes" | "failed" | "cancelled";
-type StepId = "git_pull" | "clips_pipeline" | "check_diff" | "git_push";
+type StepId = "git_pull" | "clips_pipeline" | "export_gameday" | "check_diff" | "git_push";
 type StepStatus = "pending" | "running" | "done" | "error" | "skipped";
 
 interface StepState {
@@ -58,13 +58,14 @@ function createInitialSteps(): StepState[] {
   return [
     { id: "git_pull", label: "同步遠端最新賽事資料 (git pull --rebase)", status: "pending" },
     { id: "clips_pipeline", label: "執行三軌影片定位管線 (clips_pipeline.py)", status: "pending" },
-    { id: "check_diff", label: "檢查 player-clips.json 實質異動", status: "pending" },
+    { id: "export_gameday", label: "產生 GameDay 網頁並同步靜態 JSON", status: "pending" },
+    { id: "check_diff", label: "檢查影片片段與 GameDay 網頁實質異動", status: "pending" },
     { id: "git_push", label: "提交並推送至 GitHub (git commit & push)", status: "pending" },
   ];
 }
 
 function buildCommandPreview(params: StartParams): string {
-  return `.venv\\Scripts\\python.exe -u src/clips_pipeline.py --since ${params.since} --asr-mode ${params.asrMode} --model ${params.model}`;
+  return `.venv\\Scripts\\python.exe -u src/clips_pipeline.py --since ${params.since} --asr-mode ${params.asrMode} --model ${params.model} && export_pbp_review.py --all && export_clips_json.py && export_json.py`;
 }
 
 function isLocalRequest(req: IncomingMessage): boolean {
@@ -193,6 +194,47 @@ function normalizeClipsSnapshot(jsonPath: string): string | null {
   return normalizeClipsJsonText(readFileSync(jsonPath, "utf-8"));
 }
 
+export function normalizePiratesJsonText(raw: string): string | null {
+  try {
+    const parsed = JSON.parse(raw) as {
+      meta?: Record<string, unknown>;
+      [key: string]: unknown;
+    };
+    if (parsed.meta && typeof parsed.meta === "object") {
+      const { generated_at: _ignored, ...restMeta } = parsed.meta;
+      parsed.meta = restMeta;
+    }
+    return JSON.stringify(parsed);
+  } catch {
+    return null;
+  }
+}
+
+function normalizePiratesSnapshot(jsonPath: string): string | null {
+  if (!existsSync(jsonPath)) {
+    return null;
+  }
+  return normalizePiratesJsonText(readFileSync(jsonPath, "utf-8"));
+}
+
+export function buildGitStageTargets(repoRoot: string): string[] {
+  const targets = [
+    "data/pirates.db",
+    "web/public/data/player-clips.json",
+    "web/public/data/pirates.json",
+  ];
+  if (existsSync(resolve(repoRoot, "web", "public", "gameday"))) {
+    targets.push("web/public/gameday");
+  }
+  if (existsSync(resolve(repoRoot, "data", "review_pages"))) {
+    targets.push("data/review_pages");
+  }
+  if (existsSync(resolve(repoRoot, "data", "player_clip_overrides.csv"))) {
+    targets.push("data/player_clip_overrides.csv");
+  }
+  return targets;
+}
+
 function hasUnmergedConflict(porcelainOutput: string): boolean {
   const conflictCodes = new Set(["UU", "AA", "DD", "AU", "UA", "DU", "UD"]);
   return porcelainOutput
@@ -204,6 +246,7 @@ export function localClipsUpdatePlugin(): Plugin {
   const pluginDir = fileURLToPath(new URL(".", import.meta.url));
   const repoRoot = resolve(pluginDir, "..");
   const clipsJsonPath = resolve(repoRoot, "web", "public", "data", "player-clips.json");
+  const piratesJsonPath = resolve(repoRoot, "web", "public", "data", "pirates.json");
 
   const defaultParams: StartParams = {
     since: "2026-11-01",
@@ -413,16 +456,31 @@ export function localClipsUpdatePlugin(): Plugin {
     };
     broadcastState();
 
-    let cleanTargetFilesBeforeRun = false;
+    let cleanDbBeforeRun = false;
+    let cleanClipsBeforeRun = false;
+    let cleanPiratesBeforeRun = false;
+
+    const isPathClean = async (relPath: string): Promise<boolean> => {
+      const res = await runCommand("git", ["status", "--porcelain", "--", relPath]);
+      return res.code === 0 && res.stdout.trim().length === 0;
+    };
+
+    const hasPathDiff = async (relPath: string): Promise<boolean> => {
+      const res = await runCommand("git", ["status", "--porcelain", "--", relPath]);
+      return res.code === 0 && res.stdout.trim().length > 0;
+    };
 
     try {
-      // 檢查目標檔案執行前是否處於乾淨且無衝突狀態
+      // 檢查目標檔案執行前是否無未解決衝突
       const preStatus = await runCommand("git", [
         "status",
         "--porcelain",
         "--",
         "data/pirates.db",
         "web/public/data/player-clips.json",
+        "web/public/data/pirates.json",
+        "web/public/gameday",
+        "data/review_pages",
       ]);
       if (preStatus.code !== 0) {
         throw new Error(`無法檢查 Git 工作區狀態：${preStatus.stderr.trim()}`);
@@ -430,12 +488,11 @@ export function localClipsUpdatePlugin(): Plugin {
       if (hasUnmergedConflict(preStatus.stdout)) {
         throw new Error("偵測到未解決的 Git 衝突，請先手動處理後再執行。");
       }
-      cleanTargetFilesBeforeRun = preStatus.stdout.trim().length === 0;
 
       // 步驟 1：先同步遠端 main（避免 pirates.db 二進位衝突）
       if (params.autoGitPush) {
         setStepStatus("git_pull", "running");
-        appendLog("[步驟 1/4] 正在執行 git pull --rebase origin main...");
+        appendLog("[步驟 1/5] 正在執行 git pull --rebase origin main...");
         const pullRes = await runCommand(
           "git",
           ["pull", "--rebase", "origin", "main"],
@@ -447,14 +504,24 @@ export function localClipsUpdatePlugin(): Plugin {
         }
         setStepStatus("git_pull", "done");
       } else {
-        appendLog("[步驟 1/4] 已取消勾選自動推送，略過 git pull --rebase。");
+        appendLog("[步驟 1/5] 已取消勾選自動推送，略過 git pull --rebase。");
         setStepStatus("git_pull", "skipped");
       }
 
+      // 必須在 git pull 之後記錄乾淨狀態與快照，避免將遠端拉回的變動誤算為本次異動
+      cleanDbBeforeRun = await isPathClean("data/pirates.db");
+      cleanClipsBeforeRun = await isPathClean("web/public/data/player-clips.json");
+      cleanPiratesBeforeRun = await isPathClean("web/public/data/pirates.json");
+      const beforeClipsSnapshot = normalizeClipsSnapshot(clipsJsonPath);
+      const beforePiratesSnapshot = normalizePiratesSnapshot(piratesJsonPath);
+
       // 步驟 2：執行三軌影片定位管線
       setStepStatus("clips_pipeline", "running");
-      const beforeSnapshot = normalizeClipsSnapshot(clipsJsonPath);
       const pythonExe = resolvePythonExecutable();
+      const pyEnv = {
+        PYTHONUTF8: "1",
+        PYTHONIOENCODING: "utf-8",
+      };
       const pyArgs = [
         "-u",
         "src/clips_pipeline.py",
@@ -465,13 +532,10 @@ export function localClipsUpdatePlugin(): Plugin {
         "--model",
         params.model,
       ];
-      appendLog(`[步驟 2/4] 執行：${buildCommandPreview(params)}`);
+      appendLog(`[步驟 2/5] 執行：.venv\\Scripts\\python.exe ${pyArgs.join(" ")}`);
       const pyRes = await runCommand(pythonExe, pyArgs, {
         streamLogs: true,
-        extraEnv: {
-          PYTHONUTF8: "1",
-          PYTHONIOENCODING: "utf-8",
-        },
+        extraEnv: pyEnv,
       });
       if (pyRes.code !== 0) {
         setStepStatus("clips_pipeline", "error");
@@ -479,32 +543,72 @@ export function localClipsUpdatePlugin(): Plugin {
       }
       setStepStatus("clips_pipeline", "done");
 
-      // 步驟 3：檢查實質資料異動（排除 meta.generated_at）
+      // 步驟 3：產生 GameDay 網頁並重新同步 player-clips.json 與 pirates.json
+      setStepStatus("export_gameday", "running");
+      appendLog("[步驟 3/5] 正在執行 export_pbp_review.py --all 產生／更新 GameDay 網頁...");
+      const gamedayRes = await runCommand(
+        pythonExe,
+        ["-u", "src/export_pbp_review.py", "--all"],
+        { streamLogs: true, extraEnv: pyEnv }
+      );
+      if (gamedayRes.code !== 0) {
+        setStepStatus("export_gameday", "error");
+        throw new Error(`export_pbp_review.py --all 執行失敗（exit code ${gamedayRes.code}）`);
+      }
+
+      appendLog("[步驟 3/5] 正在重新匯出 player-clips.json 以寫入最新 gameday_url...");
+      const exportClipsRes = await runCommand(
+        pythonExe,
+        ["-u", "src/export_clips_json.py"],
+        { streamLogs: true, extraEnv: pyEnv }
+      );
+      if (exportClipsRes.code !== 0) {
+        setStepStatus("export_gameday", "error");
+        throw new Error(`export_clips_json.py 執行失敗（exit code ${exportClipsRes.code}）`);
+      }
+
+      appendLog("[步驟 3/5] 正在重新匯出 pirates.json 以同步主站 gameday_url...");
+      const exportJsonRes = await runCommand(
+        pythonExe,
+        ["-u", "src/export_json.py"],
+        { streamLogs: true, extraEnv: pyEnv }
+      );
+      if (exportJsonRes.code !== 0) {
+        setStepStatus("export_gameday", "error");
+        throw new Error(`export_json.py 執行失敗（exit code ${exportJsonRes.code}）`);
+      }
+      setStepStatus("export_gameday", "done");
+
+      // 步驟 4：檢查實質資料異動（排除 meta.generated_at）
       setStepStatus("check_diff", "running");
-      appendLog("[步驟 3/4] 正在比對 player-clips.json 實質異動...");
-      const afterSnapshot = normalizeClipsSnapshot(clipsJsonPath);
+      appendLog("[步驟 4/5] 正在比對影片片段、GameDay 網頁與靜態 JSON 實質異動...");
+      const afterClipsSnapshot = normalizeClipsSnapshot(clipsJsonPath);
+      const afterPiratesSnapshot = normalizePiratesSnapshot(piratesJsonPath);
+
       const clipsChanged =
-        afterSnapshot !== null &&
-        (beforeSnapshot === null || beforeSnapshot !== afterSnapshot);
+        afterClipsSnapshot !== null &&
+        (beforeClipsSnapshot === null || beforeClipsSnapshot !== afterClipsSnapshot);
+      const piratesChanged =
+        afterPiratesSnapshot !== null &&
+        (beforePiratesSnapshot === null || beforePiratesSnapshot !== afterPiratesSnapshot);
+      const gamedayChanged = await hasPathDiff("web/public/gameday");
+      const reviewPagesChanged = await hasPathDiff("data/review_pages");
+      const overridesChanged = await hasPathDiff("data/player_clip_overrides.csv");
 
-      const overridesStatus = await runCommand("git", [
-        "status",
-        "--porcelain",
-        "--",
-        "data/player_clip_overrides.csv",
-      ]);
-      const overridesChanged =
-        overridesStatus.code === 0 && overridesStatus.stdout.trim().length > 0;
-
-      if (!clipsChanged && !overridesChanged) {
-        appendLog("  - 比對結果：無新增或異動的球員影片片段。");
-        if (cleanTargetFilesBeforeRun) {
-          await runCommand("git", [
-            "checkout",
-            "--",
-            "data/pirates.db",
-            "web/public/data/player-clips.json",
-          ]);
+      if (
+        !clipsChanged &&
+        !piratesChanged &&
+        !gamedayChanged &&
+        !reviewPagesChanged &&
+        !overridesChanged
+      ) {
+        appendLog("  - 比對結果：無新增或異動的球員影片片段與 GameDay 網頁。");
+        const restoreTargets: string[] = [];
+        if (cleanDbBeforeRun) restoreTargets.push("data/pirates.db");
+        if (cleanClipsBeforeRun) restoreTargets.push("web/public/data/player-clips.json");
+        if (cleanPiratesBeforeRun) restoreTargets.push("web/public/data/pirates.json");
+        if (restoreTargets.length > 0) {
+          await runCommand("git", ["checkout", "--", ...restoreTargets]);
           appendLog("  - 已還原僅時間戳變動之檔案，保持工作區乾淨。");
         }
         setStepStatus("check_diff", "done");
@@ -512,35 +616,42 @@ export function localClipsUpdatePlugin(): Plugin {
         state.status = "no_changes";
         state.step = null;
         state.finishedAt = new Date().toISOString();
-        state.summary = "執行完成，無新增或異動的球員影片片段，已略過 Git 提交。";
+        state.summary = "執行完成，無新增或異動的球員影片片段與 GameDay 網頁，已略過 Git 提交。";
         broadcastState();
         return;
       }
 
-      appendLog("  - 偵測到實質影片片段異動，準備進行 Git 提交。");
+      if (!piratesChanged && cleanPiratesBeforeRun) {
+        await runCommand("git", ["checkout", "--", "web/public/data/pirates.json"]);
+      }
+      if (!clipsChanged && cleanClipsBeforeRun) {
+        await runCommand("git", ["checkout", "--", "web/public/data/player-clips.json"]);
+      }
+
+      const changedTags: string[] = [];
+      if (clipsChanged) changedTags.push("player-clips.json");
+      if (piratesChanged) changedTags.push("pirates.json");
+      if (gamedayChanged) changedTags.push("web/public/gameday");
+      if (reviewPagesChanged) changedTags.push("data/review_pages");
+      if (overridesChanged) changedTags.push("player_clip_overrides.csv");
+      appendLog(`  - 偵測到實質異動項目：${changedTags.join(", ")}`);
       setStepStatus("check_diff", "done");
 
-      // 步驟 4：精準 stage 指定檔案並 commit & push
+      // 步驟 5：精準 stage 指定檔案並 commit & push
       if (!params.autoGitPush) {
         setStepStatus("git_push", "skipped");
         state.status = "succeeded";
         state.step = null;
         state.finishedAt = new Date().toISOString();
-        state.summary = "已在本機產出最新影片片段資料（依設定未自動提交推送）。";
+        state.summary = "已在本機產出最新影片片段與 GameDay 網頁資料（依設定未自動提交推送）。";
         broadcastState();
         return;
       }
 
       setStepStatus("git_push", "running");
-      const filesToStage = [
-        "data/pirates.db",
-        "web/public/data/player-clips.json",
-      ];
-      if (existsSync(resolve(repoRoot, "data", "player_clip_overrides.csv"))) {
-        filesToStage.push("data/player_clip_overrides.csv");
-      }
+      const filesToStage = buildGitStageTargets(repoRoot);
 
-      appendLog(`[步驟 4/4] 正在暫存檔案：${filesToStage.join(", ")}`);
+      appendLog(`[步驟 5/5] 正在暫存檔案：${filesToStage.join(", ")}`);
       const addRes = await runCommand("git", ["add", "--", ...filesToStage], {
         streamLogs: true,
       });
@@ -561,8 +672,8 @@ export function localClipsUpdatePlugin(): Plugin {
         return;
       }
 
-      const commitMsg = "chore(clips): 本機更新球員影片片段定位資料";
-      appendLog(`[步驟 4/4] 正在提交：${commitMsg}`);
+      const commitMsg = "chore(clips): 本機更新球員影片片段與 GameDay 網頁";
+      appendLog(`[步驟 5/5] 正在提交：${commitMsg}`);
       const commitRes = await runCommand("git", ["commit", "-m", commitMsg], {
         streamLogs: true,
       });
@@ -574,7 +685,7 @@ export function localClipsUpdatePlugin(): Plugin {
       const shaRes = await runCommand("git", ["rev-parse", "--short", "HEAD"]);
       const shortSha = shaRes.code === 0 ? shaRes.stdout.trim() : "";
 
-      appendLog("[步驟 4/4] 正在推送至 origin main...");
+      appendLog("[步驟 5/5] 正在推送至 origin main...");
       const pushRes = await runCommand("git", ["push", "origin", "main"], {
         streamLogs: true,
       });
@@ -589,8 +700,8 @@ export function localClipsUpdatePlugin(): Plugin {
       state.commitSha = shortSha || null;
       state.finishedAt = new Date().toISOString();
       state.summary = shortSha
-        ? `已完成影片片段更新並推送至 GitHub（Commit ${shortSha}），線上看板將自動部署。`
-        : "已完成影片片段更新並推送至 GitHub，線上看板將自動部署。";
+        ? `已完成影片片段與 GameDay 網頁更新並推送至 GitHub（Commit ${shortSha}），線上看板將自動部署。`
+        : "已完成影片片段與 GameDay 網頁更新並推送至 GitHub，線上看板將自動部署。";
       appendLog(`[完成] ${state.summary}`);
       broadcastState();
     } catch (err) {

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -12,7 +13,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from src.audit_match_clips import COACH_PITCH_UID, audit_match_timeline
 from src.export_json import build_dataset, get_readonly_connection
-from src.export_pbp_review import generate_pbp_review
+from src.export_pbp_review import _normalize_summary_json_for_diff, generate_pbp_review
 
 
 def _base_match_info() -> dict:
@@ -316,3 +317,70 @@ def test_export_pbp_review_cli_match_ids(tmp_path: Path) -> None:
     assert (tmp_path / "468_9684_4019.html").exists()
     assert (tmp_path / "468_9685_4019.html").exists()
     assert (tmp_path / "468_9685_4019_audit.json").exists()
+
+
+def test_generate_pbp_review_skips_overwrite_when_only_timestamp_differs(tmp_path: Path) -> None:
+    """驗證僅有產出時間戳不同時不覆寫既有 HTML，有實質內容變動時才會寫入。"""
+    db_path = Path("data/pirates.db")
+    if not db_path.exists() or not Path("data/raw_html/matches/468_9685_text.html").exists():
+        pytest.skip("缺少本地測試資料庫或 HTML 快取")
+
+    html_path, _, _ = generate_pbp_review(
+        db_path=db_path,
+        match_id=157,
+        output_dir=tmp_path,
+    )
+    original_text = html_path.read_text(encoding="utf-8")
+    stale_ts_text = re.sub(
+        r"產出時間：\d{4}-\d{2}-\d{2} \d{2}:\d{2} UTC",
+        "產出時間：2020-01-01 00:00 UTC",
+        original_text,
+    )
+    assert "產出時間：2020-01-01 00:00 UTC" in stale_ts_text
+    html_path.write_text(stale_ts_text, encoding="utf-8")
+
+    # 無實質變動時不應覆寫，舊時間戳應被保留
+    generate_pbp_review(
+        db_path=db_path,
+        match_id=157,
+        output_dir=tmp_path,
+    )
+    after_noop = html_path.read_text(encoding="utf-8")
+    assert "產出時間：2020-01-01 00:00 UTC" in after_noop
+
+    # 修改實質內容後應正常覆寫回最新產出
+    html_path.write_text(stale_ts_text.replace("台中小海盜", "實質異動標記"), encoding="utf-8")
+    generate_pbp_review(
+        db_path=db_path,
+        match_id=157,
+        output_dir=tmp_path,
+    )
+    after_real_change = html_path.read_text(encoding="utf-8")
+    assert "實質異動標記" not in after_real_change
+    assert "產出時間：2020-01-01 00:00 UTC" not in after_real_change
+
+
+def test_normalize_summary_json_for_diff_ignores_generated_at() -> None:
+    """驗證全庫彙總 JSON 比對正規化會忽略 generated_at，並能偵測實質欄位異動。"""
+    base = {
+        "generated_at": "2026-12-01T00:00:00Z",
+        "totals": {"generated_matches": 180, "total_clips": 2500},
+        "matches": [],
+    }
+    same_content = {
+        "generated_at": "2026-12-05T12:00:00Z",
+        "totals": {"total_clips": 2500, "generated_matches": 180},
+        "matches": [],
+    }
+    changed_content = {
+        "generated_at": "2026-12-05T12:00:00Z",
+        "totals": {"generated_matches": 181, "total_clips": 2510},
+        "matches": [],
+    }
+
+    assert _normalize_summary_json_for_diff(json.dumps(base)) == _normalize_summary_json_for_diff(
+        json.dumps(same_content)
+    )
+    assert _normalize_summary_json_for_diff(json.dumps(base)) != _normalize_summary_json_for_diff(
+        json.dumps(changed_content)
+    )

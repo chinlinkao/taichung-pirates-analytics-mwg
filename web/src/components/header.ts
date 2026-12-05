@@ -158,8 +158,8 @@ export function createHeader(options: HeaderOptions): HeaderController {
     clipsSyncBtn.type = "button";
     clipsSyncBtn.className = "btn header-clips-sync-btn";
     clipsSyncBtn.setAttribute("aria-haspopup", "dialog");
-    clipsSyncBtn.title = "僅限本地端顯示：執行雙軌定位更新球員影片片段並推送至 GitHub";
-    clipsSyncBtn.setAttribute("aria-label", "更新影片片段（本機執行並推送 GitHub）");
+    clipsSyncBtn.title = "僅限本地端顯示：執行三軌定位更新球員影片片段與 GameDay 網頁並推送至 GitHub";
+    clipsSyncBtn.setAttribute("aria-label", "更新影片片段與 GameDay 網頁（本機執行並推送 GitHub）");
 
     clipsSyncIcon = document.createElement("span");
     clipsSyncIcon.setAttribute("aria-hidden", "true");
@@ -278,7 +278,9 @@ export function createHeader(options: HeaderOptions): HeaderController {
     clipsSyncText.textContent = running ? "影片更新中" : "更新影片片段";
     clipsSyncBtn.setAttribute(
       "aria-label",
-      running ? "影片片段更新進行中（點擊開啟進度視窗）" : "更新影片片段（本機執行並推送 GitHub）"
+      running
+        ? "影片片段與 GameDay 網頁更新進行中（點擊開啟進度視窗）"
+        : "更新影片片段與 GameDay 網頁（本機執行並推送 GitHub）"
     );
   };
 

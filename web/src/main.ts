@@ -100,8 +100,10 @@ function renderErrorBanner(
   root.replaceChildren(main);
 }
 
-async function fetchDataset(): Promise<PiratesDataset> {
-  const response = await fetch(DATA_URL, { cache: "no-cache" });
+async function fetchDataset(forceReload = false): Promise<PiratesDataset> {
+  const response = await fetch(DATA_URL, {
+    cache: forceReload ? "no-store" : "no-cache",
+  });
   if (!response.ok) {
     throw new Error(`讀取資料檔案失敗（HTTP ${response.status}）`);
   }
@@ -113,7 +115,8 @@ async function fetchDataset(): Promise<PiratesDataset> {
 }
 
 function mountApp(root: HTMLElement, dataset: PiratesDataset): void {
-  const index = createDatasetIndex(dataset);
+  let currentDataset = dataset;
+  let currentIndex = createDatasetIndex(dataset);
   const store = new AppStore(dataset);
 
   const overviewView = createOverviewView();
@@ -304,6 +307,15 @@ function mountApp(root: HTMLElement, dataset: PiratesDataset): void {
           },
           onClipsUpdated: () => {
             ensureClipsLoaded(true);
+            void fetchDataset(true)
+              .then((freshDataset) => {
+                currentDataset = freshDataset;
+                currentIndex = createDatasetIndex(freshDataset);
+                renderState(store.getState());
+              })
+              .catch(() => {
+                /* 重新載入主資料失敗時靜默維持既有快取 */
+              });
           },
         });
         localUpdater = controller;
@@ -317,10 +329,10 @@ function mountApp(root: HTMLElement, dataset: PiratesDataset): void {
   }
 
   const renderState = (state: AppState): void => {
-    const teamIds = getFilteredTeamIds(dataset, state.filters, index);
+    const teamIds = getFilteredTeamIds(currentDataset, state.filters, currentIndex);
     const activeFilterCount = countActiveFilterGroups(
       state.filters,
-      dataset.meta.filter_options
+      currentDataset.meta.filter_options
     );
 
     header.updateFilterBadge(activeFilterCount);
@@ -338,32 +350,32 @@ function mountApp(root: HTMLElement, dataset: PiratesDataset): void {
     // 僅更新當前可見頁籤以保持互動即時回應
     switch (state.tab) {
       case "overview":
-        overviewView.update(computeOverview(dataset, teamIds, index));
+        overviewView.update(computeOverview(currentDataset, teamIds, currentIndex));
         break;
       case "leaderboards":
-        leaderboardsView.update(dataset, teamIds, state.eraInnings, index);
+        leaderboardsView.update(currentDataset, teamIds, state.eraInnings, currentIndex);
         break;
       case "player":
         playerProfileView.update(
-          dataset,
+          currentDataset,
           teamIds,
           state.selectedPlayerUid,
           state.eraInnings,
-          index
+          currentIndex
         );
         break;
       case "opponents":
         opponentsView.update(
-          computeOpponents(dataset, teamIds, state.selectedOpponent, index)
+          computeOpponents(currentDataset, teamIds, state.selectedOpponent, currentIndex)
         );
         break;
       case "clips":
         ensureClipsLoaded(false);
         playerClipsView.update(
-          dataset,
+          currentDataset,
           teamIds,
           state.selectedPlayerUid,
-          index,
+          currentIndex,
           clipsState
         );
         break;

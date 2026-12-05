@@ -12,13 +12,14 @@ from __future__ import annotations
 import argparse
 import csv
 import html as html_lib
+import io
 import json
 import re
 import sqlite3
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any, Callable, Optional
 
 from bs4 import BeautifulSoup, NavigableString, Tag
 
@@ -40,6 +41,50 @@ DEFAULT_HTML_DIR = Path("data/raw_html/matches")
 DEFAULT_GAMEDAY_DIR = Path("web/public/gameday")
 DEFAULT_AUDIT_DIR = Path("data/review_pages")
 DEFAULT_OUTPUT_DIR = DEFAULT_AUDIT_DIR
+
+_GENERATED_AT_HTML_RE = re.compile(r"產出時間：\d{4}-\d{2}-\d{2} \d{2}:\d{2} UTC")
+
+
+def _normalize_review_html_for_diff(html_text: str) -> str:
+    """正規化審核網頁中的產出時間戳，避免無實質變動時誤判差異。"""
+    return _GENERATED_AT_HTML_RE.sub("產出時間：__TS__", html_text)
+
+
+def _normalize_summary_json_for_diff(raw_json: str) -> str:
+    """正規化全庫彙總 JSON，排除頂層 generated_at 欄位。"""
+    try:
+        parsed = json.loads(raw_json)
+    except Exception:
+        return raw_json
+    if isinstance(parsed, dict):
+        parsed = dict(parsed)
+        parsed.pop("generated_at", None)
+    return json.dumps(parsed, ensure_ascii=False, sort_keys=True)
+
+
+def _write_text_if_changed(
+    path: Path,
+    content: str,
+    *,
+    encoding: str = "utf-8",
+    newline: Optional[str] = None,
+    normalize_fn: Optional[Callable[[str], str]] = None,
+) -> bool:
+    """僅於實質內容異動時寫入檔案，回傳是否有實際寫入。"""
+    if path.exists():
+        try:
+            with open(path, mode="r", encoding=encoding, newline=newline) as f:
+                existing = f.read()
+            prev_cmp = normalize_fn(existing) if normalize_fn else existing
+            next_cmp = normalize_fn(content) if normalize_fn else content
+            if prev_cmp == next_cmp:
+                return False
+        except OSError:
+            pass
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with open(path, mode="w", encoding=encoding, newline=newline) as f:
+        f.write(content)
+    return True
 
 
 def build_gameday_stem(
@@ -1525,9 +1570,13 @@ def generate_pbp_review(
     target_audit_dir = output_dir if output_dir is not None else audit_output_dir
 
     final_html_path = out_path or (target_html_dir / f"{stem}.html")
-    final_html_path.parent.mkdir(parents=True, exist_ok=True)
     rendered_html = render_pbp_review_html(inputs, report, parsed_page)
-    final_html_path.write_text(rendered_html, encoding="utf-8")
+    _write_text_if_changed(
+        final_html_path,
+        rendered_html,
+        encoding="utf-8",
+        normalize_fn=_normalize_review_html_for_diff,
+    )
 
     audit_json_path: Optional[Path] = None
     if write_audit_json:
@@ -1535,8 +1584,8 @@ def generate_pbp_review(
             audit_json_path = out_path.with_name(f"{out_path.stem}_audit.json")
         else:
             audit_json_path = target_audit_dir / f"{stem}_audit.json"
-        audit_json_path.parent.mkdir(parents=True, exist_ok=True)
-        audit_json_path.write_text(
+        _write_text_if_changed(
+            audit_json_path,
             json.dumps(report.to_dict(), ensure_ascii=False, indent=2),
             encoding="utf-8",
         )
@@ -1662,9 +1711,11 @@ def generate_all_pbp_reviews(
 
     audit_output_dir.mkdir(parents=True, exist_ok=True)
     summary_json_path = audit_output_dir / "all_matches_audit_summary.json"
-    summary_json_path.write_text(
+    _write_text_if_changed(
+        summary_json_path,
         json.dumps(summary_payload, ensure_ascii=False, indent=2),
         encoding="utf-8",
+        normalize_fn=_normalize_summary_json_for_diff,
     )
 
     summary_csv_path = audit_output_dir / "all_matches_audit_summary.csv"
@@ -1691,11 +1742,17 @@ def generate_all_pbp_reviews(
         "html_file",
         "gameday_url",
     ]
-    with open(summary_csv_path, mode="w", encoding="utf-8-sig", newline="") as f:
-        writer = csv.DictWriter(f, fieldnames=csv_fields)
-        writer.writeheader()
-        for row in generated_rows:
-            writer.writerow(row)
+    csv_buf = io.StringIO()
+    writer = csv.DictWriter(csv_buf, fieldnames=csv_fields)
+    writer.writeheader()
+    for row in generated_rows:
+        writer.writerow(row)
+    _write_text_if_changed(
+        summary_csv_path,
+        csv_buf.getvalue(),
+        encoding="utf-8-sig",
+        newline="",
+    )
 
     return {
         "totals": totals,

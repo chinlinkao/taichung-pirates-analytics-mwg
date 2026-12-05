@@ -11,7 +11,7 @@ const FIXED_MODEL = "small";
 const MAX_DISPLAY_LOGS = 800;
 
 type JobStatus = "idle" | "running" | "succeeded" | "no_changes" | "failed" | "cancelled";
-type StepId = "git_pull" | "clips_pipeline" | "check_diff" | "git_push";
+type StepId = "git_pull" | "clips_pipeline" | "export_gameday" | "check_diff" | "git_push";
 type StepStatus = "pending" | "running" | "done" | "error" | "skipped";
 
 interface StepState {
@@ -48,14 +48,15 @@ export interface LocalClipsUpdaterController {
 }
 
 function buildCommandText(since: string): string {
-  return `.venv\\Scripts\\python.exe -u src/clips_pipeline.py --since ${since} --asr-mode ${FIXED_ASR_MODE} --model ${FIXED_MODEL}`;
+  return `.venv\\Scripts\\python.exe -u src/clips_pipeline.py --since ${since} --asr-mode ${FIXED_ASR_MODE} --model ${FIXED_MODEL} && export_pbp_review.py --all && export_clips_json.py && export_json.py`;
 }
 
 function getDefaultSteps(): StepState[] {
   return [
     { id: "git_pull", label: "同步遠端最新賽事資料 (git pull --rebase)", status: "pending" },
     { id: "clips_pipeline", label: "執行三軌影片定位管線 (clips_pipeline.py)", status: "pending" },
-    { id: "check_diff", label: "檢查 player-clips.json 實質異動", status: "pending" },
+    { id: "export_gameday", label: "產生 GameDay 網頁並同步靜態 JSON", status: "pending" },
+    { id: "check_diff", label: "檢查影片片段與 GameDay 網頁實質異動", status: "pending" },
     { id: "git_push", label: "提交並推送至 GitHub (git commit & push)", status: "pending" },
   ];
 }
@@ -117,7 +118,7 @@ export function createLocalClipsUpdater(
   const lead = document.createElement("p");
   lead.className = "clips-updater-lead";
   lead.textContent =
-    "本操作僅於本機開發模式執行：先同步 GitHub 最新賽果資料庫，再呼叫三軌影片定位腳本產生「球員影片集合」頁籤資料，若有實質異動將自動提交並推送至 GitHub。";
+    "本操作僅於本機開發模式執行：先同步 GitHub 最新賽果資料庫，執行三軌影片定位腳本並一併產生對應的 GameDay 逐打席網頁與同步靜態 JSON，若有實質異動將自動提交並推送至 GitHub。";
 
   // 指令預覽
   const cmdWrap = document.createElement("div");
