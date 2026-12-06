@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-06T01:41:22Z",
+  "updated_at": "2026-12-06T09:27:55Z",
   "videos": {
     "-Onb2HuiG6M": {
       "video_id": "-Onb2HuiG6M",
@@ -1169,6 +1169,22 @@
       "is_match_video": 0,
       "fetched_at": "2026-11-25T06:15:28Z"
     },
+    "GjvnuNQzPXE": {
+      "video_id": "GjvnuNQzPXE",
+      "channel_id": "UCZBmgBnKf1GOFEGq1tMdJcg",
+      "channel_handle": "@就是棒-臺中桃園高雄",
+      "source_tab": "streams",
+      "title": "【臺中U10 小聯盟】G19 台中小海盜黑 vs 台中小海盜白",
+      "url": "https://www.youtube.com/watch?v=GjvnuNQzPXE",
+      "duration_sec": 6166,
+      "is_live_content": 1,
+      "broadcast_start_utc": null,
+      "broadcast_date_iso": null,
+      "broadcast_time": null,
+      "part_label": null,
+      "is_match_video": 1,
+      "fetched_at": "2026-12-06T09:27:55Z"
+    },
     "GnAXRbGzZnc": {
       "video_id": "GnAXRbGzZnc",
       "channel_id": "UCPV6fPtF1DjGid4uxduEgYA",
@@ -1232,6 +1248,22 @@
       "part_label": null,
       "is_match_video": 1,
       "fetched_at": "2026-11-30T01:41:25Z"
+    },
+    "HcKxIQOQRtc": {
+      "video_id": "HcKxIQOQRtc",
+      "channel_id": "UCZBmgBnKf1GOFEGq1tMdJcg",
+      "channel_handle": "@就是棒-臺中桃園高雄",
+      "source_tab": "streams",
+      "title": "【臺中U10 小聯盟】G17 台中道奇Minor vs 台中小海盜黑",
+      "url": "https://www.youtube.com/watch?v=HcKxIQOQRtc",
+      "duration_sec": 5892,
+      "is_live_content": 1,
+      "broadcast_start_utc": null,
+      "broadcast_date_iso": null,
+      "broadcast_time": null,
+      "part_label": null,
+      "is_match_video": 1,
+      "fetched_at": "2026-12-06T09:27:55Z"
     },
     "Hco8zfeR49E": {
       "video_id": "Hco8zfeR49E",
@@ -2625,6 +2657,22 @@
       "is_match_video": 1,
       "fetched_at": "2026-11-25T06:22:01Z"
     },
+    "bWF0F8RgXzo": {
+      "video_id": "bWF0F8RgXzo",
+      "channel_id": "UCZBmgBnKf1GOFEGq1tMdJcg",
+      "channel_handle": "@就是棒-臺中桃園高雄",
+      "source_tab": "streams",
+      "title": "【臺中U10 小聯盟】G18 台中小海盜白 vs 台中道奇Minor",
+      "url": "https://www.youtube.com/watch?v=bWF0F8RgXzo",
+      "duration_sec": 4726,
+      "is_live_content": 1,
+      "broadcast_start_utc": null,
+      "broadcast_date_iso": null,
+      "broadcast_time": null,
+      "part_label": null,
+      "is_match_video": 1,
+      "fetched_at": "2026-12-06T09:27:55Z"
+    },
     "bf044CqRGP8": {
       "video_id": "bf044CqRGP8",
       "channel_id": "UCPV6fPtF1DjGid4uxduEgYA",
@@ -3136,6 +3184,22 @@
       "part_label": null,
       "is_match_video": 1,
       "fetched_at": "2026-11-25T06:15:28Z"
+    },
+    "i9kr8TxYhf4": {
+      "video_id": "i9kr8TxYhf4",
+      "channel_id": "UCZBmgBnKf1GOFEGq1tMdJcg",
+      "channel_handle": "@就是棒-臺中桃園高雄",
+      "source_tab": "streams",
+      "title": "【臺中U10 小聯盟】G19 台中小海盜白 vs 台中小海盜黑",
+      "url": "https://www.youtube.com/watch?v=i9kr8TxYhf4",
+      "duration_sec": 0,
+      "is_live_content": 1,
+      "broadcast_start_utc": "2026-12-06T07:03:46Z",
+      "broadcast_date_iso": "2026-12-06",
+      "broadcast_time": "15:03",
+      "part_label": null,
+      "is_match_video": 0,
+      "fetched_at": "2026-12-06T09:27:55Z"
     },
     "iAIEX9eOUPw": {
       "video_id": "iAIEX9eOUPw",
