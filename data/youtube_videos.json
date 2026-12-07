@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-06T09:27:55Z",
+  "updated_at": "2026-12-07T01:41:18Z",
   "videos": {
     "-Onb2HuiG6M": {
       "video_id": "-Onb2HuiG6M",
@@ -1173,17 +1173,17 @@
       "video_id": "GjvnuNQzPXE",
       "channel_id": "UCZBmgBnKf1GOFEGq1tMdJcg",
       "channel_handle": "@就是棒-臺中桃園高雄",
-      "source_tab": "streams",
+      "source_tab": "search",
       "title": "【臺中U10 小聯盟】G19 台中小海盜黑 vs 台中小海盜白",
       "url": "https://www.youtube.com/watch?v=GjvnuNQzPXE",
-      "duration_sec": 6166,
+      "duration_sec": 6170,
       "is_live_content": 1,
       "broadcast_start_utc": null,
       "broadcast_date_iso": null,
       "broadcast_time": null,
       "part_label": null,
       "is_match_video": 1,
-      "fetched_at": "2026-12-06T09:27:55Z"
+      "fetched_at": "2026-12-07T01:41:18Z"
     },
     "GnAXRbGzZnc": {
       "video_id": "GnAXRbGzZnc",
@@ -1253,17 +1253,17 @@
       "video_id": "HcKxIQOQRtc",
       "channel_id": "UCZBmgBnKf1GOFEGq1tMdJcg",
       "channel_handle": "@就是棒-臺中桃園高雄",
-      "source_tab": "streams",
+      "source_tab": "search",
       "title": "【臺中U10 小聯盟】G17 台中道奇Minor vs 台中小海盜黑",
       "url": "https://www.youtube.com/watch?v=HcKxIQOQRtc",
-      "duration_sec": 5892,
+      "duration_sec": 5897,
       "is_live_content": 1,
       "broadcast_start_utc": null,
       "broadcast_date_iso": null,
       "broadcast_time": null,
       "part_label": null,
       "is_match_video": 1,
-      "fetched_at": "2026-12-06T09:27:55Z"
+      "fetched_at": "2026-12-07T01:41:18Z"
     },
     "Hco8zfeR49E": {
       "video_id": "Hco8zfeR49E",
@@ -2661,17 +2661,17 @@
       "video_id": "bWF0F8RgXzo",
       "channel_id": "UCZBmgBnKf1GOFEGq1tMdJcg",
       "channel_handle": "@就是棒-臺中桃園高雄",
-      "source_tab": "streams",
+      "source_tab": "search",
       "title": "【臺中U10 小聯盟】G18 台中小海盜白 vs 台中道奇Minor",
       "url": "https://www.youtube.com/watch?v=bWF0F8RgXzo",
-      "duration_sec": 4726,
+      "duration_sec": 4730,
       "is_live_content": 1,
       "broadcast_start_utc": null,
       "broadcast_date_iso": null,
       "broadcast_time": null,
       "part_label": null,
       "is_match_video": 1,
-      "fetched_at": "2026-12-06T09:27:55Z"
+      "fetched_at": "2026-12-07T01:41:18Z"
     },
     "bf044CqRGP8": {
       "video_id": "bf044CqRGP8",
