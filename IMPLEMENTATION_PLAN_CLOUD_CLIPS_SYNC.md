@@ -1,109 +1,90 @@
-# 全雲端「更新影片片段與 GameDay 網頁」實行計畫與改動總覽 (IMPLEMENTATION_PLAN_CLOUD_CLIPS_SYNC.md)
+# 全雲端「更新影片片段與 GameDay 網頁」實行計畫與改動總覽 v2 (IMPLEMENTATION_PLAN_CLOUD_CLIPS_SYNC.md)
 
-> **建立日期**：2026-12-05  
-> **適用環境**：Google Colab（T4 / L4 GPU）＋ Google Drive ＋ GitHub Actions / GitHub Pages  
-> **核心目標**：將本機開發模式點擊「🎬 更新影片片段」（`web/vite-plugin-local-clips.ts`）所執行的 5 步驟流程（同步最新賽事資料庫 → 三軌影片定位 → 產出 GameDay 網頁與靜態 JSON → 實質異動比對 → 精準 Git 提交推送並觸發線上部署）完整遷移至全雲端執行，無需開啟本機電腦。
-
----
-
-## 一、已確認之設計決策
-
-1. **Notebook 組織方式**：新增專用日常雲端一鍵發布 Notebook [colab_clips_auto_sync.ipynb](notebooks/colab_clips_auto_sync.ipynb)，完整保留既有 [colab_pipeline_runner.ipynb](notebooks/colab_pipeline_runner.ipynb) 供歷史全庫批次補轉錄使用。
-2. **選用前導賽果同步開關**：內建 `RUN_DATA_SYNC_FIRST = False` 開關（預設關閉，直接吃每日 09:41 GitHub Actions `update-data.yml` 同步的最新 `data/pirates.db`；若週日剛比完賽欲搶先更新，可設為 `True` 先執行 `run_pipeline.py --auto-current` 再接續影片定位與發布）。
-3. **本機前端完全維持原樣**：不修改 `web/` 內任何檔案，保留本機開發模式「更新影片片段」按鈕與離線開發能力（零破壞）。
-4. **雲端 GPU 預設規格**：預設採用 `--asr-mode voice_first`（搭配 Colab GPU 自動升級 `faster-whisper` `large-v3-turbo` + `float16` 及 `RapidOCR` CUDA 加速）與 `--vlm-mode blind_only`，並保留參數開關切換為 `speech_pa` 或其他模式。
-5. **自動發布與安全退還 GPU**：Commit 訊息嚴禁包含 `[skip ci]`，確保推送後觸發 `.github/workflows/deploy-web.yml` 部署 GitHub Pages；Cell 5 以 `try ... finally` 包覆，無論成功、無異動或發生異常，皆先執行 `os.sync()` 同步寫入 Google Drive，再視開關自動呼叫 `runtime.unassign()` 釋放 Colab GPU 運算單元。
+> **更新日期**：2026-12-09  
+> **適用環境**：Google Colab（T4 / L4 GPU）＋ Google Drive（含 Meta Muse 上傳目錄）＋ GitHub Actions / GitHub Pages  
+> **核心目標**：將本機開發模式點擊「🎬 更新影片片段」（`web/vite-plugin-local-clips.ts`）的完整 5 步驟流程遷移至全雲端執行，同時整合 Meta Muse 已下載至 Google Drive `yt_daily_job/cloud_sync_upload` 的待處理比賽影片、支援官網尚無文字紀錄時先用 GPU 預熱快取，並落地 7 項邊界風險加固規格。
 
 ---
 
-## 二、本機 vs 全雲端架構對照與四大關鍵解法
+## 一、已確認之設計決策（v2 升級）
 
-| 面向 | 本機「更新影片片段」現況 | 原有 Colab Notebook 缺口 | 全雲端解法（本次實作） |
-| :--- | :--- | :--- | :--- |
-| **1. Git 與 Drive 目錄邊界** | 本機 `data/` 為真實 Git 目錄，可直接 `git pull` 與 `git add data/pirates.db` | 將**整個 `data/`** 軟連結至 Google Drive，會破壞 Git 追蹤且 Drive 舊版 `pirates.db` 會遮蔽遠端每日新增賽事 | **分層掛載**：`/content/workspace/data/` 保持真實 Git 目錄（以完整歷史 `git clone` 取得最新 `origin/main`，SQLite 跑在 Colab 本機 SSD 避免 FUSE 鎖檔）；**僅將 `.gitignore` 內 5 個大型快取子目錄**（`raw_html`、`transcripts`、`video_timelines`、`scorebug_cache`、`vlm_cache`）軟連結至 Google Drive |
-| **2. GameDay 與靜態 JSON 同步** | 依序執行 `export_pbp_review.py --all` → `export_clips_json.py` → `export_json.py` | 僅跑 `export_clips_json.py` 並複製到 Drive，未產生 `web/public/gameday/*.html`、`data/review_pages/*` 與主站 `pirates.json` | 完整納入 `export_pbp_review.py --all` → `export_clips_json.py` → `export_json.py` → 強制驗證閘道 `src/verify.py`（利用軟連結之 Drive `raw_html/matches/` 產出全庫場次） |
-| **3. GitHub 自動推送與併發保護** | 透過本機 Git 憑證 `git commit & push origin main` | 無 Git 推送機制，須回本機執行 `sync_colab_outputs.py` 與 `realign_all_matches.py` | 透過 Colab Secrets 讀取最小權限 Fine-grained PAT（`GITHUB_PAT`），以權限 `0o700` 之記憶體級暫存 `GIT_ASKPASS` 腳本驗證（Token 不寫入腳本或 `.git/config`，日誌遮罩 `***REDACTED***`）；推送前先檢查 `origin/main` 是否在執行期間異動 `data/pirates.db` 或白名單檔案，防止二進位覆蓋衝突 |
-| **4. YouTube 機房 IP 限制** | 本機家用網路直接呼叫 `yt-dlp` 下載 | Colab 機房 IP 遇到尚未預載至 Drive 的全新賽事影片容易觸發 YouTube 登入驗證 | **三層防呆**：① 優先命中 Drive `videos/` / `audios/` 預載影音；② 自動載入並驗證 Drive `data/cookies.txt`（僅顯示欄位名稱）；③ 開跑前執行 Preflight 檢查（`yt-dlp --simulate` 抽測缺快取新片），不可讀時於開啟長任務前即刻中止並印出指引 |
+1. **對齊最新版本三軌影片辨識邏輯**：
+   - Notebook 每次執行皆 `git reset --hard origin/main` 取得最新程式碼，並呼叫 `src/clips_pipeline.py`（預設 `--asr-mode voice_first` + `large-v3-turbo` `float16` + `RapidOCR CUDA` + `--vlm-mode blind_only` `v3` Interactions API），完整套用 `ade6420` / `b773f5f` / `b6600a9` 等最新三軌最佳化，且支援透傳 `--upgrade-asr-model`、`--vlm-model` 與 `--no-vlm-opencv-refine`。
+   - **零入侵原則**：完全不修改 `src/clips_*.py`、`src/match_events.py` 與 `web/` 前端程式碼，保留本機開發與現有測試穩定性。
+2. **整合 Meta Muse Google Drive 影片源（`MyDrive/yt_daily_job/cloud_sync_upload`）**：
+   - Muse 下載器產出的檔名為 `{YYYY-MM-DD}_{video_id}.mp4`，與 `src/clips_scorebug.py` 原生預期之 `{video_id}.mp4` 不同。
+   - 解法：於 Colab 本機 SSD（**獨立於 `CLIPS_TMP_MEDIA_DIR` 之外**，避免遭 `clips_pipeline.py` 結尾清除）建立「**零複製軟連結快取池**」，優先掃描 `yt_daily_job/cloud_sync_upload` 與 `pirates_baseball/videos`，解析出 `video_id` 後映射 `{video_id}.mp4 -> Drive 原檔` 並注入 `CLIPS_VIDEO_CACHE_DIR`，不搬移大檔即可讓軌道 A / B / C 與 Preflight 100% 命中。
+3. **處理範圍與原檔處置預設**：
+   - `MUSE_SCOPE_MODE = "muse_only"`（預設）：自動比對 `yt_daily_job/cloud_sync_upload` 內影片對應之 DB 已完賽且含逐球文字場次（`--match-ids`），達成 **100% 零 `yt-dlp` 連網下載**；需要全季掃描時可切換為 `"since_all"`。
+   - `MUSE_ARCHIVE_MODE = "keep"`（預設）：完全唯讀不動 Muse 上傳目錄原檔（另提供 `"move_to_processed"` 移至 `yt_daily_job/cloud_sync_processed/` 與 `"move_to_videos"` 移轉正規化至 `pirates_baseball/videos/{video_id}.mp4`）。
+4. **官網尚無文字紀錄影片之 GPU 預熱快取（`PRECACHE_UNPUBLISHED_VIDEOS = True`）**：
+   - 當 Muse 已下載影片但官網尚未上傳 Boxscore / 逐打席文字（或 `match_videos` 尚未綁定）時，**不跳過浪費 GPU**，而是先以 Colab GPU 產出與 `clips_pipeline.py` 100% 相容的 `data/video_timelines/{video_id}.json` 與 `data/transcripts/{video_id}.json` 存入 Google Drive 快取目錄（**不動 `pirates.db`、不送空 Commit、不歸檔原檔**）。
+   - 待隔日官網補齊文字紀錄後再次執行，即可直接命中快取秒速完成對齊與發布。
+5. **自動發布與安全退還 GPU**：
+   - Commit 訊息嚴禁包含 `[skip ci]`，確保推送後觸發 `.github/workflows/deploy-web.yml` 部署 GitHub Pages。
+   - Cell 5 `finally` 區塊先執行 `os.sync()` → `drive.flush_and_unmount()` → `time.sleep(5)` → `runtime.unassign()`，且預設 `SHUTDOWN_ON_ERROR = False`（異常保留現場除錯，完整遮罩日誌亦已落盤至 Drive `logs/`）。
 
 ---
 
-## 三、系統資料流與執行步驟
+## 二、7 項雲端邊界風險加固總表（已全部實作）
+
+| 加固項目 | 風險問題 | 實作機制 |
+| :--- | :--- | :--- |
+| **1. FUSE 緩衝區防截斷** | `os.sync()` 不等 Drive FUSE 背景上傳，`runtime.unassign()` 可能截斷備份 | `colab_clips_auto_sync.ipynb` Cell 5 / 6 在 `unassign()` 前依序執行 `os.sync()`、`drive.flush_and_unmount()`、`sys.stdout.flush()` 與 `time.sleep(5)` |
+| **2. Drive 日誌持久化** | 異常斷線會遺失最後 Traceback | `cloud_clips_update.py` 新增 `--log-file` 與 `RunLogger`（含 `sanitize_secret_text` 遮罩 + `os.fsync()`）；Cell 5 導向 `MyDrive/pirates_baseball/logs/` 且預設 `SHUTDOWN_ON_ERROR = False` |
+| **3. Cookies 唯讀隔離** | `yt-dlp` 會回寫 `--cookies` 原檔，可能污染 Drive 檔案 | `prepare_working_cookies_file()` 驗證後複製至獨立本機暫存 `0o600` 工作副本（於 `finally` 刪除），確保 Drive `data/cookies.txt` 唯讀不被改寫 |
+| **4. Git Author 身分注入** | 全新 Colab 容器無 `~/.gitconfig`，`rebase`/`commit` 會失敗 | `ensure_git_identity()` 於 **步驟 1 前** 與 **步驟 5 提交前** 自動檢查並補齊 local `user.name` / `user.email` |
+| **5. FUSE I/O 耗時監控** | `export_pbp_review.py --all` 讀數百份 HTML 可能受 FUSE 延遲影響 | 記錄並輸出各步驟 `step_timings` 與 `data/raw_html/matches` 檔案數量 |
+| **6. SQLite WAL 收斂** | `.db-wal` 未收斂可能導致備份或 `git add` 遺漏交易 | `finalize_sqlite_for_git()` 於 **步驟 4 比對前** 與 **步驟 5 備份／`git add` 前** 執行 `PRAGMA wal_checkpoint(TRUNCATE);`（不跑 `VACUUM` 以免膨脹 binary diff） |
+| **7. CUDA 靜默降級防護** | `onnxruntime-gpu` 缺依賴時會靜默退回 `CPUExecutionProvider` | Cell 4 注入 `LD_LIBRARY_PATH` 後即時複檢並印出 `[CRITICAL WARN]`；Cell 5 預設 `--require-gpu-provider` 於 Preflight 提早中止提醒 |
+
+---
+
+## 三、更新後系統資料流
 
 ```mermaid
 flowchart TD
-    A["Colab GPU 環境 (T4 / L4)<br/>/content/workspace (本機 SSD)"] --> B["步驟 1：git clone / pull --rebase origin main<br/>取得每日 update-data.yml 最新 pirates.db"]
-    B --> C["分層掛載 Google Drive<br/>僅軟連結 .gitignore 快取子目錄<br/>(raw_html / transcripts / video_timelines / scorebug_cache / vlm_cache)"]
-    C --> D["Preflight 檢查<br/>驗證 GEMINI_API_KEY / GITHUB_PAT / 新片快取或 cookies.txt"]
-    D --> E["步驟 2：src/clips_pipeline.py<br/>抓取新場次 myscore HTML + 三軌 GPU 定位"]
-    E --> F["步驟 3：export_pbp_review --all<br/>+ export_clips_json + export_json + verify.py"]
-    F --> G{"步驟 4：實質異動比對<br/>(排除 generated_at 與 clip id)"}
-    G -- 無實質異動 --> H["git checkout 還原時間戳檔案<br/>略過提交與部署"]
-    G -- 有實質異動 --> I["步驟 5：原子備份至 Google Drive<br/>檢查遠端併發衝突後 git add / commit / push"]
-    I --> J["GitHub Actions deploy-web.yml<br/>自動 typecheck / test / build / 部署 Pages"]
-    H --> K["finally：os.sync() + runtime.unassign()<br/>自動退還 Colab GPU 運算單元"]
+    M["Meta Muse VM<br/>下載比賽影片"] --> U["Google Drive<br/>MyDrive/yt_daily_job/cloud_sync_upload<br/>({YYYY-MM-DD}_{video_id}.mp4)"]
+    V["Google Drive 既有快取<br/>MyDrive/pirates_baseball/videos & audios"] --> P
+    A["Colab GPU (T4 / L4)<br/>/content/workspace (本機 SSD)"] --> B["步驟 1：ensure_git_identity + git pull --rebase<br/>取得最新 pirates.db (選用 RUN_DATA_SYNC_FIRST)"]
+    B --> P["步驟 0：建立本機 SSD 零複製軟連結池<br/>/tmp/pirates_video_pool_*/{video_id}.mp4"]
+    U --> P
+    P --> D["Preflight 檢查<br/>CUDAExecutionProvider 檢查 + Muse DB 分類診斷<br/>+ (僅真實缺檔時) 0o600 Cookies 隔離 & yt-dlp 預檢"]
+    D --> E["步驟 2：src/clips_pipeline.py<br/>最新版三軌 GPU 辨識"]
+    E --> PW["GPU 預熱快取 (PRECACHE_UNPUBLISHED_VIDEOS=True)<br/>尚無官網文字之 Muse 影片先產出<br/>video_timelines & transcripts 存 Drive（不動 DB）"]
+    PW --> F["步驟 3：export_pbp_review --all (含耗時監控)<br/>+ export_clips_json + export_json + verify.py"]
+    F --> G{"步驟 4：WAL TRUNCATE 收斂<br/>+ 實質異動比對"}
+    G -- 無實質異動 --> H["還原時間戳檔案，略過提交"]
+    G -- 有實質異動 --> I["步驟 5：WAL 收斂 + SHA-256 原子備份至 Drive<br/>+ 遠端併發保護 + GIT_ASKPASS 推送 main<br/>+ (選用) Muse 影片歸檔"]
+    I --> J["GitHub Actions deploy-web.yml<br/>自動部署 GitHub Pages"]
+    H --> K["finally：Drive logs 落盤 + os.sync()<br/>+ drive.flush_and_unmount() + sleep(5) + runtime.unassign()"]
     I --> K
 ```
 
 ---
 
-## 四、檔案異動清單與模組規格
+## 四、檔案異動清單
 
-> 本次實作**未修改**任何 `web/` 前端檔案及 `src/clips_*.py` 核心三軌演算法模組，所有雲端邏輯皆抽離至獨立腳本與專用 Notebook。
-
-| 檔案路徑 | 異動類型 | 職責與內容摘要 |
-| :--- | :---: | :--- |
-| [scripts/cloud_clips_update.py](scripts/cloud_clips_update.py) | **新增** | 全雲端 5 步驟編排核心（共 17 個主要類別／函式與 CLI），對齊 `web/vite-plugin-local-clips.ts` 並加入分層軟連結、Preflight 預檢、驗證閘道、Drive SHA-256 原子備份、遠端併發衝突保護與 `GIT_ASKPASS` 安全推送。 |
-| [notebooks/colab_clips_auto_sync.ipynb](notebooks/colab_clips_auto_sync.ipynb) | **新增** | 合法 nbformat v4 GPU Notebook（6 個 Code Cells），支援 Colab「全部執行」，完成 GPU 檢核、完整 Git 同步、分層軟連結、加速套件安裝、Secrets 載入、串流更新及 `finally` 自動關機。 |
-| [tests/test_cloud_clips_update.py](tests/test_cloud_clips_update.py) | **新增** | 8 項離線 `pytest` 單元測試（以 `tmp_path` 與本機 bare Git repo 模擬全流程），驗證軟連結安全檢查、快照正規化、白名單隔離、PAT 遮罩與清理、無異動還原、實質推送、遠端 DB 衝突中止及 Notebook 結構。 |
-
-### 4.1 `scripts/cloud_clips_update.py` 核心元件說明
-
-- **環境與白名單常數**：
-  - `DRIVE_CACHE_SUBDIRS = ("raw_html", "transcripts", "video_timelines", "scorebug_cache", "vlm_cache")`
-  - `ALLOWED_ASR_MODES = ("voice_first", "targeted", "low_medium", "speech_pa", "full", "off")`
-  - `ALLOWED_VLM_MODES = ("off", "blind_only", "upgrade_v3", "cv_only", "force")`
-  - `DEFAULT_COMMIT_MSG = "chore(clips): Colab 雲端更新球員影片片段與 GameDay 網頁"`（`--run-data-sync-first` 則使用 `DEFAULT_SYNC_AND_CLIPS_COMMIT_MSG`，兩者皆不含 `[skip ci]`）
-- **核心函式與類別**：
-  - `CloudUpdateConfig` / `CloudUpdateResult` / `validate_config()`：封裝並驗證 `--since`（`YYYY-MM-DD`）、`asr_mode`、`vlm_mode` 與 `--match-ids`。
-  - `setup_drive_cache_symlinks()`：檢核 `data/` 不可為 symlink（若為 symlink 立即拋錯），建立 Drive 快取子目錄並遷移本地缺少檔後建立分層軟連結。
-  - `inspect_pending_media_videos()` & `check_preflight_media_readiness()`：唯讀查詢 `data/pirates.db`（`?mode=ro` + `PRAGMA foreign_keys = ON;`）檢查範圍內缺快取新片，命中 Drive 預載者跳過下載；需連網者先驗證 `YT_COOKIES_PATH`（呼叫 `scripts.export_yt_cookies.verify_cookies_file`）並以 `yt-dlp --simulate --no-warnings --no-playlist` 抽測。
-  - `normalize_clips_json_text()` / `normalize_pirates_json_text()`：與 `web/vite-plugin-local-clips.ts` 等價之正規化快照比對（排除 `meta.generated_at` 與片段 `id`）。
-  - `build_git_stage_targets()`：精準列舉 `data/pirates.db`、`web/public/data/player-clips.json`、`web/public/data/pirates.json`、`web/public/gameday`、`data/review_pages`、`data/player_clip_overrides.csv`（開啟 `include_data_sync_files=True` 時再納入 `data/海盜隊網頁標題.csv`、`data/youtube_videos.json`、`data/youtube_match_mapping_report.csv`、`data/youtube_manual_overrides.csv`）。
-  - `git_auth_env()` & `sanitize_secret_text()`：建立 `0o700` 暫存 `GIT_ASKPASS` 腳本（透過 `GITHUB_PAT_FOR_ASKPASS` 環境變數傳遞，不寫入明文、結束 `finally` 刪除），所有子程序日誌皆過濾 Token 與 URL-encoded 形式。
-  - `backup_outputs_to_drive()`：複用 `scripts/sync_colab_outputs.py` 之 `inspect_db_summary`、`validate_player_clips_json`、`atomic_copy_file`、`compute_sha256` 原子備份並校驗 SHA-256。
-  - `check_remote_conflict_before_push()`：`git fetch` 比對 `base_head_sha` 與遠端最新 SHA；若遠端併發改動到 `data/pirates.db` 或白名單保護路徑即刻中止推送並保留 Drive 備份；若僅改動無關檔案則 `git pull --rebase` 後放行。
-  - `run_cloud_clips_update()`：串接步驟 1～5、強制執行 `src/verify.py` 驗證閘道，支援 `--setup-symlinks-only`、`--dry-run`、`--no-git-push`、`--skip-yt-preflight`、`--skip-verify` 等 CLI 參數。
-
-### 4.2 `notebooks/colab_clips_auto_sync.ipynb` Cell 結構
-
-1. **Cell 1（GPU 檢查）**：執行 `nvidia-smi` 與 `torch.cuda.is_available()`，確認 T4 / L4 GPU 與 VRAM。
-2. **Cell 2（Drive 掛載與完整 Git 初始化）**：掛載 `/content/drive`；完整歷史 `git clone` / `reset --hard origin/main` 至 `/content/workspace`（移除任何舊版頂層 `data` symlink，且不使用 `--depth 1`）；呼叫 `cloud_clips_update.py --setup-symlinks-only` 建立 5 個快取軟連結並統計 Drive 預載影音與快取數量。
-3. **Cell 3（安裝 GPU 加速套件）**：安裝 `faster-whisper`、`rapidocr-onnxruntime`、`onnxruntime-gpu`、`nvidia-cublas-cu12`、`nvidia-cudnn-cu12`、`google-genai`、`yt-dlp` 等依賴，檢查 `ffmpeg`、JS runtime（`deno` / `node`）、`CUDAExecutionProvider` 與 `ctranslate2`。
-4. **Cell 4（載入 Secrets 與最佳環境變數）**：安全讀取 `GEMINI_API_KEY` 與 `GITHUB_PAT`（不印出原文）；設定 `WHISPER_MODEL=large-v3-turbo`、`WHISPER_DEVICE=cuda`、`WHISPER_COMPUTE_TYPE=float16`、`WHISPER_USE_BATCHED=0`、`CLIPS_VIDEO_CACHE_DIR`、`CLIPS_AUDIO_CACHE_DIR`、`CLIPS_TMP_MEDIA_DIR=/content/tmp_clips_media`；注入 CUDA 12 `LD_LIBRARY_PATH`；自動驗證 Drive `data/cookies.txt` 並做 Gemini Tier 1 連通性快速自檢。
-5. **Cell 5（一鍵更新與自動釋放 GPU）**：可調參數區含 `SINCE_DATE`、`MATCH_IDS`、`VIDEO_ID`、`ASR_MODE`、`VLM_MODE`、`RUN_DATA_SYNC_FIRST`、`DISCOVER_NEW_LEAGUES`、`FORCE_REALIGN`、`AUTO_GIT_PUSH`、`DRY_RUN`、`SKIP_YT_PREFLIGHT`、`AUTO_SHUTDOWN_GPU`、`SHUTDOWN_ON_ERROR`；以 `try ... finally` 串流執行 `scripts/cloud_clips_update.py` 並確保 `os.sync()` 與 `runtime.unassign()`。
-6. **Cell 6（手動備援關機）**：僅於關閉自動關機進行除錯後手動釋放 GPU。
+| 檔案路徑 | 職責與內容摘要 |
+| :--- | :--- |
+| [scripts/cloud_clips_update.py](scripts/cloud_clips_update.py) | 實作 Muse 檔名解析與零複製軟連結池、`muse_only` 範圍鎖定、`precache_unpublished_videos()` 無文字 GPU 預熱快取、3 種歸檔模式、三軌新參數透傳，以及 `RunLogger`、`prepare_working_cookies_file`、`ensure_git_identity`、`finalize_sqlite_for_git`、`check_gpu_provider_readiness` 等 7 項加固邏輯。 |
+| [notebooks/colab_clips_auto_sync.ipynb](notebooks/colab_clips_auto_sync.ipynb) | 合法 nbformat v4 GPU Notebook：Cell 2 盤點 `yt_daily_job/cloud_sync_upload` 影片、Cell 4 強化 CUDA 12 / `CUDAExecutionProvider` 自檢、Cell 5 整合 Muse 參數、`--log-file`、`--require-gpu-provider`、`SHUTDOWN_ON_ERROR=False`，Cell 5/6 加入 `drive.flush_and_unmount()` 安全關機。 |
+| [tests/test_cloud_clips_update.py](tests/test_cloud_clips_update.py) | 共 16 項離線 `pytest` 單元測試（涵蓋 Muse 軟連結池與 `find_cached_video` 命中、場次分類、無文字預熱快取相容性與冪等重跑、3 種歸檔模式、新鮮 repo Git 身分注入、Cookie 唯讀隔離、WAL 收斂、`--log-file` 遮罩與 Notebook v2 結構）。 |
+| [IMPLEMENTATION_PLAN_CLOUD_CLIPS_SYNC.md](IMPLEMENTATION_PLAN_CLOUD_CLIPS_SYNC.md) | 同步更新為 v2 架構與維運手冊。 |
 
 ---
 
-## 五、Colab Secrets 與上雲使用指引
+## 五、Colab Secrets 與 Cookies 防失效指引
 
-### 1. 設定 Colab Secrets（左側欄 🔑 密鑰）
+### 1. Colab Secrets（左側欄 🔑 密鑰）
+- `GEMINI_API_KEY`：Google Gemini API Tier 1 金鑰（軌道 C 盲區視覺定位）。
+- `GITHUB_PAT`：Fine-grained PAT（僅授權 `chinlinkao/taichung-pirates-analytics-mwg` 之 `Contents: Read and write`）。
 
-| Secret 名稱 | 必要性 | 設定說明 |
-| :--- | :---: | :--- |
-| `GEMINI_API_KEY` | 建議必填 | Google Gemini API Tier 1 金鑰，供軌道 C（`blind_only`）視覺定位使用。 |
-| `GITHUB_PAT` | 自動推送必填 | 建議使用 GitHub Fine-grained PAT：<br/>• **Repository access**：僅選取 `chinlinkao/taichung-pirates-analytics-mwg`<br/>• **Repository permissions**：僅開啟 `Contents: Read and write`（其餘全部 `No access`） |
-
-### 2. YouTube 新片下載備援（選填）
-
-- 若當週有**尚未預載**至 Google Drive（`pirates_baseball/videos/` 或 `audios/`）的全新賽事影片，請先於本機透過 `scripts/export_yt_cookies.py` 匯出並驗證 `cookies.txt`，上傳至 Google Drive 的 `MyDrive/pirates_baseball/data/cookies.txt`。
-
-### 3. 首次雲端驗證步驟建議
-
-1. 先將新增的 [cloud_clips_update.py](scripts/cloud_clips_update.py)、[colab_clips_auto_sync.ipynb](notebooks/colab_clips_auto_sync.ipynb) 與 [test_cloud_clips_update.py](tests/test_cloud_clips_update.py) 推送至 GitHub `main`。
-2. 在 Google Colab 開啟 `notebooks/colab_clips_auto_sync.ipynb`（選擇 **T4 GPU**），設定好 `GEMINI_API_KEY` 與 `GITHUB_PAT`。
-3. 首次試跑建議先將 Cell 5 參數設為 `AUTO_GIT_PUSH = False` 執行一次，確認分層軟連結、Preflight、`clips_pipeline.py`、`export_pbp_review.py --all`、`verify.py` 與 Drive 備份皆正常無誤。
-4. 確認無誤後改回 `AUTO_GIT_PUSH = True`，往後只需點擊「執行階段 → 全部執行」即可全自動完成定位、上線部署與關機。
+### 2. YouTube Cookies 無痕匯出防失效指引（僅非 Muse 缺檔需連網下載時）
+1. 在本機開啟瀏覽器**無痕視窗**並登入 YouTube。
+2. 開啟 `https://www.youtube.com/robots.txt`，匯出 Netscape 格式 `cookies.txt`。
+3. **直接關閉無痕視窗（切勿點擊登出）**，避免 Session 刷新作廢。
+4. 上傳至 Google Drive 的 `MyDrive/pirates_baseball/data/cookies.txt`（程式執行時只讀原檔並複製為本機 `0o600` 工作副本）。
 
 ---
 
@@ -113,9 +94,9 @@ flowchart TD
 
 | 驗證項目 | 執行指令 | 實測結果 |
 | :--- | :--- | :--- |
-| 雲端更新編排單元測試 | `.venv\Scripts\python.exe -m pytest tests/test_cloud_clips_update.py -v` | **8 passed**（覆蓋分層軟連結、快照正規化、白名單隔離、PAT 遮罩與清理、bare repo 無異動／實質推送／遠端 DB 衝突攔截、Notebook 結構） |
-| 既有影片管線單元測試 | `.venv\Scripts\python.exe -m pytest tests\test_asr_half_anchor.py tests\test_clips_p1.py tests\test_vlm_fallback.py tests\test_youtube_match.py` | **47 passed** |
-| Notebook JSON 合法性 | `.venv\Scripts\python.exe -m json.tool notebooks\colab_clips_auto_sync.ipynb \| Out-Null` | **exit code 0**（合法 nbformat v4 JSON） |
-| 本機 Dry-Run 演練 | `.venv\Scripts\python.exe scripts\cloud_clips_update.py --dry-run --no-git-push --skip-yt-preflight --since 2026-11-01` | 正常輸出 5 步驟指令預覽與 Preflight 統計（範圍內 14 支影片、缺 Scorebug 0、缺 ASR 4），狀態 `dry_run` |
-| 核心資料庫驗算閘道 | `.venv\Scripts\python.exe src\verify.py` | **`[SUCCESS] 所有關鍵驗算全數通過！`**（僅既有 2 項未開賽空名冊/空賽程警告） |
-| 靜態 JSON 匯出檢查 | `.venv\Scripts\python.exe src\export_json.py` | 成功匯出 `web\public\data\pirates.json`（415.43 KB），經比對僅時間戳差異後已執行 `git checkout -- web/public/data/pirates.json` 保持工作區乾淨 |
+| 雲端更新與 Muse 整合測試 | `.venv\Scripts\python.exe -m pytest tests/test_cloud_clips_update.py -v` | **16 passed**（覆蓋 Muse 零複製軟連結池、場次分類、無文字預熱快取、3 種歸檔模式、Git 身分注入、Cookie 隔離、WAL 收斂、日誌遮罩、bare repo 推送與衝突攔截、Notebook v2 結構） |
+| 三軌影片辨識核心測試 | `.venv\Scripts\python.exe -m pytest tests/test_asr_half_anchor.py tests/test_clips_p1.py tests/test_vlm_fallback.py tests/test_youtube_match.py -v` | **47 passed**（確認零回歸） |
+| Notebook JSON 合法性 | `.venv\Scripts\python.exe -m json.tool notebooks/colab_clips_auto_sync.ipynb \| Out-Null` | **exit code 0**（合法 nbformat v4 JSON） |
+| 本機 Dry-Run 演練 | `.venv\Scripts\python.exe scripts/cloud_clips_update.py --dry-run --no-git-push --skip-yt-preflight --since 2026-11-01 --muse-scope-mode since_all` | 正常輸出 5 步驟指令預覽與 Preflight 統計（範圍內 14 支影片、缺 Scorebug 0、缺 ASR 4），狀態 `dry_run` |
+| 核心資料庫驗算閘道 | `.venv\Scripts\python.exe src/verify.py` | **`[SUCCESS] 所有關鍵驗算全數通過！`**（僅既有 2 項未開賽空名冊/空賽程警告） |
+| 靜態 JSON 匯出檢查 | `.venv\Scripts\python.exe src/export_json.py` | 成功匯出 `web\public\data\pirates.json`（415.54 KB），經比對僅時間戳差異後已執行 `git checkout -- web/public/data/pirates.json` 保持工作區乾淨 |
