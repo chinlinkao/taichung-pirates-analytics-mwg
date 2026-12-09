@@ -2,7 +2,7 @@
 
 > **建立日期**：2026-12-09  
 > **執行環境**：Modal Serverless GPU（**NVIDIA L4** ＋ CPU 守門排程）＋ Google Drive（`rclone`）＋ GitHub Actions / GitHub Pages  
-> **核心目標**：接在每日 **09:41** GitHub Actions 賽果同步與 **10:15** Meta Muse 影片上傳 Google Drive 之後，於每日台灣時間 **10:45** 自動啟動雲端檢查與三軌 GPU 影片定位，完全免開本機電腦、免開 Colab 瀏覽器即可全自動更新影片片段、GameDay 網頁並發布上線。
+> **核心目標**：接在每日 **09:41** GitHub Actions 賽果同步與 **10:15** Meta Muse 影片上傳 Google Drive 之後，於每日台灣時間 **01:15** 自動啟動雲端檢查與三軌 GPU 影片定位，完全免開本機電腦、免開 Colab 瀏覽器即可全自動更新影片片段、GameDay 網頁並發布上線。
 
 ---
 
@@ -12,13 +12,13 @@
 | :---: | :--- | :--- | :--- |
 | **09:41** | GitHub Actions ([update-data.yml](.github/workflows/update-data.yml)) | 抓取官網最新賽果與 YouTube 官方頻道配對 | 更新 `main` 分支之 `data/pirates.db` 與 `web/public/data/pirates.json` |
 | **10:15** | Meta Muse VM（已部署） | 依最新 `pirates.db` 下載未開賽／剛完賽影片 | 上傳 `{YYYY-MM-DD}_{video_id}.mp4` 至 Google Drive `yt_daily_job/cloud_sync_upload` |
-| **10:45** | Modal 階段一（CPU 守門，`cpu=1.0`） | 讀取 `rclone lsjson` 清單與最新 `pirates.db`（0 MB 下載） | 若無新片或待對齊場次，5～10 秒結束，**不啟動 GPU**（成本 < \$0.0005） |
-| **10:45+** | Modal 階段二（按需 **L4 GPU** Worker） | 僅拉取待處理 MP4 ＋ 呼叫 [cloud_clips_update.py](scripts/cloud_clips_update.py) | 執行三軌 GPU 辨識（含無官網文字影片 GPU 預熱快取）、產出 GameDay、`verify.py`、回寫 Drive 快取並推送 `main` |
+| **01:15** | Modal 階段一（CPU 守門，`cpu=1.0`） | 讀取 `rclone lsjson` 清單與最新 `pirates.db`（0 MB 下載） | 若無新片或待對齊場次，5～10 秒結束，**不啟動 GPU**（成本 < \$0.0005） |
+| **01:15+** | Modal 階段二（按需 **L4 GPU** Worker） | 僅拉取待處理 MP4 ＋ 呼叫 [cloud_clips_update.py](scripts/cloud_clips_update.py) | 執行三軌 GPU 辨識（含無官網文字影片 GPU 預熱快取）、產出 GameDay、`verify.py`、回寫 Drive 快取並推送 `main` |
 | **推送後** | GitHub Actions ([deploy-web.yml](.github/workflows/deploy-web.yml)) | 執行前端 `typecheck / test / build` 並部署 | 自動更新線上 GitHub Pages 戰情看板 |
 
 ```mermaid
 flowchart TD
-    S["Modal 內建 Cron<br/>每日 10:45 Asia/Taipei"] --> D["階段 1：CPU 守門函式 (cpu=1.0, max_containers=1)<br/>1) rclone lsjson 列出 yt_daily_job/cloud_sync_upload<br/>2) 輕量取得 origin/main 最新 pirates.db<br/>3) 比對 Drive video_timelines / transcripts 與 DB clips"]
+    S["Modal 內建 Cron<br/>每日 01:15 Asia/Taipei"] --> D["階段 1：CPU 守門函式 (cpu=1.0, max_containers=1)<br/>1) rclone lsjson 列出 yt_daily_job/cloud_sync_upload<br/>2) 輕量取得 origin/main 最新 pirates.db<br/>3) 比對 Drive video_timelines / transcripts 與 DB clips"]
     D --> C{"是否有待處理任務？"}
     C -- 無任務 --> Z["結束（未啟動 GPU，接近 $0）"]
     C -- 有任務 --> G["階段 2：按需啟動 NVIDIA L4 GPU Worker<br/>掛載 Modal Volume /vol (HF 模型 + Drive 快取鏡像)"]
@@ -36,7 +36,7 @@ flowchart TD
 
 | 檔案路徑 | 異動類型 | 職責說明 |
 | :--- | :---: | :--- |
-| [scripts/modal_clips_scheduler.py](scripts/modal_clips_scheduler.py) | **新增** | Modal 兩階段排程腳本：`dispatch_daily_clips_sync`（10:45 `Asia/Taipei` CPU 守門）、`run_gpu_clips_worker`（`L4` GPU + `/vol` 持久化 Volume）、`rclone copy --update` 安全同步、`decode_rclone_config`（`0o600` 隔離與 `finally` 清除）、支援本機 `modal run` 與無 `modal` 套件離線測試。 |
+| [scripts/modal_clips_scheduler.py](scripts/modal_clips_scheduler.py) | **新增** | Modal 兩階段排程腳本：`dispatch_daily_clips_sync`（01:15 `Asia/Taipei` CPU 守門）、`run_gpu_clips_worker`（`L4` GPU + `/vol` 持久化 Volume）、`rclone copy --update` 安全同步、`decode_rclone_config`（`0o600` 隔離與 `finally` 清除）、支援本機 `modal run` 與無 `modal` 套件離線測試。 |
 | [.github/workflows/trigger-modal-clips.yml](.github/workflows/trigger-modal-clips.yml) | **新增** | GitHub Actions 手動補跑按鈕（`workflow_dispatch`），支援設定 `since_date`、`run_data_sync_first`、`force_gpu`、`force_realign`、`auto_git_push`、`dry_run`。 |
 | [tests/test_modal_clips_scheduler.py](tests/test_modal_clips_scheduler.py) | **新增** | 8 項離線 `pytest` 單元測試（驗證 Base64 解碼與遮罩、`lsjson` 解析與過濾、空轉跳過 GPU、無文字預熱觸發、昨日預熱今日補文字自動對齊、禁止破壞性 `sync`、異常時 `finally` 回寫、工作流與排程常數）。 |
 | [IMPLEMENTATION_PLAN_MODAL_CLIPS_SCHEDULE.md](IMPLEMENTATION_PLAN_MODAL_CLIPS_SCHEDULE.md) | **新增** | 本上線部署與維運手冊。 |
@@ -123,7 +123,7 @@ $env:PYTHONIOENCODING = "utf-8"
 # 2. 選用：實測跑一次完整 L4 GPU 流程但暫不推送 GitHub
 .venv\Scripts\modal.exe run scripts/modal_clips_scheduler.py --no-auto-git-push
 
-# 3. 正式部署上線（自動啟用每日台灣時間 10:45 排程）
+# 3. 正式部署上線（自動啟用每日台灣時間 01:15 排程）
 .venv\Scripts\modal.exe deploy scripts/modal_clips_scheduler.py
 
 # 4. 確認雲端 App 狀態
@@ -132,7 +132,7 @@ $env:PYTHONIOENCODING = "utf-8"
 
 > [!NOTE]
 > **控制台狀態說明（`Inactive` 為正常待機狀態）**：
-> 在 Modal 控制台（https://modal.com/apps/chinlinkao/main/deployed/pirates-clips-cloud-scheduler ）看到 `dispatch_daily_clips_sync` 與 `run_gpu_clips_worker` 顯示 **`Inactive`**、搭配 `Live containers: 0` 與右上角紅色 `Stop app`，代表排程已成功部署並處於**閒置零計費**狀態；每日 10:45 時間一到才會自動喚醒執行，執行結束後再度休眠。
+> 在 Modal 控制台（https://modal.com/apps/chinlinkao/main/deployed/pirates-clips-cloud-scheduler ）看到 `dispatch_daily_clips_sync` 與 `run_gpu_clips_worker` 顯示 **`Inactive`**、搭配 `Live containers: 0` 與右上角紅色 `Stop app`，代表排程已成功部署並處於**閒置零計費**狀態；每日 01:15 時間一到才會自動喚醒執行，執行結束後再度休眠。
 
 ### 步驟 5（選用）：啟用 GitHub 網頁／手機手動觸發按鈕
 若希望在外面用手機開 GitHub App / 網頁就能補跑：
@@ -163,4 +163,4 @@ $env:PYTHONIOENCODING = "utf-8"
 | 靜態 JSON 匯出檢查 | `.venv\Scripts\python.exe src/export_json.py` | 成功匯出 `web\public\data\pirates.json`（415.55 KB），經比對僅時間戳差異後已執行 `git checkout -- web/public/data/pirates.json` 保持工作區乾淨 |
 | `rclone` Drive 連線驗證 | `rclone lsjson gdrive:yt_daily_job/cloud_sync_upload` | **成功列出 4 支比賽影片**（`9HydnY01u4Y`、`GjvnuNQzPXE`、`HcKxIQOQRtc`、`bWF0F8RgXzo`）與 `pirates_baseball/data` 快取目錄 |
 | Modal 雲端預檢實測 | `.venv\Scripts\modal.exe run scripts/modal_clips_scheduler.py --dry-run` | **exit code 0**（22s 完成；自動跳過已完成之 `9HydnY01u4Y`，精準鎖定 3 支 `2026-12-06` 新片待 L4 GPU 預熱快取） |
-| Modal 正式部署上線 | `.venv\Scripts\modal.exe deploy scripts/modal_clips_scheduler.py` | **部署成功**（4.678s；App ID `ap-qBQnYQtT601KckClacLjDJ`，狀態 `deployed`，每日 `45 10 * * * Asia/Taipei`） |
+| Modal 正式部署上線 | `.venv\Scripts\modal.exe deploy scripts/modal_clips_scheduler.py` | **部署成功**（4.678s；App ID `ap-qBQnYQtT601KckClacLjDJ`，狀態 `deployed`，每日 `15 1 * * * Asia/Taipei`） |

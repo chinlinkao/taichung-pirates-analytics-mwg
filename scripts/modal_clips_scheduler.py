@@ -1,7 +1,7 @@
 """Modal Serverless GPU 每日雲端排程與隨選執行腳本 (scripts/modal_clips_scheduler.py)。
 
 兩階段極致省費架構：
-1. 階段一（CPU 守門函式 `dispatch_daily_clips_sync`，每日台灣時間 10:45 執行）：
+1. 階段一（CPU 守門函式 `dispatch_daily_clips_sync`，每日台灣時間 01:15 執行）：
    - 僅耗費 cpu=1.0（數秒結束），透過 rclone lsjson 列出 Google Drive `yt_daily_job/cloud_sync_upload`
      與 `pirates_baseball/data/{video_timelines,transcripts}` 檔名清單（0 MB 影片下載），
      搭配 origin/main 最新 `data/pirates.db` 判斷是否有新片或剛補齊官網文字之場次。
@@ -45,7 +45,7 @@ SECRET_NAME = "pirates-cloud-secrets"
 REPO_URL = "https://github.com/chinlinkao/taichung-pirates-analytics-mwg.git"
 REPO_BRANCH = "main"
 
-SCHEDULE_CRON = "45 10 * * *"
+SCHEDULE_CRON = "15 1 * * *"
 SCHEDULE_TIMEZONE = "Asia/Taipei"
 DEFAULT_GPU = "L4"
 
@@ -860,7 +860,7 @@ if modal is not None:
         auto_git_push: bool = True,
         dry_run: bool = False,
     ) -> dict[str, Any]:
-        """每日台灣時間 10:45 CPU 守門排程：無待處理任務時立即結束不啟動 GPU。"""
+        """每日台灣時間 01:15 CPU 守門排程：無待處理任務時立即結束不啟動 GPU。"""
         plan = execute_dispatcher_job(
             since_date=since_date,
             precache_unpublished=precache_unpublished,
