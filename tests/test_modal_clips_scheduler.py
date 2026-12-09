@@ -298,10 +298,18 @@ def test_execute_gpu_clips_job_pushes_back_caches_and_cleans_up_even_on_error(
 
 
 def test_trigger_modal_workflow_yaml_and_scheduler_constants() -> None:
-    """驗證每日 01:15 Asia/Taipei + L4 設定，以及 GitHub Actions 手動觸發工作流結構。"""
+    """驗證每日 01:15 Asia/Taipei + L4 + 非同步 spawn + CUDA 12 onnxruntime 設定與工作流結構。"""
     assert mcs.SCHEDULE_CRON == "15 1 * * *"
     assert mcs.SCHEDULE_TIMEZONE == "Asia/Taipei"
     assert mcs.DEFAULT_GPU == "L4"
+    assert mcs.ONNXRUNTIME_GPU_SPEC == "onnxruntime-gpu==1.22.0"
+
+    scheduler_src = Path(mcs.__file__).read_text(encoding="utf-8")
+    assert "run_gpu_clips_worker.spawn(" in scheduler_src
+    assert "nvidia-cuda-runtime-cu12" in scheduler_src
+    assert "nvidia-curand-cu12" in scheduler_src
+    assert "--fast-list" in scheduler_src
+    assert "ldconfig" in scheduler_src
 
     wf_path = Path(__file__).resolve().parent.parent / ".github" / "workflows" / "trigger-modal-clips.yml"
     assert wf_path.is_file()

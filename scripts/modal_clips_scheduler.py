@@ -48,6 +48,7 @@ REPO_BRANCH = "main"
 SCHEDULE_CRON = "15 1 * * *"
 SCHEDULE_TIMEZONE = "Asia/Taipei"
 DEFAULT_GPU = "L4"
+ONNXRUNTIME_GPU_SPEC = "onnxruntime-gpu==1.22.0"
 
 DEFAULT_RCLONE_REMOTE = "gdrive"
 DEFAULT_MUSE_REMOTE_PATH = "yt_daily_job/cloud_sync_upload"
@@ -244,6 +245,9 @@ def build_rclone_copy_cmd(
         "--config",
         str(rclone_conf),
         "--update",
+        "--fast-list",
+        "--checkers",
+        "16",
         "--transfers",
         str(transfers),
         "--retries",
@@ -809,7 +813,21 @@ if modal is not None:
             "tenacity",
         )
         .run_commands("pip uninstall -y onnxruntime || true")
-        .pip_install("onnxruntime-gpu", "nvidia-cublas-cu12", "nvidia-cudnn-cu12")
+        .pip_install(
+            ONNXRUNTIME_GPU_SPEC,
+            "nvidia-cublas-cu12",
+            "nvidia-cuda-nvrtc-cu12",
+            "nvidia-cuda-runtime-cu12",
+            "nvidia-cudnn-cu12",
+            "nvidia-cufft-cu12",
+            "nvidia-curand-cu12",
+            "nvidia-cusolver-cu12",
+            "nvidia-cusparse-cu12",
+            "nvidia-nvjitlink-cu12",
+        )
+        .run_commands(
+            'python -c "import glob, os, site; dirs = sorted({p for sp in site.getsitepackages() for p in glob.glob(os.path.join(sp, \'nvidia\', \'*\', \'lib\')) if os.path.isdir(p)}); open(\'/etc/ld.so.conf.d/nvidia-pip.conf\', \'w\').write(\'\\n\'.join(dirs) + \'\\n\')" && ldconfig && python -c "import onnxruntime as ort, os, subprocess, sys; so = os.path.join(os.path.dirname(ort.__file__), \'capi\', \'libonnxruntime_providers_cuda.so\'); out = subprocess.check_output([\'ldd\', so], text=True); missing = [l for l in out.splitlines() if \'not found\' in l and \'libcuda.so\' not in l]; print(\'ORT CUDA ldd missing:\', missing); sys.exit(1 if missing else 0)"'
+        )
     )
 
     @app.function(
@@ -859,8 +877,9 @@ if modal is not None:
         force_gpu: bool = False,
         auto_git_push: bool = True,
         dry_run: bool = False,
+        auto_spawn: bool = True,
     ) -> dict[str, Any]:
-        """每日台灣時間 01:15 CPU 守門排程：無待處理任務時立即結束不啟動 GPU。"""
+        """每日台灣時間 01:15 CPU 守門排程：無待處理任務時立即結束；有任務時非同步 spawn GPU Worker。"""
         plan = execute_dispatcher_job(
             since_date=since_date,
             precache_unpublished=precache_unpublished,
@@ -875,7 +894,11 @@ if modal is not None:
             print("[Dispatcher] DRY-RUN 模式：偵測到待處理任務但未實際喚醒 GPU Worker。", flush=True)
             return {"dispatched": False, "dry_run_would_launch": True, "plan": plan}
 
-        worker_res = run_gpu_clips_worker.remote(
+        if not auto_spawn:
+            return {"dispatched": False, "ready_for_gpu": True, "plan": plan}
+
+        # 使用非同步 spawn() 解除 Dispatcher 600s 超時對 GPU Worker (5400s) 的限制
+        call = run_gpu_clips_worker.spawn(
             since_date=since_date,
             files_to_download=plan["files_to_download"],
             precache_unpublished=precache_unpublished,
@@ -884,7 +907,8 @@ if modal is not None:
             auto_git_push=auto_git_push,
             dry_run=False,
         )
-        return {"dispatched": True, "plan": plan, "worker": worker_res}
+        print(f"[Dispatcher] 已非同步派發 GPU Worker (call_id={call.object_id})，守門函式即將退場。", flush=True)
+        return {"dispatched": True, "spawned_call_id": call.object_id, "plan": plan}
 
     @app.local_entrypoint()
     def main(
@@ -897,7 +921,7 @@ if modal is not None:
         precache_unpublished: bool = True,
     ) -> None:
         """提供 `modal run scripts/modal_clips_scheduler.py` 手動試跑或補跑進入點。"""
-        result = dispatch_daily_clips_sync.remote(
+        dispatch_res = dispatch_daily_clips_sync.remote(
             since_date=since,
             precache_unpublished=precache_unpublished,
             run_data_sync_first=run_data_sync_first,
@@ -905,5 +929,20 @@ if modal is not None:
             force_gpu=force_gpu,
             auto_git_push=auto_git_push,
             dry_run=dry_run,
+            auto_spawn=False,
         )
-        print(json.dumps(result, ensure_ascii=False, indent=2), flush=True)
+        plan = dispatch_res.get("plan", {})
+        if not plan.get("should_launch_gpu") or dry_run:
+            print(json.dumps(dispatch_res, ensure_ascii=False, indent=2), flush=True)
+            return
+
+        worker_res = run_gpu_clips_worker.remote(
+            since_date=since,
+            files_to_download=plan.get("files_to_download", []),
+            precache_unpublished=precache_unpublished,
+            run_data_sync_first=run_data_sync_first,
+            force_realign=force_realign,
+            auto_git_push=auto_git_push,
+            dry_run=False,
+        )
+        print(json.dumps({"dispatched": True, "plan": plan, "worker": worker_res}, ensure_ascii=False, indent=2), flush=True)
