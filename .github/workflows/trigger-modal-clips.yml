@@ -1,0 +1,102 @@
+name: 手動觸發 Modal GPU 雲端更新影片片段
+
+on:
+  workflow_dispatch:
+    inputs:
+      since_date:
+        description: "起始比賽日期 (YYYY-MM-DD)"
+        required: false
+        type: string
+        default: "2026-11-01"
+      run_data_sync_first:
+        description: "是否先執行 run_pipeline.py --auto-current 同步官網最新賽果"
+        required: false
+        type: boolean
+        default: false
+      force_gpu:
+        description: "是否強制啟動 L4 GPU Worker（即使快取已存在）"
+        required: false
+        type: boolean
+        default: false
+      force_realign:
+        description: "是否允許重算覆寫既有高信心片段（保留人工覆寫）"
+        required: false
+        type: boolean
+        default: false
+      auto_git_push:
+        description: "驗證通過且有實質異動時是否自動推送 main 觸發部署"
+        required: false
+        type: boolean
+        default: true
+      dry_run:
+        description: "僅做守門預檢，不實際啟動 GPU 寫入或推送"
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: "modal-clips-trigger"
+  cancel-in-progress: false
+
+jobs:
+  trigger-modal:
+    runs-on: ubuntu-latest
+    timeout-minutes: 95
+    steps:
+      - name: 檢出專案程式碼
+        uses: actions/checkout@v7
+        with:
+          ref: main
+
+      - name: 檢查 Modal 認證 Secrets
+        env:
+          MODAL_TOKEN_ID: ${{ secrets.MODAL_TOKEN_ID }}
+          MODAL_TOKEN_SECRET: ${{ secrets.MODAL_TOKEN_SECRET }}
+        run: |
+          if [ -z "$MODAL_TOKEN_ID" ] || [ -z "$MODAL_TOKEN_SECRET" ]; then
+            echo "::error::尚未設定 MODAL_TOKEN_ID 或 MODAL_TOKEN_SECRET，請至 GitHub Repository Settings -> Secrets and variables -> Actions 設定。"
+            exit 1
+          fi
+
+      - name: 設定 Python 3.11
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+
+      - name: 安裝 Modal CLI
+        run: pip install --no-cache-dir modal
+
+      - name: 觸發 Modal 雲端影片片段管線
+        env:
+          MODAL_TOKEN_ID: ${{ secrets.MODAL_TOKEN_ID }}
+          MODAL_TOKEN_SECRET: ${{ secrets.MODAL_TOKEN_SECRET }}
+          INPUT_SINCE_DATE: ${{ inputs.since_date }}
+          INPUT_RUN_DATA_SYNC_FIRST: ${{ inputs.run_data_sync_first }}
+          INPUT_FORCE_GPU: ${{ inputs.force_gpu }}
+          INPUT_FORCE_REALIGN: ${{ inputs.force_realign }}
+          INPUT_AUTO_GIT_PUSH: ${{ inputs.auto_git_push }}
+          INPUT_DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          args=(
+            "--since" "$INPUT_SINCE_DATE"
+          )
+          if [ "$INPUT_RUN_DATA_SYNC_FIRST" = "true" ]; then
+            args+=("--run-data-sync-first")
+          fi
+          if [ "$INPUT_FORCE_GPU" = "true" ]; then
+            args+=("--force-gpu")
+          fi
+          if [ "$INPUT_FORCE_REALIGN" = "true" ]; then
+            args+=("--force-realign")
+          fi
+          if [ "$INPUT_AUTO_GIT_PUSH" != "true" ]; then
+            args+=("--no-auto-git-push")
+          fi
+          if [ "$INPUT_DRY_RUN" = "true" ]; then
+            args+=("--dry-run")
+          fi
+          echo "執行指令: modal run scripts/modal_clips_scheduler.py ${args[*]}"
+          modal run scripts/modal_clips_scheduler.py "${args[@]}"
