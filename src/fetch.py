@@ -22,6 +22,7 @@ from tenacity import retry, retry_if_exception_type, stop_after_attempt, wait_ex
 from src.seed_loader import DEFAULT_CSV_PATH, load_seeds
 
 DEFAULT_CACHE_DIR = Path("data/raw_html")
+MAX_CONSECUTIVE_FAILURES = 2
 USER_AGENT = (
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
     "AppleWebKit/537.36 (KHTML, like Gecko) "
@@ -44,7 +45,7 @@ def fetch_url(client: httpx.Client, url: str) -> str:
     return resp.text
 
 
-def fetch_and_cache(
+def _fetch_single_seed(
     seed: Dict[str, Any],
     client: httpx.Client,
     cache_dir: Path = DEFAULT_CACHE_DIR,
@@ -53,13 +54,13 @@ def fetch_and_cache(
     force: bool = False,
     target_team_id: Optional[int] = None,
     total_count: Optional[int] = None,
-) -> tuple[Path, bool]:
-    """下載並快取單一球隊網頁。
-
-    回傳: (快取路徑, 是否有實際發出請求)
-    """
+    fallback_to_cache: bool = True,
+    skip_network_if_cached: bool = False,
+) -> tuple[Path, bool, bool]:
+    """下載並快取單一球隊網頁，回傳 (快取路徑, 是否實際下載成功, 是否沿用舊快取容錯)。"""
     cache_dir.mkdir(parents=True, exist_ok=True)
     cache_file = cache_dir / f"{seed['league_id']}_{seed['team_id']}.html"
+    has_valid_cache = cache_file.exists() and cache_file.stat().st_size > 0
 
     need_download = force
     if not need_download:
@@ -69,19 +70,32 @@ def fetch_and_cache(
             # 若有指定季節 (如 '秋季')，只刷新該季節；若無指定則刷新該年份所有頁面
             if refresh_season is None or seed.get("season") == refresh_season:
                 need_download = True
-        elif not cache_file.exists() or cache_file.stat().st_size == 0:
+        elif not has_valid_cache:
             need_download = True
 
     if not need_download:
-        return cache_file, False
+        return cache_file, False, False
 
     progress = (
         f"[{seed['csv_row_no']}/{total_count}]"
         if total_count is not None
         else f"[{seed['csv_row_no']}]"
     )
+    if skip_network_if_cached and has_valid_cache:
+        print(
+            f"  [WARN] 官網暫時無回應，略過下載並沿用既有快取: "
+            f"{progress} {seed['team_name']} ({cache_file.name})"
+        )
+        return cache_file, False, True
+
     print(f"[*] 正在下載: {progress} {seed['team_name']} ({seed['source_url']})...")
-    html_text = fetch_url(client, seed["source_url"])
+    try:
+        html_text = fetch_url(client, seed["source_url"])
+    except (httpx.RequestError, httpx.HTTPStatusError) as exc:
+        if fallback_to_cache and has_valid_cache:
+            print(f"  [WARN] 下載失敗 ({exc})，改沿用既有快取: {cache_file.name}")
+            return cache_file, False, True
+        raise
 
     # 內容比對：僅在內容有實質變動或無快取時才寫入，避免無新賽果時變更 mtime
     should_write = True
@@ -102,7 +116,36 @@ def fetch_and_cache(
     sleep_sec = random.uniform(1.5, 2.5)
     time.sleep(sleep_sec)
 
-    return cache_file, True
+    return cache_file, True, False
+
+
+def fetch_and_cache(
+    seed: Dict[str, Any],
+    client: httpx.Client,
+    cache_dir: Path = DEFAULT_CACHE_DIR,
+    refresh_year: Optional[int] = None,
+    refresh_season: Optional[str] = None,
+    force: bool = False,
+    target_team_id: Optional[int] = None,
+    total_count: Optional[int] = None,
+    fallback_to_cache: bool = True,
+) -> tuple[Path, bool]:
+    """下載並快取單一球隊網頁。
+
+    回傳: (快取路徑, 是否有實際發出請求並下載成功)
+    """
+    cache_file, downloaded, _ = _fetch_single_seed(
+        seed=seed,
+        client=client,
+        cache_dir=cache_dir,
+        refresh_year=refresh_year,
+        refresh_season=refresh_season,
+        force=force,
+        target_team_id=target_team_id,
+        total_count=total_count,
+        fallback_to_cache=fallback_to_cache,
+    )
+    return cache_file, downloaded
 
 
 def fetch_all(
@@ -112,8 +155,10 @@ def fetch_all(
     refresh_season: Optional[str] = None,
     force: bool = False,
     target_team_id: Optional[int] = None,
+    fallback_to_cache: bool = True,
+    max_consecutive_failures: int = MAX_CONSECUTIVE_FAILURES,
 ) -> List[tuple[Dict[str, Any], Path]]:
-    """批量循序下載所有種子頁面。"""
+    """批量循序下載所有種子頁面（具既有快取容錯與連續失敗熔斷保護）。"""
     if seeds is None:
         seeds = load_seeds(DEFAULT_CSV_PATH)
 
@@ -125,8 +170,12 @@ def fetch_all(
     with httpx.Client(headers=headers, timeout=20.0, follow_redirects=True) as client:
         download_count = 0
         skip_count = 0
+        fallback_count = 0
+        consecutive_failures = 0
+        circuit_open = False
+
         for seed in seeds:
-            cache_file, downloaded = fetch_and_cache(
+            cache_file, downloaded, used_fallback = _fetch_single_seed(
                 seed=seed,
                 client=client,
                 cache_dir=cache_dir,
@@ -135,14 +184,30 @@ def fetch_all(
                 force=force,
                 target_team_id=target_team_id,
                 total_count=total_count,
+                fallback_to_cache=fallback_to_cache,
+                skip_network_if_cached=circuit_open,
             )
             results.append((seed, cache_file))
             if downloaded:
                 download_count += 1
+                consecutive_failures = 0
+            elif used_fallback:
+                fallback_count += 1
+                if not circuit_open:
+                    consecutive_failures += 1
+                    if max_consecutive_failures > 0 and consecutive_failures >= max_consecutive_failures:
+                        circuit_open = True
+                        print(
+                            f"  [WARN] myscore.games 連續 {consecutive_failures} 頁下載失敗，"
+                            "判定官網暫時無回應；其餘已存在快取之頁面將直接沿用快取。"
+                        )
             else:
                 skip_count += 1
 
-    print(f"[+] 快取檢查完成！新下載: {download_count} 頁，讀取既有快取: {skip_count} 頁。")
+    summary = f"[+] 快取檢查完成！新下載: {download_count} 頁，讀取既有快取: {skip_count} 頁"
+    if fallback_count > 0:
+        summary += f"，下載失敗沿用舊快取: {fallback_count} 頁"
+    print(summary + "。")
     return results
 
 
