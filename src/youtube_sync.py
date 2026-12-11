@@ -10,11 +10,14 @@
 """
 
 import argparse
+import html as html_lib
 import json
+import os
 import re
 import sys
 import time
 import unicodedata
+import xml.etree.ElementTree as ET
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Optional
@@ -51,6 +54,23 @@ REQUEST_HEADERS = {
 MIN_MATCH_DURATION_SEC = 180
 DEFAULT_INCREMENTAL_LIMIT = 80
 REQUEST_INTERVAL_SEC = 1.0
+INNERTUBE_CLIENT_VERSION = "2.20260401.01.00"
+
+_ENGLISH_MONTH_MAP: dict[str, int] = {
+    "jan": 1,
+    "feb": 2,
+    "mar": 3,
+    "apr": 4,
+    "may": 5,
+    "jun": 6,
+    "jul": 7,
+    "aug": 8,
+    "sep": 9,
+    "sept": 9,
+    "oct": 10,
+    "nov": 11,
+    "dec": 12,
+}
 
 
 def normalize_text(text: str) -> str:
@@ -142,6 +162,156 @@ def _parse_iso_to_taipei(raw_ts: Optional[str]) -> tuple[Optional[str], Optional
     )
 
 
+def _empty_metadata() -> dict[str, Any]:
+    """回傳空白中繼資料字典模板。"""
+    return {
+        "title": None,
+        "duration_sec": None,
+        "is_live_content": None,
+        "broadcast_start_utc": None,
+        "broadcast_date_iso": None,
+        "broadcast_time": None,
+    }
+
+
+def _merge_metadata(base: dict[str, Any], extra: Optional[dict[str, Any]]) -> None:
+    """僅補齊 base 中仍為 None 的欄位，不覆蓋高優先級來源已取得之值。"""
+    if not extra:
+        return
+    for k, v in extra.items():
+        if base.get(k) is None and v is not None:
+            base[k] = v
+
+
+def _parse_iso8601_duration(raw: Optional[str]) -> Optional[int]:
+    """解析 ISO 8601 片長字串（如 PT1H42M50S、P0DT1H38M17S）為整數秒數。"""
+    if not raw or not isinstance(raw, str):
+        return None
+    m = re.fullmatch(
+        r"P(?:(?P<days>\d+)D)?(?:T(?:(?P<hours>\d+)H)?(?:(?P<minutes>\d+)M)?(?:(?P<seconds>\d+(?:\.\d+)?)S)?)?",
+        raw.strip().upper(),
+    )
+    if not m:
+        return None
+    d = m.group("days")
+    h = m.group("hours")
+    mi = m.group("minutes")
+    s = m.group("seconds")
+    if d is None and h is None and mi is None and s is None:
+        return None
+    total = (
+        int(d or 0) * 86400
+        + int(h or 0) * 3600
+        + int(mi or 0) * 60
+        + int(float(s or 0))
+    )
+    return total
+
+
+def _parse_human_date_to_iso(
+    raw_text: Optional[str],
+    *,
+    now_taipei: Optional[datetime] = None,
+) -> Optional[str]:
+    """解析 YouTube UI 日期或相對時間文案為 YYYY-MM-DD（台灣時區）。"""
+    if not raw_text or not isinstance(raw_text, str):
+        return None
+    text = normalize_text(raw_text).strip()
+    if not text:
+        return None
+
+    # 1. 中文絕對日期（例如：串流直播日期：2026年12月6日、2026年6月9日）
+    m_zh = re.search(r"(\d{4})\s*年\s*(\d{1,2})\s*月\s*(\d{1,2})\s*日", text)
+    if m_zh:
+        try:
+            dt = datetime(int(m_zh.group(1)), int(m_zh.group(2)), int(m_zh.group(3)))
+            return dt.strftime("%Y-%m-%d")
+        except ValueError:
+            return None
+
+    # 2. 數字日期（YYYY-MM-DD 或 YYYY/M/D）
+    m_num = re.search(r"(?<!\d)(\d{4})[/-](\d{1,2})[/-](\d{1,2})(?!\d)", text)
+    if m_num:
+        try:
+            dt = datetime(int(m_num.group(1)), int(m_num.group(2)), int(m_num.group(3)))
+            return dt.strftime("%Y-%m-%d")
+        except ValueError:
+            return None
+
+    # 3. 英文月份日期（例如：Streamed live on Dec 6, 2026）
+    m_en = re.search(
+        r"\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)[a-z]*\.?\s+(\d{1,2}),?\s+(\d{4})\b",
+        text,
+        re.IGNORECASE,
+    )
+    if m_en:
+        month = _ENGLISH_MONTH_MAP.get(m_en.group(1).lower())
+        if month is not None:
+            try:
+                dt = datetime(int(m_en.group(3)), month, int(m_en.group(2)))
+                return dt.strftime("%Y-%m-%d")
+            except ValueError:
+                return None
+
+    # 4. 相對時間文案（僅於 24 小時內或近期剛結束直播時出現）
+    now = now_taipei or datetime.now(TAIPEI_TZ)
+    if now.tzinfo is None:
+        now = now.replace(tzinfo=TAIPEI_TZ)
+    else:
+        now = now.astimezone(TAIPEI_TZ)
+
+    m_rel = re.search(
+        r"(\d+)\s*(?:個)?\s*(小時|分鐘|天|hours?|hrs?|minutes?|mins?|days?)\s*(?:前|ago)",
+        text,
+        re.IGNORECASE,
+    )
+    if m_rel:
+        val = int(m_rel.group(1))
+        unit = m_rel.group(2).lower()
+        if unit.startswith(("小時", "hour", "hr")):
+            return (now - timedelta(hours=val)).strftime("%Y-%m-%d")
+        if unit.startswith(("分鐘", "min")):
+            return (now - timedelta(minutes=val)).strftime("%Y-%m-%d")
+        if unit.startswith(("天", "day")):
+            return (now - timedelta(days=val)).strftime("%Y-%m-%d")
+
+    if re.search(r"(?:正在直播|剛才|just\s+now)", text, re.IGNORECASE):
+        return now.strftime("%Y-%m-%d")
+
+    return None
+
+
+def _extract_meta_content(page_html: str, attr_name: str, attr_value: str) -> Optional[str]:
+    """從 HTML <meta> 標籤擷取指定屬性之 content（支援屬性正反順序與單雙引號）。"""
+    attr_pat = rf"{re.escape(attr_name)}\s*=\s*(?:\"|\'){re.escape(attr_value)}(?:\"|\')"
+    content_pat = r"content\s*=\s*(?:\"([^\"]*)\"|\'([^\']*)\')"
+    for m in re.finditer(r"<meta\b[^>]*>", page_html, re.IGNORECASE):
+        tag = m.group(0)
+        if not re.search(attr_pat, tag, re.IGNORECASE):
+            continue
+        cm = re.search(content_pat, tag, re.IGNORECASE)
+        if cm:
+            raw_val = cm.group(1) if cm.group(1) is not None else cm.group(2)
+            cleaned = html_lib.unescape(raw_val).strip()
+            if cleaned:
+                return cleaned
+    return None
+
+
+def _read_yt_text(obj: Any) -> Optional[str]:
+    """讀取 YouTube UI JSON 物件中的 simpleText 或 runs 文字。"""
+    if not isinstance(obj, dict):
+        return None
+    if isinstance(obj.get("simpleText"), str) and obj["simpleText"].strip():
+        return obj["simpleText"].strip()
+    runs = obj.get("runs")
+    if isinstance(runs, list):
+        joined = "".join(str(r.get("text", "")) for r in runs if isinstance(r, dict)).strip()
+        if joined:
+            return joined
+    return None
+
+
 def _extract_json_after_marker(html: str, marker_pattern: str) -> Optional[dict[str, Any]]:
     """在 HTML 中以 JSONDecoder.raw_decode 安全擷取指定標記後的 JSON 物件。"""
     m = re.search(marker_pattern, html)
@@ -170,68 +340,260 @@ def fetch_watch_metadata(
     url = f"https://www.youtube.com/watch?v={video_id}"
     resp = client.get(url, headers=REQUEST_HEADERS, timeout=20.0)
     resp.raise_for_status()
+    page_html = resp.text
 
-    pr = _extract_json_after_marker(resp.text, r"var\s+ytInitialPlayerResponse\s*=")
+    pr = _extract_json_after_marker(page_html, r"var\s+ytInitialPlayerResponse\s*=")
     if pr is None:
-        pr = _extract_json_after_marker(resp.text, r"ytInitialPlayerResponse\s*=")
+        pr = _extract_json_after_marker(page_html, r"ytInitialPlayerResponse\s*=")
 
-    result: dict[str, Any] = {
-        "title": None,
-        "duration_sec": None,
-        "is_live_content": None,
-        "broadcast_start_utc": None,
-        "broadcast_date_iso": None,
-        "broadcast_time": None,
+    result = _empty_metadata()
+    if pr:
+        vd = pr.get("videoDetails") or {}
+        mf = (pr.get("microformat") or {}).get("playerMicroformatRenderer") or {}
+        live_details = mf.get("liveBroadcastDetails") or {}
+
+        if vd.get("title"):
+            result["title"] = str(vd["title"]).strip()
+
+        raw_len = vd.get("lengthSeconds") or mf.get("lengthSeconds")
+        if raw_len is not None:
+            try:
+                result["duration_sec"] = int(raw_len)
+            except (TypeError, ValueError):
+                pass
+
+        if "isLiveContent" in vd:
+            result["is_live_content"] = bool(vd["isLiveContent"])
+
+        # 優先使用實際直播開播時間，再退回 publishDate / uploadDate
+        for ts_candidate in (
+            live_details.get("startTimestamp"),
+            mf.get("publishDate"),
+            mf.get("uploadDate"),
+        ):
+            utc_str, date_iso, time_str = _parse_iso_to_taipei(ts_candidate)
+            if date_iso:
+                result["broadcast_start_utc"] = utc_str
+                result["broadcast_date_iso"] = date_iso
+                result["broadcast_time"] = time_str
+                # 若僅有 date_iso 而尚無時間，仍試著往後找有時間者覆蓋時間
+                if time_str is not None:
+                    break
+
+    # 即使 ytInitialPlayerResponse 因 LOGIN_REQUIRED 缺漏欄位，仍解析同頁 <meta> 標籤補齊
+    if result["title"] is None:
+        result["title"] = (
+            _extract_meta_content(page_html, "itemprop", "name")
+            or _extract_meta_content(page_html, "property", "og:title")
+        )
+
+    if result["duration_sec"] is None:
+        result["duration_sec"] = _parse_iso8601_duration(
+            _extract_meta_content(page_html, "itemprop", "duration")
+        )
+
+    if result["is_live_content"] is None:
+        raw_live = _extract_meta_content(page_html, "itemprop", "isLiveBroadcast")
+        if raw_live is not None:
+            result["is_live_content"] = raw_live.lower() == "true"
+
+    if not result["broadcast_date_iso"] or result["broadcast_time"] is None:
+        for attr_val in ("startDate", "datePublished", "uploadDate"):
+            meta_ts = _extract_meta_content(page_html, "itemprop", attr_val)
+            utc_str, date_iso, time_str = _parse_iso_to_taipei(meta_ts)
+            if date_iso:
+                if not result["broadcast_date_iso"]:
+                    result["broadcast_start_utc"] = utc_str
+                    result["broadcast_date_iso"] = date_iso
+                    result["broadcast_time"] = time_str
+                elif result["broadcast_time"] is None and time_str is not None:
+                    result["broadcast_start_utc"] = utc_str
+                    result["broadcast_date_iso"] = date_iso
+                    result["broadcast_time"] = time_str
+                if result["broadcast_time"] is not None:
+                    break
+
+    return result
+
+
+def _extract_next_metadata_from_payload(
+    payload: dict[str, Any],
+    *,
+    now_taipei: Optional[datetime] = None,
+) -> dict[str, Any]:
+    """從 InnerTube /youtubei/v1/next 回應結構萃取標題、台灣時區日期與直播標記。"""
+    result = _empty_metadata()
+    date_candidates: list[str] = []
+
+    def _walk(obj: Any) -> None:
+        if isinstance(obj, dict):
+            if "videoPrimaryInfoRenderer" in obj and isinstance(obj["videoPrimaryInfoRenderer"], dict):
+                vpi = obj["videoPrimaryInfoRenderer"]
+                if result["title"] is None:
+                    result["title"] = _read_yt_text(vpi.get("title"))
+                dt_text = _read_yt_text(vpi.get("dateText"))
+                if dt_text:
+                    date_candidates.append(dt_text)
+            if "videoDescriptionHeaderRenderer" in obj and isinstance(obj["videoDescriptionHeaderRenderer"], dict):
+                vdh = obj["videoDescriptionHeaderRenderer"]
+                if result["title"] is None:
+                    result["title"] = _read_yt_text(vdh.get("title"))
+                pub_text = _read_yt_text(vdh.get("publishDate"))
+                if pub_text:
+                    date_candidates.append(pub_text)
+            for val in obj.values():
+                _walk(val)
+        elif isinstance(obj, list):
+            for item in obj:
+                _walk(item)
+
+    _walk(payload)
+
+    for cand in date_candidates:
+        lower = cand.lower()
+        if "直播" in cand or "streamed live" in lower:
+            result["is_live_content"] = True
+        if result["broadcast_date_iso"] is None:
+            parsed_date = _parse_human_date_to_iso(cand, now_taipei=now_taipei)
+            if parsed_date:
+                result["broadcast_date_iso"] = parsed_date
+
+    return result
+
+
+def fetch_next_metadata(
+    video_id: str,
+    client: httpx.Client,
+) -> dict[str, Any]:
+    """Layer 2 備援：呼叫免登入 InnerTube /youtubei/v1/next（強制指定台灣時區）取得開播日期。"""
+    resp = client.post(
+        "https://www.youtube.com/youtubei/v1/next",
+        headers={"Content-Type": "application/json", **REQUEST_HEADERS},
+        json={
+            "context": {
+                "client": {
+                    "clientName": "WEB",
+                    "clientVersion": INNERTUBE_CLIENT_VERSION,
+                    "hl": "zh-TW",
+                    "gl": "TW",
+                    "utcOffsetMinutes": 480,
+                    "timeZone": "Asia/Taipei",
+                }
+            },
+            "videoId": video_id,
+        },
+        timeout=20.0,
+    )
+    resp.raise_for_status()
+    return _extract_next_metadata_from_payload(resp.json())
+
+
+def _parse_channel_rss_xml(xml_text: str) -> dict[str, dict[str, Any]]:
+    """解析 YouTube 頻道 Atom RSS XML，回傳 video_id -> 中繼資料字典。
+
+    注意：RSS <published> 對直播影片為直播結束歸檔發佈時間而非實際開賽時刻，
+    因此刻意僅填入 broadcast_date_iso，將 broadcast_start_utc 與 broadcast_time 留空，
+    避免配對器誤算開賽時間差而扣分。
+    """
+    if not xml_text or not xml_text.strip():
+        return {}
+    ns = {
+        "atom": "http://www.w3.org/2005/Atom",
+        "yt": "http://www.youtube.com/xml/schemas/2015",
     }
-    if not pr:
+    root = ET.fromstring(xml_text)
+    entries_by_vid: dict[str, dict[str, Any]] = {}
+    for entry in root.findall("atom:entry", ns):
+        vid = (entry.findtext("yt:videoId", default="", namespaces=ns) or "").strip()
+        if not vid:
+            continue
+        meta = _empty_metadata()
+        title = (entry.findtext("atom:title", default="", namespaces=ns) or "").strip()
+        if title:
+            meta["title"] = title
+        published = (entry.findtext("atom:published", default="", namespaces=ns) or "").strip()
+        _, date_iso, _ = _parse_iso_to_taipei(published)
+        meta["broadcast_date_iso"] = date_iso
+        entries_by_vid[vid] = meta
+    return entries_by_vid
+
+
+def fetch_channel_rss_metadata(
+    channel_id: str,
+    client: httpx.Client,
+) -> dict[str, dict[str, Any]]:
+    """Layer 3 備援：抓取頻道官方 Atom RSS Feed（近期 15 支影片，完全無驗證牆）。"""
+    url = f"https://www.youtube.com/feeds/videos.xml?channel_id={channel_id}"
+    resp = client.get(url, headers=REQUEST_HEADERS, timeout=20.0)
+    resp.raise_for_status()
+    return _parse_channel_rss_xml(resp.text)
+
+
+def fetch_video_metadata_api(
+    video_id: str,
+    api_key: str,
+    client: httpx.Client,
+) -> dict[str, Any]:
+    """Layer 4 備援（選用）：若設定 YOUTUBE_API_KEY，透過官方 YouTube Data API v3 查詢。"""
+    resp = client.get(
+        "https://www.googleapis.com/youtube/v3/videos",
+        params={
+            "part": "snippet,contentDetails,liveStreamingDetails",
+            "id": video_id,
+            "key": api_key,
+        },
+        timeout=20.0,
+    )
+    resp.raise_for_status()
+    payload = resp.json()
+    items = payload.get("items") or []
+    result = _empty_metadata()
+    if not items or not isinstance(items[0], dict):
         return result
 
-    vd = pr.get("videoDetails") or {}
-    mf = (pr.get("microformat") or {}).get("playerMicroformatRenderer") or {}
-    live_details = mf.get("liveBroadcastDetails") or {}
+    v_obj = items[0]
+    snippet = v_obj.get("snippet") or {}
+    content = v_obj.get("contentDetails") or {}
+    live_details = v_obj.get("liveStreamingDetails") or {}
 
-    if vd.get("title"):
-        result["title"] = str(vd["title"]).strip()
+    if snippet.get("title"):
+        result["title"] = str(snippet["title"]).strip()
+    result["duration_sec"] = _parse_iso8601_duration(content.get("duration"))
+    if "liveStreamingDetails" in v_obj:
+        result["is_live_content"] = bool(live_details)
 
-    raw_len = vd.get("lengthSeconds") or mf.get("lengthSeconds")
-    if raw_len is not None:
-        try:
-            result["duration_sec"] = int(raw_len)
-        except (TypeError, ValueError):
-            pass
-
-    if "isLiveContent" in vd:
-        result["is_live_content"] = bool(vd["isLiveContent"])
-
-    # 優先使用實際直播開播時間，再退回 publishDate / uploadDate
     for ts_candidate in (
-        live_details.get("startTimestamp"),
-        mf.get("publishDate"),
-        mf.get("uploadDate"),
+        live_details.get("actualStartTime"),
+        live_details.get("scheduledStartTime"),
+        snippet.get("publishedAt"),
     ):
         utc_str, date_iso, time_str = _parse_iso_to_taipei(ts_candidate)
         if date_iso:
             result["broadcast_start_utc"] = utc_str
             result["broadcast_date_iso"] = date_iso
             result["broadcast_time"] = time_str
-            # 若僅有 date_iso 而尚無時間，仍試著往後找有時間者覆蓋時間
             if time_str is not None:
                 break
-
     return result
 
 
 def fetch_video_metadata_ytdlp(video_id: str) -> dict[str, Any]:
-    """當 watch page HTML 解析不到中繼資料時，以 yt-dlp 單支抓取作備援。"""
+    """Layer 5 最後備援：當前述無驗證來源皆無法補齊時，才以 yt-dlp 單支抓取。"""
     import yt_dlp
 
     url = f"https://www.youtube.com/watch?v={video_id}"
-    opts = {
+    opts: dict[str, Any] = {
         "quiet": True,
         "no_warnings": True,
         "skip_download": True,
         "ignoreerrors": True,
     }
+    cookie_path = (os.getenv("YT_COOKIES_PATH") or "").strip()
+    if cookie_path:
+        cp = Path(cookie_path)
+        if cp.is_file() and cp.stat().st_size > 0:
+            opts["cookiefile"] = str(cp)
+
     with yt_dlp.YoutubeDL(opts) as ydl:
         info = ydl.extract_info(url, download=False) or {}
 
@@ -611,6 +973,9 @@ def sync_youtube_videos(
 
     last_req_ts = 0.0
     failed_count = 0
+    rss_cache_by_channel: dict[str, dict[str, dict[str, Any]]] = {}
+    yt_api_key = os.getenv("YOUTUBE_API_KEY", "").strip()
+
     with httpx.Client(follow_redirects=True) as client:
         for idx, item in enumerate(need_detail, start=1):
             vid = item["video_id"]
@@ -631,20 +996,75 @@ def sync_youtube_videos(
             if last_req_ts > 0 and elapsed < REQUEST_INTERVAL_SEC:
                 time.sleep(REQUEST_INTERVAL_SEC - elapsed)
 
-            meta: dict[str, Any] = {}
+            meta = _empty_metadata()
+            last_exc: Optional[Exception] = None
+            last_req_ts = time.monotonic()
+
+            # Layer 1：watch page HTML (ytInitialPlayerResponse + <meta> 標籤)
             try:
-                last_req_ts = time.monotonic()
-                meta = fetch_watch_metadata(vid, client)
-                if not meta.get("broadcast_date_iso") or meta.get("duration_sec") is None:
-                    fallback = fetch_video_metadata_ytdlp(vid)
-                    for k, v in fallback.items():
-                        if meta.get(k) is None and v is not None:
-                            meta[k] = v
+                _merge_metadata(meta, fetch_watch_metadata(vid, client))
             except Exception as exc:
+                last_exc = exc
+
+            # Layer 2：InnerTube /youtubei/v1/next（強制指定台灣時區，抗雲端機房 Bot 牆）
+            if not meta.get("broadcast_date_iso"):
+                try:
+                    _merge_metadata(meta, fetch_next_metadata(vid, client))
+                    if meta.get("broadcast_date_iso"):
+                        print(
+                            f"  -> [Fallback] {vid} 透過 /youtubei/v1/next 補齊開播日期: {meta['broadcast_date_iso']}"
+                        )
+                except Exception as exc:
+                    last_exc = exc
+
+            # Layer 3：頻道 Atom RSS Feed（官方無驗證 XML，同頻道僅抓一次）
+            if not meta.get("broadcast_date_iso"):
+                cid = item["channel_id"]
+                if cid not in rss_cache_by_channel:
+                    try:
+                        rss_cache_by_channel[cid] = fetch_channel_rss_metadata(cid, client)
+                    except Exception as exc:
+                        last_exc = exc
+                        rss_cache_by_channel[cid] = {}
+                rss_meta = rss_cache_by_channel[cid].get(vid)
+                if rss_meta:
+                    _merge_metadata(meta, rss_meta)
+                    if meta.get("broadcast_date_iso"):
+                        print(
+                            f"  -> [Fallback] {vid} 透過頻道 RSS 補齊開播日期: {meta['broadcast_date_iso']}"
+                        )
+
+            effective_duration = (
+                meta.get("duration_sec")
+                if meta.get("duration_sec") is not None
+                else item.get("duration_sec")
+            )
+
+            # Layer 4：選用 YouTube Data API v3（僅在設定 YOUTUBE_API_KEY 且仍缺欄位時啟用）
+            if yt_api_key and (not meta.get("broadcast_date_iso") or effective_duration is None):
+                try:
+                    _merge_metadata(meta, fetch_video_metadata_api(vid, yt_api_key, client))
+                except Exception as exc:
+                    last_exc = exc
+
+            effective_duration = (
+                meta.get("duration_sec")
+                if meta.get("duration_sec") is not None
+                else item.get("duration_sec")
+            )
+
+            # Layer 5：yt-dlp 最後備援（僅在仍缺開播日期或片長時呼叫，避免無謂觸發 Bot 驗證）
+            if not meta.get("broadcast_date_iso") or effective_duration is None:
+                try:
+                    _merge_metadata(meta, fetch_video_metadata_ytdlp(vid))
+                except Exception as exc:
+                    last_exc = exc
+
+            if not meta.get("broadcast_date_iso") and last_exc is not None:
                 failed_count += 1
                 if strict:
-                    raise
-                print(f"  [WARN] 取得影片 {vid} 詳細資訊失敗 ({exc})")
+                    raise last_exc
+                print(f"  [WARN] 取得影片 {vid} 詳細資訊失敗 ({last_exc})")
 
             title = meta.get("title") or item["title"]
             duration_sec = (
