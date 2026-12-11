@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-11T01:41:21Z",
+  "updated_at": "2026-12-11T06:33:59Z",
   "videos": {
     "-Onb2HuiG6M": {
       "video_id": "-Onb2HuiG6M",
@@ -1179,11 +1179,11 @@
       "duration_sec": 6170,
       "is_live_content": 1,
       "broadcast_start_utc": null,
-      "broadcast_date_iso": null,
+      "broadcast_date_iso": "2026-12-06",
       "broadcast_time": null,
       "part_label": null,
       "is_match_video": 1,
-      "fetched_at": "2026-12-11T01:41:21Z"
+      "fetched_at": "2026-12-11T06:33:59Z"
     },
     "GnAXRbGzZnc": {
       "video_id": "GnAXRbGzZnc",
@@ -1259,11 +1259,11 @@
       "duration_sec": 5897,
       "is_live_content": 1,
       "broadcast_start_utc": null,
-      "broadcast_date_iso": null,
+      "broadcast_date_iso": "2026-12-06",
       "broadcast_time": null,
       "part_label": null,
       "is_match_video": 1,
-      "fetched_at": "2026-12-11T01:41:21Z"
+      "fetched_at": "2026-12-11T06:33:59Z"
     },
     "Hco8zfeR49E": {
       "video_id": "Hco8zfeR49E",
@@ -2677,17 +2677,17 @@
       "video_id": "bWF0F8RgXzo",
       "channel_id": "UCZBmgBnKf1GOFEGq1tMdJcg",
       "channel_handle": "@就是棒-臺中桃園高雄",
-      "source_tab": "search",
+      "source_tab": "streams",
       "title": "【臺中U10 小聯盟】G18 台中小海盜白 vs 台中道奇Minor",
       "url": "https://www.youtube.com/watch?v=bWF0F8RgXzo",
       "duration_sec": 4730,
       "is_live_content": 1,
       "broadcast_start_utc": null,
-      "broadcast_date_iso": null,
+      "broadcast_date_iso": "2026-12-06",
       "broadcast_time": null,
       "part_label": null,
       "is_match_video": 1,
-      "fetched_at": "2026-12-11T01:41:21Z"
+      "fetched_at": "2026-12-11T06:33:59Z"
     },
     "bf044CqRGP8": {
       "video_id": "bf044CqRGP8",
@@ -3152,6 +3152,22 @@
       "part_label": null,
       "is_match_video": 1,
       "fetched_at": "2026-11-25T06:15:28Z"
+    },
+    "hZMUvl4w938": {
+      "video_id": "hZMUvl4w938",
+      "channel_id": "UCPV6fPtF1DjGid4uxduEgYA",
+      "channel_handle": "@justbestgames6021",
+      "source_tab": "videos",
+      "title": "【臺中U12大聯盟】G27 MVP #5(台中小海盜)& G28 SVP #1(台中小海盜)",
+      "url": "https://www.youtube.com/watch?v=hZMUvl4w938",
+      "duration_sec": 44,
+      "is_live_content": null,
+      "broadcast_start_utc": null,
+      "broadcast_date_iso": null,
+      "broadcast_time": null,
+      "part_label": null,
+      "is_match_video": 0,
+      "fetched_at": "2026-12-11T06:33:59Z"
     },
     "hjkUz92w7lU": {
       "video_id": "hjkUz92w7lU",
