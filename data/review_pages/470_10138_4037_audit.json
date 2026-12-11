@@ -1,0 +1,70 @@
+{
+  "match_id": 4801,
+  "site_match_id": "10138",
+  "league_id": 470,
+  "video_ids": [
+    "bWF0F8RgXzo"
+  ],
+  "pirate_side": "away",
+  "summary_counts": {
+    "total_events": 58,
+    "total_clips": 32,
+    "linked_events": 27,
+    "error": 0,
+    "warning": 2,
+    "info": 1,
+    "missing_clips": 0
+  },
+  "findings": [
+    {
+      "rule_id": "MISSING_PIRATE_CLIP",
+      "severity": "info",
+      "inning": 2,
+      "half_side": "BOT",
+      "event_index": 3,
+      "clip_ids": [],
+      "title": "官網未載明守備員，無法歸戶片段",
+      "detail": "2局下 #03（壘上跑者張〇騰因守備失誤上到二壘）未寫明實際守備位置，依保守原則不猜測歸戶。",
+      "pipeline_hint": "此類紀錄僅為官網文字未指名守備員（如跑者失誤或牽制），屬正常資訊標註。"
+    },
+    {
+      "rule_id": "DUPLICATE_OR_STACKED_TIMESTAMP",
+      "severity": "warning",
+      "inning": 3,
+      "half_side": "BOT",
+      "event_index": 14,
+      "clip_ids": [
+        54902
+      ],
+      "title": "不同事件時間戳過近或堆疊",
+      "detail": "3局下 #14 (1:04:18) 與 #13 (1:04:09) 僅差 9s。",
+      "pipeline_hint": "檢查是否為同秒堆疊 (VLM / Scorebug 未區分相鄰打席) 或半局首投掛在首打席造成。"
+    },
+    {
+      "rule_id": "MULTI_EVENT_COMPRESSION",
+      "severity": "warning",
+      "inning": 3,
+      "half_side": "BOT",
+      "event_index": 18,
+      "clip_ids": [
+        54910
+      ],
+      "title": "跨多個跑壘事件時間過緊",
+      "detail": "3局下 #14 (1:04:18) 到 #18 (1:04:28) 間隔 3 個跑壘事件卻僅差 10s。",
+      "pipeline_hint": "建議複核跑壘推進／暴投／得分之間的實際時間跨度。"
+    }
+  ],
+  "missing_clip_keys": [],
+  "pipeline_recommendations": [
+    {
+      "track": "軌道 C (clips_vlm_fallback.py)",
+      "issue": "Scorebug 缺漏半局的 VLM 定位未強制檢查跨多打席最小物理耗時",
+      "suggestion": "在 VLM 後處理與 DP 路徑約束中，若兩筆鎖定事件之間隔了 k 個未鎖定打席，強制要求時間差 >= (k + 1) * 25s，避免相鄰數個事件被壓縮在同一格九宮格時間窗內。"
+    },
+    {
+      "track": "文字解析與守備歸戶 (match_events.py)",
+      "issue": "局中換投／守備異動後未追蹤最新守位，且部分傳一壘刺殺未統一產生一壘手接傳參與片段",
+      "suggestion": "在 parse_show_text_html 與事件拆解時維護各半局即時守位映射表（換投／守備交換時即時更新），確保如 4下 換投後的新任游擊手守備接殺能正確歸戶，並統一補齊傳一壘刺殺之 [一] 參與片段。"
+    }
+  ]
+}

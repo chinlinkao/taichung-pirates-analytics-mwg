@@ -11,52 +11,11 @@
     "total_clips": 39,
     "linked_events": 33,
     "error": 1,
-    "warning": 4,
+    "warning": 1,
     "info": 1,
     "missing_clips": 0
   },
   "findings": [
-    {
-      "rule_id": "EARLY_HALF_START_GAP",
-      "severity": "warning",
-      "inning": 1,
-      "half_side": "TOP",
-      "event_index": 1,
-      "clip_ids": [
-        54815
-      ],
-      "title": "疑似 Scorebug 切局過早導致半局首事件早標",
-      "detail": "1局上 #01 標記於 01:38 (scorebug_half_start)：語音時間訊號顯示 1局上 開局播報約在 06:19（早標約 281s）。",
-      "pipeline_hint": "軌道 A (clips_scorebug.py) 不應直接取換局首幀 - 5s，應等待首次 bs != '0-0' 球數變動或跨局最小緩衝。"
-    },
-    {
-      "rule_id": "EARLY_HALF_START_GAP",
-      "severity": "warning",
-      "inning": 2,
-      "half_side": "TOP",
-      "event_index": 1,
-      "clip_ids": [
-        54816,
-        54829
-      ],
-      "title": "疑似 Scorebug 切局過早導致半局首事件早標",
-      "detail": "2局上 #01 標記於 28:38 (scorebug_half_start, scorebug_anchor_interp)：語音時間訊號顯示 2局上 開局播報約在 31:08（早標約 150s）。",
-      "pipeline_hint": "軌道 A (clips_scorebug.py) 不應直接取換局首幀 - 5s，應等待首次 bs != '0-0' 球數變動或跨局最小緩衝。"
-    },
-    {
-      "rule_id": "EARLY_HALF_START_GAP",
-      "severity": "warning",
-      "inning": 3,
-      "half_side": "TOP",
-      "event_index": 1,
-      "clip_ids": [
-        54817,
-        54821
-      ],
-      "title": "疑似 Scorebug 切局過早導致半局首事件早標",
-      "detail": "3局上 #01 標記於 50:33 (scorebug_half_start, scorebug_anchor_interp)：語音時間訊號顯示 3局上 開局播報約在 53:07（早標約 154s）。",
-      "pipeline_hint": "軌道 A (clips_scorebug.py) 不應直接取換局首幀 - 5s，應等待首次 bs != '0-0' 球數變動或跨局最小緩衝。"
-    },
     {
       "rule_id": "RELIEVER_ENTRY_TOO_CLOSE",
       "severity": "warning",
@@ -97,11 +56,6 @@
   ],
   "missing_clip_keys": [],
   "pipeline_recommendations": [
-    {
-      "track": "軌道 A (clips_scorebug.py)",
-      "issue": "Scorebug 換局瞬間即切至下一半局，導致 scorebug_half_start 與首棒內插系統性早標",
-      "suggestion": "勿直接以計分板半局首幀 - 5s 當作開打時間；應在該半局尋找第一個好壞球變化點 (bs != '0-0') 作為實際首球錨點，且必須與上一半局最後事件或三出局點拉開至少 50~60s 攻守交替緩衝。"
-    },
     {
       "track": "軌道 C (clips_vlm_fallback.py)",
       "issue": "Scorebug 缺漏半局的 VLM 定位未強制檢查跨多打席最小物理耗時",

@@ -52,7 +52,7 @@
         31029
       ],
       "title": "疑似 Scorebug 切局過早導致半局首事件早標",
-      "detail": "4局下 #01 標記於 1:21:51 (scorebug_half_start, scorebug_anchor)：語音時間訊號顯示 4局下 開局播報約在 1:24:08（早標約 137s）。",
+      "detail": "4局下 #01 標記於 1:21:51 (scorebug_anchor, scorebug_half_start)：語音時間訊號顯示 4局下 開局播報約在 1:24:08（早標約 137s）。",
       "pipeline_hint": "軌道 A (clips_scorebug.py) 不應直接取換局首幀 - 5s，應等待首次 bs != '0-0' 球數變動或跨局最小緩衝。"
     }
   ],
