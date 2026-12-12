@@ -1,4 +1,6 @@
 ﻿狀態,信心分數,頻道,開播日期,開播時間,片長,影片標題,影片連結,video_id,對應聯賽,對應日期,對應時間,客隊,主隊,比數,boxscore_url,備註
+unmatched,,@就是棒-臺中桃園高雄,2026-12-12,,49:47,【臺中U8】G17 台中小海盜黑 vs 台中小道奇藍,https://www.youtube.com/watch?v=hWjjf49blMI,hWjjf49blMI,,,,,,,,資料庫無 ±1 天同層級符合對手之賽程（可能為未納入CSV聯賽或友誼賽）
+unmatched,,@就是棒-臺中桃園高雄,2026-12-12,,50:34,【臺中U8】G16 台中遊艇 vs 台中小海盜黑,https://www.youtube.com/watch?v=ErdxyO5SbfE,ErdxyO5SbfE,,,,,,,,資料庫無 ±1 天同層級符合對手之賽程（可能為未納入CSV聯賽或友誼賽）
 matched,100.0,@就是棒-臺中桃園高雄,2026-12-06,,1:18:50,【臺中U10 小聯盟】G18 台中小海盜白 vs 台中道奇Minor,https://www.youtube.com/watch?v=bWF0F8RgXzo,bWF0F8RgXzo,2026 就是棒全國社區棒球秋季聯賽 【臺中U10】小聯盟,2026-12-06,13:30,台中小海盜(白),台中道奇Minor,1:6,https://myscore.games/show_record.php?id=10138&game_id=470,同日 / U10 / 小聯盟 / 對手:30+海盜:15
 matched,100.0,@就是棒-臺中桃園高雄,2026-12-06,,1:38:17,【臺中U10 小聯盟】G17 台中道奇Minor vs 台中小海盜黑,https://www.youtube.com/watch?v=HcKxIQOQRtc,HcKxIQOQRtc,2026 就是棒全國社區棒球秋季聯賽 【臺中U10】小聯盟,2026-12-06,12:00,台中道奇Minor,台中小海盜(黑),11:7,https://myscore.games/show_record.php?id=10137&game_id=470,同日 / U10 / 小聯盟 / 對手:30+海盜:15
 matched,100.0,@就是棒-臺中桃園高雄,2026-12-06,,1:42:50,【臺中U10 小聯盟】G19 台中小海盜黑 vs 台中小海盜白,https://www.youtube.com/watch?v=GjvnuNQzPXE,GjvnuNQzPXE,2026 就是棒全國社區棒球秋季聯賽 【臺中U10】小聯盟,2026-12-06,15:00,台中小海盜(黑),台中小海盜(白),24:6,https://myscore.games/show_record.php?id=10139&game_id=470,同日 / U10 / 小聯盟 / 內戰雙隊吻合

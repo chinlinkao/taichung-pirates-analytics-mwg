@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-12T01:41:19Z",
+  "updated_at": "2026-12-12T16:04:54Z",
   "videos": {
     "-Onb2HuiG6M": {
       "video_id": "-Onb2HuiG6M",
@@ -1008,6 +1008,22 @@
       "part_label": null,
       "is_match_video": 1,
       "fetched_at": "2026-11-25T06:15:28Z"
+    },
+    "ErdxyO5SbfE": {
+      "video_id": "ErdxyO5SbfE",
+      "channel_id": "UCZBmgBnKf1GOFEGq1tMdJcg",
+      "channel_handle": "@就是棒-臺中桃園高雄",
+      "source_tab": "streams",
+      "title": "【臺中U8】G16 台中遊艇 vs 台中小海盜黑",
+      "url": "https://www.youtube.com/watch?v=ErdxyO5SbfE",
+      "duration_sec": 3034,
+      "is_live_content": 1,
+      "broadcast_start_utc": null,
+      "broadcast_date_iso": "2026-12-12",
+      "broadcast_time": null,
+      "part_label": null,
+      "is_match_video": 1,
+      "fetched_at": "2026-12-12T16:04:54Z"
     },
     "F23903sdiCM": {
       "video_id": "F23903sdiCM",
@@ -3152,6 +3168,22 @@
       "part_label": null,
       "is_match_video": 1,
       "fetched_at": "2026-11-25T06:15:28Z"
+    },
+    "hWjjf49blMI": {
+      "video_id": "hWjjf49blMI",
+      "channel_id": "UCZBmgBnKf1GOFEGq1tMdJcg",
+      "channel_handle": "@就是棒-臺中桃園高雄",
+      "source_tab": "streams",
+      "title": "【臺中U8】G17 台中小海盜黑 vs 台中小道奇藍",
+      "url": "https://www.youtube.com/watch?v=hWjjf49blMI",
+      "duration_sec": 2987,
+      "is_live_content": 1,
+      "broadcast_start_utc": null,
+      "broadcast_date_iso": "2026-12-12",
+      "broadcast_time": null,
+      "part_label": null,
+      "is_match_video": 1,
+      "fetched_at": "2026-12-12T16:04:54Z"
     },
     "hZMUvl4w938": {
       "video_id": "hZMUvl4w938",
