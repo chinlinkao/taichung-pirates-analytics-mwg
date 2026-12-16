@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "updated_at": "2026-12-16T14:34:27Z",
+  "updated_at": "2026-12-16T17:12:56Z",
   "videos": {
     "ChHOF5wt_6A": {
       "video_id": "ChHOF5wt_6A",
@@ -15,6 +15,48 @@
       "match_date_hint": "2026-10-26",
       "part_label": null,
       "uploaded_at": "2026-12-16T14:34:27Z"
+    },
+    "2k6D9o5qHB8": {
+      "video_id": "2k6D9o5qHB8",
+      "drive_file_id": "1jTe9Ve3V6EKnQGwRKxBMQOvBgg5YPeKx",
+      "drive_file_name": "20261010_9587_pHzNMoBhQ2k_台中小海盜黑vs台中小海盜白.mp4",
+      "parent_folder_name": "20261010_9587_pHzNMoBhQ2k_台中小海盜黑vs台中小海盜白",
+      "channel_id": "UCO1r585Go1bAsMtptACjEbw",
+      "title": "【2026秋季 U12】台中小海盜(黑) vs 台中小海盜(白) 賽事精華",
+      "url": "https://www.youtube.com/watch?v=2k6D9o5qHB8",
+      "privacy_status": "unlisted",
+      "duration_sec": null,
+      "match_date_hint": "2026-10-10",
+      "part_label": null,
+      "uploaded_at": "2026-12-16T17:12:31Z"
+    },
+    "LhAbJVQvh2I": {
+      "video_id": "LhAbJVQvh2I",
+      "drive_file_id": "1dd9TLcfS7QDGsWBe7aVIUzeMXEfDfD2H",
+      "drive_file_name": "20261010_9588_MXqvlJCIw-g_臺中U12小聯盟_G9_台中戰狼_vs_台中小海盜黑.mp4",
+      "parent_folder_name": "20261010_9588_MXqvlJCIw-g_臺中U12小聯盟_G9_台中戰狼_vs_台中小海盜黑",
+      "channel_id": "UCO1r585Go1bAsMtptACjEbw",
+      "title": "【2026秋季 U12】台中戰狼 vs 台中小海盜(黑) 賽事精華",
+      "url": "https://www.youtube.com/watch?v=LhAbJVQvh2I",
+      "privacy_status": "unlisted",
+      "duration_sec": null,
+      "match_date_hint": "2026-10-10",
+      "part_label": null,
+      "uploaded_at": "2026-12-16T17:12:42Z"
+    },
+    "N1704fSq8pI": {
+      "video_id": "N1704fSq8pI",
+      "drive_file_id": "1ieFVTEAO-LC3C3_oBmSyp7kWK3AMxksI",
+      "drive_file_name": "20261010_9589_u8LH2VlXe0A_臺中U12小聯盟_G10_台中小海盜白_vs_台中戰狼.mp4",
+      "parent_folder_name": "20261010_9589_u8LH2VlXe0A_臺中U12小聯盟_G10_台中小海盜白_vs_台中戰狼",
+      "channel_id": "UCO1r585Go1bAsMtptACjEbw",
+      "title": "【2026秋季 U12】台中小海盜(白) vs 台中戰狼 賽事精華",
+      "url": "https://www.youtube.com/watch?v=N1704fSq8pI",
+      "privacy_status": "unlisted",
+      "duration_sec": null,
+      "match_date_hint": "2026-10-10",
+      "part_label": null,
+      "uploaded_at": "2026-12-16T17:12:56Z"
     }
   }
 }
