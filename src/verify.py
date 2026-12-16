@@ -62,6 +62,7 @@ class VerificationRunner:
             self.check_baseball_logic_and_stats(conn)
             self.check_views_and_aggregations(conn)
             self.check_youtube_videos(conn)
+            self.check_highlight_videos(conn)
 
             print("=" * 60)
             if self.passed:
@@ -433,6 +434,77 @@ class VerificationRunner:
         total_matches = c.execute("SELECT COUNT(*) FROM matches;").fetchone()[0]
         self.log_success(
             f"已收錄 {match_video_cnt} 支海盜比賽影片（排除短片 {excluded_cnt} 支），"
+            f"成功配對 {linked_videos} 支 -> {linked_matches}/{total_matches} 筆賽程列（共 {total_links} 筆關聯）"
+        )
+
+    def check_highlight_videos(self, conn: sqlite3.Connection):
+        print("\n[7/7] 檢查賽事精華影片連結與賽程關聯 (Highlight Videos Check)...")
+        c = conn.cursor()
+
+        c.execute(
+            "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name IN ('highlight_videos', 'match_highlights');"
+        )
+        if c.fetchone()[0] < 2:
+            self.log_success("資料庫尚未建立 highlight_videos / match_highlights 表，略過精華影片檢查")
+            return
+
+        c.execute("SELECT COUNT(*) FROM highlight_videos;")
+        total_hl = c.fetchone()[0]
+        if total_hl == 0:
+            self.log_success("highlight_videos 目前為 0 筆，無異常（待首次上傳後自動納入檢查）")
+            return
+
+        # 1. 檢查所有精華影片 URL 格式
+        c.execute(
+            "SELECT COUNT(*) FROM highlight_videos WHERE url NOT LIKE 'https://www.youtube.com/watch?v=%';"
+        )
+        bad_url_cnt = c.fetchone()[0]
+        if bad_url_cnt == 0:
+            self.log_success(f"賽事精華網址格式驗證: 全部 {total_hl} 筆皆為合法 YouTube 連結")
+        else:
+            self.log_error(f"發現 {bad_url_cnt} 筆不合法的賽事精華 YouTube 連結格式！")
+
+        # 2. 檢查海盜內戰雙視角精華綁定一致性
+        c.execute(
+            """
+            SELECT m.boxscore_url, COUNT(DISTINCT m.id) AS match_cnt
+            FROM matches m
+            WHERE m.boxscore_url IS NOT NULL
+            GROUP BY m.boxscore_url
+            HAVING match_cnt > 1;
+            """
+        )
+        civil_inconsistent = 0
+        for row in c.fetchall():
+            m_ids = [
+                r[0]
+                for r in c.execute(
+                    "SELECT id FROM matches WHERE boxscore_url = ?;", (row["boxscore_url"],)
+                ).fetchall()
+            ]
+            sets = [
+                tuple(
+                    r[0]
+                    for r in c.execute(
+                        "SELECT video_id FROM match_highlights WHERE match_id = ? ORDER BY video_id;",
+                        (mid,),
+                    ).fetchall()
+                )
+                for mid in m_ids
+            ]
+            if len(set(sets)) > 1:
+                civil_inconsistent += 1
+
+        if civil_inconsistent == 0:
+            self.log_success("海盜內戰精華一致性: 同場次雙隊視角綁定完全同步")
+        else:
+            self.log_error(f"海盜內戰有 {civil_inconsistent} 場次雙視角賽事精華不一致！")
+
+        c.execute("SELECT COUNT(DISTINCT match_id), COUNT(*), COUNT(DISTINCT video_id) FROM match_highlights;")
+        linked_matches, total_links, linked_videos = c.fetchone()
+        total_matches = c.execute("SELECT COUNT(*) FROM matches;").fetchone()[0]
+        self.log_success(
+            f"已收錄 {total_hl} 支賽事精華影片，"
             f"成功配對 {linked_videos} 支 -> {linked_matches}/{total_matches} 筆賽程列（共 {total_links} 筆關聯）"
         )
 

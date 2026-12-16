@@ -1,0 +1,427 @@
+"""Google Drive + YouTube 賽事精華同步模組離線 Mock 測試 (tests/test_highlights_sync.py)。"""
+
+from __future__ import annotations
+
+import json
+import os
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+from scripts.setup_google_oauth import _upsert_env_file
+from src.highlights_sync import (
+    DRIVE_SCOPES,
+    FOLDER_MIME,
+    SCOPES,
+    YOUTUBE_SCOPES,
+    build_drive_and_youtube_services,
+    list_drive_highlight_files,
+    list_local_highlight_files,
+    sync_highlights,
+)
+from tests.test_highlights_match import _seed_test_db
+
+
+class _FakeExecute:
+    def __init__(self, payload: dict):
+        self._payload = payload
+
+    def execute(self):
+        return self._payload
+
+
+class _FakeFilesResource:
+    def __init__(self, tree: dict[str, list[dict]], contents: dict[str, bytes]):
+        self.tree = tree
+        self.contents = contents
+        self.created_folders: list[dict] = []
+        self.moved_files: list[dict] = []
+
+    def list(self, q: str = "", **kwargs):
+        # 簡化解析 "'<parent_id>' in parents"
+        parent_id = q.split("'")[1]
+        children = self.tree.get(parent_id, [])
+        if "name = 'uploaded'" in q:
+            children = [
+                f for f in children if f.get("name") == "uploaded" and f.get("mimeType") == FOLDER_MIME
+            ]
+        return _FakeExecute({"files": list(children)})
+
+    def create(self, body: dict, **kwargs):
+        new_id = f"uploaded_{body['parents'][0]}"
+        folder_rec = {"id": new_id, "name": body["name"], "mimeType": FOLDER_MIME}
+        self.tree.setdefault(body["parents"][0], []).append(folder_rec)
+        self.created_folders.append(folder_rec)
+        return _FakeExecute({"id": new_id})
+
+    def update(self, fileId: str, addParents: str, removeParents: str, **kwargs):
+        self.moved_files.append(
+            {"fileId": fileId, "addParents": addParents, "removeParents": removeParents}
+        )
+        return _FakeExecute({"id": fileId, "parents": [addParents]})
+
+    def get_media(self, fileId: str, **kwargs):
+        return {"fileId": fileId, "data": self.contents.get(fileId, b"fake-mp4-bytes")}
+
+
+class _FakeDriveService:
+    def __init__(self, tree: dict[str, list[dict]], contents: dict[str, bytes]):
+        self._files = _FakeFilesResource(tree, contents)
+
+    def files(self):
+        return self._files
+
+
+class _FakeUploadRequest:
+    def __init__(self, result_or_exc):
+        self._result_or_exc = result_or_exc
+
+    def next_chunk(self):
+        if isinstance(self._result_or_exc, Exception):
+            raise self._result_or_exc
+        return None, self._result_or_exc
+
+
+class _FakeVideosResource:
+    def __init__(self, responses: list[dict | Exception]):
+        self._responses = list(responses)
+        self.calls: list[dict] = []
+
+    def insert(self, part: str, body: dict, media_body=None):
+        self.calls.append({"part": part, "body": body, "media_body": media_body})
+        item = self._responses.pop(0)
+        return _FakeUploadRequest(item)
+
+
+class _FakePlaylistItemsResource:
+    def __init__(self):
+        self.calls: list[dict] = []
+
+    def insert(self, part: str, body: dict):
+        self.calls.append({"part": part, "body": body})
+        return _FakeExecute({"id": "pli_1"})
+
+
+class _FakeYoutubeService:
+    def __init__(self, responses: list[dict | Exception]):
+        self._videos = _FakeVideosResource(responses)
+        self._playlist_items = _FakePlaylistItemsResource()
+
+    def videos(self):
+        return self._videos
+
+    def playlistItems(self):
+        return self._playlist_items
+
+
+class _FakeHttpError(Exception):
+    def __init__(self, status: int, reason: str):
+        super().__init__(f"HTTP {status}: {reason}")
+
+        class _Resp:
+            def __init__(self, s: int):
+                self.status = s
+
+        self.resp = _Resp(status)
+        self.content = json.dumps({"error": {"errors": [{"reason": reason}]}}).encode("utf-8")
+
+
+def _fake_download_drive_file(drive_service, file_id: str, dest_path: Path) -> Path:
+    data = drive_service.files().contents.get(file_id, b"mp4")
+    dest_path.write_bytes(data)
+    return dest_path
+
+
+class TestHighlightsSync(unittest.TestCase):
+    def _build_mock_drive(self) -> _FakeDriveService:
+        sub_name = "20261026_468_XegkC7ILcrs_臺中U12小聯盟_G16_台中小海盜黑_vs_台中仁美M"
+        tree = {
+            "root_hl": [
+                {"id": "sub_157", "name": sub_name, "mimeType": FOLDER_MIME},
+                {"id": "sub_uploaded", "name": "uploaded", "mimeType": FOLDER_MIME},
+                {"id": "drv_direct", "name": "match160_精華.mp4", "mimeType": "video/mp4", "size": "1024"},
+                {"id": "drv_ignore_txt", "name": "readme.txt", "mimeType": "text/plain", "size": "10"},
+            ],
+            "sub_157": [
+                {
+                    "id": "drv_157_mp4",
+                    "name": f"{sub_name}.mp4",
+                    "mimeType": "video/mp4",
+                    "size": "91601758",
+                },
+                {"id": "sub_seg", "name": "mp4_segments", "mimeType": FOLDER_MIME},
+                {"id": "drv_json", "name": "pa_audit_report.json", "mimeType": "application/json", "size": "200"},
+                {"id": "drv_jpg", "name": "pa_review_grid.jpg", "mimeType": "image/jpeg", "size": "500"},
+            ],
+            "sub_seg": [
+                {"id": "seg_1", "name": "pa_01.mp4", "mimeType": "video/mp4", "size": "5000"},
+            ],
+            "sub_uploaded": [
+                {"id": "old_1", "name": "already_done.mp4", "mimeType": "video/mp4", "size": "1000"},
+            ],
+        }
+        contents = {"drv_157_mp4": b"video-157", "drv_direct": b"video-160"}
+        return _FakeDriveService(tree, contents)
+
+    def test_drive_listing_skips_segments_uploaded_and_non_videos(self) -> None:
+        drive = self._build_mock_drive()
+        all_items = list_drive_highlight_files(drive, "root_hl")
+        self.assertEqual([i["drive_file_id"] for i in all_items], ["drv_direct", "drv_157_mp4"])
+
+        sub_items = list_drive_highlight_files(
+            drive,
+            "root_hl",
+            subfolder_name="20261026_468_XegkC7ILcrs_臺中U12小聯盟_G16_台中小海盜黑_vs_台中仁美M",
+        )
+        self.assertEqual([i["drive_file_id"] for i in sub_items], ["drv_157_mp4"])
+
+    def test_dry_run_has_zero_side_effects_on_local_dir(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_dir = Path(tmp)
+            db_path = tmp_dir / "pirates.db"
+            conn = _seed_test_db(db_path)
+            conn.close()
+
+            sub_dir = tmp_dir / "20261026_468_XegkC7ILcrs_臺中U12小聯盟_G16_台中小海盜黑_vs_台中仁美M"
+            sub_dir.mkdir()
+            mp4 = sub_dir / "20261026_468_XegkC7ILcrs_臺中U12小聯盟_G16_台中小海盜黑_vs_台中仁美M.mp4"
+            mp4.write_bytes(b"test-mp4")
+            (sub_dir / "pa_audit_report.json").write_text("{}", encoding="utf-8")
+            seg_dir = sub_dir / "mp4_segments"
+            seg_dir.mkdir()
+            (seg_dir / "pa_01.mp4").write_bytes(b"seg")
+
+            cache_path = tmp_dir / "highlight_videos.json"
+            summary = sync_highlights(
+                local_dir=sub_dir,
+                dry_run=True,
+                db_path=db_path,
+                cache_path=cache_path,
+            )
+            self.assertEqual(summary["found"], 1)
+            self.assertEqual(summary["uploaded"], 0)
+            self.assertEqual(summary["results"][0]["match_ids"], [157])
+            self.assertEqual(
+                summary["results"][0]["title"],
+                "【2026秋季 U12】台中小海盜(黑) vs 台中仁美M 賽事精華",
+            )
+            self.assertFalse(cache_path.exists())
+            self.assertTrue(mp4.exists())
+            self.assertFalse((sub_dir / "uploaded").exists())
+
+    def test_upload_dedup_move_playlist_and_quota_checkpoint(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_dir = Path(tmp)
+            db_path = tmp_dir / "pirates.db"
+            conn = _seed_test_db(db_path)
+            conn.close()
+
+            cache_path = tmp_dir / "highlight_videos.json"
+            cache_path.write_text(
+                json.dumps(
+                    {
+                        "schema_version": "1.0.0",
+                        "updated_at": None,
+                        "videos": {
+                            "EXISTING_YT": {
+                                "video_id": "EXISTING_YT",
+                                "drive_file_id": "drv_direct",
+                                "drive_file_name": "match160_精華.mp4",
+                                "channel_id": "UC1",
+                                "title": "已存在",
+                                "url": "https://www.youtube.com/watch?v=EXISTING_YT",
+                                "privacy_status": "unlisted",
+                            }
+                        },
+                    }
+                ),
+                encoding="utf-8",
+            )
+
+            drive = self._build_mock_drive()
+            youtube = _FakeYoutubeService(
+                [
+                    {
+                        "id": "YT_NEW_157",
+                        "snippet": {"channelId": "UC_PIRATES"},
+                        "status": {"privacyStatus": "private"},  # 測試未審核專案降級警示但不中斷
+                    }
+                ]
+            )
+
+            with (
+                patch("src.highlights_sync.download_drive_file", side_effect=_fake_download_drive_file),
+                patch("src.highlights_sync.MediaFileUpload", side_effect=lambda *a, **k: object()),
+            ):
+                summary = sync_highlights(
+                    folder_id="root_hl",
+                    playlist_id="PL_TEST_1",
+                    privacy_status="unlisted",
+                    dry_run=False,
+                    run_match=False,
+                    db_path=db_path,
+                    cache_path=cache_path,
+                    drive_service=drive,
+                    youtube_service=youtube,
+                )
+
+            self.assertEqual(summary["found"], 2)
+            self.assertEqual(summary["skipped"], 1)
+            self.assertEqual(summary["uploaded"], 1)
+            self.assertFalse(summary["quota_exceeded"])
+
+            # 檢查原子寫入註冊表、播放清單與 Drive uploaded/ 移動
+            saved = json.loads(cache_path.read_text(encoding="utf-8"))
+            self.assertIn("YT_NEW_157", saved["videos"])
+            self.assertEqual(saved["videos"]["YT_NEW_157"]["privacy_status"], "private")
+            self.assertEqual(len(youtube._playlist_items.calls), 1)
+            self.assertEqual(len(drive.files().created_folders), 1)
+            self.assertEqual(
+                drive.files().moved_files[0],
+                {"fileId": "drv_157_mp4", "addParents": "uploaded_sub_157", "removeParents": "sub_157"},
+            )
+
+            # 模擬第 2 支遇到 HTTP 403 quotaExceeded，確認第 1 支已完成紀錄不遺失
+            drive_q = self._build_mock_drive()
+            cache_q = tmp_dir / "highlight_videos_q.json"
+            youtube_q = _FakeYoutubeService(
+                [
+                    {
+                        "id": "YT_OK_FIRST",
+                        "snippet": {"channelId": "UC_PIRATES"},
+                        "status": {"privacyStatus": "unlisted"},
+                    },
+                    _FakeHttpError(403, "quotaExceeded"),
+                ]
+            )
+
+            with (
+                patch("src.highlights_sync.download_drive_file", side_effect=_fake_download_drive_file),
+                patch("src.highlights_sync.MediaFileUpload", side_effect=lambda *a, **k: object()),
+                patch("src.highlights_sync.HttpError", _FakeHttpError),
+            ):
+                summary_q = sync_highlights(
+                    folder_id="root_hl",
+                    dry_run=False,
+                    run_match=False,
+                    db_path=db_path,
+                    cache_path=cache_q,
+                    drive_service=drive_q,
+                    youtube_service=youtube_q,
+                )
+
+            self.assertEqual(summary_q["uploaded"], 1)
+            self.assertTrue(summary_q["quota_exceeded"])
+            saved_q = json.loads(cache_q.read_text(encoding="utf-8"))
+            self.assertIn("YT_OK_FIRST", saved_q["videos"])
+
+    def test_local_scan_subfolders_skips_uploaded_and_segments(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "highlights"
+            sub = root / "20261026_468_XegkC7ILcrs_臺中U12小聯盟_G16_台中小海盜黑_vs_台中仁美M"
+            sub.mkdir(parents=True)
+            (sub / "main.mp4").write_bytes(b"1")
+            (sub / "mp4_segments").mkdir()
+            (sub / "mp4_segments" / "seg.mp4").write_bytes(b"2")
+            (root / "uploaded").mkdir()
+            (root / "uploaded" / "done.mp4").write_bytes(b"3")
+
+            items = list_local_highlight_files(root, scan_subfolders=True)
+            self.assertEqual([i["file_name"] for i in items], ["main.mp4"])
+
+    def test_dual_token_brand_account_and_single_token_fallback(self) -> None:
+        captured_cred_calls: list[dict] = []
+
+        def _fake_build_creds(
+            client_id=None,
+            client_secret=None,
+            refresh_token=None,
+            scopes=None,
+            token_env_name="GOOGLE_REFRESH_TOKEN",
+        ):
+            tok = (refresh_token or os.environ.get(token_env_name) or "").strip()
+            call_info = {"token": tok, "scopes": scopes, "env_name": token_env_name}
+            captured_cred_calls.append(call_info)
+            return call_info
+
+        def _fake_build_services(creds, need_drive=True, need_youtube=True):
+            return (
+                {"service": "drive", "creds": creds} if need_drive else None,
+                {"service": "youtube", "creds": creds} if need_youtube else None,
+            )
+
+        # 1. 有設定 YOUTUBE_REFRESH_TOKEN 時，Drive 與 YouTube 必須各自用對應 Scope 與 Token
+        with (
+            patch.dict(
+                os.environ,
+                {
+                    "GOOGLE_CLIENT_ID": "cid",
+                    "GOOGLE_CLIENT_SECRET": "csec",
+                    "GOOGLE_REFRESH_TOKEN": "drv_tok",
+                    "YOUTUBE_REFRESH_TOKEN": "yt_brand_tok",
+                },
+                clear=False,
+            ),
+            patch("src.highlights_sync.build_google_credentials", side_effect=_fake_build_creds),
+            patch("src.highlights_sync.build_google_services", side_effect=_fake_build_services),
+        ):
+            drv, yt = build_drive_and_youtube_services(need_drive=True, need_youtube=True)
+
+        self.assertEqual(drv["creds"], {"token": "drv_tok", "scopes": DRIVE_SCOPES, "env_name": "GOOGLE_REFRESH_TOKEN"})
+        self.assertEqual(yt["creds"], {"token": "yt_brand_tok", "scopes": YOUTUBE_SCOPES, "env_name": "YOUTUBE_REFRESH_TOKEN"})
+
+        # 2. 未設定 YOUTUBE_REFRESH_TOKEN 時，向下相容使用單一 GOOGLE_REFRESH_TOKEN + SCOPES
+        captured_cred_calls.clear()
+        with (
+            patch.dict(
+                os.environ,
+                {
+                    "GOOGLE_CLIENT_ID": "cid",
+                    "GOOGLE_CLIENT_SECRET": "csec",
+                    "GOOGLE_REFRESH_TOKEN": "drv_tok",
+                    "YOUTUBE_REFRESH_TOKEN": "",
+                },
+                clear=False,
+            ),
+            patch("src.highlights_sync.build_google_credentials", side_effect=_fake_build_creds),
+            patch("src.highlights_sync.build_google_services", side_effect=_fake_build_services),
+        ):
+            drv2, yt2 = build_drive_and_youtube_services(need_drive=True, need_youtube=True)
+
+        self.assertEqual(len(captured_cred_calls), 1)
+        self.assertEqual(drv2["creds"]["token"], "drv_tok")
+        self.assertEqual(drv2["creds"]["scopes"], SCOPES)
+        self.assertEqual(yt2["creds"]["token"], "drv_tok")
+
+    def test_upsert_env_preserves_existing_keys_when_adding_youtube_token(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            env_path = Path(tmp) / ".env"
+            env_path.write_text(
+                "GEMINI_API_KEY=gem_123\n"
+                "GOOGLE_CLIENT_ID=cid_1\n"
+                "GOOGLE_CLIENT_SECRET=csec_1\n"
+                "GOOGLE_REFRESH_TOKEN=drv_tok_1\n"
+                "GDRIVE_HIGHLIGHTS_FOLDER_ID=folder_1\n",
+                encoding="utf-8",
+            )
+            _upsert_env_file(
+                env_path,
+                {
+                    "GOOGLE_CLIENT_ID": "cid_1",
+                    "GOOGLE_CLIENT_SECRET": "csec_1",
+                    "YOUTUBE_REFRESH_TOKEN": "yt_brand_tok_2",
+                },
+            )
+            content = env_path.read_text(encoding="utf-8")
+            self.assertIn("GEMINI_API_KEY=gem_123", content)
+            self.assertIn("GOOGLE_REFRESH_TOKEN=drv_tok_1", content)
+            self.assertIn("GDRIVE_HIGHLIGHTS_FOLDER_ID=folder_1", content)
+            self.assertIn("YOUTUBE_REFRESH_TOKEN=yt_brand_tok_2", content)
+
+
+if __name__ == "__main__":
+    unittest.main()

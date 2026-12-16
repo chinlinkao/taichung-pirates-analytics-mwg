@@ -29,6 +29,7 @@ from src.seed_loader import DEFAULT_CSV_PATH, load_seeds
 from src.verify import VerificationRunner
 from src.youtube_match import match_and_store_videos
 from src.youtube_sync import DEFAULT_YT_CACHE_PATH, sync_youtube_videos
+from src.highlights_match import match_and_store_highlights
 
 TAIPEI_TZ = timezone(timedelta(hours=8))
 
@@ -110,6 +111,7 @@ def run_pipeline(
     else:
         print("  - 已指定 --skip-youtube，跳過 YouTube 網路同步。")
     match_and_store_videos(db_path=db_path, cache_path=DEFAULT_YT_CACHE_PATH)
+    match_and_store_highlights(db_path=db_path)
 
     # 4. 自動化驗證階段
     print("\n>>> [階段 4/5] 執行數據邏輯與完整性交叉驗算 (verify.py)...")

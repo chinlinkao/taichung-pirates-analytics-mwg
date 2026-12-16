@@ -237,12 +237,41 @@ def build_dataset(
                 }
             )
 
+    highlights_by_match_id: dict[int, list[dict[str, Any]]] = {}
+    has_hl_tables = (
+        conn.execute(
+            "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name IN ('highlight_videos', 'match_highlights');"
+        ).fetchone()[0]
+        == 2
+    )
+    matched_highlight_ids: set[str] = set()
+    if has_hl_tables:
+        hl_rows = conn.execute(
+            """
+            SELECT mh.match_id, hv.video_id, hv.url, hv.title, mh.label
+            FROM match_highlights mh
+            JOIN highlight_videos hv ON mh.video_id = hv.video_id
+            ORDER BY mh.match_id ASC, mh.sort_order ASC, mh.video_id ASC;
+            """
+        ).fetchall()
+        for hl in hl_rows:
+            matched_highlight_ids.add(hl["video_id"])
+            highlights_by_match_id.setdefault(hl["match_id"], []).append(
+                {
+                    "video_id": hl["video_id"],
+                    "url": hl["url"],
+                    "title": hl["title"],
+                    "label": hl["label"],
+                }
+            )
+
     existing_gameday_files: set[str] = set()
     if gameday_dir.exists() and gameday_dir.is_dir():
         existing_gameday_files = {p.name for p in gameday_dir.glob("*.html")}
 
     matches: list[dict[str, Any]] = []
     matches_with_video = 0
+    matches_with_highlight = 0
     matches_with_gameday = 0
     for row in raw_matches:
         pirate_side, opponent_team = resolve_pirate_side(
@@ -251,6 +280,9 @@ def build_dataset(
         yt_list = videos_by_match_id.get(row["id"], [])
         if yt_list:
             matches_with_video += 1
+        hl_list = highlights_by_match_id.get(row["id"], [])
+        if hl_list:
+            matches_with_highlight += 1
 
         gameday_url: Optional[str] = None
         src_url = row["pbp_url"] or row["boxscore_url"] or ""
@@ -281,6 +313,7 @@ def build_dataset(
                 "summary_url": row["summary_url"],
                 "gameday_url": gameday_url,
                 "youtube_videos": yt_list,
+                "highlight_videos": hl_list,
             }
         )
 
@@ -301,6 +334,8 @@ def build_dataset(
                 "matches": len(matches),
                 "youtube_videos": len(matched_video_ids),
                 "matches_with_video": matches_with_video,
+                "highlight_videos": len(matched_highlight_ids),
+                "matches_with_highlight": matches_with_highlight,
                 "matches_with_gameday": matches_with_gameday,
             },
             "filter_options": {

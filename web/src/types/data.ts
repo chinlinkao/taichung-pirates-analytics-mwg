@@ -214,6 +214,7 @@ export interface MatchRecord {
   summary_url: string | null;
   gameday_url?: string | null;
   youtube_videos?: MatchYoutubeVideo[];
+  highlight_videos?: MatchYoutubeVideo[];
 }
 
 export interface CareerBattingBenchmark {
@@ -249,6 +250,8 @@ export interface PiratesDataset {
       matches: number;
       youtube_videos?: number;
       matches_with_video?: number;
+      highlight_videos?: number;
+      matches_with_highlight?: number;
       matches_with_gameday?: number;
     };
     filter_options: {
@@ -417,6 +420,7 @@ export interface MatchViewRow {
   summaryUrl: string | null;
   gamedayUrl: string | null;
   youtubeVideos: MatchYoutubeVideo[];
+  highlightVideos: MatchYoutubeVideo[];
 }
 
 export interface OpponentSummary {

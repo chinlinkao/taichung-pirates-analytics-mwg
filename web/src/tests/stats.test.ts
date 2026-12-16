@@ -518,6 +518,56 @@ describe("YouTube 比賽影片連結資料完整性與賽程視角整合", () =>
     const gamedayUrls = new Set(civilPair.map((m) => m.gameday_url));
     expect(gamedayUrls.size).toBe(2);
   });
+
+  it("賽事精華連結結構合規且 computeOpponents 與海盜內戰雙視角映射正確", () => {
+    // 1. 驗證真實靜態資料中若有 highlight_videos，欄位結構皆合規且正確映射至 highlightVideos
+    const withHighlights = dataset.matches.filter(
+      (m) => Array.isArray(m.highlight_videos) && m.highlight_videos.length > 0
+    );
+    for (const match of withHighlights) {
+      for (const h of match.highlight_videos ?? []) {
+        expect(h.video_id.length).toBeGreaterThan(0);
+        expect(h.url).toMatch(/^https:\/\/www\.youtube\.com\/watch\?v=/);
+        expect(h.title.length).toBeGreaterThan(0);
+        expect(h.label.length).toBeGreaterThan(0);
+      }
+    }
+
+    const oppSummary = computeOpponents(dataset, allTeamIds, null, index);
+    const viewWithHighlights = oppSummary.matches.filter(
+      (m) => m.highlightVideos.length > 0
+    );
+    expect(viewWithHighlights.length).toBe(withHighlights.length);
+
+    // 2. 以合成資料驗證海盜內戰雙視角同步保留相同賽事精華連結
+    const civilSample = dataset.matches.filter(
+      (m) => m.league_id === 468 && m.boxscore_url?.includes("id=9587")
+    );
+    expect(civilSample.length).toBe(2);
+    const sampleHighlight = [
+      {
+        video_id: "HL_TEST_123",
+        url: "https://www.youtube.com/watch?v=HL_TEST_123",
+        title: "【2026秋季 U12】台中小海盜(白)A vs 台中小海盜(黑) 賽事精華",
+        label: "賽事精華",
+      },
+    ];
+    const syntheticDataset: PiratesDataset = {
+      ...dataset,
+      matches: dataset.matches.map((m) =>
+        m.league_id === 468 && m.boxscore_url?.includes("id=9587")
+          ? { ...m, highlight_videos: sampleHighlight }
+          : m
+      ),
+    };
+    const synthSummary = computeOpponents(syntheticDataset, allTeamIds, null);
+    const synthCivilRows = synthSummary.matches.filter((m) =>
+      m.boxscoreUrl?.includes("id=9587")
+    );
+    expect(synthCivilRows.length).toBe(2);
+    expect(synthCivilRows[0]?.highlightVideos).toEqual(sampleHighlight);
+    expect(synthCivilRows[1]?.highlightVideos).toEqual(sampleHighlight);
+  });
 });
 
 describe("球員影片集合靜態資料與 URL 狀態同步", () => {

@@ -241,6 +241,35 @@ CREATE TABLE IF NOT EXISTS player_video_clips (
 CREATE INDEX IF NOT EXISTS idx_player_video_clips_uid ON player_video_clips(player_uid);
 CREATE INDEX IF NOT EXISTS idx_player_video_clips_match ON player_video_clips(match_id);
 
+-- 15. 賽事精華影片總表（由 Google Drive 自動上傳至 YouTube 之精華影片紀錄）
+CREATE TABLE IF NOT EXISTS highlight_videos (
+    video_id            TEXT PRIMARY KEY,
+    drive_file_id       TEXT UNIQUE,
+    drive_file_name     TEXT NOT NULL,
+    channel_id          TEXT,
+    title               TEXT NOT NULL,
+    url                 TEXT NOT NULL,
+    privacy_status      TEXT NOT NULL DEFAULT 'unlisted',
+    duration_sec        INTEGER,
+    match_date_hint     TEXT,
+    part_label          TEXT,
+    uploaded_at         TEXT
+);
+
+-- 16. 賽程與賽事精華影片多對多關聯表（支援單場多支精華與海盜內戰雙視角同步）
+CREATE TABLE IF NOT EXISTS match_highlights (
+    match_id            INTEGER NOT NULL REFERENCES matches(id) ON DELETE CASCADE,
+    video_id            TEXT NOT NULL REFERENCES highlight_videos(video_id) ON DELETE CASCADE,
+    label               TEXT NOT NULL DEFAULT '賽事精華',
+    match_confidence    REAL,
+    match_source        TEXT NOT NULL DEFAULT 'auto',
+    sort_order          INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (match_id, video_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_match_highlights_match_id ON match_highlights(match_id);
+CREATE INDEX IF NOT EXISTS idx_match_highlights_video_id ON match_highlights(video_id);
+
 -- ============================================================
 -- 分析用 Views（支援跨屆動態重算率值，不受單頁四捨五入影響）
 -- ============================================================

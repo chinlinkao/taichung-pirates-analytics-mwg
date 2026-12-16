@@ -734,6 +734,7 @@ export function computeOpponents(
       summaryUrl: match.summary_url,
       gamedayUrl: match.gameday_url ?? null,
       youtubeVideos: match.youtube_videos ?? [],
+      highlightVideos: match.highlight_videos ?? [],
     });
   }
 

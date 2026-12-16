@@ -815,6 +815,19 @@ table.data-table tbody th.is-sticky-col {
   filter: brightness(0.96);
 }
 
+.ext-link--highlight {
+  border-color: var(--color-highlight-border);
+  background: var(--color-highlight-soft);
+  color: var(--color-highlight-accent);
+  font-weight: 700;
+}
+
+.ext-link--highlight:hover {
+  border-color: var(--color-highlight-accent);
+  color: var(--color-highlight-accent);
+  filter: brightness(0.96);
+}
+
 .ext-link-icon {
   flex: none;
 }

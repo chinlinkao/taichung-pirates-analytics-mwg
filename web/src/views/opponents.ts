@@ -58,6 +58,26 @@ function createPlayIconSvg(): SVGSVGElement {
   return svg;
 }
 
+function createHighlightIconSvg(): SVGSVGElement {
+  const svgNs = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(svgNs, "svg");
+  svg.setAttribute("class", "ext-link-icon");
+  svg.setAttribute("viewBox", "0 0 16 16");
+  svg.setAttribute("width", "12");
+  svg.setAttribute("height", "12");
+  svg.setAttribute("aria-hidden", "true");
+  svg.setAttribute("focusable", "false");
+
+  const path = document.createElementNS(svgNs, "path");
+  path.setAttribute("fill", "currentColor");
+  path.setAttribute(
+    "d",
+    "M8 1.25 9.75 6 14.5 7.75 9.75 9.5 8 14.25 6.25 9.5 1.5 7.75 6.25 6 8 1.25Zm4.75.4.55 1.45 1.45.55-1.45.55-.55 1.45-.55-1.45-1.45-.55 1.45-.55.55-1.45Z"
+  );
+  svg.append(path);
+  return svg;
+}
+
 function createExternalLinksCell(row: MatchViewRow): Node {
   const links: Array<{ label: string; url: string }> = [];
   if (row.boxscoreUrl) {
@@ -70,7 +90,12 @@ function createExternalLinksCell(row: MatchViewRow): Node {
     links.push({ label: "戰況表", url: row.summaryUrl });
   }
 
-  if (links.length === 0 && !row.gamedayUrl && row.youtubeVideos.length === 0) {
+  if (
+    links.length === 0 &&
+    !row.gamedayUrl &&
+    row.youtubeVideos.length === 0 &&
+    row.highlightVideos.length === 0
+  ) {
     return document.createTextNode("-");
   }
 
@@ -115,6 +140,24 @@ function createExternalLinksCell(row: MatchViewRow): Node {
       `${video.label}：${video.title}（開啟新分頁）`
     );
     a.append(createPlayIconSvg(), document.createTextNode(`${video.label} ↗`));
+    wrap.append(a);
+  }
+
+  for (const highlight of row.highlightVideos) {
+    const a = document.createElement("a");
+    a.className = "ext-link ext-link--highlight";
+    a.href = highlight.url;
+    a.target = "_blank";
+    a.rel = "noopener noreferrer";
+    a.title = highlight.title;
+    a.setAttribute(
+      "aria-label",
+      `${highlight.label}：${highlight.title}（開啟新分頁）`
+    );
+    a.append(
+      createHighlightIconSvg(),
+      document.createTextNode(`${highlight.label} ↗`)
+    );
     wrap.append(a);
   }
   return wrap;
