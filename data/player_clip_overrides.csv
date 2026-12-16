@@ -1,1 +1,9 @@
 ﻿match_id,player_uid,clip_type,inning,half_side,event_index,video_id,start_sec,note
+157,曾〇瑞_2015-07,batting,1,TOP,2,XegkC7ILcrs,137,[gemini_manifest] PA_01 too_late(原194s->137s; clip=144.0-158.5s)
+157,高〇展_2015-10,batting,1,TOP,4,XegkC7ILcrs,166,[gemini_manifest] PA_02 too_late(原232s->166s; clip=190.5-201.0s)
+157,羅〇宣_2014-12,fielding,1,BOT,2,XegkC7ILcrs,437,[gemini_manifest] PA_04 too_late(原451s->437s; clip=442.0-451.0s)
+157,楊〇皓_2016-02,fielding,1,BOT,6,XegkC7ILcrs,655,[gemini_manifest] PA_07 too_late(原778s->655s; clip=660.5-675.0s)
+157,陳〇翔_2015-01,fielding,1,BOT,11,XegkC7ILcrs,831,[gemini_manifest] non_pa_1B_2 too_late(原859s->831s; clip=836.0-848.0s)
+157,林〇恩_2015-03,batting,2,TOP,1,XegkC7ILcrs,996,[gemini_manifest] PA_09 too_late(原1040s->996s; clip=1020.0-1030.5s)
+157,陳〇翊_2016-06,batting,2,TOP,12,XegkC7ILcrs,1524,[gemini_manifest] PA_14 too_late(原1548s->1524s; clip=1541.5-1551.0s)
+157,陳〇然_2014-10,batting,5,TOP,2,XegkC7ILcrs,4481,[gemini_manifest] PA_42 too_late(原4492s->4481s; clip=4488.0-4499.0s)
