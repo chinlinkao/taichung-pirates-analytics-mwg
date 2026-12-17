@@ -3,7 +3,11 @@ import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { MAIN_TABS } from "../components/tabs";
 import { reorderColumnKeys, resolveColumnOrder } from "../components/data-table";
-import { MATCH_COLUMNS, DEFAULT_MATCH_COLUMN_KEYS } from "../views/opponents";
+import {
+  MATCH_COLUMNS,
+  DEFAULT_MATCH_COLUMN_KEYS,
+  buildExternalLinkItems,
+} from "../views/opponents";
 import { buildCsvContent, escapeCsvCell } from "../core/csv";
 import {
   computeBattingLeaderboard,
@@ -34,7 +38,13 @@ import {
   parseStateFromSearch,
   serializeStateToSearch,
 } from "../core/store";
-import { COACH_PITCH_UID, type MatchRecord, type PiratesDataset, type PlayerClipsDataset } from "../types/data";
+import {
+  COACH_PITCH_UID,
+  type MatchRecord,
+  type MatchViewRow,
+  type PiratesDataset,
+  type PlayerClipsDataset,
+} from "../types/data";
 
 const jsonPath = resolve(process.cwd(), "public/data/pirates.json");
 const dataset = JSON.parse(readFileSync(jsonPath, "utf-8")) as PiratesDataset;
@@ -699,5 +709,96 @@ describe("賽程戰果與對手分析表格欄位順序與拖曳重排工具", (
     expect(reorderColumnKeys(keys, "d", null)).toEqual(["a", "b", "c", "d"]);
     expect(reorderColumnKeys(keys, "b", "b")).toEqual(["a", "b", "c", "d"]);
     expect(reorderColumnKeys(keys, "missing", "a")).toEqual(["a", "b", "c", "d"]);
+  });
+
+  it("MATCH_COLUMNS 除了官網戰況與影片連結、賽事名稱外，其餘欄位皆為置中對齊", () => {
+    const leftAlignedKeys = new Set(["links", "leagueTitle"]);
+    const centered = MATCH_COLUMNS.filter((c) => !leftAlignedKeys.has(c.key));
+    const keptLeft = MATCH_COLUMNS.filter((c) => leftAlignedKeys.has(c.key));
+
+    expect(centered).toHaveLength(9);
+    for (const col of centered) {
+      expect(col.align, `欄位 ${col.label} 應為置中對齊`).toBe("center");
+    }
+
+    expect(keptLeft).toHaveLength(2);
+    for (const col of keptLeft) {
+      expect(col.align, `欄位 ${col.label} 不應為置中對齊`).not.toBe("center");
+    }
+  });
+
+  it("buildExternalLinkItems 嚴格依 Gameday → 比賽影片 → 賽事精華 → 攻守數據 → 文字紀錄 → 戰況表 順序組裝連結", () => {
+    const baseRow: MatchViewRow = {
+      id: 1,
+      teamId: 4046,
+      leagueId: 471,
+      year: 2026,
+      season: "秋季",
+      ageGroup: "U12",
+      leagueTitle: "測試聯賽",
+      teamName: "台中小海盜(白)",
+      matchDate: "12/13",
+      matchDateIso: "2026-12-13",
+      matchTime: "09:00",
+      awayTeam: "台中小海盜(白)",
+      homeTeam: "測試對手",
+      awayScore: 5,
+      homeScore: 2,
+      pirateSide: "away",
+      opponentTeam: "測試對手",
+      myScore: 5,
+      oppScore: 2,
+      outcome: "W",
+      venue: "文山球場",
+      boxscoreUrl: "https://myscore.games/boxscore",
+      pbpUrl: "https://myscore.games/pbp",
+      summaryUrl: "https://myscore.games/summary",
+      gamedayUrl: "./gameday/471_10203_4046.html",
+      youtubeVideos: [
+        {
+          video_id: "VID1",
+          url: "https://www.youtube.com/watch?v=VID1",
+          title: "比賽完整影片",
+          label: "比賽影片",
+        },
+      ],
+      highlightVideos: [
+        {
+          video_id: "HL1",
+          url: "https://www.youtube.com/watch?v=HL1",
+          title: "賽事精華影片",
+          label: "賽事精華",
+        },
+      ],
+    };
+
+    const items = buildExternalLinkItems(baseRow);
+    expect(items.map((item) => item.label)).toEqual([
+      "Gameday",
+      "比賽影片",
+      "賽事精華",
+      "攻守數據",
+      "文字紀錄",
+      "戰況表",
+    ]);
+    expect(items.map((item) => item.kind)).toEqual([
+      "gameday",
+      "video",
+      "highlight",
+      "official",
+      "official",
+      "official",
+    ]);
+
+    const emptyRow: MatchViewRow = {
+      ...baseRow,
+      boxscoreUrl: null,
+      pbpUrl: null,
+      summaryUrl: null,
+      gamedayUrl: null,
+      youtubeVideos: [],
+      highlightVideos: [],
+    };
+    expect(buildExternalLinkItems(emptyRow)).toEqual([]);
   });
 });

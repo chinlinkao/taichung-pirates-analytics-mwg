@@ -429,6 +429,10 @@ table.data-table thead th {
   white-space: nowrap;
 }
 
+table.data-table thead th.align-center {
+  text-align: center;
+}
+
 table.data-table thead th.align-end,
 table.data-table tbody td.align-end {
   text-align: end;
@@ -540,6 +544,10 @@ button.sort-btn {
   white-space: nowrap;
 }
 
+button.sort-btn.align-center {
+  justify-content: center;
+}
+
 button.sort-btn.align-end {
   justify-content: flex-end;
 }
@@ -582,6 +590,11 @@ table.data-table tbody td {
 table.data-table tbody th {
   text-align: start;
   font-weight: 700;
+}
+
+table.data-table tbody th.align-center,
+table.data-table tbody td.align-center {
+  text-align: center;
 }
 
 table.data-table tbody tr:hover th,

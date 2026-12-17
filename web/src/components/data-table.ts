@@ -18,7 +18,7 @@ export interface TableColumn<T> {
   sortable?: boolean;
   /** 設為 true 時，該欄於 tbody 使用 <th scope="row"> 並於窄螢幕固定左側 */
   stickyRowHeader?: boolean;
-  align?: "start" | "end";
+  align?: "start" | "center" | "end";
   /** 供排序用之原始值（如 IP 務必傳回整數 outs）；未提供則取 renderCell 純文字 */
   sortValue?: (row: T) => string | number | null;
   renderCell: (row: T) => string | Node;
@@ -233,7 +233,9 @@ export function createDataTable<T>(
     th.dataset.type = col.type;
     th.dataset.label = col.label;
 
-    if (col.align === "end") {
+    if (col.align === "center") {
+      th.classList.add("align-center");
+    } else if (col.align === "end") {
       th.classList.add("align-end");
     }
     if (col.stickyRowHeader && !reorderable) {
@@ -262,7 +264,9 @@ export function createDataTable<T>(
         const btn = document.createElement("button");
         btn.type = "button";
         btn.className = "sort-btn";
-        if (col.align === "end") {
+        if (col.align === "center") {
+          btn.classList.add("align-center");
+        } else if (col.align === "end") {
           btn.classList.add("align-end");
         }
         btn.setAttribute("commandfor", tableId);
@@ -290,7 +294,9 @@ export function createDataTable<T>(
       const btn = document.createElement("button");
       btn.type = "button";
       btn.className = "sort-btn";
-      if (col.align === "end") {
+      if (col.align === "center") {
+        btn.classList.add("align-center");
+      } else if (col.align === "end") {
         btn.classList.add("align-end");
       }
       btn.setAttribute("commandfor", tableId);
@@ -1190,7 +1196,9 @@ export function createDataTable<T>(
             cell.classList.add("is-sticky-col");
           }
         }
-        if (col.align === "end") {
+        if (col.align === "center") {
+          cell.classList.add("align-center");
+        } else if (col.align === "end") {
           cell.classList.add("align-end");
         }
 

@@ -85,86 +85,106 @@ function createHighlightIconSvg(): SVGSVGElement {
   return svg;
 }
 
-function createExternalLinksCell(row: MatchViewRow): Node {
-  const links: Array<{ label: string; url: string }> = [];
-  if (row.boxscoreUrl) {
-    links.push({ label: "攻守數據", url: row.boxscoreUrl });
-  }
-  if (row.pbpUrl) {
-    links.push({ label: "文字紀錄", url: row.pbpUrl });
-  }
-  if (row.summaryUrl) {
-    links.push({ label: "戰況表", url: row.summaryUrl });
+export interface ExternalLinkItem {
+  kind: "gameday" | "video" | "highlight" | "official";
+  label: string;
+  url: string;
+  title?: string;
+  ariaLabel?: string;
+}
+
+/** 依指定順序組裝單場賽程之外部戰況與影片超連結清單 */
+export function buildExternalLinkItems(row: MatchViewRow): ExternalLinkItem[] {
+  const items: ExternalLinkItem[] = [];
+
+  if (row.gamedayUrl) {
+    const dateLabel = row.matchDateIso ?? row.matchDate ?? "";
+    const oppLabel = row.opponentTeam ?? "";
+    items.push({
+      kind: "gameday",
+      label: "Gameday",
+      url: row.gamedayUrl,
+      ariaLabel:
+        `Gameday：${dateLabel} ${row.teamName} 對 ${oppLabel} 逐打席文字與影片紀錄（開啟新分頁）`.trim(),
+    });
   }
 
-  if (
-    links.length === 0 &&
-    !row.gamedayUrl &&
-    row.youtubeVideos.length === 0 &&
-    row.highlightVideos.length === 0
-  ) {
+  for (const video of row.youtubeVideos) {
+    items.push({
+      kind: "video",
+      label: video.label,
+      url: video.url,
+      title: video.title,
+      ariaLabel: `${video.label}：${video.title}（開啟新分頁）`,
+    });
+  }
+
+  for (const highlight of row.highlightVideos) {
+    items.push({
+      kind: "highlight",
+      label: highlight.label,
+      url: highlight.url,
+      title: highlight.title,
+      ariaLabel: `${highlight.label}：${highlight.title}（開啟新分頁）`,
+    });
+  }
+
+  if (row.boxscoreUrl) {
+    items.push({ kind: "official", label: "攻守數據", url: row.boxscoreUrl });
+  }
+  if (row.pbpUrl) {
+    items.push({ kind: "official", label: "文字紀錄", url: row.pbpUrl });
+  }
+  if (row.summaryUrl) {
+    items.push({ kind: "official", label: "戰況表", url: row.summaryUrl });
+  }
+
+  return items;
+}
+
+function createExternalLinksCell(row: MatchViewRow): Node {
+  const items = buildExternalLinkItems(row);
+  if (items.length === 0) {
     return document.createTextNode("-");
   }
 
   const wrap = document.createElement("div");
   wrap.className = "ext-links";
 
-  for (const item of links) {
+  for (const item of items) {
     const a = document.createElement("a");
-    a.className = "ext-link";
     a.href = item.url;
     a.target = "_blank";
     a.rel = "noopener noreferrer";
-    a.textContent = `${item.label} ↗`;
-    wrap.append(a);
-  }
+    if (item.title) {
+      a.title = item.title;
+    }
+    if (item.ariaLabel) {
+      a.setAttribute("aria-label", item.ariaLabel);
+    }
 
-  if (row.gamedayUrl) {
-    const a = document.createElement("a");
-    a.className = "ext-link ext-link--gameday";
-    a.href = row.gamedayUrl;
-    a.target = "_blank";
-    a.rel = "noopener noreferrer";
-    a.textContent = "Gameday";
-    const dateLabel = row.matchDateIso ?? row.matchDate ?? "";
-    const oppLabel = row.opponentTeam ?? "";
-    a.setAttribute(
-      "aria-label",
-      `Gameday：${dateLabel} ${row.teamName} 對 ${oppLabel} 逐打席文字與影片紀錄（開啟新分頁）`.trim()
-    );
-    wrap.append(a);
-  }
+    switch (item.kind) {
+      case "gameday":
+        a.className = "ext-link ext-link--gameday";
+        a.textContent = item.label;
+        break;
+      case "video":
+        a.className = "ext-link ext-link--video";
+        a.append(createPlayIconSvg(), document.createTextNode(`${item.label} ↗`));
+        break;
+      case "highlight":
+        a.className = "ext-link ext-link--highlight";
+        a.append(
+          createHighlightIconSvg(),
+          document.createTextNode(`${item.label} ↗`)
+        );
+        break;
+      case "official":
+        a.className = "ext-link";
+        a.textContent = `${item.label} ↗`;
+        break;
+    }
 
-  for (const video of row.youtubeVideos) {
-    const a = document.createElement("a");
-    a.className = "ext-link ext-link--video";
-    a.href = video.url;
-    a.target = "_blank";
-    a.rel = "noopener noreferrer";
-    a.title = video.title;
-    a.setAttribute(
-      "aria-label",
-      `${video.label}：${video.title}（開啟新分頁）`
-    );
-    a.append(createPlayIconSvg(), document.createTextNode(`${video.label} ↗`));
-    wrap.append(a);
-  }
-
-  for (const highlight of row.highlightVideos) {
-    const a = document.createElement("a");
-    a.className = "ext-link ext-link--highlight";
-    a.href = highlight.url;
-    a.target = "_blank";
-    a.rel = "noopener noreferrer";
-    a.title = highlight.title;
-    a.setAttribute(
-      "aria-label",
-      `${highlight.label}：${highlight.title}（開啟新分頁）`
-    );
-    a.append(
-      createHighlightIconSvg(),
-      document.createTextNode(`${highlight.label} ↗`)
-    );
     wrap.append(a);
   }
   return wrap;
@@ -188,6 +208,7 @@ export const MATCH_COLUMNS: readonly TableColumn<MatchViewRow>[] = [
     label: "日期",
     type: "string",
     stickyRowHeader: true,
+    align: "center",
     sortValue: (r) => r.matchDateIso ?? r.matchDate ?? "",
     renderCell: (r) => r.matchDateIso ?? r.matchDate ?? "-",
   },
@@ -195,25 +216,28 @@ export const MATCH_COLUMNS: readonly TableColumn<MatchViewRow>[] = [
     key: "ageGroup",
     label: "層級",
     type: "string",
+    align: "center",
     renderCell: (r) => r.ageGroup,
   },
   {
     key: "teamName",
     label: "我方球隊",
     type: "string",
+    align: "center",
     renderCell: (r) => r.teamName,
   },
   {
     key: "opponentTeam",
     label: "對手球隊",
     type: "string",
+    align: "center",
     renderCell: (r) => r.opponentTeam ?? "-",
   },
   {
     key: "score",
     label: "比分 (我:敵)",
     type: "number",
-    align: "end",
+    align: "center",
     sortValue: (r) =>
       r.myScore !== null && r.oppScore !== null
         ? r.myScore - r.oppScore
@@ -227,6 +251,7 @@ export const MATCH_COLUMNS: readonly TableColumn<MatchViewRow>[] = [
     key: "outcome",
     label: "勝負",
     type: "string",
+    align: "center",
     sortValue: (r) => r.outcome ?? "",
     renderCell: (r) => createOutcomeCell(r),
   },
@@ -247,6 +272,7 @@ export const MATCH_COLUMNS: readonly TableColumn<MatchViewRow>[] = [
     key: "pirateSide",
     label: "主/客",
     type: "string",
+    align: "center",
     renderCell: (r) =>
       r.pirateSide === "away" ? "客場" : r.pirateSide === "home" ? "主場" : "-",
   },
@@ -254,12 +280,14 @@ export const MATCH_COLUMNS: readonly TableColumn<MatchViewRow>[] = [
     key: "matchTime",
     label: "時間",
     type: "string",
+    align: "center",
     renderCell: (r) => r.matchTime ?? "-",
   },
   {
     key: "venue",
     label: "場地",
     type: "string",
+    align: "center",
     renderCell: (r) => r.venue ?? "-",
   },
 ];
