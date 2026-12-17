@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "updated_at": "2026-12-17T08:02:35Z",
+  "updated_at": "2026-12-17T09:29:29Z",
   "videos": {
     "ChHOF5wt_6A": {
       "video_id": "ChHOF5wt_6A",
@@ -85,6 +85,20 @@
       "match_date_hint": "2026-12-12",
       "part_label": null,
       "uploaded_at": "2026-12-17T08:02:35Z"
+    },
+    "_cOktSD4Z0g": {
+      "video_id": "_cOktSD4Z0g",
+      "drive_file_id": "15MMgSz5Nc3xull3l57syKYIyYl3SOT0_",
+      "drive_file_name": "20261206_470_GjvnuNQzPXE_臺中U10小聯盟_G19_台中小海盜黑_vs_台中小海盜白.mp4",
+      "parent_folder_name": "20261206_470_GjvnuNQzPXE_臺中U10小聯盟_G19_台中小海盜黑_vs_台中小海盜白",
+      "channel_id": "UCO1r585Go1bAsMtptACjEbw",
+      "title": "【2026秋季 U10】台中小海盜(黑) vs 台中小海盜(白) 賽事精華",
+      "url": "https://www.youtube.com/watch?v=_cOktSD4Z0g",
+      "privacy_status": "unlisted",
+      "duration_sec": null,
+      "match_date_hint": "2026-12-06",
+      "part_label": null,
+      "uploaded_at": "2026-12-17T09:29:29Z"
     }
   }
 }
