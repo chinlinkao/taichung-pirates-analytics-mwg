@@ -10,7 +10,7 @@
     "total_events": 55,
     "total_clips": 33,
     "linked_events": 31,
-    "error": 3,
+    "error": 1,
     "warning": 0,
     "info": 0,
     "missing_clips": 0
@@ -19,40 +19,14 @@
     {
       "rule_id": "TIME_REVERSAL",
       "severity": "error",
-      "inning": 2,
-      "half_side": "BOT",
-      "event_index": 1,
-      "clip_ids": [
-        34512
-      ],
-      "title": "時間軸倒置異常",
-      "detail": "2局下 #01 (1:03:27) 早於較前事件 2局上 #03 (1:21:48) 達 1101s。",
-      "pipeline_hint": "檢查 _sanitize_match_clips_monotonicity 與軌道 B/C 誤鎖相鄰相似姓名或幻覺句。"
-    },
-    {
-      "rule_id": "TIME_REVERSAL",
-      "severity": "error",
-      "inning": 3,
-      "half_side": "BOT",
-      "event_index": 1,
-      "clip_ids": [
-        34513
-      ],
-      "title": "時間軸倒置異常",
-      "detail": "3局下 #01 (1:27:46) 早於較前事件 3局上 #12 (1:50:03) 達 1337s。",
-      "pipeline_hint": "檢查 _sanitize_match_clips_monotonicity 與軌道 B/C 誤鎖相鄰相似姓名或幻覺句。"
-    },
-    {
-      "rule_id": "TIME_REVERSAL",
-      "severity": "error",
       "inning": 4,
       "half_side": "BOT",
-      "event_index": 1,
+      "event_index": 10,
       "clip_ids": [
-        34514
+        34507
       ],
       "title": "時間軸倒置異常",
-      "detail": "4局下 #01 (1:45:49) 早於較前事件 4局上 #07 (2:19:55) 達 2046s。",
+      "detail": "4局下 #10 (2:00:22) 早於較前事件 4局下 #09 (2:01:30) 達 68s。",
       "pipeline_hint": "檢查 _sanitize_match_clips_monotonicity 與軌道 B/C 誤鎖相鄰相似姓名或幻覺句。"
     }
   ],
