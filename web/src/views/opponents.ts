@@ -2,10 +2,14 @@
  * Tab 4：賽程戰果與對手分析視圖 (opponents.ts)
  * - 原生下拉選單選擇特定對手或檢視全部對戰（含海盜內戰分隊）
  * - 4 張對戰統計 KPI 卡片
- * - 可排序對戰明細表含安全外部三連結（攻守數據 / 文字紀錄 / 戰況表）
+ * - 可排序、可手動拖曳調整欄位順序之對戰明細表含安全外部連結（攻守數據 / 文字紀錄 / 戰況表 / Gameday / 影片）
  */
 
-import { createDataTable, type TableColumn } from "../components/data-table";
+import {
+  createDataTable,
+  resolveColumnOrder,
+  type TableColumn,
+} from "../components/data-table";
 import { formatRate3 } from "../core/stats";
 import type { MatchViewRow, OpponentSummary } from "../types/data";
 
@@ -17,6 +21,9 @@ export interface OpponentsViewController {
   element: HTMLElement;
   update: (summary: OpponentSummary) => void;
 }
+
+export const OPPONENTS_COLUMN_ORDER_STORAGE_KEY =
+  "pirates-opponents-column-order-v1";
 
 function createKpiCard(labelText: string): {
   card: HTMLElement;
@@ -175,7 +182,7 @@ function createOutcomeCell(row: MatchViewRow): Node {
   return span;
 }
 
-const MATCH_COLUMNS: readonly TableColumn<MatchViewRow>[] = [
+export const MATCH_COLUMNS: readonly TableColumn<MatchViewRow>[] = [
   {
     key: "matchDate",
     label: "日期",
@@ -185,10 +192,10 @@ const MATCH_COLUMNS: readonly TableColumn<MatchViewRow>[] = [
     renderCell: (r) => r.matchDateIso ?? r.matchDate ?? "-",
   },
   {
-    key: "matchTime",
-    label: "時間",
+    key: "ageGroup",
+    label: "層級",
     type: "string",
-    renderCell: (r) => r.matchTime ?? "-",
+    renderCell: (r) => r.ageGroup,
   },
   {
     key: "teamName",
@@ -201,13 +208,6 @@ const MATCH_COLUMNS: readonly TableColumn<MatchViewRow>[] = [
     label: "對手球隊",
     type: "string",
     renderCell: (r) => r.opponentTeam ?? "-",
-  },
-  {
-    key: "pirateSide",
-    label: "主/客",
-    type: "string",
-    renderCell: (r) =>
-      r.pirateSide === "away" ? "客場" : r.pirateSide === "home" ? "主場" : "-",
   },
   {
     key: "score",
@@ -231,10 +231,11 @@ const MATCH_COLUMNS: readonly TableColumn<MatchViewRow>[] = [
     renderCell: (r) => createOutcomeCell(r),
   },
   {
-    key: "ageGroup",
-    label: "層級",
+    key: "links",
+    label: "官網戰況與影片連結",
     type: "string",
-    renderCell: (r) => r.ageGroup,
+    sortable: false,
+    renderCell: (r) => createExternalLinksCell(r),
   },
   {
     key: "leagueTitle",
@@ -243,19 +244,65 @@ const MATCH_COLUMNS: readonly TableColumn<MatchViewRow>[] = [
     renderCell: (r) => r.leagueTitle,
   },
   {
+    key: "pirateSide",
+    label: "主/客",
+    type: "string",
+    renderCell: (r) =>
+      r.pirateSide === "away" ? "客場" : r.pirateSide === "home" ? "主場" : "-",
+  },
+  {
+    key: "matchTime",
+    label: "時間",
+    type: "string",
+    renderCell: (r) => r.matchTime ?? "-",
+  },
+  {
     key: "venue",
     label: "場地",
     type: "string",
     renderCell: (r) => r.venue ?? "-",
   },
-  {
-    key: "links",
-    label: "官網戰況與影片連結",
-    type: "string",
-    sortable: false,
-    renderCell: (r) => createExternalLinksCell(r),
-  },
 ];
+
+export const DEFAULT_MATCH_COLUMN_KEYS: readonly string[] = MATCH_COLUMNS.map(
+  (col) => col.key
+);
+
+function isDefaultColumnOrder(keys: readonly string[]): boolean {
+  return (
+    keys.length === DEFAULT_MATCH_COLUMN_KEYS.length &&
+    keys.every((k, i) => k === DEFAULT_MATCH_COLUMN_KEYS[i])
+  );
+}
+
+function readSavedColumnOrder(): string[] | null {
+  try {
+    const raw = localStorage.getItem(OPPONENTS_COLUMN_ORDER_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return null;
+    const keys = parsed.filter((item): item is string => typeof item === "string");
+    if (keys.length === 0) return null;
+    return resolveColumnOrder(MATCH_COLUMNS, keys).map((c) => c.key);
+  } catch {
+    return null;
+  }
+}
+
+function writeSavedColumnOrder(keys: readonly string[]): void {
+  try {
+    if (isDefaultColumnOrder(keys)) {
+      localStorage.removeItem(OPPONENTS_COLUMN_ORDER_STORAGE_KEY);
+    } else {
+      localStorage.setItem(
+        OPPONENTS_COLUMN_ORDER_STORAGE_KEY,
+        JSON.stringify(keys)
+      );
+    }
+  } catch {
+    /* 瀏覽器限制 storage 寫入時靜默降級 */
+  }
+}
 
 export function createOpponentsView(
   options: OpponentsViewOptions
@@ -264,7 +311,7 @@ export function createOpponentsView(
   section.className = "section-stack";
   section.setAttribute("aria-label", "賽程戰果與對手分析");
 
-  // 1. 對手下拉選單
+  // 1. 對手下拉選單與欄位順序重設工具列
   const controlsRow = document.createElement("div");
   controlsRow.className = "toolbar-row";
 
@@ -285,7 +332,21 @@ export function createOpponentsView(
   });
 
   selectWrap.append(selectLabel, selectEl);
-  controlsRow.append(selectWrap);
+
+  const reorderToolbar = document.createElement("div");
+  reorderToolbar.className = "toolbar-group";
+
+  const reorderHint = document.createElement("span");
+  reorderHint.className = "table-reorder-hint";
+  reorderHint.textContent = "可拖曳表頭握把調整欄位順序";
+
+  const resetOrderBtn = document.createElement("button");
+  resetOrderBtn.type = "button";
+  resetOrderBtn.className = "btn btn-ghost";
+  resetOrderBtn.textContent = "重設欄位順序";
+
+  reorderToolbar.append(reorderHint, resetOrderBtn);
+  controlsRow.append(selectWrap, reorderToolbar);
 
   // 2. 4 張對戰統計 KPI 卡片
   const kpiHost = document.createElement("div");
@@ -302,12 +363,28 @@ export function createOpponentsView(
   kpiGrid.append(kpiTotal.card, kpiRecord.card, kpiWinRate.card, kpiRuns.card);
   kpiHost.append(kpiGrid);
 
-  // 3. 對戰賽程明細表
+  // 3. 對戰賽程明細表（支援手動拖曳與鍵盤調整欄位順序）
+  const initialOrder = readSavedColumnOrder();
+  const syncResetButton = (keys: readonly string[]): void => {
+    resetOrderBtn.disabled = isDefaultColumnOrder(keys);
+  };
+
   const table = createDataTable<MatchViewRow>({
     caption: "賽程戰果、官網戰況與比賽影片連結明細表",
     columns: MATCH_COLUMNS,
     rows: [],
     emptyMessage: "目前篩選條件下無符合的賽程紀錄。",
+    reorderableColumns: true,
+    initialColumnOrder: initialOrder,
+    onColumnOrderChange: (keys) => {
+      writeSavedColumnOrder(keys);
+      syncResetButton(keys);
+    },
+  });
+
+  syncResetButton(table.getColumnOrder());
+  resetOrderBtn.addEventListener("click", () => {
+    table.resetColumnOrder();
   });
 
   section.append(controlsRow, kpiHost, table.element);

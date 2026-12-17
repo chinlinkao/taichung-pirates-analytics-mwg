@@ -2,6 +2,8 @@ import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { MAIN_TABS } from "../components/tabs";
+import { reorderColumnKeys, resolveColumnOrder } from "../components/data-table";
+import { MATCH_COLUMNS, DEFAULT_MATCH_COLUMN_KEYS } from "../views/opponents";
 import { buildCsvContent, escapeCsvCell } from "../core/csv";
 import {
   computeBattingLeaderboard,
@@ -622,5 +624,80 @@ describe("球員影片集合靜態資料與 URL 狀態同步", () => {
         }
       }
     }
+  });
+});
+
+describe("賽程戰果與對手分析表格欄位順序與拖曳重排工具", () => {
+  it("MATCH_COLUMNS 預設欄位順序與標籤符合指定 11 欄排列", () => {
+    expect(MATCH_COLUMNS.map((c) => c.label)).toEqual([
+      "日期",
+      "層級",
+      "我方球隊",
+      "對手球隊",
+      "比分 (我:敵)",
+      "勝負",
+      "官網戰況與影片連結",
+      "賽事名稱",
+      "主/客",
+      "時間",
+      "場地",
+    ]);
+    expect(DEFAULT_MATCH_COLUMN_KEYS).toEqual([
+      "matchDate",
+      "ageGroup",
+      "teamName",
+      "opponentTeam",
+      "score",
+      "outcome",
+      "links",
+      "leagueTitle",
+      "pirateSide",
+      "matchTime",
+      "venue",
+    ]);
+  });
+
+  it("resolveColumnOrder 可還原自訂順序、過濾無效與重複 key 並補齊缺漏欄位", () => {
+    const resolved = resolveColumnOrder(MATCH_COLUMNS, [
+      "venue",
+      "matchDate",
+      "unknown_key",
+      "venue",
+      "score",
+    ]);
+    expect(resolved.map((c) => c.key)).toEqual([
+      "venue",
+      "matchDate",
+      "score",
+      "ageGroup",
+      "teamName",
+      "opponentTeam",
+      "outcome",
+      "links",
+      "leagueTitle",
+      "pirateSide",
+      "matchTime",
+    ]);
+    expect(resolveColumnOrder(MATCH_COLUMNS, null).map((c) => c.key)).toEqual(
+      DEFAULT_MATCH_COLUMN_KEYS
+    );
+    expect(resolveColumnOrder(MATCH_COLUMNS, []).map((c) => c.key)).toEqual(
+      DEFAULT_MATCH_COLUMN_KEYS
+    );
+  });
+
+  it("reorderColumnKeys 正確處理往前移、往後移、移至最末與原地不動邊界", () => {
+    const keys = ["a", "b", "c", "d"];
+    // 往前移：c 移至 a 之前
+    expect(reorderColumnKeys(keys, "c", "a")).toEqual(["c", "a", "b", "d"]);
+    // 往後移：a 移至 d 之前
+    expect(reorderColumnKeys(keys, "a", "d")).toEqual(["b", "c", "a", "d"]);
+    // 移至最末：a 移至最後 (beforeKey = null)
+    expect(reorderColumnKeys(keys, "a", null)).toEqual(["b", "c", "d", "a"]);
+    // 原地不動（no-op）：b 移至 c 之前、d 移至最後、自己移至自己前、不存在的 key
+    expect(reorderColumnKeys(keys, "b", "c")).toEqual(["a", "b", "c", "d"]);
+    expect(reorderColumnKeys(keys, "d", null)).toEqual(["a", "b", "c", "d"]);
+    expect(reorderColumnKeys(keys, "b", "b")).toEqual(["a", "b", "c", "d"]);
+    expect(reorderColumnKeys(keys, "missing", "a")).toEqual(["a", "b", "c", "d"]);
   });
 });

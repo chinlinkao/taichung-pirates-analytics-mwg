@@ -331,11 +331,61 @@ dialog.filter-drawer::backdrop {
 
 /* 7. MWG 可排序響應式數據表 */
 .table-card {
+  --drop-marker-color: var(--color-accent);
+  --drop-line-size: 3px;
+  --drop-ring-size: 9px;
+  --drag-lifted-opacity: 0.96;
+  --drag-lifted-shadow: var(--shadow-md);
   background: var(--color-surface);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-sm);
   overflow: hidden;
+}
+
+@media (forced-colors: active) {
+  .table-card {
+    --drop-marker-color: Highlight;
+  }
+}
+
+:root.is-col-dragging,
+:root.is-col-dragging * {
+  cursor: grabbing !important;
+}
+
+.table-card[data-drop]::before,
+.table-card[data-drop]::after {
+  content: "";
+  position: fixed;
+  pointer-events: none;
+  z-index: 40;
+}
+
+/* 落點指示線 */
+.table-card[data-drop]::after {
+  inset-block-start: var(--drop-y, 0px);
+  inset-inline-start: calc(var(--drop-x, 0px) - var(--drop-line-size) / 2);
+  inline-size: var(--drop-line-size);
+  block-size: var(--drop-h, 0px);
+  border-radius: var(--radius-pill);
+  background: var(--drop-marker-color);
+}
+
+/* 落點頂端圓環 */
+.table-card[data-drop]::before {
+  inset-block-start: calc(var(--drop-y, 0px) - var(--drop-ring-size) / 2);
+  inset-inline-start: calc(var(--drop-x, 0px) - var(--drop-ring-size) / 2);
+  inline-size: var(--drop-ring-size);
+  block-size: var(--drop-ring-size);
+  border-radius: 50%;
+  background: var(--color-surface);
+  border: 2px solid var(--drop-marker-color);
+}
+
+.table-reorder-hint {
+  font-size: 0.82rem;
+  color: var(--color-text-muted);
 }
 
 .table-wrapper {
@@ -384,8 +434,95 @@ table.data-table tbody td.align-end {
   text-align: end;
 }
 
-table.data-table thead th:has(> button.sort-btn) {
+table.data-table thead th:has(> button.sort-btn),
+table.data-table thead th.is-reorderable-col {
   padding: 0;
+}
+
+table.data-table thead th.is-reorderable-col {
+  position: relative;
+  scroll-margin: 1rem;
+  transition: box-shadow 0.15s ease, scale 0.15s ease, opacity 0.15s ease;
+}
+
+.col-header-inner {
+  display: flex;
+  align-items: center;
+  min-block-size: max(var(--target-size), 2.4rem);
+}
+
+button.col-drag-handle {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: max(var(--target-size), 1.65rem);
+  block-size: max(var(--target-size), 2.4rem);
+  padding: 0 0.2rem;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text-muted);
+  opacity: 0.6;
+  cursor: grab;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+button.col-drag-handle:is(:hover, :focus-visible) {
+  opacity: 1;
+  color: var(--color-text);
+  background: var(--color-accent-soft);
+}
+
+button.col-drag-handle[aria-pressed="true"] {
+  opacity: 1;
+  background: var(--color-accent);
+  color: var(--color-accent-ink);
+}
+
+.col-drag-icon {
+  flex: none;
+  inline-size: 12px;
+  block-size: 16px;
+}
+
+.col-header-label {
+  flex: 1;
+  padding: 0.55rem 0.75rem 0.55rem 0.2rem;
+  font-weight: 700;
+}
+
+.col-header-inner > button.sort-btn {
+  flex: 1;
+  padding: 0.55rem 0.75rem 0.55rem 0.25rem;
+}
+
+table.data-table thead th.is-reorderable-col:has(.col-drag-handle:focus-visible) {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: -2px;
+  z-index: 4;
+}
+
+table.data-table thead th.is-col-lifted,
+table.data-table thead th.is-col-grabbed {
+  position: relative;
+  z-index: 10;
+  scale: 1.02;
+  opacity: var(--drag-lifted-opacity);
+  box-shadow: var(--drag-lifted-shadow);
+  background: var(--color-surface);
+}
+
+table.data-table thead th.is-col-lifted {
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  table.data-table thead th.is-reorderable-col {
+    transition: none;
+  }
 }
 
 button.sort-btn {
@@ -440,6 +577,11 @@ table.data-table tbody td {
   border-block-end: 1px solid var(--color-border);
   background: var(--color-surface);
   white-space: nowrap;
+}
+
+table.data-table tbody th {
+  text-align: start;
+  font-weight: 700;
 }
 
 table.data-table tbody tr:hover th,
