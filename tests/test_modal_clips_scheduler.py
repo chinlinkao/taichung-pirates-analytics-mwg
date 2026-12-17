@@ -298,8 +298,8 @@ def test_execute_gpu_clips_job_pushes_back_caches_and_cleans_up_even_on_error(
 
 
 def test_trigger_modal_workflow_yaml_and_scheduler_constants() -> None:
-    """驗證每日 01:15 Asia/Taipei + L4 + 非同步 spawn + CUDA 12 onnxruntime 設定與工作流結構。"""
-    assert mcs.SCHEDULE_CRON == "15 1 * * *"
+    """驗證每日 09:50 Asia/Taipei + L4 + 非同步 spawn + CUDA 12 onnxruntime 設定與工作流結構。"""
+    assert mcs.SCHEDULE_CRON == "50 9 * * *"
     assert mcs.SCHEDULE_TIMEZONE == "Asia/Taipei"
     assert mcs.DEFAULT_GPU == "L4"
     assert mcs.ONNXRUNTIME_GPU_SPEC == "onnxruntime-gpu==1.22.0"
