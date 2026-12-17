@@ -203,6 +203,27 @@ def load_match_audit_inputs(
     ).fetchall()
     videos = [dict(r) for r in video_rows]
 
+    highlights: list[dict[str, Any]] = []
+    has_hl_tables = (
+        conn.execute(
+            "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name IN ('highlight_videos', 'match_highlights')"
+        ).fetchone()[0]
+        == 2
+    )
+    if has_hl_tables:
+        hl_rows = conn.execute(
+            """
+            SELECT mh.match_id, mh.video_id, mh.label, mh.sort_order,
+                   hv.title AS video_title, hv.url AS video_url, hv.duration_sec
+            FROM match_highlights mh
+            JOIN highlight_videos hv ON mh.video_id = hv.video_id
+            WHERE mh.match_id = ?
+            ORDER BY mh.sort_order ASC, mh.video_id ASC
+            """,
+            (match_id,),
+        ).fetchall()
+        highlights = [dict(r) for r in hl_rows]
+
     video_ids: list[str] = []
     video_durations: dict[str, int] = {}
     for v in videos:
@@ -260,6 +281,7 @@ def load_match_audit_inputs(
         "events": events,
         "clips": clips,
         "videos": videos,
+        "highlights": highlights,
         "video_ids": video_ids,
         "video_durations": video_durations,
         "half_segments_by_vid": half_segments_by_vid,

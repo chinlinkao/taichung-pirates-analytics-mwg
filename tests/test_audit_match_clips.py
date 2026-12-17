@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import re
+import sqlite3
 import sys
 from pathlib import Path
 
@@ -11,9 +12,17 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from src.audit_match_clips import COACH_PITCH_UID, audit_match_timeline
+from src.audit_match_clips import COACH_PITCH_UID, MatchAuditReport, audit_match_timeline
 from src.export_json import build_dataset, get_readonly_connection
-from src.export_pbp_review import _normalize_summary_json_for_diff, generate_pbp_review
+from src.export_pbp_review import (
+    _normalize_summary_json_for_diff,
+    _parse_existing_gameday_page,
+    _patch_gameday_html_highlights,
+    _render_highlight_links_html,
+    generate_pbp_review,
+    render_pbp_review_html,
+    sync_gameday_highlights,
+)
 
 
 def _base_match_info() -> dict:
@@ -210,6 +219,14 @@ def test_export_pbp_review_match_468_9685(tmp_path: Path) -> None:
     assert '<details class="rec-details">' in content
     assert "get('debug') === '1'" in content
 
+    # 驗證賽事精華超連結緊接於 YouTube 完整賽事右方
+    assert "https://www.youtube.com/watch?v=ChHOF5wt_6A" in content
+    assert 'class="ext-pill ext-hl"' in content
+    assert "賽事精華" in content
+    yt_pos = content.find("YouTube 完整賽事")
+    hl_pos = content.find('class="ext-pill ext-hl"')
+    assert yt_pos != -1 and hl_pos != -1 and hl_pos > yt_pos
+
     # 驗證報表與已知結構性標註（不強迫真實 DB 永遠保留已修復之時間壓縮或換場錯誤）
     assert report.summary_counts["total_events"] == 88
     assert report.summary_counts["total_clips"] >= 42
@@ -384,3 +401,187 @@ def test_normalize_summary_json_for_diff_ignores_generated_at() -> None:
     assert _normalize_summary_json_for_diff(json.dumps(base)) != _normalize_summary_json_for_diff(
         json.dumps(changed_content)
     )
+
+
+def _dummy_report_and_parsed() -> tuple[dict, MatchAuditReport, dict]:
+    mi = {
+        "id": 999,
+        "league_id": 468,
+        "team_id": 4019,
+        "team_name": "台中小海盜(黑)",
+        "away_team": "台中小海盜(黑)",
+        "home_team": "對手隊",
+        "away_score": 5,
+        "home_score": 3,
+        "match_date_iso": "2026-10-26",
+        "match_time": "11:00",
+        "venue": "光隆棒球場",
+        "boxscore_url": "https://myscore.games/show_record.php?id=9999&game_id=468",
+        "pbp_url": "https://myscore.games/show_text.php?id=9999&game_id=468",
+        "summary_url": "https://myscore.games/score_book.php?id=9999&game_id=468",
+    }
+    report = MatchAuditReport(
+        match_id=999,
+        site_match_id="9999",
+        league_id=468,
+        video_ids=["full_vid_1"],
+        pirate_side="away",
+        summary_counts={"total_events": 1, "total_clips": 0, "linked_events": 0, "error": 0, "warning": 0, "info": 0, "missing_clips": 0},
+        findings=[],
+        missing_clip_keys=[],
+        pipeline_recommendations=[],
+    )
+    parsed = {
+        "league_heading": "2026 秋季聯賽",
+        "scoreboard": {
+            "headers": ["隊伍", "1", "R", "H", "E"],
+            "rows": [["台中小海盜(黑)", "5", "5", "6", "1"], ["對手隊", "3", "3", "4", "2"]],
+            "footnote": "勝利投手：甲",
+        },
+        "lineups": [],
+        "half_innings": [
+            {
+                "half_label": "1局上",
+                "inning": 1,
+                "half_side": "TOP",
+                "events": [{"event_index": 1, "plain": "甲安打", "html": "甲<u>安打</u>"}],
+            }
+        ],
+    }
+    return mi, report, parsed
+
+
+def test_render_highlight_links_and_placement_in_gameday() -> None:
+    """驗證單支與多支賽事精華超連結格式、無障礙屬性、位置排序與無精華防呆。"""
+    hl_html = _render_highlight_links_html(
+        [
+            {"video_id": "hl_p1", "video_url": "https://www.youtube.com/watch?v=hl_p1", "label": "賽事精華 (Part 1)", "video_title": "精華 Part 1", "duration_sec": 185},
+            {"video_id": "hl_p2", "video_url": "https://www.youtube.com/watch?v=hl_p2", "label": "賽事精華 (Part 2)", "video_title": "精華 Part 2", "duration_sec": None},
+        ]
+    )
+    assert 'href="https://www.youtube.com/watch?v=hl_p1"' in hl_html
+    assert 'href="https://www.youtube.com/watch?v=hl_p2"' in hl_html
+    assert "賽事精華 (Part 1) (03:05)" in hl_html
+    assert "賽事精華 (Part 2)" in hl_html
+    assert 'aria-label="賽事精華 (Part 1) (03:05)：精華 Part 1（於新分頁開啟 YouTube 賽事精華）"' in hl_html
+    assert 'aria-hidden="true" focusable="false"' in hl_html
+
+    mi, report, parsed = _dummy_report_and_parsed()
+    base_inputs = {
+        "match_info": mi,
+        "clips": [],
+        "videos": [{"video_id": "full_vid_1", "video_url": "https://www.youtube.com/watch?v=full_vid_1", "duration_sec": 3600}],
+        "highlights": [],
+        "half_segments_by_vid": {},
+    }
+    html_no_hl = render_pbp_review_html(base_inputs, report, parsed)
+    assert 'class="ext-pill ext-hl"' not in html_no_hl
+
+    with_hl_inputs = dict(base_inputs)
+    with_hl_inputs["highlights"] = [
+        {"video_id": "hl_1", "video_url": "https://www.youtube.com/watch?v=hl_1", "label": "賽事精華", "video_title": "本場精華", "duration_sec": 240}
+    ]
+    html_with_hl = render_pbp_review_html(with_hl_inputs, report, parsed)
+    nav_m = re.search(r'<nav[^>]*class="ext-links"[^>]*>(.*?)</nav>', html_with_hl, re.DOTALL)
+    assert nav_m is not None
+    nav_html = nav_m.group(1)
+    assert 'class="ext-pill ext-yt"' in nav_html
+    assert 'class="ext-pill ext-hl"' in nav_html
+    assert nav_html.index('class="ext-pill ext-hl"') > nav_html.index('class="ext-pill ext-yt"')
+    assert ".ext-pill.ext-hl" in html_with_hl
+
+
+def test_patch_and_sync_gameday_highlights_idempotent(tmp_path: Path) -> None:
+    """驗證 _patch_gameday_html_highlights 與 sync_gameday_highlights 之冪等、清除與內容保留。"""
+    mi, report, parsed = _dummy_report_and_parsed()
+    inputs_no_hl = {
+        "match_info": mi,
+        "clips": [],
+        "videos": [{"video_id": "full_vid_1", "video_url": "https://www.youtube.com/watch?v=full_vid_1", "duration_sec": 3600}],
+        "highlights": [],
+        "half_segments_by_vid": {},
+    }
+    legacy_like_html = render_pbp_review_html(inputs_no_hl, report, parsed)
+    # 模擬早期無 .ext-pill.ext-hl CSS 的既有檔案
+    legacy_like_html = re.sub(
+        r"\s*\.ext-pill\.ext-hl\s*\{.*?\}\s*\.ext-icon\s*\{[^}]*\}",
+        "",
+        legacy_like_html,
+        flags=re.DOTALL,
+    )
+    assert ".ext-pill.ext-hl" not in legacy_like_html
+
+    hl_list = [{"video_id": "hl_1", "video_url": "https://www.youtube.com/watch?v=hl_1", "label": "賽事精華", "video_title": "精華標題", "duration_sec": None}]
+    patched_1 = _patch_gameday_html_highlights(legacy_like_html, hl_list)
+    assert ".ext-pill.ext-hl" in patched_1
+    assert patched_1.count('class="ext-pill ext-hl"') == 1
+    assert "勝利投手：甲" in patched_1
+    assert "甲<u>安打</u>" in patched_1
+    assert patched_1.index('class="ext-pill ext-hl"') > patched_1.index('class="ext-pill ext-yt"')
+
+    # 再次 patch 必須完全冪等
+    patched_2 = _patch_gameday_html_highlights(patched_1, hl_list)
+    assert patched_2 == patched_1
+
+    # 取消綁定時必須移除舊精華連結
+    cleared = _patch_gameday_html_highlights(patched_1, [])
+    assert 'class="ext-pill ext-hl"' not in cleared
+
+    # 驗證 sync_gameday_highlights 透過 SQLite 同步目錄檔案
+    db_file = tmp_path / "test.db"
+    conn = sqlite3.connect(db_file)
+    conn.executescript(
+        """
+        CREATE TABLE matches (id INTEGER PRIMARY KEY, team_id INTEGER, league_id INTEGER, pbp_url TEXT, boxscore_url TEXT);
+        CREATE TABLE highlight_videos (video_id TEXT PRIMARY KEY, title TEXT, url TEXT, duration_sec INTEGER);
+        CREATE TABLE match_highlights (match_id INTEGER, video_id TEXT, label TEXT, sort_order INTEGER);
+        INSERT INTO matches VALUES (999, 4019, 468, 'https://myscore.games/show_text.php?id=9999&game_id=468', NULL);
+        INSERT INTO matches VALUES (1000, 4019, 468, 'https://myscore.games/show_text.php?id=8888&game_id=468', NULL);
+        INSERT INTO highlight_videos VALUES ('hl_1', '測試精華', 'https://www.youtube.com/watch?v=hl_1', 120);
+        INSERT INTO match_highlights VALUES (999, 'hl_1', '賽事精華', 0);
+        """
+    )
+    conn.close()
+
+    gd_dir = tmp_path / "gameday"
+    gd_dir.mkdir()
+    (gd_dir / "468_9999_4019.html").write_text(legacy_like_html, encoding="utf-8")
+    (gd_dir / "468_8888_4019.html").write_text(legacy_like_html, encoding="utf-8")
+
+    st1 = sync_gameday_highlights(db_path=db_file, gameday_dir=gd_dir)
+    assert st1 == {"scanned": 2, "updated": 1, "with_highlights": 1}
+    st2 = sync_gameday_highlights(db_path=db_file, gameday_dir=gd_dir)
+    assert st2 == {"scanned": 2, "updated": 0, "with_highlights": 1}
+
+
+def test_generate_pbp_review_preserves_existing_gameday_when_raw_html_missing(tmp_path: Path) -> None:
+    """驗證缺少本地 _text.html 快取但存在既有 Gameday 網頁時，重產仍保留計分表、先發打序與精華連結。"""
+    db_path = Path("data/pirates.db")
+    src_gd = Path("web/public/gameday/471_10203_4046.html")
+    if not db_path.exists() or not src_gd.exists():
+        pytest.skip("缺少本地 data/pirates.db 或 471_10203_4046.html")
+
+    target_gd = tmp_path / "471_10203_4046.html"
+    target_gd.write_text(src_gd.read_text(encoding="utf-8"), encoding="utf-8")
+
+    parsed_existing = _parse_existing_gameday_page(target_gd.read_text(encoding="utf-8"), {})
+    assert len(parsed_existing["scoreboard"]["headers"]) >= 10
+    assert len(parsed_existing["lineups"]) == 2
+
+    empty_raw_dir = tmp_path / "empty_raw_html"
+    empty_raw_dir.mkdir()
+    out_html, _, _ = generate_pbp_review(
+        db_path=db_path,
+        match_id=7337,
+        html_dir=empty_raw_dir,
+        html_output_dir=tmp_path,
+        audit_output_dir=tmp_path,
+        write_audit_json=False,
+    )
+    rendered = out_html.read_text(encoding="utf-8")
+    assert "各局比數與投打總計" in rendered
+    assert "台中遊艇 先發打序" in rendered
+    assert "台中小海盜(黑) 先發打序" in rendered
+    assert "https://www.youtube.com/watch?v=R42XzWgUMJU" in rendered
+    assert 'class="ext-pill ext-hl"' in rendered
+    assert rendered.index('class="ext-pill ext-hl"') > rendered.index('class="ext-pill ext-yt"')

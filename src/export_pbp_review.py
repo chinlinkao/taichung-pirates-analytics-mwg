@@ -95,6 +95,37 @@ def build_gameday_stem(
     """組合永久穩定的 Gameday 檔名主鍵（避免海盜內戰雙視角互相覆蓋）。"""
     return f"{league_id}_{site_match_id}_{team_id}"
 
+_HIGHLIGHT_PILL_CSS = """    .ext-pill.ext-hl {
+      --hl-bg: #f5f3ff;
+      --hl-fg: #5b21b6;
+      --hl-border: #8b5cf6;
+      gap: 0.35rem;
+      background: var(--hl-bg);
+      color: var(--hl-fg);
+      border-color: var(--hl-border);
+      font-weight: 700;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      .ext-pill.ext-hl {
+        --hl-bg: #241b3a;
+        --hl-fg: #ddd6fe;
+        --hl-border: #8b5cf6;
+      }
+    }
+
+    @supports (color: light-dark(white, black)) {
+      .ext-pill.ext-hl {
+        --hl-bg: light-dark(#f5f3ff, #241b3a);
+        --hl-fg: light-dark(#5b21b6, #ddd6fe);
+        --hl-border: light-dark(#8b5cf6, #8b5cf6);
+      }
+    }
+
+    .ext-icon {
+      flex: none;
+    }"""
+
 _CLIP_TYPE_LABEL = {
     "batting": "打擊",
     "pitching": "投球",
@@ -291,6 +322,146 @@ def _fallback_parse_from_db(
     }
 
 
+def _parse_existing_gameday_page(
+    html_text: str,
+    match_info: dict[str, Any],
+) -> dict[str, Any]:
+    """當本地缺乏原始快取時，從既有的 Gameday HTML 解析比數表、先發打序與逐半局事件。"""
+    soup = BeautifulSoup(html_text, "lxml")
+
+    kicker_el = soup.select_one("p.league-kicker")
+    league_heading = (
+        clean_text(kicker_el.get_text(" ", strip=True))
+        if kicker_el
+        else str(match_info.get("league_title") or "")
+    )
+
+    scoreboard: dict[str, Any] = {
+        "headers": ["隊伍", "1", "2", "3", "4", "5", "6", "7", "R", "H", "E"],
+        "rows": [],
+        "footnote": "",
+    }
+    score_tbl = soup.select_one("table.score-table")
+    if score_tbl is not None:
+        thead_row = score_tbl.select_one("thead tr")
+        if thead_row is not None:
+            headers = [clean_text(c.get_text(" ", strip=True)) for c in thead_row.find_all(["th", "td"])]
+            if headers:
+                scoreboard["headers"] = headers
+        tbody = score_tbl.find("tbody")
+        if tbody is not None:
+            for tr in tbody.find_all("tr"):
+                cells = [clean_text(c.get_text(" ", strip=True)) for c in tr.find_all(["th", "td"])]
+                if cells:
+                    scoreboard["rows"].append(cells)
+        tfoot_td = score_tbl.select_one("tfoot td")
+        if tfoot_td is not None:
+            scoreboard["footnote"] = clean_text(tfoot_td.get_text(" ", strip=True))
+
+    lineups: list[dict[str, Any]] = []
+    for lu_tbl in soup.select("table.lineup-table"):
+        cap_el = lu_tbl.find("caption")
+        cap_text = clean_text(cap_el.get_text(" ", strip=True)) if cap_el else ""
+        team_title = re.sub(r"\s*先發打序$", "", cap_text).strip() or "球隊"
+        lu_rows: list[dict[str, str]] = []
+        tbody = lu_tbl.find("tbody")
+        if tbody is not None:
+            for tr in tbody.find_all("tr"):
+                cells = [clean_text(c.get_text(" ", strip=True)) for c in tr.find_all(["th", "td"])]
+                if len(cells) == 3:
+                    lu_rows.append({"order": cells[0], "name": cells[1], "position": cells[2]})
+        lineups.append({"team_name": team_title, "rows": lu_rows})
+
+    half_innings: list[dict[str, Any]] = []
+    for sec in soup.select("section.half-card"):
+        classes = sec.get("class") or []
+        if "half-empty" in classes:
+            continue
+        h3_el = sec.select_one("header.half-header h3")
+        if h3_el is None:
+            continue
+        half_label = clean_text(h3_el.get_text(" ", strip=True))
+        m_half = re.match(r"^(\d+)\s*局\s*([上下])$", half_label)
+        if not m_half:
+            continue
+        inning_num = int(m_half.group(1))
+        half_side = "TOP" if m_half.group(2) == "上" else "BOT"
+        ev_items: list[dict[str, Any]] = []
+        for idx, li in enumerate(sec.select("ol.pbp-list > li.pbp-event"), start=1):
+            ev_text_el = li.select_one(".ev-text")
+            if ev_text_el is None:
+                continue
+            idx_el = li.select_one(".ev-index")
+            ev_idx = idx
+            if idx_el is not None:
+                m_idx = re.search(r"(\d+)", idx_el.get_text(" ", strip=True))
+                if m_idx:
+                    ev_idx = int(m_idx.group(1))
+            plain = clean_text(ev_text_el.get_text(" ", strip=True))
+            raw_inner = "".join(str(child) for child in ev_text_el.contents)
+            safe_html = _sanitize_inline_html(raw_inner)
+            ev_items.append(
+                {
+                    "event_index": ev_idx,
+                    "plain": plain,
+                    "html": safe_html or html_lib.escape(plain),
+                }
+            )
+        half_innings.append(
+            {
+                "half_label": half_label,
+                "inning": inning_num,
+                "half_side": half_side,
+                "events": ev_items,
+            }
+        )
+
+    return {
+        "league_heading": league_heading,
+        "scoreboard": scoreboard,
+        "lineups": lineups,
+        "half_innings": half_innings,
+    }
+
+
+def _render_highlight_links_html(highlights: list[dict[str, Any]]) -> str:
+    """渲染單場賽事精華超連結膠囊（支援多支分段精華，遵循無障礙與安全連結規範）。"""
+    parts: list[str] = []
+    for hl in highlights:
+        hl_vid = str(hl.get("video_id") or "").strip()
+        hl_url = str(
+            hl.get("video_url")
+            or hl.get("url")
+            or (f"https://www.youtube.com/watch?v={hl_vid}" if hl_vid else "")
+        ).strip()
+        if not hl_url:
+            continue
+        base_label = str(hl.get("label") or "賽事精華").strip() or "賽事精華"
+        dur = f" ({fmt_mmss(int(hl['duration_sec']))})" if hl.get("duration_sec") else ""
+        visible_label = f"{base_label}{dur}"
+        hl_title = str(hl.get("video_title") or hl.get("title") or "").strip()
+        if hl_title:
+            aria_label = f"{visible_label}：{hl_title}（於新分頁開啟 YouTube 賽事精華）"
+            title_attr = f' title="{html_lib.escape(hl_title)}"'
+        else:
+            aria_label = f"{visible_label}（於新分頁開啟 YouTube 賽事精華）"
+            title_attr = ""
+        icon_svg = (
+            '<svg class="ext-icon" viewBox="0 0 16 16" width="14" height="14" '
+            'aria-hidden="true" focusable="false">'
+            '<path fill="currentColor" d="M8 1.25 9.75 6 14.5 7.75 9.75 9.5 8 14.25 '
+            '6.25 9.5 1.5 7.75 6.25 6 8 1.25Zm4.75.4.55 1.45 1.45.55-1.45.55-'
+            '.55 1.45-.55-1.45-1.45-.55 1.45-.55.55-1.45Z"/></svg>'
+        )
+        parts.append(
+            f'<a class="ext-pill ext-hl" href="{html_lib.escape(hl_url)}" '
+            f'target="_blank" rel="noopener noreferrer"{title_attr} '
+            f'aria-label="{html_lib.escape(aria_label)}">'
+            f"{icon_svg}{html_lib.escape(visible_label)}</a>"
+        )
+    return "".join(parts)
+
+
 def _extract_pos_tag(label_short: Optional[str]) -> str:
     """從 '[游] 守備處理' 擷取 '[游]' 簡標。"""
     if not label_short:
@@ -469,6 +640,7 @@ def render_pbp_review_html(
     mi = inputs["match_info"]
     clips = inputs["clips"]
     videos = inputs["videos"]
+    highlights = inputs.get("highlights") or []
     half_segments_by_vid = inputs["half_segments_by_vid"]
 
     match_id = report.match_id
@@ -628,6 +800,9 @@ def render_pbp_review_html(
             f'<a class="ext-pill ext-yt" href="{html_lib.escape(v_url)}" target="_blank" rel="noopener noreferrer">'
             f"YouTube 完整賽事{html_lib.escape(dur)}</a>"
         )
+    hl_links_html = _render_highlight_links_html(highlights)
+    if hl_links_html:
+        ext_links.append(hl_links_html)
 
     recs_html = ""
     if report.pipeline_recommendations:
@@ -877,6 +1052,8 @@ def render_pbp_review_html(
       color: var(--err-fg);
       border-color: transparent;
     }}
+
+{_HIGHLIGHT_PILL_CSS}
 
     section.card-section {{
       background: var(--surface);
@@ -1549,6 +1726,10 @@ def generate_pbp_review(
     resolved_game_id = str(mi.get("league_id") or game_id or "0")
     stem = build_gameday_stem(resolved_game_id, resolved_site_id, mi["team_id"])
 
+    target_html_dir = output_dir if output_dir is not None else html_output_dir
+    target_audit_dir = output_dir if output_dir is not None else audit_output_dir
+    final_html_path = out_path or (target_html_dir / f"{stem}.html")
+
     cached_html_path = html_dir / f"{resolved_game_id}_{resolved_site_id}_text.html"
     if cached_html_path.exists():
         parsed_page = _parse_cached_show_text_page(
@@ -1556,7 +1737,19 @@ def generate_pbp_review(
             mi,
         )
     else:
-        parsed_page = _fallback_parse_from_db(mi, inputs["lineups"], inputs["events"])
+        parsed_page = None
+        for existing_candidate in (final_html_path, html_output_dir / f"{stem}.html"):
+            if existing_candidate.exists():
+                candidate_parsed = _parse_existing_gameday_page(
+                    existing_candidate.read_text(encoding="utf-8", errors="replace"),
+                    mi,
+                )
+                candidate_ev_count = sum(len(h["events"]) for h in candidate_parsed.get("half_innings") or [])
+                if candidate_ev_count == len(inputs["events"]):
+                    parsed_page = candidate_parsed
+                    break
+        if parsed_page is None:
+            parsed_page = _fallback_parse_from_db(mi, inputs["lineups"], inputs["events"])
 
     # 驗證 HTML 拆行與 DB match_events 數量一致（若不一致不應靜默忽略）
     html_ev_count = sum(len(h["events"]) for h in parsed_page.get("half_innings") or [])
@@ -1566,10 +1759,6 @@ def generate_pbp_review(
             f"本地快取拆行事件數 ({html_ev_count}) 與資料庫 match_events ({db_ev_count}) 不一致"
         )
 
-    target_html_dir = output_dir if output_dir is not None else html_output_dir
-    target_audit_dir = output_dir if output_dir is not None else audit_output_dir
-
-    final_html_path = out_path or (target_html_dir / f"{stem}.html")
     rendered_html = render_pbp_review_html(inputs, report, parsed_page)
     _write_text_if_changed(
         final_html_path,
@@ -1762,10 +1951,150 @@ def generate_all_pbp_reviews(
     }
 
 
+_NAV_EXT_LINKS_RE = re.compile(
+    r'(<nav\b[^>]*\bclass="[^"]*\bext-links\b[^"]*"[^>]*>)(.*?)(</nav>)',
+    re.DOTALL | re.IGNORECASE,
+)
+_EXT_HL_LINK_RE = re.compile(
+    r'<a\b[^>]*\bclass="[^"]*\bext-hl\b[^"]*"[^>]*>.*?</a>',
+    re.DOTALL | re.IGNORECASE,
+)
+_EXT_YT_LINK_RE = re.compile(
+    r'<a\b[^>]*\bclass="[^"]*\bext-yt\b[^"]*"[^>]*>.*?</a>',
+    re.DOTALL | re.IGNORECASE,
+)
+_ANY_LINK_RE = re.compile(
+    r'<a\b[^>]*>.*?</a>',
+    re.DOTALL | re.IGNORECASE,
+)
+_EXT_YT_CSS_RE = re.compile(r"(\.ext-pill\.ext-yt\s*\{[^}]*\})")
+
+
+def _patch_gameday_html_highlights(
+    html_text: str,
+    highlights: list[dict[str, Any]],
+) -> str:
+    """冪等更新既有 Gameday HTML 的賽事精華連結（緊接於 YouTube 完整賽事右方）與所需 CSS。"""
+    m_nav = _NAV_EXT_LINKS_RE.search(html_text)
+    if m_nav is None:
+        return html_text
+
+    nav_open, nav_inner, nav_close = m_nav.group(1), m_nav.group(2), m_nav.group(3)
+    cleaned_inner = _EXT_HL_LINK_RE.sub("", nav_inner)
+    hl_html = _render_highlight_links_html(highlights)
+
+    if hl_html:
+        yt_matches = list(_EXT_YT_LINK_RE.finditer(cleaned_inner))
+        if yt_matches:
+            insert_pos = yt_matches[-1].end()
+            new_inner = f"{cleaned_inner[:insert_pos]}{hl_html}{cleaned_inner[insert_pos:]}"
+        else:
+            any_matches = list(_ANY_LINK_RE.finditer(cleaned_inner))
+            if any_matches:
+                insert_pos = any_matches[-1].end()
+                new_inner = f"{cleaned_inner[:insert_pos]}{hl_html}{cleaned_inner[insert_pos:]}"
+            else:
+                m_trail = re.search(r"(\s*)$", cleaned_inner)
+                trail = m_trail.group(1) if m_trail else ""
+                head = cleaned_inner[: len(cleaned_inner) - len(trail)] if trail else cleaned_inner
+                new_inner = f"{head}{hl_html}{trail}"
+    else:
+        new_inner = cleaned_inner
+
+    patched_html = (
+        f"{html_text[:m_nav.start()]}{nav_open}{new_inner}{nav_close}{html_text[m_nav.end():]}"
+    )
+
+    if hl_html and ".ext-pill.ext-hl" not in patched_html:
+        if _EXT_YT_CSS_RE.search(patched_html):
+            patched_html = _EXT_YT_CSS_RE.sub(
+                lambda m: f"{m.group(1)}\n\n{_HIGHLIGHT_PILL_CSS}",
+                patched_html,
+                count=1,
+            )
+        elif "</style>" in patched_html:
+            patched_html = patched_html.replace(
+                "</style>",
+                f"{_HIGHLIGHT_PILL_CSS}\n  </style>",
+                1,
+            )
+
+    return patched_html
+
+
+def sync_gameday_highlights(
+    db_path: Path = DEFAULT_DB_PATH,
+    gameday_dir: Path = DEFAULT_GAMEDAY_DIR,
+) -> dict[str, int]:
+    """就地同步所有既有 Gameday HTML 的賽事精華超連結，完整保留原始計分表、打序與審核資訊。"""
+    if not gameday_dir.exists() or not gameday_dir.is_dir():
+        return {"scanned": 0, "updated": 0, "with_highlights": 0}
+
+    conn = get_readonly_connection(db_path)
+    try:
+        has_hl_tables = (
+            conn.execute(
+                "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name IN ('highlight_videos', 'match_highlights')"
+            ).fetchone()[0]
+            == 2
+        )
+        highlights_by_mid: dict[int, list[dict[str, Any]]] = {}
+        if has_hl_tables:
+            hl_rows = conn.execute(
+                """
+                SELECT mh.match_id, mh.video_id, mh.label, mh.sort_order,
+                       hv.title AS video_title, hv.url AS video_url, hv.duration_sec
+                FROM match_highlights mh
+                JOIN highlight_videos hv ON mh.video_id = hv.video_id
+                ORDER BY mh.match_id ASC, mh.sort_order ASC, mh.video_id ASC
+                """
+            ).fetchall()
+            for r in hl_rows:
+                highlights_by_mid.setdefault(int(r["match_id"]), []).append(dict(r))
+
+        matches = conn.execute(
+            """
+            SELECT id, team_id, league_id, pbp_url, boxscore_url
+            FROM matches
+            ORDER BY id ASC
+            """
+        ).fetchall()
+    finally:
+        conn.close()
+
+    scanned = 0
+    updated = 0
+    with_highlights = 0
+    for m in matches:
+        mid = int(m["id"])
+        src_url = str(m["pbp_url"] or m["boxscore_url"] or "")
+        m_site = re.search(r"[?&]id=(\d+)", src_url)
+        site_id = m_site.group(1) if m_site else str(mid)
+        stem = build_gameday_stem(m["league_id"], site_id, m["team_id"])
+        html_path = gameday_dir / f"{stem}.html"
+        if not html_path.exists():
+            continue
+        scanned += 1
+        hl_list = highlights_by_mid.get(mid, [])
+        if hl_list:
+            with_highlights += 1
+        original_html = html_path.read_text(encoding="utf-8", errors="replace")
+        patched_html = _patch_gameday_html_highlights(original_html, hl_list)
+        if _write_text_if_changed(html_path, patched_html, encoding="utf-8"):
+            updated += 1
+
+    return {
+        "scanned": scanned,
+        "updated": updated,
+        "with_highlights": with_highlights,
+    }
+
+
 def main(argv: Optional[list[str]] = None) -> None:
     parser = argparse.ArgumentParser(description="單場與全庫文字紀錄複刻網頁與影片審核產生器")
     parser.add_argument("--db", type=Path, default=DEFAULT_DB_PATH, help="SQLite 資料庫路徑")
     parser.add_argument("--all", action="store_true", help="批次產出全庫所有有逐打席事件的比賽")
+    parser.add_argument("--sync-highlights", action="store_true", help="就地同步既有 Gameday 網頁的賽事精華超連結")
     parser.add_argument("--match-id", type=int, default=None, help="資料庫內部 match_id")
     parser.add_argument("--match-ids", type=str, default=None, help="批次產出指定之 match_id 清單（逗號分隔）")
     parser.add_argument("--site-match-id", type=str, default=None, help="官網單場 id 參數（如 9685）")
@@ -1777,6 +2106,17 @@ def main(argv: Optional[list[str]] = None) -> None:
     parser.add_argument("--out", type=Path, default=None, help="指定單場完整 HTML 輸出路徑")
     parser.add_argument("--no-audit-json", action="store_true", help="不額外寫出 *_audit.json")
     args = parser.parse_args(argv)
+
+    if args.sync_highlights:
+        stats = sync_gameday_highlights(
+            db_path=args.db,
+            gameday_dir=args.output_dir or args.html_output_dir,
+        )
+        print(
+            f"已完成 Gameday 賽事精華同步："
+            f"掃描 {stats['scanned']} 份，含精華 {stats['with_highlights']} 份，更新 {stats['updated']} 份。"
+        )
+        return
 
     if args.all:
         res = generate_all_pbp_reviews(

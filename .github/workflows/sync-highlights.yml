@@ -122,6 +122,7 @@ jobs:
         if: inputs.dry_run != true
         run: |
           python -u src/highlights_match.py
+          python -u src/export_pbp_review.py --sync-highlights
           python -u src/verify.py
           python -u src/export_json.py
 
@@ -139,7 +140,7 @@ jobs:
               with open(out_path, "a", encoding="utf-8") as f:
                   f.write(f"{name}={value}\n")
 
-          # 1. 檢查註冊表與覆寫檔是否有變更
+          # 1. 檢查註冊表、覆寫檔與 Gameday 網頁是否有變更
           files_diff = subprocess.run(
               [
                   "git",
@@ -148,6 +149,7 @@ jobs:
                   "--",
                   "data/highlight_videos.json",
                   "data/highlight_manual_overrides.csv",
+                  "web/public/gameday",
               ],
               capture_output=True,
               text=True,
@@ -191,6 +193,7 @@ jobs:
                       "data/highlight_videos.json",
                       "data/highlight_match_mapping_report.csv",
                       "data/highlight_manual_overrides.csv",
+                      "web/public/gameday",
                   ],
                   check=False,
               )
@@ -203,7 +206,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -- "data/pirates.db" "web/public/data/pirates.json" "data/highlight_videos.json" "data/highlight_match_mapping_report.csv" "data/highlight_manual_overrides.csv"
+          git add -- "data/pirates.db" "web/public/data/pirates.json" "data/highlight_videos.json" "data/highlight_match_mapping_report.csv" "data/highlight_manual_overrides.csv" "web/public/gameday"
           git commit -m "chore(highlights): 自動同步賽事精華影片與戰情看板 [skip ci]"
           git pull --rebase origin main
           git push origin main
