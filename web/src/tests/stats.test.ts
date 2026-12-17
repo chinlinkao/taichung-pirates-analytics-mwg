@@ -638,15 +638,15 @@ describe("球員影片集合靜態資料與 URL 狀態同步", () => {
 });
 
 describe("賽程戰果與對手分析表格欄位順序與拖曳重排工具", () => {
-  it("MATCH_COLUMNS 預設欄位順序與標籤符合指定 11 欄排列", () => {
+  it("MATCH_COLUMNS 預設欄位順序、標籤與首欄鎖定凍結設定符合指定 11 欄排列", () => {
     expect(MATCH_COLUMNS.map((c) => c.label)).toEqual([
       "日期",
-      "層級",
       "我方球隊",
+      "層級",
       "對手球隊",
+      "官網戰況與影片連結",
       "比分 (我:敵)",
       "勝負",
-      "官網戰況與影片連結",
       "賽事名稱",
       "主/客",
       "時間",
@@ -654,20 +654,27 @@ describe("賽程戰果與對手分析表格欄位順序與拖曳重排工具", (
     ]);
     expect(DEFAULT_MATCH_COLUMN_KEYS).toEqual([
       "matchDate",
-      "ageGroup",
       "teamName",
+      "ageGroup",
       "opponentTeam",
+      "links",
       "score",
       "outcome",
-      "links",
       "leagueTitle",
       "pirateSide",
       "matchTime",
       "venue",
     ]);
+
+    expect(MATCH_COLUMNS[0]?.key).toBe("matchDate");
+    expect(MATCH_COLUMNS[0]?.stickyRowHeader).toBe(true);
+    expect(MATCH_COLUMNS[0]?.locked).toBe(true);
+    for (const col of MATCH_COLUMNS.slice(1)) {
+      expect(col.locked).not.toBe(true);
+    }
   });
 
-  it("resolveColumnOrder 可還原自訂順序、過濾無效與重複 key 並補齊缺漏欄位", () => {
+  it("resolveColumnOrder 鎖定首欄於預設位置、還原其餘欄位順序並過濾無效與重複 key", () => {
     const resolved = resolveColumnOrder(MATCH_COLUMNS, [
       "venue",
       "matchDate",
@@ -676,14 +683,14 @@ describe("賽程戰果與對手分析表格欄位順序與拖曳重排工具", (
       "score",
     ]);
     expect(resolved.map((c) => c.key)).toEqual([
-      "venue",
       "matchDate",
+      "venue",
       "score",
-      "ageGroup",
       "teamName",
+      "ageGroup",
       "opponentTeam",
-      "outcome",
       "links",
+      "outcome",
       "leagueTitle",
       "pirateSide",
       "matchTime",

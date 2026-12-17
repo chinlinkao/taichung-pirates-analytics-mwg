@@ -23,7 +23,7 @@ export interface OpponentsViewController {
 }
 
 export const OPPONENTS_COLUMN_ORDER_STORAGE_KEY =
-  "pirates-opponents-column-order-v1";
+  "pirates-opponents-column-order-v2";
 
 function createKpiCard(labelText: string): {
   card: HTMLElement;
@@ -208,16 +208,10 @@ export const MATCH_COLUMNS: readonly TableColumn<MatchViewRow>[] = [
     label: "日期",
     type: "string",
     stickyRowHeader: true,
+    locked: true,
     align: "center",
     sortValue: (r) => r.matchDateIso ?? r.matchDate ?? "",
     renderCell: (r) => r.matchDateIso ?? r.matchDate ?? "-",
-  },
-  {
-    key: "ageGroup",
-    label: "層級",
-    type: "string",
-    align: "center",
-    renderCell: (r) => r.ageGroup,
   },
   {
     key: "teamName",
@@ -227,11 +221,25 @@ export const MATCH_COLUMNS: readonly TableColumn<MatchViewRow>[] = [
     renderCell: (r) => r.teamName,
   },
   {
+    key: "ageGroup",
+    label: "層級",
+    type: "string",
+    align: "center",
+    renderCell: (r) => r.ageGroup,
+  },
+  {
     key: "opponentTeam",
     label: "對手球隊",
     type: "string",
     align: "center",
     renderCell: (r) => r.opponentTeam ?? "-",
+  },
+  {
+    key: "links",
+    label: "官網戰況與影片連結",
+    type: "string",
+    sortable: false,
+    renderCell: (r) => createExternalLinksCell(r),
   },
   {
     key: "score",
@@ -254,13 +262,6 @@ export const MATCH_COLUMNS: readonly TableColumn<MatchViewRow>[] = [
     align: "center",
     sortValue: (r) => r.outcome ?? "",
     renderCell: (r) => createOutcomeCell(r),
-  },
-  {
-    key: "links",
-    label: "官網戰況與影片連結",
-    type: "string",
-    sortable: false,
-    renderCell: (r) => createExternalLinksCell(r),
   },
   {
     key: "leagueTitle",
@@ -366,7 +367,7 @@ export function createOpponentsView(
 
   const reorderHint = document.createElement("span");
   reorderHint.className = "table-reorder-hint";
-  reorderHint.textContent = "可拖曳表頭握把調整欄位順序";
+  reorderHint.textContent = "首欄已鎖定凍結；可拖曳其餘表頭握把調整順序";
 
   const resetOrderBtn = document.createElement("button");
   resetOrderBtn.type = "button";

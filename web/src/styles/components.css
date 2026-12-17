@@ -602,7 +602,7 @@ table.data-table tbody tr:hover td {
   background: var(--color-accent-soft);
 }
 
-/* 固定首欄（姓名／球隊）避免窄螢幕左右捲動遺失主體 */
+/* 固定首欄（姓名／球隊／凍結欄位）避免窄螢幕左右捲動遺失主體 */
 table.data-table thead th.is-sticky-col {
   position: sticky;
   inset-inline-start: 0;
@@ -614,9 +614,14 @@ table.data-table tbody th.is-sticky-col {
   position: sticky;
   inset-inline-start: 0;
   z-index: 1;
-  text-align: start;
   font-weight: 700;
   border-inline-end: 1px solid var(--color-border);
+}
+
+table.data-table thead th.is-frozen-col,
+table.data-table tbody th.is-frozen-col {
+  border-inline-end: 2px solid var(--color-border);
+  box-shadow: 4px 0 8px -4px rgb(16 24 40 / 0.18);
 }
 
 /* 8. 球員搜尋 Combobox */

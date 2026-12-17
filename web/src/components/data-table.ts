@@ -18,6 +18,8 @@ export interface TableColumn<T> {
   sortable?: boolean;
   /** 設為 true 時，該欄於 tbody 使用 <th scope="row"> 並於窄螢幕固定左側 */
   stickyRowHeader?: boolean;
+  /** 設為 true 時，啟用欄位重排下仍鎖定此欄於固定位置不可拖曳（搭配 stickyRowHeader 可呈現凍結窗格） */
+  locked?: boolean;
   align?: "start" | "center" | "end";
   /** 供排序用之原始值（如 IP 務必傳回整數 outs）；未提供則取 renderCell 純文字 */
   sortValue?: (row: T) => string | number | null;
@@ -66,7 +68,7 @@ let nextTableUid = 1;
 const supportsMoveBefore =
   typeof Element !== "undefined" && "moveBefore" in Element.prototype;
 
-/** 依已儲存的 key 順序解析並補齊完整欄位定義 */
+/** 依已儲存的 key 順序解析並補齊完整欄位定義（維持 locked 欄位在預設索引位置） */
 export function resolveColumnOrder<T>(
   columns: readonly TableColumn<T>[],
   savedKeys: readonly string[] | null | undefined
@@ -74,31 +76,61 @@ export function resolveColumnOrder<T>(
   if (!savedKeys || savedKeys.length === 0) {
     return [...columns];
   }
-  const byKey = new Map<string, TableColumn<T>>();
-  for (const col of columns) {
-    byKey.set(col.key, col);
+
+  const lockedPositions = new Map<number, TableColumn<T>>();
+  const unlockedColumns: TableColumn<T>[] = [];
+  columns.forEach((col, idx) => {
+    if (col.locked) {
+      lockedPositions.set(idx, col);
+    } else {
+      unlockedColumns.push(col);
+    }
+  });
+
+  const unlockedByKey = new Map<string, TableColumn<T>>();
+  for (const col of unlockedColumns) {
+    unlockedByKey.set(col.key, col);
   }
 
-  const ordered: TableColumn<T>[] = [];
+  const orderedUnlocked: TableColumn<T>[] = [];
   const seen = new Set<string>();
 
   for (const key of savedKeys) {
     if (seen.has(key)) continue;
-    const col = byKey.get(key);
+    const col = unlockedByKey.get(key);
     if (col) {
-      ordered.push(col);
+      orderedUnlocked.push(col);
       seen.add(key);
     }
   }
 
-  for (const col of columns) {
+  for (const col of unlockedColumns) {
     if (!seen.has(col.key)) {
-      ordered.push(col);
+      orderedUnlocked.push(col);
       seen.add(col.key);
     }
   }
 
-  return ordered;
+  if (lockedPositions.size === 0) {
+    return orderedUnlocked;
+  }
+
+  const result: TableColumn<T>[] = [];
+  let unlockedCursor = 0;
+  for (let i = 0; i < columns.length; i += 1) {
+    const lockedCol = lockedPositions.get(i);
+    if (lockedCol) {
+      result.push(lockedCol);
+    } else {
+      const nextUnlocked = orderedUnlocked[unlockedCursor];
+      if (nextUnlocked) {
+        result.push(nextUnlocked);
+        unlockedCursor += 1;
+      }
+    }
+  }
+
+  return result;
 }
 
 /** 移動欄位 key 順序（將 fromKey 移至 beforeKey 之前；beforeKey 為 null 則移至最末） */
@@ -238,13 +270,22 @@ export function createDataTable<T>(
     } else if (col.align === "end") {
       th.classList.add("align-end");
     }
-    if (col.stickyRowHeader && !reorderable) {
+
+    const isColLocked = reorderable && col.locked === true;
+    const isColSticky =
+      col.stickyRowHeader === true && (!reorderable || isColLocked);
+
+    if (isColSticky) {
       th.classList.add("is-sticky-col");
+    }
+    if (isColLocked) {
+      th.classList.add("is-frozen-col");
+      th.dataset.locked = "1";
     }
 
     const sortable = col.sortable !== false;
 
-    if (reorderable) {
+    if (reorderable && !isColLocked) {
       th.classList.add("is-reorderable-col");
 
       const inner = document.createElement("div");
@@ -302,6 +343,9 @@ export function createDataTable<T>(
       btn.setAttribute("commandfor", tableId);
       btn.setAttribute("command", "--sort");
       btn.setAttribute("aria-description", "可排序");
+      if (isColLocked) {
+        btn.title = "此欄位已鎖定凍結於首欄，點擊可排序";
+      }
 
       const textSpan = document.createElement("span");
       textSpan.textContent = col.label;
@@ -313,6 +357,9 @@ export function createDataTable<T>(
       btn.append(textSpan, iconSpan);
       th.append(btn);
     } else {
+      if (isColLocked) {
+        th.title = "此欄位已鎖定凍結於首欄";
+      }
       th.textContent = col.label;
     }
 
@@ -487,6 +534,20 @@ export function createDataTable<T>(
     }
   };
 
+  const syncScrollPaddingForFrozenCols = (): void => {
+    let frozenWidth = 0;
+    for (const th of headerCells) {
+      if (th.dataset.locked === "1") {
+        frozenWidth += th.offsetWidth;
+      }
+    }
+    if (frozenWidth > 0) {
+      wrapper.style.scrollPaddingInlineStart = `${frozenWidth}px`;
+    } else {
+      wrapper.style.removeProperty("scroll-padding-inline-start");
+    }
+  };
+
   const applyColumnMove = (
     fromIndex: number,
     beforeIndex: number | null,
@@ -500,6 +561,12 @@ export function createDataTable<T>(
   ): boolean => {
     const count = headerCells.length;
     if (fromIndex < 0 || fromIndex >= count) return false;
+    if (
+      orderedColumns[fromIndex]?.locked ||
+      (beforeIndex !== null && orderedColumns[beforeIndex]?.locked)
+    ) {
+      return false;
+    }
     if (
       beforeIndex === fromIndex ||
       beforeIndex === fromIndex + 1 ||
@@ -557,6 +624,7 @@ export function createDataTable<T>(
       .map((c) => headerByKey.get(c.key))
       .filter((th): th is HTMLTableCellElement => Boolean(th));
 
+    syncScrollPaddingForFrozenCols();
     movingTh.scrollIntoView({ block: "nearest", inline: "nearest" });
 
     if (moveOpts?.focusHandle) {
@@ -713,7 +781,7 @@ export function createDataTable<T>(
         let lastVisible: HTMLTableCellElement | undefined;
         for (let i = headerCells.length - 1; i >= 0; i -= 1) {
           const candidate = headerCells[i];
-          if (candidate && candidate !== draggedTh) {
+          if (candidate && candidate !== draggedTh && candidate.dataset.locked !== "1") {
             lastVisible = candidate;
             break;
           }
@@ -726,8 +794,16 @@ export function createDataTable<T>(
         }
       }
 
+      let minX = wrapperRect.left + 2;
+      if (!isRtl) {
+        for (const th of headerCells) {
+          if (th.dataset.locked === "1") {
+            minX = Math.max(minX, th.getBoundingClientRect().right);
+          }
+        }
+      }
       const clampedX = Math.min(
-        Math.max(markerX, wrapperRect.left + 2),
+        Math.max(markerX, minX),
         wrapperRect.right - 2
       );
       const topY = Math.max(headRect.top, wrapperRect.top);
@@ -753,7 +829,7 @@ export function createDataTable<T>(
       const isRtl = getComputedStyle(headRow).direction === "rtl";
 
       for (const th of headerCells) {
-        if (th === activeDrag.draggedTh) continue;
+        if (th === activeDrag.draggedTh || th.dataset.locked === "1") continue;
         const mid = th.offsetLeft + th.offsetWidth / 2;
         if (isRtl ? pointerXInTable > mid : pointerXInTable < mid) {
           return th;
@@ -780,15 +856,25 @@ export function createDataTable<T>(
       activeDrag.lastFrameTime = now;
 
       const wrapperRect = wrapper.getBoundingClientRect();
+      const isRtl = getComputedStyle(headRow).direction === "rtl";
+      let leftEdge = wrapperRect.left;
+      if (!isRtl) {
+        for (const th of headerCells) {
+          if (th.dataset.locked === "1") {
+            leftEdge = Math.max(leftEdge, th.getBoundingClientRect().right);
+          }
+        }
+      }
+      leftEdge = Math.min(wrapperRect.right, leftEdge);
       const edgeZone = Math.min(
         activeDrag.draggedTh.offsetWidth || 80,
-        wrapperRect.width / 3
+        Math.max(24, (wrapperRect.right - leftEdge) / 3)
       );
       const x = activeDrag.lastClientX;
       let velocity = 0;
 
-      if (x < wrapperRect.left + edgeZone) {
-        const depth = (wrapperRect.left + edgeZone - x) / Math.max(1, edgeZone);
+      if (x < leftEdge + edgeZone) {
+        const depth = (leftEdge + edgeZone - x) / Math.max(1, edgeZone);
         velocity = -Math.min(900, 240 + depth * 480);
       } else if (x > wrapperRect.right - edgeZone) {
         const depth = (x - (wrapperRect.right - edgeZone)) / Math.max(1, edgeZone);
@@ -1019,6 +1105,7 @@ export function createDataTable<T>(
       if (!(target instanceof Element)) return;
       const th = target.closest("th");
       if (!th || !(th instanceof HTMLTableCellElement)) return;
+      if (th.dataset.locked === "1") return;
       const handle = th.querySelector<HTMLButtonElement>(".col-drag-handle");
       if (!handle) return;
 
@@ -1060,7 +1147,7 @@ export function createDataTable<T>(
       }
     });
 
-    // 鍵盤聚焦時確保整個 <th> 欄位捲入可視區
+    // 鍵盤聚焦時確保整個 <th> 欄位捲入可視區（避開凍結首欄）
     headRow.addEventListener("focusin", (event) => {
       const target = event.target;
       if (!(target instanceof Element)) return;
@@ -1068,6 +1155,7 @@ export function createDataTable<T>(
       const th = target.closest("th");
       if (!th || !(th instanceof HTMLTableCellElement)) return;
       if (th.getAnimations().length > 0) return;
+      syncScrollPaddingForFrozenCols();
       th.scrollIntoView({ block: "nearest", inline: "nearest" });
     });
 
@@ -1145,7 +1233,11 @@ export function createDataTable<T>(
           const step =
             event.key === "ArrowLeft" ? (isRtl ? 1 : -1) : isRtl ? -1 : 1;
           const targetIdx = currentIdx + step;
-          if (targetIdx < 0 || targetIdx >= total) {
+          if (
+            targetIdx < 0 ||
+            targetIdx >= total ||
+            orderedColumns[targetIdx]?.locked
+          ) {
             return;
           }
 
@@ -1192,8 +1284,12 @@ export function createDataTable<T>(
 
         if (col.stickyRowHeader && cell instanceof HTMLTableCellElement) {
           cell.scope = "row";
-          if (!reorderable) {
+          const isColLocked = reorderable && col.locked === true;
+          if (!reorderable || isColLocked) {
             cell.classList.add("is-sticky-col");
+          }
+          if (isColLocked) {
+            cell.classList.add("is-frozen-col");
           }
         }
         if (col.align === "center") {
