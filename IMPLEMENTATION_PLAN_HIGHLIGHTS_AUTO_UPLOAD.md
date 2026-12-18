@@ -1,6 +1,6 @@
 # 賽事精華影片自動上傳 YouTube 並回寫戰情看板實行計畫 (IMPLEMENTATION_PLAN_HIGHLIGHTS_AUTO_UPLOAD.md)
 
-> **更新日期**：2026-12-16  
+> **更新日期**：2026-12-18  
 > **適用環境**：GitHub Actions ＋ 本機 Windows 雙用 Python 模組 ＋ Google Drive API v3 ＋ YouTube Data API v3 ＋ GitHub Pages  
 > **核心目標**：將放入 Google Drive 指定資料夾（如 `我的雲端硬碟\pirates_baseball\highlights`）的賽事精華影片，全自動續傳上傳至 YouTube 頻道（預設 `unlisted`）並取得影片連結，透過三層配對機制與 CSV 人工覆寫回寫至 SQLite 獨立資料表與靜態 `pirates.json`，最終呈現於前端看板「賽程戰果、官網戰況與比賽影片連結明細表」→「官網戰況與影片連結」欄位中 **「比賽影片」連結右側的「賽事精華 ↗」連結**。
 
@@ -33,13 +33,17 @@
 
 ```mermaid
 flowchart LR
-    A["Google Drive 指定資料夾\n(放入精華影片 MP4/MOV)"] --> B["src/highlights_sync.py\n(GitHub Actions 排程 / 本機雙用)"]
-    B -->|1. 預查 pirates.db 產生標題說明| C["YouTube Data API v3\nResumable Upload (unlisted)"]
-    C -->|2. 取得 video_id 與連結| D["data/highlight_videos.json\n(登記 drive_file_id + video_id)"]
-    C -->|3. 移至 uploaded/ 子資料夾| E["Google Drive uploaded/\n(雙重防重複上傳)"]
-    D --> F["src/highlights_match.py\n(離線三層配對 + CSV 覆寫)"]
+    A["Google Drive 指定資料夾\n(精華影片 MP4/MOV + pa_clips_manifest.json)"] --> B["1. src/highlights_sync.py\n(GitHub Actions / 本機雙用)"]
+    B -->|1a. 預查 pirates.db 產生標題說明| C["YouTube Data API v3\nResumable Upload (unlisted)"]
+    B -->|1b. md5 增量下載 manifest| M["data/gemini_manifests/\n{video_id}.json + manifest_index.json"]
+    C -->|2a. 取得 video_id 與連結| D["data/highlight_videos.json\n(登記 drive_file_id + video_id)"]
+    C -->|2b. 移至 uploaded/ 子資料夾| E["Google Drive uploaded/\n(雙重防重複上傳)"]
+    D --> F["2. src/highlights_match.py\n(離線三層配對 + CSV 覆寫)"]
     F --> G["data/pirates.db\n(highlight_videos / match_highlights)"]
-    G --> H["src/verify.py & export_json.py"]
+    G --> IM["2.5 src/import_gemini_manifest.py --apply --allow-empty\n(校準既有打擊/守備秒數 → player_clip_overrides.csv / player-clips.json / Gameday)"]
+    M --> IM
+    IM --> PB["3. src/export_pbp_review.py --sync-highlights\n(補齊其餘 Gameday 賽事精華連結)"]
+    PB --> H["4. src/verify.py & export_json.py"]
     H --> I["web/public/data/pirates.json"]
     I --> J["GitHub Pages 自動部署\n明細表「比賽影片」右側顯示「賽事精華 ↗」"]
 ```
@@ -155,7 +159,9 @@ CREATE INDEX IF NOT EXISTS idx_match_highlights_video_id ON match_highlights(vid
 ### A. 資料庫與後端管線
 - **[修改] `src/db.py`**：於 `SCHEMA_SQL` 尾端新增 `highlight_videos`、`match_highlights` 資料表與索引（開啟 `PRAGMA foreign_keys = ON;`）。
 - **[新增] `src/highlights_match.py`**：離線檔名解析器（Tier 1 / Tier 2）、三層配對引擎、YouTube 自動標題／說明組裝器、`highlight_videos` / `match_highlights` 冪等入庫（同場多支標記 `賽事精華 (Part 1)` / `(Part 2)`，單支標記 `賽事精華`）與 `data/highlight_match_mapping_report.csv`（`utf-8-sig`）報表匯出。
-- **[新增] `src/highlights_sync.py`**：Google Drive API v3 + YouTube Data API v3 雙用同步模組（支援 `.env` 與環境變數、16 MB 分塊下載暫存、Resumable Upload + 指數退避重試、`drive_file_id` 去重、自動移至 `uploaded/` 子資料夾、選填加入播放清單、`--dry-run` / `--max-uploads` / `--privacy` / `--folder-id` / `--playlist-id`）。
+- **[新增] `src/highlights_sync.py`**：Google Drive API v3 + YouTube Data API v3 雙用同步模組（支援 `.env` 與環境變數、16 MB 分塊下載暫存、Resumable Upload + 指數退避重試、`drive_file_id` 去重、自動移至 `uploaded/` 子資料夾、選填加入播放清單、`--dry-run` / `--max-uploads` / `--privacy` / `--folder-id` / `--playlist-id`），並於上傳前透過 `md5Checksum` 增量下載各場次 `pa_clips_manifest.json` 至 `data/gemini_manifests/{video_id}.json`（支援 `--manifests-only`、`--no-manifests`、`--import-manifests`）。
+- **[修改] `src/import_gemini_manifest.py`**：解除對 `src/clips_pipeline.py` 的重型影像/語音依賴以相容 GitHub Actions 輕量執行環境，擴充支援掃描 `data/gemini_manifests/{video_id}.json` 與 `--allow-empty` / `--continue-on-error` 安全參數，作為環節 2.5 併入 `sync-highlights.yml`（位於 `highlights_match.py` 之後、`export_pbp_review.py --sync-highlights` 之前）。
+- **[新增] `data/gemini_manifests/manifest_index.json`**：追蹤雲端與本地 `pa_clips_manifest.json` 之 `md5Checksum` 與 `video_id` 增量同步索引。
 - **[修改] `src/export_json.py`**：防禦性查詢 `match_highlights` 與 `highlight_videos`，輸出 `highlight_videos` 陣列及 `meta.counts` 新計數欄位。
 - **[修改] `src/verify.py`**：新增 `check_highlight_videos(conn)`，驗證精華影片 YouTube URL 格式合法性與海盜內戰雙視角綁定一致性（無資料時正常通過不誤報）。
 - **[修改] `run_pipeline.py`**：於階段 3 接續執行離線 `match_and_store_highlights(db_path=db_path)`，確保日常賽程更新自動補綁既有精華。
@@ -167,9 +173,10 @@ CREATE INDEX IF NOT EXISTS idx_match_highlights_video_id ON match_highlights(vid
 - **[新增] `scripts/setup_google_oauth.py`**：一次性本機 OAuth 2.0 授權與頻道驗證輔助腳本，產出 `.env` 與 GitHub Secrets 所需設定值。
 - **[新增] `docs/HIGHLIGHTS_AUTO_UPLOAD_SETUP.md`**：完整繁體中文設定、命名規範、手動補綁與故障排除手冊。
 - **[新增] `.github/workflows/sync-highlights.yml`**：
-  - 每 3 小時排程（`cron: "17 */3 * * *"`）＋ `workflow_dispatch`（支援 `dry_run`、`max_uploads`、`privacy_status`、`match_only`）。
+  - 支援 `workflow_dispatch`（含 `dry_run`、`max_uploads`、`privacy_status`、`subfolder`、`match_only`、`manifests_only`、`run_manifest_import`；排程預設註解待啟用）。
   - 與 `.github/workflows/update-data.yml` 共用 `concurrency: group: "data-pipeline", cancel-in-progress: false`，防止 SQLite 併發推送衝突。
-  - 排程缺 Secrets 時僅輸出 `::warning::` 並正常結束；手動觸發缺 Secrets 時明確報錯；僅於 `highlight_videos.json`、`highlight_manual_overrides.csv` 或 `pirates.json`（排除 `meta.generated_at`）有實質變動時提交並呼叫 `deploy-web.yml` 部署 GitHub Pages。
+  - 於 `highlights_match.py` 之後、`export_pbp_review.py --sync-highlights` 之前執行 `import_gemini_manifest.py data/gemini_manifests --apply --allow-empty` 完成球員片段秒數校準與受影響 Gameday 重建。
+  - 排程缺 Secrets 時僅輸出 `::warning::` 並正常結束；手動觸發缺 Secrets 時明確報錯；僅於 `highlight_videos.json`、`highlight_manual_overrides.csv`、`data/gemini_manifests`、`data/player_clip_overrides.csv`、`data/review_pages`、`web/public/gameday`、`pirates.json` 或 `player-clips.json`（排除 `meta.generated_at`）有實質變動時提交並呼叫 `deploy-web.yml` 部署 GitHub Pages。
 - **[修改] `.github/workflows/update-data.yml`**：將 `data/highlight_match_mapping_report.csv`、`data/highlight_videos.json`、`data/highlight_manual_overrides.csv` 納入變動檢查還原與 `git add` 清單。
 
 ### C. 前端戰情看板（遵循 MWG 1.0 與無障礙規範）

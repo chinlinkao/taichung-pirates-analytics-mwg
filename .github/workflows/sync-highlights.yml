@@ -35,6 +35,16 @@ on:
         required: false
         type: boolean
         default: false
+      manifests_only:
+        description: "僅同步雲端 pa_clips_manifest.json 並執行校準（不上傳精華影片）"
+        required: false
+        type: boolean
+        default: false
+      run_manifest_import:
+        description: "是否於配對後執行 import_gemini_manifest.py 批次校準球員片段秒數"
+        required: false
+        type: boolean
+        default: true
 
 permissions:
   contents: write
@@ -108,6 +118,7 @@ jobs:
           INPUT_MAX_UPLOADS: ${{ inputs.max_uploads }}
           INPUT_PRIVACY: ${{ inputs.privacy_status }}
           INPUT_SUBFOLDER: ${{ inputs.subfolder }}
+          INPUT_MANIFESTS_ONLY: ${{ inputs.manifests_only }}
         run: |
           args=(--max-uploads "${INPUT_MAX_UPLOADS:-5}" --privacy "${INPUT_PRIVACY:-unlisted}")
           if [ "$INPUT_DRY_RUN" = "true" ]; then
@@ -116,12 +127,20 @@ jobs:
           if [ -n "$INPUT_SUBFOLDER" ]; then
             args+=(--subfolder "$INPUT_SUBFOLDER")
           fi
+          if [ "$INPUT_MANIFESTS_ONLY" = "true" ]; then
+            args+=(--manifests-only)
+          fi
           python -u src/highlights_sync.py "${args[@]}"
 
-      - name: 執行離線配對、驗算與靜態 JSON 匯出
+      - name: 執行離線配對、Manifest 校準、驗算與靜態 JSON 匯出
         if: inputs.dry_run != true
+        env:
+          INPUT_RUN_MANIFEST_IMPORT: ${{ inputs.run_manifest_import }}
         run: |
           python -u src/highlights_match.py
+          if [ "${INPUT_RUN_MANIFEST_IMPORT:-true}" = "true" ]; then
+            python -u src/import_gemini_manifest.py data/gemini_manifests --apply --allow-empty
+          fi
           python -u src/export_pbp_review.py --sync-highlights
           python -u src/verify.py
           python -u src/export_json.py
@@ -140,7 +159,7 @@ jobs:
               with open(out_path, "a", encoding="utf-8") as f:
                   f.write(f"{name}={value}\n")
 
-          # 1. 檢查註冊表、覆寫檔與 Gameday 網頁是否有變更
+          # 1. 檢查註冊表、覆寫檔、Manifest 快取與 Gameday/Audit 網頁是否有變更
           files_diff = subprocess.run(
               [
                   "git",
@@ -149,6 +168,9 @@ jobs:
                   "--",
                   "data/highlight_videos.json",
                   "data/highlight_manual_overrides.csv",
+                  "data/gemini_manifests",
+                  "data/player_clip_overrides.csv",
+                  "data/review_pages",
                   "web/public/gameday",
               ],
               capture_output=True,
@@ -157,32 +179,37 @@ jobs:
           )
           meta_files_changed = bool(files_diff.stdout.strip())
 
-          # 2. 比對新舊 pirates.json（排除 meta.generated_at）
-          json_changed = False
-          new_json_path = Path("web/public/data/pirates.json")
-          if new_json_path.exists():
-              new_data = json.loads(new_json_path.read_text(encoding="utf-8"))
+          # 2. 比對新舊 pirates.json 與 player-clips.json（排除 meta.generated_at）
+          def _json_payload_changed(rel_path: str) -> bool:
+              p = Path(rel_path)
+              if not p.exists():
+                  return False
+              new_data = json.loads(p.read_text(encoding="utf-8"))
               if isinstance(new_data.get("meta"), dict):
                   new_data["meta"].pop("generated_at", None)
 
               old_res = subprocess.run(
-                  ["git", "show", "HEAD:web/public/data/pirates.json"],
+                  ["git", "show", f"HEAD:{rel_path}"],
                   capture_output=True,
                   text=True,
               )
               if old_res.returncode != 0:
-                  json_changed = True
-              else:
-                  old_data = json.loads(old_res.stdout)
-                  if isinstance(old_data.get("meta"), dict):
-                      old_data["meta"].pop("generated_at", None)
-                  json_changed = (old_data != new_data)
+                  return True
+              old_data = json.loads(old_res.stdout)
+              if isinstance(old_data.get("meta"), dict):
+                  old_data["meta"].pop("generated_at", None)
+              return old_data != new_data
+
+          json_changed = (
+              _json_payload_changed("web/public/data/pirates.json")
+              or _json_payload_changed("web/public/data/player-clips.json")
+          )
 
           if meta_files_changed or json_changed:
-              print(f"偵測到賽事精華實質異動 (meta_files_changed={meta_files_changed}, json_changed={json_changed})")
+              print(f"偵測到賽事精華或 Manifest 實質異動 (meta_files_changed={meta_files_changed}, json_changed={json_changed})")
               write_output("data_changed", "true")
           else:
-              print("無新賽事精華異動，略過提交與重部署。")
+              print("無新賽事精華或 Manifest 異動，略過提交與重部署。")
               subprocess.run(
                   [
                       "git",
@@ -190,9 +217,13 @@ jobs:
                       "--",
                       "data/pirates.db",
                       "web/public/data/pirates.json",
+                      "web/public/data/player-clips.json",
                       "data/highlight_videos.json",
                       "data/highlight_match_mapping_report.csv",
                       "data/highlight_manual_overrides.csv",
+                      "data/gemini_manifests",
+                      "data/player_clip_overrides.csv",
+                      "data/review_pages",
                       "web/public/gameday",
                   ],
                   check=False,
@@ -206,7 +237,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -- "data/pirates.db" "web/public/data/pirates.json" "data/highlight_videos.json" "data/highlight_match_mapping_report.csv" "data/highlight_manual_overrides.csv" "web/public/gameday"
+          git add -- "data/pirates.db" "web/public/data/pirates.json" "web/public/data/player-clips.json" "data/highlight_videos.json" "data/highlight_match_mapping_report.csv" "data/highlight_manual_overrides.csv" "data/gemini_manifests" "data/player_clip_overrides.csv" "data/review_pages" "web/public/gameday"
           git commit -m "chore(highlights): 自動同步賽事精華影片與戰情看板 [skip ci]"
           git pull --rebase origin main
           git push origin main

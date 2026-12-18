@@ -13,6 +13,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import random
@@ -34,9 +35,11 @@ from src.highlights_match import (
     build_highlight_youtube_metadata,
     load_highlights_cache,
     match_and_store_highlights,
+    parse_highlight_filename,
     resolve_highlight_event,
     save_highlights_cache,
 )
+from src.import_gemini_manifest import extract_youtube_video_id
 from src.youtube_match import load_match_events
 
 try:
@@ -67,6 +70,10 @@ DEFAULT_MAX_UPLOADS = 5
 MAX_RETRIES = 5
 RETRIABLE_STATUS_CODES = {429, 500, 502, 503, 504}
 IGNORED_SUBFOLDER_NAMES = {"uploaded", "mp4_segments", "segments", "tmp", "temp", ".git"}
+MANIFEST_FILE_NAMES = {"pa_clips_manifest.json"}
+DEFAULT_MANIFEST_CACHE_DIR = Path("data/gemini_manifests")
+MANIFEST_INDEX_FILENAME = "manifest_index.json"
+MANIFEST_INDEX_SCHEMA_VERSION = "1.0.0"
 
 
 class QuotaExceededError(RuntimeError):
@@ -206,7 +213,7 @@ def _list_drive_children(drive_service: Any, parent_id: str) -> list[dict[str, A
             .list(
                 q=query,
                 spaces="drive",
-                fields="nextPageToken, files(id, name, mimeType, size, parents, createdTime, modifiedTime)",
+                fields="nextPageToken, files(id, name, mimeType, size, parents, createdTime, modifiedTime, md5Checksum)",
                 pageSize=200,
                 pageToken=page_token,
                 supportsAllDrives=True,
@@ -341,6 +348,330 @@ def list_local_highlight_files(
 
     results.sort(key=lambda x: (x.get("parent_folder_name") or "", x["file_name"]))
     return results
+
+
+def _is_manifest_filename(name: str) -> bool:
+    return (name or "").strip().lower() in MANIFEST_FILE_NAMES
+
+
+def _atomic_write_json(path: Path, payload: dict[str, Any]) -> None:
+    """以暫存檔＋原子替換寫入格式化 JSON。"""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp_path = path.with_name(f"{path.name}.tmp.{os.getpid()}")
+    tmp_path.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    os.replace(tmp_path, path)
+
+
+def _atomic_write_text(path: Path, text: str) -> None:
+    """以暫存檔＋原子替換寫入純文字檔案。"""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp_path = path.with_name(f"{path.name}.tmp.{os.getpid()}")
+    tmp_path.write_text(text, encoding="utf-8")
+    os.replace(tmp_path, path)
+
+
+def load_manifest_index(index_path: Path) -> dict[str, Any]:
+    """讀取 manifest_index.json；若不存在則回傳初始結構。"""
+    if not index_path.exists():
+        return {
+            "schema_version": MANIFEST_INDEX_SCHEMA_VERSION,
+            "updated_at": None,
+            "files": {},
+        }
+    data = json.loads(index_path.read_text(encoding="utf-8"))
+    if not isinstance(data, dict):
+        return {
+            "schema_version": MANIFEST_INDEX_SCHEMA_VERSION,
+            "updated_at": None,
+            "files": {},
+        }
+    if not isinstance(data.get("files"), dict):
+        data["files"] = {}
+    data.setdefault("schema_version", MANIFEST_INDEX_SCHEMA_VERSION)
+    data.setdefault("updated_at", None)
+    return data
+
+
+def save_manifest_index(index_path: Path, data: dict[str, Any]) -> None:
+    """原子寫入 manifest_index.json。"""
+    _atomic_write_json(index_path, data)
+
+
+def list_drive_manifest_files(
+    drive_service: Any,
+    folder_id: str,
+    subfolder_name: Optional[str] = None,
+) -> list[dict[str, Any]]:
+    """掃描 Google Drive 精華資料夾中的 `pa_clips_manifest.json`（不移動雲端 JSON）。"""
+    root_children = _list_drive_children(drive_service, folder_id)
+    results: list[dict[str, Any]] = []
+
+    def _to_manifest_item(item: dict[str, Any], parent_id: str, parent_name: Optional[str]) -> dict[str, Any]:
+        return {
+            "source_type": "drive",
+            "drive_file_id": str(item["id"]),
+            "file_name": str(item["name"]),
+            "parent_folder_id": parent_id,
+            "parent_folder_name": parent_name,
+            "size_bytes": int(item["size"]) if item.get("size") else None,
+            "modified_time": item.get("modifiedTime"),
+            "md5_checksum": item.get("md5Checksum"),
+        }
+
+    if subfolder_name:
+        target_folders = [
+            item
+            for item in root_children
+            if item.get("mimeType") == FOLDER_MIME and item.get("name") == subfolder_name
+        ]
+        if not target_folders:
+            raise FileNotFoundError(
+                f"在 Google Drive 資料夾 ({folder_id}) 中找不到指定子資料夾：{subfolder_name}"
+            )
+        target_sub = target_folders[0]
+        for item in _list_drive_children(drive_service, target_sub["id"]):
+            if item.get("mimeType") != FOLDER_MIME and _is_manifest_filename(item.get("name", "")):
+                results.append(_to_manifest_item(item, str(target_sub["id"]), str(target_sub["name"])))
+    else:
+        for item in root_children:
+            name = str(item.get("name") or "")
+            mime = str(item.get("mimeType") or "")
+            if mime == FOLDER_MIME:
+                if name.strip().lower() in IGNORED_SUBFOLDER_NAMES:
+                    continue
+                for sub_item in _list_drive_children(drive_service, item["id"]):
+                    if sub_item.get("mimeType") != FOLDER_MIME and _is_manifest_filename(
+                        str(sub_item.get("name") or "")
+                    ):
+                        results.append(_to_manifest_item(sub_item, str(item["id"]), name))
+            elif _is_manifest_filename(name):
+                results.append(_to_manifest_item(item, folder_id, None))
+
+    results.sort(key=lambda x: (x.get("parent_folder_name") or "", x["file_name"]))
+    return results
+
+
+def list_local_manifest_files(
+    local_dir: Path | str,
+    scan_subfolders: bool = False,
+) -> list[dict[str, Any]]:
+    """掃描本機目錄中的 `pa_clips_manifest.json` 檔案。"""
+    root = Path(local_dir)
+    if not root.exists() or not root.is_dir():
+        raise FileNotFoundError(f"找不到指定的本機資料夾：{root}")
+
+    results: list[dict[str, Any]] = []
+
+    def _to_local_manifest(entry: Path, parent_hint: Optional[str]) -> dict[str, Any]:
+        stat = entry.stat()
+        key_scope = parent_hint or root.name
+        return {
+            "source_type": "local",
+            "drive_file_id": f"local:{key_scope}/{entry.name}",
+            "file_name": entry.name,
+            "parent_folder_id": None,
+            "parent_folder_name": parent_hint,
+            "local_path": entry,
+            "size_bytes": stat.st_size,
+            "modified_time": str(stat.st_mtime_ns),
+            "md5_checksum": hashlib.md5(entry.read_bytes()).hexdigest(),
+        }
+
+    for entry in sorted(root.iterdir(), key=lambda p: p.name):
+        if entry.is_file() and _is_manifest_filename(entry.name):
+            parent_hint = root.name if root.name.lower() != "highlights" else None
+            results.append(_to_local_manifest(entry, parent_hint))
+        elif entry.is_dir() and scan_subfolders:
+            if entry.name.strip().lower() in IGNORED_SUBFOLDER_NAMES:
+                continue
+            for sub_entry in sorted(entry.iterdir(), key=lambda p: p.name):
+                if sub_entry.is_file() and _is_manifest_filename(sub_entry.name):
+                    results.append(_to_local_manifest(sub_entry, entry.name))
+
+    results.sort(key=lambda x: (x.get("parent_folder_name") or "", x["file_name"]))
+    return results
+
+
+def _is_manifest_unchanged(
+    item: dict[str, Any],
+    indexed: Optional[dict[str, Any]],
+    cache_dir: Path,
+) -> bool:
+    """比對索引紀錄與本地快取檔存在性，判斷是否可跳過下載。"""
+    if not indexed:
+        return False
+    vid = str(indexed.get("video_id") or "").strip()
+    if not vid or not (cache_dir / f"{vid}.json").exists():
+        return False
+
+    item_md5 = item.get("md5_checksum")
+    idx_md5 = indexed.get("md5_checksum")
+    if item_md5 and idx_md5:
+        return str(item_md5) == str(idx_md5)
+
+    return (
+        item.get("modified_time") is not None
+        and item.get("modified_time") == indexed.get("modified_time")
+        and item.get("size_bytes") == indexed.get("size_bytes")
+    )
+
+
+def _resolve_manifest_video_id(
+    payload: dict[str, Any],
+    parent_folder_name: Optional[str],
+) -> Optional[str]:
+    """依 manifest 內容與上層資料夾名稱解析 11 碼 YouTube video_id。"""
+    vid = extract_youtube_video_id(str(payload.get("source") or ""))
+    if vid:
+        return vid
+    if parent_folder_name:
+        parsed = parse_highlight_filename(parent_folder_name)
+        src_vids = parsed.get("source_video_ids") or []
+        if src_vids:
+            return str(src_vids[0])
+    return None
+
+
+def sync_gemini_manifests(
+    drive_service: Any = None,
+    folder_id: Optional[str] = None,
+    subfolder: Optional[str] = None,
+    local_dir: Optional[Path | str] = None,
+    scan_subfolders: bool = False,
+    manifest_cache_dir: Path | str = DEFAULT_MANIFEST_CACHE_DIR,
+    dry_run: bool = False,
+) -> dict[str, Any]:
+    """增量同步 Google Drive 或本機目錄之 `pa_clips_manifest.json` 至本地快取。"""
+    cache_dir = Path(manifest_cache_dir)
+    index_path = cache_dir / MANIFEST_INDEX_FILENAME
+
+    if local_dir is not None:
+        candidates = list_local_manifest_files(local_dir, scan_subfolders=scan_subfolders)
+    else:
+        resolved_folder_id = (folder_id or os.environ.get("GDRIVE_HIGHLIGHTS_FOLDER_ID") or "").strip()
+        if not resolved_folder_id:
+            raise RuntimeError(
+                "未指定 Google Drive 來源資料夾 ID（請設定 GDRIVE_HIGHLIGHTS_FOLDER_ID 或傳入 --folder-id / --local-dir）。"
+            )
+        if drive_service is None:
+            drive_service, _ = build_drive_and_youtube_services(need_drive=True, need_youtube=False)
+        candidates = list_drive_manifest_files(
+            drive_service,
+            folder_id=resolved_folder_id,
+            subfolder_name=subfolder,
+        )
+
+    index_data = load_manifest_index(index_path)
+    files_index: dict[str, dict[str, Any]] = index_data["files"]
+    seen_video_mtime: dict[str, tuple[str, str]] = {}
+
+    summary: dict[str, Any] = {
+        "found": len(candidates),
+        "synced": 0,
+        "unchanged": 0,
+        "invalid": 0,
+        "dry_run": 0,
+        "synced_paths": [],
+    }
+    print(f"[INFO] Manifest 掃描完成：共發現 {len(candidates)} 份 pa_clips_manifest.json")
+
+    if not candidates:
+        return summary
+
+    index_dirty = False
+    for item in candidates:
+        fid = str(item["drive_file_id"])
+        parent_name = item.get("parent_folder_name")
+        label = f"{parent_name}/{item['file_name']}" if parent_name else item["file_name"]
+        indexed = files_index.get(fid)
+
+        if _is_manifest_unchanged(item, indexed, cache_dir):
+            summary["unchanged"] += 1
+            continue
+
+        if dry_run:
+            summary["dry_run"] += 1
+            print(f"  [DRY-RUN] 偵測到新或異動 manifest：{label}")
+            continue
+
+        try:
+            if item["source_type"] == "local":
+                raw_text = Path(item["local_path"]).read_text(encoding="utf-8")
+            else:
+                with tempfile.TemporaryDirectory(prefix="pirates_mf_") as tmp_dir:
+                    tmp_file = Path(tmp_dir) / item["file_name"]
+                    download_drive_file(drive_service, fid, tmp_file)
+                    raw_text = tmp_file.read_text(encoding="utf-8")
+            payload = json.loads(raw_text)
+        except Exception as err:
+            summary["invalid"] += 1
+            print(f"  [WARN] 讀取或解析 manifest 失敗（{label}）：{err}")
+            continue
+
+        if not isinstance(payload, dict) or not isinstance(payload.get("clips"), list):
+            summary["invalid"] += 1
+            print(f"  [WARN] manifest 結構不合法（缺少 clips 清單），已略過：{label}")
+            continue
+
+        video_id = _resolve_manifest_video_id(payload, parent_name)
+        if not video_id:
+            summary["invalid"] += 1
+            print(f"  [WARN] 無法解析 11 碼 YouTube video_id，已略過：{label}")
+            continue
+
+        cur_mtime = str(item.get("modified_time") or "")
+        if video_id in seen_video_mtime:
+            prev_mtime, prev_label = seen_video_mtime[video_id]
+            print(f"  [WARN] 雲端重複存在 video_id={video_id} 之 manifest（{prev_label} vs {label}）")
+            if cur_mtime and prev_mtime and cur_mtime <= prev_mtime:
+                print(f"  [WARN] 較舊版本已略過：{label}")
+                continue
+        seen_video_mtime[video_id] = (cur_mtime, label)
+
+        dest_path = cache_dir / f"{video_id}.json"
+        _atomic_write_text(dest_path, raw_text if raw_text.endswith("\n") else raw_text + "\n")
+
+        synced_at = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        files_index[fid] = {
+            "drive_file_id": fid,
+            "video_id": video_id,
+            "parent_folder_name": parent_name,
+            "size_bytes": item.get("size_bytes"),
+            "modified_time": item.get("modified_time"),
+            "md5_checksum": item.get("md5_checksum"),
+            "synced_at": synced_at,
+        }
+        index_data["updated_at"] = synced_at
+        index_dirty = True
+        summary["synced"] += 1
+        summary["synced_paths"].append(str(dest_path))
+        print(f"  [MANIFEST] 已快取 {label} -> {dest_path}")
+
+    if index_dirty:
+        save_manifest_index(index_path, index_data)
+
+    return summary
+
+
+def _run_manifest_import_step(
+    manifest_cache_dir: Path | str,
+    db_path: Path | str,
+) -> dict[str, int]:
+    """於需要時延遲呼叫 import_gemini_manifest 執行批次秒數校準。"""
+    from src.import_gemini_manifest import run_import
+
+    print("\n>>> 執行 Gemini Manifest 片段秒數校準 (import_gemini_manifest.py)...")
+    import_summaries = run_import(
+        [Path(manifest_cache_dir)],
+        db_path=db_path,
+        apply=True,
+        allow_empty=True,
+        continue_on_error=True,
+    )
+    return {
+        "matches": len(import_summaries),
+        "updates": sum(len(s.updates) for s in import_summaries if s.match_id > 0),
+    }
 
 
 def download_drive_file(drive_service: Any, file_id: str, dest_path: Path) -> Path:
@@ -582,6 +913,10 @@ def sync_highlights(
     cache_path: Path | str = DEFAULT_HIGHLIGHTS_CACHE_PATH,
     drive_service: Any = None,
     youtube_service: Any = None,
+    sync_manifests: bool = True,
+    manifests_only: bool = False,
+    manifest_cache_dir: Path | str = DEFAULT_MANIFEST_CACHE_DIR,
+    import_manifests: bool = False,
 ) -> dict[str, Any]:
     """執行賽事精華影片偵測、標題組裝、上傳 YouTube、原子寫入註冊表與移入 uploaded/。"""
     _load_env_if_available()
@@ -599,10 +934,10 @@ def sync_highlights(
 
     # 1. 視模式與 dry-run 決定需要建置哪些 Google API 服務（支援雙 Token 品牌帳戶）
     if use_local:
-        if not dry_run and youtube_service is None:
+        if not dry_run and not manifests_only and youtube_service is None:
             _, youtube_service = build_drive_and_youtube_services(need_drive=False, need_youtube=True)
     else:
-        need_yt = not dry_run and youtube_service is None
+        need_yt = not dry_run and not manifests_only and youtube_service is None
         need_dr = drive_service is None
         if need_dr or need_yt:
             dr_built, yt_built = build_drive_and_youtube_services(need_drive=need_dr, need_youtube=need_yt)
@@ -610,6 +945,32 @@ def sync_highlights(
                 drive_service = dr_built
             if youtube_service is None:
                 youtube_service = yt_built
+
+    manifest_summary: Optional[dict[str, Any]] = None
+    if sync_manifests or manifests_only:
+        manifest_summary = sync_gemini_manifests(
+            drive_service=drive_service,
+            folder_id=resolved_folder_id,
+            subfolder=subfolder,
+            local_dir=local_dir,
+            scan_subfolders=scan_subfolders,
+            manifest_cache_dir=manifest_cache_dir,
+            dry_run=dry_run,
+        )
+
+    if manifests_only:
+        summary: dict[str, Any] = {
+            "found": 0,
+            "skipped": 0,
+            "uploaded": 0,
+            "quota_exceeded": False,
+            "dry_run": dry_run,
+            "results": [],
+            "manifests": manifest_summary,
+        }
+        if not dry_run and import_manifests:
+            summary["manifest_import"] = _run_manifest_import_step(manifest_cache_dir, db_path)
+        return summary
 
     if not dry_run and youtube_service is not None:
         _log_target_youtube_channel(youtube_service)
@@ -648,6 +1009,7 @@ def sync_highlights(
             "quota_exceeded": False,
             "dry_run": dry_run,
             "results": [],
+            "manifests": manifest_summary,
         }
 
         print(f"[INFO] 掃描完成：共發現 {len(candidates)} 支待檢查精華影片（上限 {max_uploads} 支）")
@@ -799,6 +1161,9 @@ def sync_highlights(
         print("\n>>> 執行賽事精華離線配對與 SQLite 回寫 (highlights_match.py)...")
         match_and_store_highlights(db_path=db_path, cache_path=cache_path)
 
+    if not dry_run and import_manifests:
+        summary["manifest_import"] = _run_manifest_import_step(manifest_cache_dir, db_path)
+
     return summary
 
 
@@ -844,6 +1209,23 @@ def main() -> None:
         help="精華影片註冊表 JSON 路徑",
     )
     parser.add_argument("--no-match", action="store_true", help="上傳後不自動執行 highlights_match.py")
+    parser.add_argument("--no-manifests", action="store_true", help="停用同步 pa_clips_manifest.json")
+    parser.add_argument(
+        "--manifests-only",
+        action="store_true",
+        help="僅同步雲端/本機 pa_clips_manifest.json 至快取，不上傳精華影片",
+    )
+    parser.add_argument(
+        "--manifest-cache-dir",
+        type=str,
+        default=str(DEFAULT_MANIFEST_CACHE_DIR),
+        help="Gemini Manifest 本地快取資料夾路徑",
+    )
+    parser.add_argument(
+        "--import-manifests",
+        action="store_true",
+        help="非 dry-run 同步完成後連帶執行 import_gemini_manifest.py --apply 校準",
+    )
     args = parser.parse_args()
 
     sync_highlights(
@@ -858,6 +1240,10 @@ def main() -> None:
         run_match=not args.no_match,
         db_path=args.db,
         cache_path=args.cache,
+        sync_manifests=not args.no_manifests,
+        manifests_only=args.manifests_only,
+        manifest_cache_dir=args.manifest_cache_dir,
+        import_manifests=args.import_manifests,
     )
 
 

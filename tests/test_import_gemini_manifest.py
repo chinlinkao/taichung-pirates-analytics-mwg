@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import csv
 import json
+import subprocess
 import sys
 from pathlib import Path
 
@@ -14,6 +15,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from src.db import get_db_connection, init_db
 from src.import_gemini_manifest import (
     GEMINI_NOTE_PREFIX,
+    discover_manifest_paths,
     extract_youtube_video_id,
     normalize_half_label,
     run_import,
@@ -488,3 +490,111 @@ def test_idempotent_overrides_csv_preserves_manual_and_applies_to_db(tmp_path: P
         assert db_rows["羅〇宣_2014-12"]["start_sec"] == 413
     finally:
         conn.close()
+
+
+def test_lightweight_import_without_heavy_cv_deps() -> None:
+    """模擬 GitHub Actions 輕量環境，驗證匯入模組無須 cv2 / numpy / pypinyin。"""
+    repo_root = Path(__file__).resolve().parent.parent
+    code = (
+        "import sys; "
+        "sys.modules['cv2']=None; sys.modules['numpy']=None; "
+        "sys.modules['pypinyin']=None; sys.modules['src.clips_pipeline']=None; "
+        "import src.import_gemini_manifest as m; "
+        "assert hasattr(m, 'ensure_overrides_template'); "
+        "print('LIGHTWEIGHT_OK')"
+    )
+    proc = subprocess.run(
+        [sys.executable, "-c", code],
+        cwd=str(repo_root),
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    assert "LIGHTWEIGHT_OK" in proc.stdout
+
+
+def test_discover_supports_video_id_cache_and_ignores_index(tmp_path: Path) -> None:
+    """驗證 discover_manifest_paths 同時支援 `{video_id}.json` 快取檔與 `pa_clips_manifest.json`。"""
+    cache_dir = tmp_path / "gemini_manifests"
+    sub_dir = tmp_path / "raw_sub"
+    cache_dir.mkdir()
+    sub_dir.mkdir()
+
+    vid_json = cache_dir / "XegkC7ILcrs.json"
+    vid_json.write_text("{}", encoding="utf-8")
+    (cache_dir / "manifest_index.json").write_text("{}", encoding="utf-8")
+    (cache_dir / "XegkC7ILcrs.json.tmp.123").write_text("{}", encoding="utf-8")
+    (cache_dir / ".hidden.json").write_text("{}", encoding="utf-8")
+    pa_json = sub_dir / "pa_clips_manifest.json"
+    pa_json.write_text("{}", encoding="utf-8")
+
+    found = discover_manifest_paths([tmp_path])
+    assert sorted(p.name for p in found) == ["XegkC7ILcrs.json", "pa_clips_manifest.json"]
+
+
+def test_run_import_allow_empty_and_corrupt_json_resilience(tmp_path: Path) -> None:
+    """驗證 --allow-empty 安全處理空目錄與單檔損毀 JSON 容錯。"""
+    missing_dir = tmp_path / "not_exists"
+    assert run_import([missing_dir], db_path=tmp_path / "empty.db", allow_empty=True) == []
+
+    db_path = tmp_path / "pirates.db"
+    _seed_base_db(db_path, match_id=157, video_id="XegkC7ILcrs")
+    conn = get_db_connection(db_path)
+    try:
+        with conn:
+            conn.execute(
+                """
+                INSERT INTO match_events (match_id, inning, half_side, event_index, event_type, batter_name, event_text)
+                VALUES (157, 1, 'TOP', 2, 'pa', '曾〇瑞', '曾〇瑞：安打')
+                """
+            )
+            conn.execute(
+                """
+                INSERT INTO player_video_clips (
+                    match_id, player_uid, video_id, clip_type, inning, half_side,
+                    event_index, start_sec, label_short, event_detail, align_method, confidence
+                ) VALUES (157, '曾〇瑞_2015-07', 'XegkC7ILcrs', 'batting', 1, 'TOP', 2, 180, '一安', '1上 曾〇瑞', 'asr_matched', 'medium')
+                """
+            )
+    finally:
+        conn.close()
+
+    cache_dir = tmp_path / "gemini_manifests"
+    cache_dir.mkdir()
+    (cache_dir / "BadJson1234.json").write_text("{broken json", encoding="utf-8")
+    (cache_dir / "XegkC7ILcrs.json").write_text(
+        json.dumps(
+            {
+                "source": "https://www.youtube.com/watch?v=XegkC7ILcrs",
+                "clips": [
+                    {
+                        "pa_id": "PA_01",
+                        "inning_half_guess": "1上",
+                        "official_batter": "曾〇瑞",
+                        "batter_enter_sec": 137.0,
+                        "clip_start_sec": 144.0,
+                        "clip_end_sec": 158.5,
+                    }
+                ],
+            },
+            ensure_ascii=False,
+        ),
+        encoding="utf-8",
+    )
+
+    ov_csv = tmp_path / "overrides.csv"
+    summaries = run_import(
+        [cache_dir],
+        db_path=db_path,
+        overrides_csv=ov_csv,
+        apply=True,
+        no_export=True,
+        allow_empty=True,
+        continue_on_error=True,
+    )
+    assert len(summaries) == 2
+    valid_s = [s for s in summaries if s.match_id == 157][0]
+    bad_s = [s for s in summaries if s.match_id == -1][0]
+    assert len(valid_s.updates) == 1
+    assert valid_s.updates[0].target_sec == 137
+    assert bad_s.warnings

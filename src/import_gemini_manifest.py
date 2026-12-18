@@ -24,11 +24,11 @@ from urllib.parse import parse_qs, urlparse
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from src.clips_pipeline import DEFAULT_OVERRIDES_CSV, ensure_overrides_template
 from src.db import DEFAULT_DB_PATH, get_db_connection
 from src.export_clips_json import DEFAULT_CLIPS_OUTPUT_PATH, export_clips_json, fmt_mmss
 from src.export_pbp_review import DEFAULT_AUDIT_DIR, DEFAULT_GAMEDAY_DIR, generate_pbp_review
 
+DEFAULT_OVERRIDES_CSV = Path("data/player_clip_overrides.csv")
 GEMINI_NOTE_PREFIX = "[gemini_manifest]"
 
 _YOUTUBE_ID_RE = re.compile(r"^[A-Za-z0-9_-]{11}$")
@@ -46,6 +46,16 @@ OVERRIDES_FIELDNAMES = [
     "start_sec",
     "note",
 ]
+
+
+def ensure_overrides_template(csv_path: Path = DEFAULT_OVERRIDES_CSV) -> None:
+    """若人工微調覆寫表尚不存在，建立含 UTF-8 BOM 之空範本。"""
+    if csv_path.exists():
+        return
+    csv_path.parent.mkdir(parents=True, exist_ok=True)
+    with open(csv_path, mode="w", newline="", encoding="utf-8-sig") as f:
+        writer = csv.writer(f)
+        writer.writerow(OVERRIDES_FIELDNAMES)
 
 
 @dataclass
@@ -103,19 +113,35 @@ class MatchCalibrationSummary:
     all_candidates: list[CalibrationCandidate] = field(default_factory=list)
 
 
-def discover_manifest_paths(raw_paths: list[str | Path]) -> list[Path]:
-    """展開輸入檔案或資料夾，遞迴尋找所有 `pa_clips_manifest.json` 並依路徑排序去重。"""
+def _is_cached_manifest_json(path: Path) -> bool:
+    """判斷是否為 `{11碼video_id}.json` 快取格式（略過索引與暫存檔）。"""
+    name = path.name
+    if name.startswith(".") or ".tmp" in name or name == "manifest_index.json":
+        return False
+    return path.suffix.lower() == ".json" and bool(_YOUTUBE_ID_RE.match(path.stem))
+
+
+def discover_manifest_paths(
+    raw_paths: list[str | Path],
+    *,
+    allow_empty: bool = False,
+) -> list[Path]:
+    """展開輸入檔案或資料夾，遞迴尋找所有 `pa_clips_manifest.json` 與 `{video_id}.json` 快取檔。"""
     found: dict[Path, Path] = {}
     for raw in raw_paths:
         p = Path(raw)
         if not p.exists():
+            if allow_empty:
+                continue
             raise FileNotFoundError(f"找不到指定的檔案或資料夾：{p}")
         if p.is_file():
             resolved = p.resolve()
             found[resolved] = p
         elif p.is_dir():
-            for child in sorted(p.rglob("pa_clips_manifest.json")):
-                if child.is_file():
+            for child in sorted(p.rglob("*.json")):
+                if not child.is_file():
+                    continue
+                if child.name == "pa_clips_manifest.json" or _is_cached_manifest_json(child):
                     resolved = child.resolve()
                     found[resolved] = child
     return sorted(found.values(), key=lambda x: str(x))
@@ -908,10 +934,15 @@ def run_import(
     fielding_early_max: float = 60.0,
     min_delta_sec: int = 3,
     report_csv: Optional[Path] = None,
+    allow_empty: bool = False,
+    continue_on_error: bool = False,
 ) -> list[MatchCalibrationSummary]:
     """執行 manifest 掃描、評估，並在 apply=True 時更新覆寫表、資料庫與靜態輸出。"""
-    manifest_paths = discover_manifest_paths(paths)
+    manifest_paths = discover_manifest_paths(paths, allow_empty=allow_empty)
     if not manifest_paths:
+        if allow_empty:
+            print("[INFO] 指定路徑下尚未發現任何 manifest 檔案，略過校準。")
+            return []
         raise FileNotFoundError("指定路徑下找不到任何 pa_clips_manifest.json 檔案。")
 
     match_filter = set(match_ids) if match_ids else None
@@ -921,23 +952,39 @@ def run_import(
     try:
         summaries: list[MatchCalibrationSummary] = []
         for mp in manifest_paths:
-            summaries.extend(
-                evaluate_manifest_file(
-                    conn,
-                    mp,
-                    match_id_filter=match_filter,
-                    existing_overrides=existing_overrides,
-                    overwrite_manual=overwrite_manual,
-                    mode=mode,
-                    batting_pre_roll=batting_pre_roll,
-                    fielding_pre_roll=fielding_pre_roll,
-                    batting_late_margin=batting_late_margin,
-                    batting_early_margin=batting_early_margin,
-                    fielding_late_guard=fielding_late_guard,
-                    fielding_early_max=fielding_early_max,
-                    min_delta_sec=min_delta_sec,
+            try:
+                summaries.extend(
+                    evaluate_manifest_file(
+                        conn,
+                        mp,
+                        match_id_filter=match_filter,
+                        existing_overrides=existing_overrides,
+                        overwrite_manual=overwrite_manual,
+                        mode=mode,
+                        batting_pre_roll=batting_pre_roll,
+                        fielding_pre_roll=fielding_pre_roll,
+                        batting_late_margin=batting_late_margin,
+                        batting_early_margin=batting_early_margin,
+                        fielding_late_guard=fielding_late_guard,
+                        fielding_early_max=fielding_early_max,
+                        min_delta_sec=min_delta_sec,
+                    )
                 )
-            )
+            except (json.JSONDecodeError, ValueError, OSError) as err:
+                if not (continue_on_error or allow_empty):
+                    raise
+                print(f"[WARN] 略過異常 manifest 檔案 {mp}：{err}")
+                summaries.append(
+                    MatchCalibrationSummary(
+                        match_id=-1,
+                        video_id="",
+                        manifest_path=str(mp),
+                        away_team="",
+                        home_team="",
+                        match_date_iso="",
+                        warnings=[f"讀取或解析 manifest 失敗：{err}"],
+                    )
+                )
 
         print_calibration_report(summaries, apply=apply)
 
@@ -1033,6 +1080,16 @@ def build_arg_parser() -> argparse.ArgumentParser:
     parser.add_argument("--fielding-early-max", type=float, default=60.0, help="守備允許早於事件起點之最大秒數 (預設 60.0)")
     parser.add_argument("--min-delta-sec", type=int, default=3, help="最小更新差距秒數門檻 (預設 3)")
     parser.add_argument("--report-csv", type=Path, help="匯出完整比對報告至指定 CSV 路徑 (utf-8-sig)")
+    parser.add_argument(
+        "--allow-empty",
+        action="store_true",
+        help="找不到任何 manifest 檔案或資料夾不存在時安全結束（並容錯單檔異常）",
+    )
+    parser.add_argument(
+        "--continue-on-error",
+        action="store_true",
+        help="批次執行時若單檔 JSON 損毀或缺少 source，印出警告並繼續處理其餘檔案",
+    )
     return parser
 
 
@@ -1064,6 +1121,8 @@ def main() -> None:
         fielding_early_max=args.fielding_early_max,
         min_delta_sec=args.min_delta_sec,
         report_csv=args.report_csv,
+        allow_empty=args.allow_empty,
+        continue_on_error=args.continue_on_error or args.allow_empty,
     )
 
 

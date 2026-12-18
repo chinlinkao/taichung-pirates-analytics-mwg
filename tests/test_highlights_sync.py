@@ -20,7 +20,10 @@ from src.highlights_sync import (
     YOUTUBE_SCOPES,
     build_drive_and_youtube_services,
     list_drive_highlight_files,
+    list_drive_manifest_files,
     list_local_highlight_files,
+    list_local_manifest_files,
+    sync_gemini_manifests,
     sync_highlights,
 )
 from tests.test_highlights_match import _seed_test_db
@@ -421,6 +424,206 @@ class TestHighlightsSync(unittest.TestCase):
             self.assertIn("GOOGLE_REFRESH_TOKEN=drv_tok_1", content)
             self.assertIn("GDRIVE_HIGHLIGHTS_FOLDER_ID=folder_1", content)
             self.assertIn("YOUTUBE_REFRESH_TOKEN=yt_brand_tok_2", content)
+
+    def test_sync_gemini_manifests_drive_incremental_and_md5_dedup(self) -> None:
+        sub_name = "20261026_468_XegkC7ILcrs_臺中U12小聯盟_G16_台中小海盜黑_vs_台中仁美M"
+        manifest_v1 = json.dumps(
+            {
+                "source": "https://www.youtube.com/watch?v=XegkC7ILcrs",
+                "clips": [{"pa_id": "PA_01", "clip_start_sec": 144.0}],
+            },
+            ensure_ascii=False,
+        ).encode("utf-8")
+        manifest_v2 = json.dumps(
+            {
+                "source": "https://www.youtube.com/watch?v=XegkC7ILcrs",
+                "clips": [{"pa_id": "PA_01", "clip_start_sec": 140.0}],
+            },
+            ensure_ascii=False,
+        ).encode("utf-8")
+
+        tree = {
+            "root_hl": [
+                {"id": "sub_157", "name": sub_name, "mimeType": FOLDER_MIME},
+                {"id": "sub_uploaded", "name": "uploaded", "mimeType": FOLDER_MIME},
+            ],
+            "sub_157": [
+                {
+                    "id": "mf_157",
+                    "name": "pa_clips_manifest.json",
+                    "mimeType": "application/json",
+                    "size": str(len(manifest_v1)),
+                    "modifiedTime": "2026-12-18T01:00:00Z",
+                    "md5Checksum": "md5_v1",
+                }
+            ],
+            "sub_uploaded": [
+                {
+                    "id": "mf_old",
+                    "name": "pa_clips_manifest.json",
+                    "mimeType": "application/json",
+                    "size": "50",
+                    "md5Checksum": "md5_old",
+                }
+            ],
+        }
+        drive = _FakeDriveService(tree, {"mf_157": manifest_v1})
+        listed = list_drive_manifest_files(drive, "root_hl")
+        self.assertEqual([i["drive_file_id"] for i in listed], ["mf_157"])
+
+        with tempfile.TemporaryDirectory() as tmp:
+            cache_dir = Path(tmp) / "gemini_manifests"
+            download_calls: list[str] = []
+
+            def _counting_download(drv, fid: str, dest: Path) -> Path:
+                download_calls.append(fid)
+                return _fake_download_drive_file(drv, fid, dest)
+
+            with patch("src.highlights_sync.download_drive_file", side_effect=_counting_download):
+                r1 = sync_gemini_manifests(
+                    drive_service=drive,
+                    folder_id="root_hl",
+                    manifest_cache_dir=cache_dir,
+                )
+                self.assertEqual(r1["found"], 1)
+                self.assertEqual(r1["synced"], 1)
+                self.assertEqual(len(download_calls), 1)
+                self.assertEqual(drive.files().moved_files, [])  # 絕不移動雲端 JSON
+
+                cached_file = cache_dir / "XegkC7ILcrs.json"
+                self.assertTrue(cached_file.exists())
+                self.assertTrue((cache_dir / "manifest_index.json").exists())
+
+                # 第二次執行 md5 未變：完全跳過下載
+                r2 = sync_gemini_manifests(
+                    drive_service=drive,
+                    folder_id="root_hl",
+                    manifest_cache_dir=cache_dir,
+                )
+                self.assertEqual(r2["synced"], 0)
+                self.assertEqual(r2["unchanged"], 1)
+                self.assertEqual(len(download_calls), 1)
+
+                # md5 變更後應重新下載並覆寫
+                tree["sub_157"][0]["md5Checksum"] = "md5_v2"
+                tree["sub_157"][0]["modifiedTime"] = "2026-12-18T02:00:00Z"
+                drive.files().contents["mf_157"] = manifest_v2
+                r3 = sync_gemini_manifests(
+                    drive_service=drive,
+                    folder_id="root_hl",
+                    manifest_cache_dir=cache_dir,
+                )
+                self.assertEqual(r3["synced"], 1)
+                self.assertEqual(len(download_calls), 2)
+                self.assertEqual(json.loads(cached_file.read_text(encoding="utf-8"))["clips"][0]["clip_start_sec"], 140.0)
+
+    def test_sync_highlights_manifests_only_and_dry_run(self) -> None:
+        sub_name = "20261026_468_XegkC7ILcrs_臺中U12小聯盟_G16_台中小海盜黑_vs_台中仁美M"
+        manifest_bytes = json.dumps(
+            {
+                "source": "https://www.youtube.com/watch?v=XegkC7ILcrs",
+                "clips": [{"pa_id": "PA_01", "clip_start_sec": 144.0}],
+            }
+        ).encode("utf-8")
+        tree = {
+            "root_hl": [{"id": "sub_157", "name": sub_name, "mimeType": FOLDER_MIME}],
+            "sub_157": [
+                {"id": "drv_157_mp4", "name": f"{sub_name}.mp4", "mimeType": "video/mp4", "size": "100"},
+                {
+                    "id": "mf_157",
+                    "name": "pa_clips_manifest.json",
+                    "mimeType": "application/json",
+                    "size": str(len(manifest_bytes)),
+                    "md5Checksum": "md5_1",
+                },
+            ],
+        }
+        drive = _FakeDriveService(tree, {"mf_157": manifest_bytes})
+
+        with tempfile.TemporaryDirectory() as tmp:
+            cache_dir = Path(tmp) / "gemini_manifests"
+            # dry_run 零下載零寫入
+            res_dry = sync_highlights(
+                folder_id="root_hl",
+                dry_run=True,
+                manifests_only=True,
+                manifest_cache_dir=cache_dir,
+                drive_service=drive,
+                youtube_service=None,
+            )
+            self.assertEqual(res_dry["found"], 0)
+            self.assertEqual(res_dry["manifests"]["dry_run"], 1)
+            self.assertFalse((cache_dir / "XegkC7ILcrs.json").exists())
+
+            # manifests_only 正式執行：不需要 YouTube service，也不移動影片
+            with patch("src.highlights_sync.download_drive_file", side_effect=_fake_download_drive_file):
+                res_real = sync_highlights(
+                    folder_id="root_hl",
+                    dry_run=False,
+                    manifests_only=True,
+                    manifest_cache_dir=cache_dir,
+                    drive_service=drive,
+                    youtube_service=None,
+                )
+            self.assertEqual(res_real["uploaded"], 0)
+            self.assertEqual(res_real["manifests"]["synced"], 1)
+            self.assertTrue((cache_dir / "XegkC7ILcrs.json").exists())
+            self.assertEqual(drive.files().moved_files, [])
+
+    def test_sync_gemini_manifests_local_dir_and_invalid_json(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "highlights"
+            sub_ok = root / "20261026_468_XegkC7ILcrs_G16"
+            sub_bad = root / "bad_folder"
+            sub_ok.mkdir(parents=True)
+            sub_bad.mkdir(parents=True)
+            # source 缺失時應自動由資料夾名解析 video_id
+            (sub_ok / "pa_clips_manifest.json").write_text(
+                json.dumps({"clips": [{"pa_id": "PA_01"}]}),
+                encoding="utf-8",
+            )
+            (sub_bad / "pa_clips_manifest.json").write_text("{not-json", encoding="utf-8")
+
+            local_items = list_local_manifest_files(root, scan_subfolders=True)
+            self.assertEqual(len(local_items), 2)
+
+            cache_dir = Path(tmp) / "cache"
+            res = sync_gemini_manifests(
+                local_dir=root,
+                scan_subfolders=True,
+                manifest_cache_dir=cache_dir,
+            )
+            self.assertEqual(res["found"], 2)
+            self.assertEqual(res["synced"], 1)
+            self.assertEqual(res["invalid"], 1)
+            self.assertTrue((cache_dir / "XegkC7ILcrs.json").exists())
+
+    def test_sync_highlights_with_import_manifests_flag(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_dir = Path(tmp)
+            db_path = tmp_dir / "pirates.db"
+            conn = _seed_test_db(db_path)
+            conn.close()
+            root = tmp_dir / "highlights"
+            sub = root / "20261026_468_XegkC7ILcrs_G16"
+            sub.mkdir(parents=True)
+            (sub / "pa_clips_manifest.json").write_text(
+                json.dumps({"source": "https://www.youtube.com/watch?v=XegkC7ILcrs", "clips": []}),
+                encoding="utf-8",
+            )
+            cache_dir = tmp_dir / "gemini_manifests"
+
+            with patch("src.import_gemini_manifest.run_import", return_value=[]) as mock_import:
+                res = sync_highlights(
+                    local_dir=root,
+                    scan_subfolders=True,
+                    manifests_only=True,
+                    import_manifests=True,
+                    db_path=db_path,
+                    manifest_cache_dir=cache_dir,
+                )
+            mock_import.assert_called_once()
+            self.assertEqual(res["manifest_import"], {"matches": 0, "updates": 0})
 
 
 if __name__ == "__main__":
