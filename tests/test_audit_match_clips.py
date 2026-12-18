@@ -15,6 +15,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from src.audit_match_clips import COACH_PITCH_UID, MatchAuditReport, audit_match_timeline
 from src.export_json import build_dataset, get_readonly_connection
 from src.export_pbp_review import (
+    _fallback_parse_from_db,
     _normalize_summary_json_for_diff,
     _parse_existing_gameday_page,
     _patch_gameday_html_highlights,
@@ -585,3 +586,44 @@ def test_generate_pbp_review_preserves_existing_gameday_when_raw_html_missing(tm
     assert "https://www.youtube.com/watch?v=R42XzWgUMJU" in rendered
     assert 'class="ext-pill ext-hl"' in rendered
     assert rendered.index('class="ext-pill ext-hl"') > rendered.index('class="ext-pill ext-yt"')
+
+
+def test_fallback_parse_from_db_splits_two_teams() -> None:
+    """驗證資料庫重建先發打序若全歸同一隊名時，能依第二個第 1 棒正確拆分為客隊與主隊。"""
+    match_info = {
+        "league_title": "2026 就是棒全國社區棒球秋季聯賽",
+        "team_name": "台中小海盜",
+        "away_team": "台中小海盜",
+        "home_team": "東海河馬",
+        "away_score": 7,
+        "home_score": 1,
+    }
+    away_orders = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "投手"]
+    home_orders = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "投手"]
+    lineups = [
+        {
+            "roster_team_name": "台中小海盜",
+            "batting_order": order,
+            "masked_name": f"客隊_{order}",
+            "position": "投" if order == "投手" else "中",
+        }
+        for order in away_orders
+    ] + [
+        {
+            "roster_team_name": "台中小海盜",
+            "batting_order": order,
+            "masked_name": f"主隊_{order}",
+            "position": "投" if order == "投手" else "游",
+        }
+        for order in home_orders
+    ]
+
+    parsed = _fallback_parse_from_db(match_info, lineups, [])
+    assert len(parsed["lineups"]) == 2
+    assert parsed["lineups"][0]["team_name"] == "台中小海盜"
+    assert len(parsed["lineups"][0]["rows"]) == 10
+    assert parsed["lineups"][0]["rows"][0]["name"] == "客隊_1"
+    assert parsed["lineups"][1]["team_name"] == "東海河馬"
+    assert len(parsed["lineups"][1]["rows"]) == 10
+    assert parsed["lineups"][1]["rows"][0]["name"] == "主隊_1"
+

@@ -307,6 +307,21 @@ def _fallback_parse_from_db(
             }
         )
 
+    lineup_groups = [{"team_name": k, "rows": v} for k, v in by_team.items()]
+    if len(lineup_groups) == 1:
+        only_rows = lineup_groups[0]["rows"]
+        away_team = str(match_info.get("away_team") or "").strip()
+        home_team = str(match_info.get("home_team") or "").strip()
+        split_idx = next(
+            (i for i, r in enumerate(only_rows) if i > 0 and str(r.get("order") or "").strip() == "1"),
+            None,
+        )
+        if split_idx is not None and away_team and home_team and away_team != home_team:
+            lineup_groups = [
+                {"team_name": away_team, "rows": only_rows[:split_idx]},
+                {"team_name": home_team, "rows": only_rows[split_idx:]},
+            ]
+
     return {
         "league_heading": str(match_info.get("league_title") or ""),
         "scoreboard": {
@@ -317,7 +332,7 @@ def _fallback_parse_from_db(
             ],
             "footnote": "",
         },
-        "lineups": [{"team_name": k, "rows": v} for k, v in by_team.items()],
+        "lineups": lineup_groups,
         "half_innings": half_innings,
     }
 
