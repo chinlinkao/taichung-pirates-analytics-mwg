@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "updated_at": "2026-12-18T12:32:19Z",
+  "updated_at": "2026-12-18T17:08:37Z",
   "files": {
     "1lLeU9v4Tv3PsG_AUMwXeEGQkLtufmCnT": {
       "drive_file_id": "1lLeU9v4Tv3PsG_AUMwXeEGQkLtufmCnT",
@@ -109,6 +109,42 @@
       "modified_time": "2026-12-17T08:38:59.833Z",
       "md5_checksum": "c2c9fc9c0a915f2c15599cc654e4bfa8",
       "synced_at": "2026-12-18T12:32:19Z"
+    },
+    "1AEfncald7W9Etvgt9M2xXaLX-y4ZifMI": {
+      "drive_file_id": "1AEfncald7W9Etvgt9M2xXaLX-y4ZifMI",
+      "video_id": "vqKdoiK8nUU",
+      "parent_folder_name": "20261107_9824_vqKdoiK8nUU_【臺中U10_大聯盟】G13_東海河馬_vs_台中小海盜",
+      "size_bytes": 80271,
+      "modified_time": "2026-12-18T16:43:48.254Z",
+      "md5_checksum": "071f9de409b7cc076ed314d9c128bd07",
+      "synced_at": "2026-12-18T17:08:35Z"
+    },
+    "1yO8bKliRX0Z-c-SzFSc2FXr49gG8Z6y-": {
+      "drive_file_id": "1yO8bKliRX0Z-c-SzFSc2FXr49gG8Z6y-",
+      "video_id": "CaC1hDNpx2A",
+      "parent_folder_name": "20261107_9825_CaC1hDNpx2A_【臺中U10_大聯盟】G14_種子棒球學校_vs_台中小海盜",
+      "size_bytes": 82318,
+      "modified_time": "2026-12-18T14:37:33.933Z",
+      "md5_checksum": "91a575ee5e367d9549e771eb5ca218e1",
+      "synced_at": "2026-12-18T17:08:36Z"
+    },
+    "14yVoiaMWttTb8d4mIcknI2dMcmsbMolX": {
+      "drive_file_id": "14yVoiaMWttTb8d4mIcknI2dMcmsbMolX",
+      "video_id": "fF-m-ktkus8",
+      "parent_folder_name": "20261121_9968_fF-m-ktkus8_【臺中U10_小聯盟】G25_台中雷爵_vs_台中小海盜黑",
+      "size_bytes": 91317,
+      "modified_time": "2026-12-18T13:39:43.306Z",
+      "md5_checksum": "ea4bb1a0e7d9b71867bf680d8486adae",
+      "synced_at": "2026-12-18T17:08:36Z"
+    },
+    "1Plv9yw837GqEb_buXgZqmjJvcstn5u5Y": {
+      "drive_file_id": "1Plv9yw837GqEb_buXgZqmjJvcstn5u5Y",
+      "video_id": "_L0x_dlWv1o",
+      "parent_folder_name": "20261121_9970__L0x_dlWv1o_【臺中U12_大聯盟】G27_台中小海盜_vs_健行小牛",
+      "size_bytes": 106540,
+      "modified_time": "2026-12-18T12:36:07.677Z",
+      "md5_checksum": "d6cbf950b8af7d5a59a47214872f85b4",
+      "synced_at": "2026-12-18T17:08:37Z"
     }
   }
 }
