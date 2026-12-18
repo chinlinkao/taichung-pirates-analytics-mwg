@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "updated_at": "2026-12-17T09:29:29Z",
+  "updated_at": "2026-12-18T05:24:13Z",
   "videos": {
     "ChHOF5wt_6A": {
       "video_id": "ChHOF5wt_6A",
@@ -99,6 +99,62 @@
       "match_date_hint": "2026-12-06",
       "part_label": null,
       "uploaded_at": "2026-12-17T09:29:29Z"
+    },
+    "7iZFC6KI0PI": {
+      "video_id": "7iZFC6KI0PI",
+      "drive_file_id": "1Cc2KFdMz2XaO9M-EP4X3IE0FlD953m4g",
+      "drive_file_name": "20261026_9684_bj7M2nlO1iw_臺中U12小聯盟_G15_台中向上_vs_台中小海盜黑.mp4",
+      "parent_folder_name": "20261026_9684_bj7M2nlO1iw_臺中U12小聯盟_G15_台中向上_vs_台中小海盜黑",
+      "channel_id": "UCO1r585Go1bAsMtptACjEbw",
+      "title": "【2026秋季 U12】台中向上 vs 台中小海盜(黑) 賽事精華",
+      "url": "https://www.youtube.com/watch?v=7iZFC6KI0PI",
+      "privacy_status": "unlisted",
+      "duration_sec": null,
+      "match_date_hint": "2026-10-26",
+      "part_label": null,
+      "uploaded_at": "2026-12-18T05:23:30Z"
+    },
+    "kiuKAlEjYOE": {
+      "video_id": "kiuKAlEjYOE",
+      "drive_file_id": "1lixo7cgzRnvXKEiXuwrLoIdYcgTcs1Uw",
+      "drive_file_name": "20261128_10040_xZyohkNu7sA_臺中U10大聯盟_G16_台中小海盜_vs_台中道奇Major.mp4",
+      "parent_folder_name": "20261128_10040_xZyohkNu7sA_臺中U10大聯盟_G16_台中小海盜_vs_台中道奇Major",
+      "channel_id": "UCO1r585Go1bAsMtptACjEbw",
+      "title": "【2026秋季 U10】台中小海盜 vs 台中道奇Major 賽事精華",
+      "url": "https://www.youtube.com/watch?v=kiuKAlEjYOE",
+      "privacy_status": "unlisted",
+      "duration_sec": null,
+      "match_date_hint": "2026-11-28",
+      "part_label": null,
+      "uploaded_at": "2026-12-18T05:23:43Z"
+    },
+    "KNqkzwLb1-U": {
+      "video_id": "KNqkzwLb1-U",
+      "drive_file_id": "13vLX8d5ozutn_1pcrf3L1nDeJgQUVl5_",
+      "drive_file_name": "20261128_10042_H_RKBVPEom0_臺中U10大聯盟_G18_台中小海盜_vs_東海河馬.mp4",
+      "parent_folder_name": "20261128_10042_H_RKBVPEom0_臺中U10大聯盟_G18_台中小海盜_vs_東海河馬",
+      "channel_id": "UCO1r585Go1bAsMtptACjEbw",
+      "title": "【2026秋季 U10】台中小海盜 vs 東海河馬 賽事精華",
+      "url": "https://www.youtube.com/watch?v=KNqkzwLb1-U",
+      "privacy_status": "unlisted",
+      "duration_sec": null,
+      "match_date_hint": "2026-11-28",
+      "part_label": null,
+      "uploaded_at": "2026-12-18T05:23:59Z"
+    },
+    "fP8h6EAsgPg": {
+      "video_id": "fP8h6EAsgPg",
+      "drive_file_id": "13mN4R3DGbC34y3S3FQyaL-1pMCtX-TdG",
+      "drive_file_name": "20261206_10137_HcKxIQOQRtc_臺中U10小聯盟_G17_台中道奇Minor_vs_台中小海盜黑.mp4",
+      "parent_folder_name": "20261206_10137_HcKxIQOQRtc_臺中U10小聯盟_G17_台中道奇Minor_vs_台中小海盜黑",
+      "channel_id": "UCO1r585Go1bAsMtptACjEbw",
+      "title": "【2026秋季 U10】台中道奇Minor vs 台中小海盜(黑) 賽事精華",
+      "url": "https://www.youtube.com/watch?v=fP8h6EAsgPg",
+      "privacy_status": "unlisted",
+      "duration_sec": null,
+      "match_date_hint": "2026-12-06",
+      "part_label": null,
+      "uploaded_at": "2026-12-18T05:24:13Z"
     }
   }
 }
