@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "updated_at": "2026-12-19T05:29:01Z",
+  "updated_at": "2026-12-19T11:47:27Z",
   "files": {
     "1lLeU9v4Tv3PsG_AUMwXeEGQkLtufmCnT": {
       "drive_file_id": "1lLeU9v4Tv3PsG_AUMwXeEGQkLtufmCnT",
@@ -226,6 +226,51 @@
       "modified_time": "2026-12-19T04:57:04.949Z",
       "md5_checksum": "06eca3c2019422e59fe1e438f1276466",
       "synced_at": "2026-12-19T05:29:01Z"
+    },
+    "1mlHtPwnUhOQpeYzhH2-Z3hovjEi2nR-f": {
+      "drive_file_id": "1mlHtPwnUhOQpeYzhH2-Z3hovjEi2nR-f",
+      "video_id": "q_iN-Z61kqQ",
+      "parent_folder_name": "20260815_9046_q_iN-Z61kqQ_【臺中U10_小聯盟】G25_台中小海盜白B_vs_台中仁美M",
+      "size_bytes": 116531,
+      "modified_time": "2026-12-19T11:08:02.805Z",
+      "md5_checksum": "e00261554ec245d60e78110315a2c4cc",
+      "synced_at": "2026-12-19T11:47:25Z"
+    },
+    "1oxW9gONZWcuL4NjBOd3aqzx6z2t_NKjC": {
+      "drive_file_id": "1oxW9gONZWcuL4NjBOd3aqzx6z2t_NKjC",
+      "video_id": "95qOvg7Kxd8",
+      "parent_folder_name": "20260815_9047_95qOvg7Kxd8_【臺中U10_小聯盟】G26_北勢雷爵_vs_台中小海盜白B",
+      "size_bytes": 87047,
+      "modified_time": "2026-12-19T10:11:44.746Z",
+      "md5_checksum": "46e49890f28bc864d694e7a2cbdd1239",
+      "synced_at": "2026-12-19T11:47:26Z"
+    },
+    "1svPBg4jAvxFzCVRhQtOEoGSQzWQJBOjX": {
+      "drive_file_id": "1svPBg4jAvxFzCVRhQtOEoGSQzWQJBOjX",
+      "video_id": "oYx0GT6Y2fE",
+      "parent_folder_name": "20260816_9050_oYx0GT6Y2fE_【臺中U12_小聯盟】G26_台中遊艇_vs_台中小海盜黑",
+      "size_bytes": 97147,
+      "modified_time": "2026-12-19T09:08:45.334Z",
+      "md5_checksum": "3ddcc3468f0313248aec2ad1004a456d",
+      "synced_at": "2026-12-19T11:47:26Z"
+    },
+    "1S1jPUG8EoqorTyeBtjZf3OoS8XSux5II": {
+      "drive_file_id": "1S1jPUG8EoqorTyeBtjZf3OoS8XSux5II",
+      "video_id": "rmnzK1LVbZE",
+      "parent_folder_name": "20261003_9503_rmnzK1LVbZE_【臺中U12_大聯盟】G11_塗城小飛象_vs_台中小海盜",
+      "size_bytes": 117877,
+      "modified_time": "2026-12-19T07:47:33.312Z",
+      "md5_checksum": "50105192069537163c9bde9d1dfc4e84",
+      "synced_at": "2026-12-19T11:47:26Z"
+    },
+    "1dkS7GiAdGebNdP0c7ZS-JD3fSVmIbNDM": {
+      "drive_file_id": "1dkS7GiAdGebNdP0c7ZS-JD3fSVmIbNDM",
+      "video_id": "ldIJIs8yqZo",
+      "parent_folder_name": "20261003_9504_ldIJIs8yqZo_【臺中U12_大聯盟】G12_台中小海盜_vs_台中仁美J",
+      "size_bytes": 80435,
+      "modified_time": "2026-12-19T07:01:46.796Z",
+      "md5_checksum": "06d42e0fe34a08367ff6431fac838a8c",
+      "synced_at": "2026-12-19T11:47:27Z"
     }
   }
 }
