@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "updated_at": "2026-12-19T04:27:21Z",
+  "updated_at": "2026-12-19T05:30:28Z",
   "videos": {
     "ChHOF5wt_6A": {
       "video_id": "ChHOF5wt_6A",
@@ -323,6 +323,76 @@
       "match_date_hint": "2026-10-09",
       "part_label": null,
       "uploaded_at": "2026-12-19T04:27:21Z"
+    },
+    "YCNvy1TQs_Y": {
+      "video_id": "YCNvy1TQs_Y",
+      "drive_file_id": "1gwit6uli30oA_XGSRE2PPopkUkUskm-l",
+      "drive_file_name": "20261025_9681_vxZGICqrU-Y_【臺中U15】G15_戰狼_vs_台中海盜.mp4",
+      "parent_folder_name": "20261025_9681_vxZGICqrU-Y_【臺中U15】G15_戰狼_vs_台中海盜",
+      "channel_id": "UCO1r585Go1bAsMtptACjEbw",
+      "title": "【2026秋季 U15】戰狼 vs 台中海盜 賽事精華",
+      "url": "https://www.youtube.com/watch?v=YCNvy1TQs_Y",
+      "privacy_status": "unlisted",
+      "duration_sec": null,
+      "match_date_hint": "2026-10-25",
+      "part_label": null,
+      "uploaded_at": "2026-12-19T05:29:16Z"
+    },
+    "iyYkcicOj20": {
+      "video_id": "iyYkcicOj20",
+      "drive_file_id": "1LkmohZA-0govNicN5oa_rBYtmzZHCgfE",
+      "drive_file_name": "20261025_9682_go1epxx5_Y8_【臺中U15】G16_台中海盜_vs_種子棒球學校.mp4",
+      "parent_folder_name": "20261025_9682_go1epxx5_Y8_【臺中U15】G16_台中海盜_vs_種子棒球學校",
+      "channel_id": "UCO1r585Go1bAsMtptACjEbw",
+      "title": "【2026秋季 U15】台中海盜 vs 種子棒球學校 賽事精華",
+      "url": "https://www.youtube.com/watch?v=iyYkcicOj20",
+      "privacy_status": "unlisted",
+      "duration_sec": null,
+      "match_date_hint": "2026-10-25",
+      "part_label": null,
+      "uploaded_at": "2026-12-19T05:29:30Z"
+    },
+    "GFDGACgfXkQ": {
+      "video_id": "GFDGACgfXkQ",
+      "drive_file_id": "1eU5M8DsS5evOiad2sc33w-pE68jmPASD",
+      "drive_file_name": "20261107_9822_5XTbKpdsib0_【臺中U10_小聯盟】G20_台中小海盜黑_vs_台中戰狼.mp4",
+      "parent_folder_name": "20261107_9822_5XTbKpdsib0_【臺中U10_小聯盟】G20_台中小海盜黑_vs_台中戰狼",
+      "channel_id": "UCO1r585Go1bAsMtptACjEbw",
+      "title": "【2026秋季 U10】台中小海盜(黑) vs 台中戰狼 賽事精華",
+      "url": "https://www.youtube.com/watch?v=GFDGACgfXkQ",
+      "privacy_status": "unlisted",
+      "duration_sec": null,
+      "match_date_hint": "2026-11-07",
+      "part_label": null,
+      "uploaded_at": "2026-12-19T05:29:43Z"
+    },
+    "H4ib-_i19eo": {
+      "video_id": "H4ib-_i19eo",
+      "drive_file_id": "1p7Qe-dmrbDOzTrIw9Vd8Uham3ZuU7rKC",
+      "drive_file_name": "20261107_9823_-Q9tyYJOs5A_【臺中U10_小聯盟】G21_台中向上U10_vs_台中小海盜黑.mp4",
+      "parent_folder_name": "20261107_9823_-Q9tyYJOs5A_【臺中U10_小聯盟】G21_台中向上U10_vs_台中小海盜黑",
+      "channel_id": "UCO1r585Go1bAsMtptACjEbw",
+      "title": "【2026秋季 U10】台中向上U10 vs 台中小海盜(黑) 賽事精華",
+      "url": "https://www.youtube.com/watch?v=H4ib-_i19eo",
+      "privacy_status": "unlisted",
+      "duration_sec": null,
+      "match_date_hint": "2026-11-07",
+      "part_label": null,
+      "uploaded_at": "2026-12-19T05:29:59Z"
+    },
+    "yAWUniA4A-0": {
+      "video_id": "yAWUniA4A-0",
+      "drive_file_id": "1GRUJLymqVvWz7scA_ZbpwR72qfrdPDnD",
+      "drive_file_name": "20261107_9828_GON9Q_tfKSs_【臺中U15】G18_台中海盜_vs_健行小牛J.mp4",
+      "parent_folder_name": "20261107_9828_GON9Q_tfKSs_【臺中U15】G18_台中海盜_vs_健行小牛J",
+      "channel_id": "UCO1r585Go1bAsMtptACjEbw",
+      "title": "【2026秋季 U15】台中海盜 vs 健行小牛J 賽事精華",
+      "url": "https://www.youtube.com/watch?v=yAWUniA4A-0",
+      "privacy_status": "unlisted",
+      "duration_sec": null,
+      "match_date_hint": "2026-11-07",
+      "part_label": null,
+      "uploaded_at": "2026-12-19T05:30:28Z"
     }
   }
 }

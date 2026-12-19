@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "updated_at": "2026-12-19T04:26:24Z",
+  "updated_at": "2026-12-19T05:29:01Z",
   "files": {
     "1lLeU9v4Tv3PsG_AUMwXeEGQkLtufmCnT": {
       "drive_file_id": "1lLeU9v4Tv3PsG_AUMwXeEGQkLtufmCnT",
@@ -217,6 +217,15 @@
       "modified_time": "2026-12-18T18:12:13.922Z",
       "md5_checksum": "9d371e2d6c84522ed12569a810268f72",
       "synced_at": "2026-12-19T04:26:24Z"
+    },
+    "1CV8bBkhQRiAUSiZZ2woWssQW9Z26jzI9": {
+      "drive_file_id": "1CV8bBkhQRiAUSiZZ2woWssQW9Z26jzI9",
+      "video_id": "bOyQzJ1hUjU",
+      "parent_folder_name": "20261009_9579_bOyQzJ1hUjU_【臺中U8】G5_健行小牛_vs_台中小海盜黑",
+      "size_bytes": 97560,
+      "modified_time": "2026-12-19T04:57:04.949Z",
+      "md5_checksum": "06eca3c2019422e59fe1e438f1276466",
+      "synced_at": "2026-12-19T05:29:01Z"
     }
   }
 }
