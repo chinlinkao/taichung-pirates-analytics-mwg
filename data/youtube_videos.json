@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-18T07:11:18Z",
+  "updated_at": "2026-12-19T01:41:17Z",
   "videos": {
     "-Onb2HuiG6M": {
       "video_id": "-Onb2HuiG6M",
@@ -224,6 +224,22 @@
       "part_label": null,
       "is_match_video": 1,
       "fetched_at": "2026-11-25T06:15:28Z"
+    },
+    "4CfyROPfRXA": {
+      "video_id": "4CfyROPfRXA",
+      "channel_id": "UCZBmgBnKf1GOFEGq1tMdJcg",
+      "channel_handle": "@就是棒-臺中桃園高雄",
+      "source_tab": "streams",
+      "title": "【臺中U8】G19 台中小道奇白 vs 台中小海盜白",
+      "url": "https://www.youtube.com/watch?v=4CfyROPfRXA",
+      "duration_sec": null,
+      "is_live_content": 1,
+      "broadcast_start_utc": null,
+      "broadcast_date_iso": "2026-12-19",
+      "broadcast_time": null,
+      "part_label": null,
+      "is_match_video": 1,
+      "fetched_at": "2026-12-19T01:41:17Z"
     },
     "4L63Vq4gvW0": {
       "video_id": "4L63Vq4gvW0",
@@ -1057,6 +1073,22 @@
       "is_match_video": 1,
       "fetched_at": "2026-11-25T06:15:28Z"
     },
+    "FFLSZT7W-KQ": {
+      "video_id": "FFLSZT7W-KQ",
+      "channel_id": "UCZBmgBnKf1GOFEGq1tMdJcg",
+      "channel_handle": "@就是棒-臺中桃園高雄",
+      "source_tab": "streams",
+      "title": "【臺中U8】G18 台中小海盜白 vs 台中小洋基",
+      "url": "https://www.youtube.com/watch?v=FFLSZT7W-KQ",
+      "duration_sec": 2999,
+      "is_live_content": 1,
+      "broadcast_start_utc": null,
+      "broadcast_date_iso": "2026-12-19",
+      "broadcast_time": null,
+      "part_label": null,
+      "is_match_video": 1,
+      "fetched_at": "2026-12-19T01:41:17Z"
+    },
     "FY8sPfcVkWs": {
       "video_id": "FY8sPfcVkWs",
       "channel_id": "UCPV6fPtF1DjGid4uxduEgYA",
@@ -1408,6 +1440,22 @@
       "part_label": null,
       "is_match_video": 1,
       "fetched_at": "2026-11-25T06:15:28Z"
+    },
+    "IflKbPiZ5NI": {
+      "video_id": "IflKbPiZ5NI",
+      "channel_id": "UCZBmgBnKf1GOFEGq1tMdJcg",
+      "channel_handle": "@就是棒-臺中桃園高雄",
+      "source_tab": "streams",
+      "title": "【臺中U12 小聯盟】G29 台中小海盜（黑） vs 台中擊速王牌",
+      "url": "https://www.youtube.com/watch?v=IflKbPiZ5NI",
+      "duration_sec": 4757,
+      "is_live_content": 1,
+      "broadcast_start_utc": null,
+      "broadcast_date_iso": "2026-12-19",
+      "broadcast_time": null,
+      "part_label": null,
+      "is_match_video": 1,
+      "fetched_at": "2026-12-19T01:41:17Z"
     },
     "Ik1ybtsrEiE": {
       "video_id": "Ik1ybtsrEiE",
