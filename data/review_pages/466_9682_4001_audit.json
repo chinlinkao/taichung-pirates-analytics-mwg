@@ -10,7 +10,7 @@
     "total_events": 82,
     "total_clips": 52,
     "linked_events": 46,
-    "error": 8,
+    "error": 7,
     "warning": 0,
     "info": 3,
     "missing_clips": 1
@@ -44,17 +44,17 @@
       "rule_id": "TIME_REVERSAL",
       "severity": "error",
       "inning": 3,
-      "half_side": "TOP",
-      "event_index": 2,
+      "half_side": "BOT",
+      "event_index": 3,
       "clip_ids": [
-        35163
+        35143
       ],
       "title": "時間軸倒置異常",
-      "detail": "3局上 #02 (34:38) 早於較前事件 3局上 #01 (37:51) 達 193s。",
+      "detail": "3局下 #03 (50:05) 早於較前事件 3局下 #01 (53:19) 達 194s。",
       "pipeline_hint": "檢查 _sanitize_match_clips_monotonicity 與軌道 B/C 誤鎖相鄰相似姓名或幻覺句。"
     },
     {
-      "rule_id": "TIME_REVERSAL",
+      "rule_id": "HALF_SWITCH_TOO_SHORT",
       "severity": "error",
       "inning": 4,
       "half_side": "BOT",
@@ -63,9 +63,9 @@
         35155,
         35159
       ],
-      "title": "時間軸倒置異常",
-      "detail": "4局下 #01 (1:02:03) 早於較前事件 4局上 #04 (1:07:48) 達 345s。",
-      "pipeline_hint": "檢查 _sanitize_match_clips_monotonicity 與軌道 B/C 誤鎖相鄰相似姓名或幻覺句。"
+      "title": "跨半局換場間隔過短",
+      "detail": "4局上 #04 (1:01:46) 到 4局下 #01 (1:02:03) 僅相隔 17s。",
+      "pipeline_hint": "軌道 A scorebug_half_start 常見於三出局當下計分板提前切換；若為 VLM/ASR，須加上跨半局攻守交換 >= 50s 約束。"
     },
     {
       "rule_id": "MISSING_PIRATE_CLIP",
@@ -79,6 +79,20 @@
       "pipeline_hint": "此類紀錄僅為官網文字未指名守備員（如跑者失誤或牽制），屬正常資訊標註。"
     },
     {
+      "rule_id": "TIME_REVERSAL",
+      "severity": "error",
+      "inning": 5,
+      "half_side": "BOT",
+      "event_index": 2,
+      "clip_ids": [
+        35146,
+        47151
+      ],
+      "title": "時間軸倒置異常",
+      "detail": "5局下 #02 (1:27:37) 早於較前事件 5局下 #01 (1:30:55) 達 198s。",
+      "pipeline_hint": "檢查 _sanitize_match_clips_monotonicity 與軌道 B/C 誤鎖相鄰相似姓名或幻覺句。"
+    },
+    {
       "rule_id": "MISSING_PIRATE_CLIP",
       "severity": "info",
       "inning": 5,
@@ -90,20 +104,6 @@
       "pipeline_hint": "局中換投移防未記補位人選時保留空白，避免誤歸戶他人數據。"
     },
     {
-      "rule_id": "MULTI_EVENT_COMPRESSION",
-      "severity": "error",
-      "inning": 5,
-      "half_side": "BOT",
-      "event_index": 5,
-      "clip_ids": [
-        35147,
-        47152
-      ],
-      "title": "跨多打席事件時間嚴重壓縮",
-      "detail": "5局下 #02 (1:30:42) 到 #05 (1:30:56) 中間隔了 2 個完整打席與 0 個跑壘/其他事件，但時間僅差 14s。",
-      "pipeline_hint": "軌道 C (VLM) 或軌道 A 內插未加入跨打席物理耗時下限 (skipped_pa + 1) * 25s。"
-    },
-    {
       "rule_id": "HALF_SWITCH_TOO_SHORT",
       "severity": "error",
       "inning": 6,
@@ -113,21 +113,8 @@
         35129
       ],
       "title": "跨半局換場間隔過短",
-      "detail": "5局下 #05 (1:30:56) 到 6局上 #01 (1:31:03) 僅相隔 7s。",
+      "detail": "5局下 #05 (1:30:43) 到 6局上 #01 (1:31:03) 僅相隔 20s。",
       "pipeline_hint": "軌道 A scorebug_half_start 常見於三出局當下計分板提前切換；若為 VLM/ASR，須加上跨半局攻守交換 >= 50s 約束。"
-    },
-    {
-      "rule_id": "TIME_REVERSAL",
-      "severity": "error",
-      "inning": 6,
-      "half_side": "TOP",
-      "event_index": 2,
-      "clip_ids": [
-        35133
-      ],
-      "title": "時間軸倒置異常",
-      "detail": "6局上 #02 (1:30:29) 早於較前事件 6局上 #01 (1:31:03) 達 34s。",
-      "pipeline_hint": "檢查 _sanitize_match_clips_monotonicity 與軌道 B/C 誤鎖相鄰相似姓名或幻覺句。"
     },
     {
       "rule_id": "HALF_SWITCH_TOO_SHORT",
@@ -154,7 +141,7 @@
         35151
       ],
       "title": "跨半局換場間隔過短",
-      "detail": "6局下 #06 (1:47:32) 到 7局上 #01 (1:47:44) 僅相隔 12s。",
+      "detail": "6局下 #06 (1:47:18) 到 7局上 #01 (1:47:44) 僅相隔 26s。",
       "pipeline_hint": "軌道 A scorebug_half_start 常見於三出局當下計分板提前切換；若為 VLM/ASR，須加上跨半局攻守交換 >= 50s 約束。"
     }
   ],
@@ -170,11 +157,6 @@
       "track": "軌道 A (clips_scorebug.py)",
       "issue": "Scorebug 換局瞬間即切至下一半局，導致 scorebug_half_start 與首棒內插系統性早標",
       "suggestion": "勿直接以計分板半局首幀 - 5s 當作開打時間；應在該半局尋找第一個好壞球變化點 (bs != '0-0') 作為實際首球錨點，且必須與上一半局最後事件或三出局點拉開至少 50~60s 攻守交替緩衝。"
-    },
-    {
-      "track": "軌道 C (clips_vlm_fallback.py)",
-      "issue": "Scorebug 缺漏半局的 VLM 定位未強制檢查跨多打席最小物理耗時",
-      "suggestion": "在 VLM 後處理與 DP 路徑約束中，若兩筆鎖定事件之間隔了 k 個未鎖定打席，強制要求時間差 >= (k + 1) * 25s，避免相鄰數個事件被壓縮在同一格九宮格時間窗內。"
     },
     {
       "track": "文字解析與守備歸戶 (match_events.py)",

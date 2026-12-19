@@ -10,8 +10,8 @@
     "total_events": 88,
     "total_clips": 53,
     "linked_events": 46,
-    "error": 4,
-    "warning": 2,
+    "error": 2,
+    "warning": 0,
     "info": 2,
     "missing_clips": 0
   },
@@ -37,46 +37,7 @@
         34845
       ],
       "title": "時間軸倒置異常",
-      "detail": "1局下 #02 (02:28) 早於較前事件 1局上 #13 (08:48) 達 380s。",
-      "pipeline_hint": "檢查 _sanitize_match_clips_monotonicity 與軌道 B/C 誤鎖相鄰相似姓名或幻覺句。"
-    },
-    {
-      "rule_id": "DUPLICATE_OR_STACKED_TIMESTAMP",
-      "severity": "warning",
-      "inning": 2,
-      "half_side": "BOT",
-      "event_index": 2,
-      "clip_ids": [
-        34854
-      ],
-      "title": "不同事件時間戳過近或堆疊",
-      "detail": "2局下 #02 (30:12) 與 #01 (30:04) 僅差 8s。",
-      "pipeline_hint": "檢查是否為同秒堆疊 (VLM / Scorebug 未區分相鄰打席) 或半局首投掛在首打席造成。"
-    },
-    {
-      "rule_id": "DUPLICATE_OR_STACKED_TIMESTAMP",
-      "severity": "warning",
-      "inning": 2,
-      "half_side": "BOT",
-      "event_index": 4,
-      "clip_ids": [
-        34859
-      ],
-      "title": "不同事件時間戳過近或堆疊",
-      "detail": "2局下 #04 (30:17) 與 #02 (30:12) 僅差 5s。",
-      "pipeline_hint": "檢查是否為同秒堆疊 (VLM / Scorebug 未區分相鄰打席) 或半局首投掛在首打席造成。"
-    },
-    {
-      "rule_id": "TIME_REVERSAL",
-      "severity": "error",
-      "inning": 2,
-      "half_side": "BOT",
-      "event_index": 7,
-      "clip_ids": [
-        34868
-      ],
-      "title": "時間軸倒置異常",
-      "detail": "2局下 #07 (27:54) 早於較前事件 2局下 #04 (30:17) 達 143s。",
+      "detail": "1局下 #02 (02:28) 早於較前事件 1局上 #13 (06:53) 達 265s。",
       "pipeline_hint": "檢查 _sanitize_match_clips_monotonicity 與軌道 B/C 誤鎖相鄰相似姓名或幻覺句。"
     },
     {
@@ -89,7 +50,7 @@
         34864
       ],
       "title": "跨多打席事件時間嚴重壓縮",
-      "detail": "3局上 #04 (33:37) 到 #06 (34:15) 中間隔了 1 個完整打席與 0 個跑壘/其他事件，但時間僅差 38s。",
+      "detail": "3局上 #04 (33:32) 到 #06 (34:15) 中間隔了 1 個完整打席與 0 個跑壘/其他事件，但時間僅差 43s。",
       "pipeline_hint": "軌道 C (VLM) 或軌道 A 內插未加入跨打席物理耗時下限 (skipped_pa + 1) * 25s。"
     },
     {
@@ -102,20 +63,6 @@
       "title": "官網未載明守備員，無法歸戶片段",
       "detail": "4局上 #02（壘上跑者黃〇倫因守備失誤上到二壘）未寫明實際守備位置，依保守原則不猜測歸戶。",
       "pipeline_hint": "此類紀錄僅為官網文字未指名守備員（如跑者失誤或牽制），屬正常資訊標註。"
-    },
-    {
-      "rule_id": "MULTI_EVENT_COMPRESSION",
-      "severity": "error",
-      "inning": 4,
-      "half_side": "TOP",
-      "event_index": 10,
-      "clip_ids": [
-        34857,
-        34873
-      ],
-      "title": "跨多打席事件時間嚴重壓縮",
-      "detail": "4局上 #08 (48:12) 到 #10 (48:57) 中間隔了 1 個完整打席與 0 個跑壘/其他事件，但時間僅差 45s。",
-      "pipeline_hint": "軌道 C (VLM) 或軌道 A 內插未加入跨打席物理耗時下限 (skipped_pa + 1) * 25s。"
     }
   ],
   "missing_clip_keys": [],
