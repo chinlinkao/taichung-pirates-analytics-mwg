@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-19T01:41:17Z",
+  "updated_at": "2026-12-19T06:57:15Z",
   "videos": {
     "-Onb2HuiG6M": {
       "video_id": "-Onb2HuiG6M",
@@ -232,7 +232,7 @@
       "source_tab": "streams",
       "title": "【臺中U8】G19 台中小道奇白 vs 台中小海盜白",
       "url": "https://www.youtube.com/watch?v=4CfyROPfRXA",
-      "duration_sec": null,
+      "duration_sec": 3309,
       "is_live_content": 1,
       "broadcast_start_utc": null,
       "broadcast_date_iso": "2026-12-19",
