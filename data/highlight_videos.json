@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "updated_at": "2026-12-19T11:48:32Z",
+  "updated_at": "2026-12-20T18:16:27Z",
   "videos": {
     "ChHOF5wt_6A": {
       "video_id": "ChHOF5wt_6A",
@@ -463,6 +463,76 @@
       "match_date_hint": "2026-10-03",
       "part_label": null,
       "uploaded_at": "2026-12-19T11:48:32Z"
+    },
+    "e6wG5j8Y154": {
+      "video_id": "e6wG5j8Y154",
+      "drive_file_id": "14Bta847AUlcAhew9pHRDIfV3bV32XJqf",
+      "drive_file_name": "20260619_8873_OuEq4Tx9EkU_【臺中U8】G21_台中小海盜(白)_vs_台中小道奇Major.mp4",
+      "parent_folder_name": "20260619_8873_OuEq4Tx9EkU_【臺中U8】G21_台中小海盜(白)_vs_台中小道奇Major",
+      "channel_id": "UCO1r585Go1bAsMtptACjEbw",
+      "title": "【2026春季 U8】台中小海盜(白) vs 台中小道奇-Major 賽事精華",
+      "url": "https://www.youtube.com/watch?v=e6wG5j8Y154",
+      "privacy_status": "unlisted",
+      "duration_sec": null,
+      "match_date_hint": "2026-06-19",
+      "part_label": null,
+      "uploaded_at": "2026-12-20T18:15:06Z"
+    },
+    "i23Tq7AuWeY": {
+      "video_id": "i23Tq7AuWeY",
+      "drive_file_id": "1zVsmKa-a-U_euybVe_-y-vODLxMN_Km7",
+      "drive_file_name": "20260619_8874_b8BsUIASGxw_【臺中U8】G5_台中小道奇Major_vs_台中小海盜(黑).mp4",
+      "parent_folder_name": "20260619_8874_b8BsUIASGxw_【臺中U8】G5_台中小道奇Major_vs_台中小海盜(黑)",
+      "channel_id": "UCO1r585Go1bAsMtptACjEbw",
+      "title": "【2026春季 U8】台中小道奇-Major vs 台中小海盜(黑) 賽事精華",
+      "url": "https://www.youtube.com/watch?v=i23Tq7AuWeY",
+      "privacy_status": "unlisted",
+      "duration_sec": null,
+      "match_date_hint": "2026-06-19",
+      "part_label": null,
+      "uploaded_at": "2026-12-20T18:15:34Z"
+    },
+    "DldOXPWFX00": {
+      "video_id": "DldOXPWFX00",
+      "drive_file_id": "1ow5thuj0p6lMdCtbENV_ljrnyAAS4zpt",
+      "drive_file_name": "20260619_8879_9sGgXtckFoY_【臺中U10_大聯盟】G32_北勢雷爵(灰)_vs_台中小海盜(白)A.mp4",
+      "parent_folder_name": "20260619_8879_9sGgXtckFoY_【臺中U10_大聯盟】G32_北勢雷爵(灰)_vs_台中小海盜(白)A",
+      "channel_id": "UCO1r585Go1bAsMtptACjEbw",
+      "title": "【2026春季 U10】北勢雷爵(灰) vs 台中小海盜(白)A 賽事精華",
+      "url": "https://www.youtube.com/watch?v=DldOXPWFX00",
+      "privacy_status": "unlisted",
+      "duration_sec": null,
+      "match_date_hint": "2026-06-19",
+      "part_label": null,
+      "uploaded_at": "2026-12-20T18:15:51Z"
+    },
+    "hQVYnopS4aw": {
+      "video_id": "hQVYnopS4aw",
+      "drive_file_id": "1CBBlj3s6WYiyiuMhHV3bInFcDXGxyBAu",
+      "drive_file_name": "20260621_8885_ZrAt6gu36wo_【臺中U12_大聯盟】冠軍戰_G4_台中小海盜_vs_東海河馬.mp4",
+      "parent_folder_name": "20260621_8885_ZrAt6gu36wo_【臺中U12_大聯盟】冠軍戰_G4_台中小海盜_vs_東海河馬",
+      "channel_id": "UCO1r585Go1bAsMtptACjEbw",
+      "title": "【2026春季 U12】台中小海盜 vs 東海河馬 賽事精華",
+      "url": "https://www.youtube.com/watch?v=hQVYnopS4aw",
+      "privacy_status": "unlisted",
+      "duration_sec": null,
+      "match_date_hint": "2026-06-21",
+      "part_label": null,
+      "uploaded_at": "2026-12-20T18:16:10Z"
+    },
+    "M_g1lLYxTkE": {
+      "video_id": "M_g1lLYxTkE",
+      "drive_file_id": "17zvAtZ33gs9oWJxpSX8CKHG67sbfyYGy",
+      "drive_file_name": "20260621_8887_AdAPyXLXRtI_【臺中U10_小聯盟】G23_台中小海盜(白)B_vs_北勢雷爵(黃).mp4",
+      "parent_folder_name": "20260621_8887_AdAPyXLXRtI_【臺中U10_小聯盟】G23_台中小海盜(白)B_vs_北勢雷爵(黃)",
+      "channel_id": "UCO1r585Go1bAsMtptACjEbw",
+      "title": "【2026春季 U10】台中小海盜(白)B vs 北勢雷爵(黃) 賽事精華",
+      "url": "https://www.youtube.com/watch?v=M_g1lLYxTkE",
+      "privacy_status": "unlisted",
+      "duration_sec": null,
+      "match_date_hint": "2026-06-21",
+      "part_label": null,
+      "uploaded_at": "2026-12-20T18:16:27Z"
     }
   }
 }

@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "updated_at": "2026-12-19T11:47:27Z",
+  "updated_at": "2026-12-20T18:14:36Z",
   "files": {
     "1lLeU9v4Tv3PsG_AUMwXeEGQkLtufmCnT": {
       "drive_file_id": "1lLeU9v4Tv3PsG_AUMwXeEGQkLtufmCnT",
@@ -271,6 +271,123 @@
       "modified_time": "2026-12-19T07:01:46.796Z",
       "md5_checksum": "06d42e0fe34a08367ff6431fac838a8c",
       "synced_at": "2026-12-19T11:47:27Z"
+    },
+    "1gXqjl7j2DOhfiN6InB0IX6jqRU1pWfSh": {
+      "drive_file_id": "1gXqjl7j2DOhfiN6InB0IX6jqRU1pWfSh",
+      "video_id": "OuEq4Tx9EkU",
+      "parent_folder_name": "20260619_8873_OuEq4Tx9EkU_【臺中U8】G21_台中小海盜(白)_vs_台中小道奇Major",
+      "size_bytes": 140676,
+      "modified_time": "2026-12-20T08:15:22.876Z",
+      "md5_checksum": "39d93cf39d2f4567774767b2f3c0c540",
+      "synced_at": "2026-12-20T18:14:25Z"
+    },
+    "1Umit1L0DvX31783KCmr2bVfAkh9mce-n": {
+      "drive_file_id": "1Umit1L0DvX31783KCmr2bVfAkh9mce-n",
+      "video_id": "b8BsUIASGxw",
+      "parent_folder_name": "20260619_8874_b8BsUIASGxw_【臺中U8】G5_台中小道奇Major_vs_台中小海盜(黑)",
+      "size_bytes": 126625,
+      "modified_time": "2026-12-20T06:23:38.304Z",
+      "md5_checksum": "38cd6c4a358419e5a21f09d59d67f5c9",
+      "synced_at": "2026-12-20T18:14:26Z"
+    },
+    "1jX4GHCkk9dpWYOMD0EiuRxEj9CDs8OT2": {
+      "drive_file_id": "1jX4GHCkk9dpWYOMD0EiuRxEj9CDs8OT2",
+      "video_id": "9sGgXtckFoY",
+      "parent_folder_name": "20260619_8879_9sGgXtckFoY_【臺中U10_大聯盟】G32_北勢雷爵(灰)_vs_台中小海盜(白)A",
+      "size_bytes": 55640,
+      "modified_time": "2026-12-20T02:56:33.546Z",
+      "md5_checksum": "fd340b7448c1f29ccdfa7c160e92418e",
+      "synced_at": "2026-12-20T18:14:27Z"
+    },
+    "1DbQh_t-KJGFMMMZI4N32WbICvPRl9R1m": {
+      "drive_file_id": "1DbQh_t-KJGFMMMZI4N32WbICvPRl9R1m",
+      "video_id": "ZrAt6gu36wo",
+      "parent_folder_name": "20260621_8885_ZrAt6gu36wo_【臺中U12_大聯盟】冠軍戰_G4_台中小海盜_vs_東海河馬",
+      "size_bytes": 73553,
+      "modified_time": "2026-12-20T01:39:41.012Z",
+      "md5_checksum": "10a677b297b2c5b72f0a9dd7346d0291",
+      "synced_at": "2026-12-20T18:14:28Z"
+    },
+    "1PJnchAdayHjfrNdKWOG1Oxj0bMAWJZpI": {
+      "drive_file_id": "1PJnchAdayHjfrNdKWOG1Oxj0bMAWJZpI",
+      "video_id": "AdAPyXLXRtI",
+      "parent_folder_name": "20260621_8887_AdAPyXLXRtI_【臺中U10_小聯盟】G23_台中小海盜(白)B_vs_北勢雷爵(黃)",
+      "size_bytes": 90580,
+      "modified_time": "2026-12-19T22:53:37.294Z",
+      "md5_checksum": "71e76436dd961a7962571de6eb23b520",
+      "synced_at": "2026-12-20T18:14:29Z"
+    },
+    "1zjN46BiTwKsMboG3JK5nypdzNWXJGmxE": {
+      "drive_file_id": "1zjN46BiTwKsMboG3JK5nypdzNWXJGmxE",
+      "video_id": "9HydnY01u4Y",
+      "parent_folder_name": "20260627_8903_9HydnY01u4Y_【台灣大賽U12】八強賽_G3_華興小學(A)_vs_台中小海盜",
+      "size_bytes": 49286,
+      "modified_time": "2026-12-19T20:31:43.171Z",
+      "md5_checksum": "eed1b009b67905d131a29d75d891d128",
+      "synced_at": "2026-12-20T18:14:30Z"
+    },
+    "1UgdMHC-jDNJpmW-RK5JVQ1c2lbMEzUgm": {
+      "drive_file_id": "1UgdMHC-jDNJpmW-RK5JVQ1c2lbMEzUgm",
+      "video_id": "jo6bGPChSCs",
+      "parent_folder_name": "20260627_8910_jo6bGPChSCs_【台灣大賽U10】循環賽A組_G2_台中小海盜(白)A_vs_新竹小戰士",
+      "size_bytes": 72901,
+      "modified_time": "2026-12-19T21:43:46.366Z",
+      "md5_checksum": "849d9e436e9735f236caf3e3a3355568",
+      "synced_at": "2026-12-20T18:14:31Z"
+    },
+    "1P9TDxHMAVBjUfBH_7iuGwjlOR6c0u7Fz": {
+      "drive_file_id": "1P9TDxHMAVBjUfBH_7iuGwjlOR6c0u7Fz",
+      "video_id": "q_xXGyl5wrM",
+      "parent_folder_name": "20260627_8911_q_xXGyl5wrM_【台灣大賽U10】循環賽A組_G3_力量河馬_vs_台中小海盜(白)A",
+      "size_bytes": 71009,
+      "modified_time": "2026-12-19T19:36:45.961Z",
+      "md5_checksum": "b979b955a118b17181136fa884e49dff",
+      "synced_at": "2026-12-20T18:14:32Z"
+    },
+    "1jG3AfIQWA2jZjzkSS4E0uhMAiRr8Lj2k": {
+      "drive_file_id": "1jG3AfIQWA2jZjzkSS4E0uhMAiRr8Lj2k",
+      "video_id": "AgV3yQK3dHY",
+      "parent_folder_name": "20260704_8943_AgV3yQK3dHY_【台灣大賽_U12】G11_力量河馬_vs_台中小海盜_part_2",
+      "size_bytes": 43547,
+      "modified_time": "2026-12-19T17:27:31.991Z",
+      "md5_checksum": "ace7a9bbed3c38dadab7f236f8d09856",
+      "synced_at": "2026-12-20T18:14:32Z"
+    },
+    "1TCu1NDLpl8TEonevHCVxJoNs7z0LzAFt": {
+      "drive_file_id": "1TCu1NDLpl8TEonevHCVxJoNs7z0LzAFt",
+      "video_id": "pI-4loCL1a4",
+      "parent_folder_name": "20260704_8946_pI-4loCL1a4_【台灣大賽U8】G2_台中小海盜(黑)_vs_戰士聯隊",
+      "size_bytes": 122235,
+      "modified_time": "2026-12-19T16:38:43.591Z",
+      "md5_checksum": "9ca175df6c0799c2d7c8335f5d67b40a",
+      "synced_at": "2026-12-20T18:14:33Z"
+    },
+    "1l4jR4z-0xuduAv3ojvJc1g7zCUHtWsUQ": {
+      "drive_file_id": "1l4jR4z-0xuduAv3ojvJc1g7zCUHtWsUQ",
+      "video_id": "ls7E_H_yiBA",
+      "parent_folder_name": "20260704_8947_ls7E_H_yiBA_【台灣大賽U8】G3_好棒河馬_vs_台中小海盜(黑)",
+      "size_bytes": 111535,
+      "modified_time": "2026-12-19T14:57:22.571Z",
+      "md5_checksum": "16fbff35390c7378b13e8d0542875146",
+      "synced_at": "2026-12-20T18:14:34Z"
+    },
+    "18P1huBOtMBLMKl_PXv_-9DRb2r8XUIHw": {
+      "drive_file_id": "18P1huBOtMBLMKl_PXv_-9DRb2r8XUIHw",
+      "video_id": "TZmQLL82fSQ",
+      "parent_folder_name": "20260705_8960_TZmQLL82fSQ_【台灣大賽U8】G11_台中小海盜_(黑)_vs_台中小洋基",
+      "size_bytes": 113089,
+      "modified_time": "2026-12-19T14:06:49.247Z",
+      "md5_checksum": "243b72b5fe606f81ab0de06f00f70fc0",
+      "synced_at": "2026-12-20T18:14:35Z"
+    },
+    "1uhBoScwttFVb8lDoJt-lHUC5GuvD26Qz": {
+      "drive_file_id": "1uhBoScwttFVb8lDoJt-lHUC5GuvD26Qz",
+      "video_id": "akXKpIQUDTM",
+      "parent_folder_name": "20260705_8963_akXKpIQUDTM_【台灣大賽U10】G9_台中小海盜A_vs_光芒社區",
+      "size_bytes": 100350,
+      "modified_time": "2026-12-19T12:08:28.359Z",
+      "md5_checksum": "d485d19ae1c8f56260712f204c9999e9",
+      "synced_at": "2026-12-20T18:14:36Z"
     }
   }
 }
