@@ -87,6 +87,7 @@ def build_clips_dataset(
     date_candidates: list[str] = []
     conf_counts = {"high": 0, "medium": 0, "low": 0}
     dual_track_count = 0
+    manifest_clips_count = 0
 
     for r in rows:
         uid = str(r["player_uid"])
@@ -102,6 +103,8 @@ def build_clips_dataset(
             conf_counts[conf] += 1
         if r["align_method"] == "dual_track":
             dual_track_count += 1
+        elif r["align_method"] == "gemini_manifest":
+            manifest_clips_count += 1
 
         p_entry = players_by_uid.get(uid)
         if p_entry is None:
@@ -203,6 +206,7 @@ def build_clips_dataset(
                 "videos": len(video_ids_covered),
                 "total_clips": len(rows),
                 "dual_track_clips": dual_track_count,
+                "manifest_clips": manifest_clips_count,
                 "confidence": conf_counts,
             },
         },
@@ -233,7 +237,7 @@ def export_clips_json(
     print(
         f"  - 涵蓋範圍: {dataset['meta']['since_date']} ~ {dataset['meta']['until_date']} | "
         f"球員={c['players_with_clips']}, 場次={c['matches']}, 影片={c['videos']}, "
-        f"總片段={c['total_clips']} (雙軌精修={c['dual_track_clips']})"
+        f"總片段={c['total_clips']} (雙軌精修={c['dual_track_clips']}, Manifest鎖定={c['manifest_clips']})"
     )
     return out_path
 

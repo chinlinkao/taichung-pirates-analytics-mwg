@@ -503,7 +503,7 @@ def _render_clip_pill(
     method = str(clip.get("align_method") or "")
     conf = str(clip.get("confidence") or "")
     conf_zh = _CONF_LABEL.get(conf, conf)
-    star = " ✦" if method == "dual_track" else ""
+    star = " ✦" if method in ("dual_track", "gemini_manifest") else ""
     yt_url = f"https://www.youtube.com/watch?v={html_lib.escape(vid)}&t={start_sec}s"
     hlabel = half_label_zh(inning, half_side)
 

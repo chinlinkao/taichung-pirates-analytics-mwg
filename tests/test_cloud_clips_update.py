@@ -780,3 +780,54 @@ def test_log_file_persistence_and_secret_redaction(tmp_path: Path) -> None:
     assert "***REDACTED***" in log_text
     assert "muse_only" in log_text
 
+
+def test_cloud_clips_manifest_mode_default_passthrough_and_exemptions(tmp_path: Path) -> None:
+    """驗證 CloudUpdateConfig 預設 manifest_mode 與透傳，並豁免 Manifest 影片之 yt-dlp 預檢與 GPU 預熱。"""
+    from src.clips_manifest import DEFAULT_MANIFEST_MODE
+
+    cfg = ccu.CloudUpdateConfig()
+    assert cfg.manifest_mode == DEFAULT_MANIFEST_MODE
+    cmd = ccu._build_clips_cmd(cfg)
+    assert "--manifest-mode" in cmd
+    assert cmd[cmd.index("--manifest-mode") + 1] == DEFAULT_MANIFEST_MODE
+
+    repo = tmp_path / "repo"
+    mf_dir = repo / "data" / "gemini_manifests"
+    mf_dir.mkdir(parents=True)
+    db_path = repo / "data" / "pirates.db"
+    _init_minimal_valid_db(db_path)
+
+    vid = "VID_MF_EX01"
+    (mf_dir / f"{vid}.json").write_text(
+        json.dumps({"source": f"https://www.youtube.com/watch?v={vid}", "clips": []}),
+        encoding="utf-8",
+    )
+    src_video = _write_dummy_video(tmp_path / "muse" / f"2026-12-06_{vid}.mp4")
+
+    # manifest_mode=only 直接豁免所有待下載清單
+    gap_only = ccu.inspect_pending_media_videos(
+        db_path,
+        since_date="2026-11-01",
+        manifest_mode="only",
+        repo_root=repo,
+    )
+    assert gap_only["need_download"] == []
+    assert gap_only["missing_scorebug"] == []
+
+    # precache_unpublished_videos 應跳過已有 Manifest 快取之影片
+    with (
+        mock.patch("src.clips_scorebug.ScorebugOCR") as m_ocr,
+        mock.patch("src.clips_asr._get_whisper_model") as m_wm,
+    ):
+        pc_res = ccu.precache_unpublished_videos(
+            {vid: src_video},
+            repo_root=repo,
+            db_path=db_path,
+            manifest_mode="auto",
+        )
+    assert pc_res["already_cached"] == [vid]
+    assert pc_res["scorebug_cached"] == []
+    assert pc_res["asr_cached"] == []
+    m_ocr.assert_not_called()
+    m_wm.assert_not_called()
+

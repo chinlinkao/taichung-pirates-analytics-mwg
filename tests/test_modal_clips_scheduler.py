@@ -327,3 +327,26 @@ def test_trigger_modal_workflow_yaml_and_scheduler_constants() -> None:
         "dry_run",
     ):
         assert token in wf_text
+
+
+def test_plan_modal_dispatch_work_manifest_eligible_skips_gpu_and_uses_cpu(tmp_path: Path) -> None:
+    """具合格 Manifest 之影片即使缺三軌快取亦不得開 GPU 或下載 MP4，應走免 GPU CPU 路徑。"""
+    db_path = tmp_path / "pirates.db"
+    _init_scheduler_test_db(db_path)
+
+    muse_videos = {
+        "VID_NEED_AL": {"video_id": "VID_NEED_AL", "path": "2026-12-07_VID_NEED_AL.mp4", "size": 8_000_000},
+    }
+    plan = mcs.plan_modal_dispatch_work(
+        db_path=db_path,
+        muse_remote_videos=muse_videos,
+        cached_timeline_vids=set(),
+        cached_transcript_vids=set(),
+        since_date="2026-11-01",
+        manifest_eligible_vids={"VID_NEED_AL"},
+    )
+    assert plan["should_launch_gpu"] is False
+    assert plan["should_run_cpu_align"] is True
+    assert plan["gpu_needed_video_ids"] == []
+    assert plan["files_to_download"] == []
+    assert plan["manifest_fast_track_video_ids"] == ["VID_NEED_AL"]

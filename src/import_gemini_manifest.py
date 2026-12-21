@@ -20,20 +20,24 @@ import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Optional
-from urllib.parse import parse_qs, urlparse
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
+from src.clips_manifest import (
+    align_pa_sequence_with_batters as _align_pa_sequence_with_batters,
+    extract_youtube_video_id,
+    match_non_pa_event as _match_non_pa_event,
+    normalize_half_label,
+)
 from src.db import DEFAULT_DB_PATH, get_db_connection
 from src.export_clips_json import DEFAULT_CLIPS_OUTPUT_PATH, export_clips_json, fmt_mmss
 from src.export_pbp_review import DEFAULT_AUDIT_DIR, DEFAULT_GAMEDAY_DIR, generate_pbp_review
 
 DEFAULT_OVERRIDES_CSV = Path("data/player_clip_overrides.csv")
 GEMINI_NOTE_PREFIX = "[gemini_manifest]"
+NATIVE_TRACK_M_METHODS: frozenset[str] = frozenset({"gemini_manifest", "gemini_manifest_interp"})
 
 _YOUTUBE_ID_RE = re.compile(r"^[A-Za-z0-9_-]{11}$")
-_HALF_ZH_RE = re.compile(r"^(\d+)\s*局?\s*([上下])$")
-_HALF_EN_RE = re.compile(r"^(\d+)\s*(TOP|BOT|T|B)$", re.IGNORECASE)
 
 OVERRIDES_FIELDNAMES = [
     "match_id",
@@ -145,118 +149,6 @@ def discover_manifest_paths(
                     resolved = child.resolve()
                     found[resolved] = child
     return sorted(found.values(), key=lambda x: str(x))
-
-
-def extract_youtube_video_id(source: str) -> Optional[str]:
-    """從 YouTube 網址或純 ID 字串萃取 11 碼 video_id。"""
-    raw = (source or "").strip()
-    if not raw:
-        return None
-    if _YOUTUBE_ID_RE.match(raw):
-        return raw
-
-    parsed = urlparse(raw)
-    host = parsed.netloc.lower()
-    path_parts = [part for part in parsed.path.split("/") if part]
-
-    if "youtu.be" in host and path_parts:
-        candidate = path_parts[0]
-        return candidate if _YOUTUBE_ID_RE.match(candidate) else None
-
-    if "youtube.com" in host or "youtube-nocookie.com" in host:
-        qs = parse_qs(parsed.query)
-        if "v" in qs and qs["v"]:
-            candidate = qs["v"][0].strip()
-            if _YOUTUBE_ID_RE.match(candidate):
-                return candidate
-        if len(path_parts) >= 2 and path_parts[0] in ("live", "shorts", "embed", "v"):
-            candidate = path_parts[1]
-            if _YOUTUBE_ID_RE.match(candidate):
-                return candidate
-
-    return None
-
-
-def normalize_half_label(label: str) -> Optional[tuple[int, str]]:
-    """將 '1上'、'1局上'、'1T'、'1下'、'1局下'、'1B' 等格式正規化為 (inning, 'TOP'|'BOT')。"""
-    text = (label or "").strip()
-    if not text:
-        return None
-    m_zh = _HALF_ZH_RE.match(text)
-    if m_zh:
-        return int(m_zh.group(1)), "TOP" if m_zh.group(2) == "上" else "BOT"
-    m_en = _HALF_EN_RE.match(text)
-    if m_en:
-        side_raw = m_en.group(2).upper()
-        return int(m_en.group(1)), "TOP" if side_raw in ("TOP", "T") else "BOT"
-    return None
-
-
-def _align_pa_sequence_with_batters(
-    m_clips: list[dict[str, Any]],
-    db_pas: list[dict[str, Any]],
-) -> list[tuple[int, int]]:
-    """依保留順序 DP 對齊含 official_batter 之 manifest 打席與資料庫 pa 事件，回傳 (m_idx, db_idx) 配對清單。"""
-    n, m = len(m_clips), len(db_pas)
-    if n == 0 or m == 0:
-        return []
-
-    m_names = [str(c.get("official_batter") or "").strip() for c in m_clips]
-    d_names = [str(e.get("batter_name") or "").strip() for e in db_pas]
-
-    # 快速路徑：長度一致且姓名逐一吻合
-    if n == m and all(mn and mn == dn for mn, dn in zip(m_names, d_names)):
-        return [(i, i) for i in range(n)]
-
-    # LCS DP：僅在姓名非空且相等時給分；分數相等時優先保留對角線匹配
-    dp: list[list[int]] = [[0] * (m + 1) for _ in range(n + 1)]
-    for i in range(n - 1, -1, -1):
-        for j in range(m - 1, -1, -1):
-            best = max(dp[i + 1][j], dp[i][j + 1])
-            if m_names[i] and m_names[i] == d_names[j]:
-                diag = 1 + dp[i + 1][j + 1]
-                if diag >= best:
-                    best = diag
-            dp[i][j] = best
-
-    pairs: list[tuple[int, int]] = []
-    i, j = 0, 0
-    while i < n and j < m:
-        if m_names[i] and m_names[i] == d_names[j] and dp[i][j] == 1 + dp[i + 1][j + 1]:
-            pairs.append((i, j))
-            i += 1
-            j += 1
-        elif dp[i + 1][j] >= dp[i][j + 1]:
-            i += 1
-        else:
-            j += 1
-    return pairs
-
-
-def _match_non_pa_event(
-    anchor_text: str,
-    half_events: list[dict[str, Any]],
-    used_event_indices: set[int],
-) -> Optional[dict[str, Any]]:
-    """在同半局 match_events 中尋找與 non_pa_event_anchors 文字相符的未配對事件。"""
-    norm_anchor = re.sub(r"\s+", "", anchor_text or "")
-    if not norm_anchor:
-        return None
-
-    # 優先比對非 pa 事件（runner / sub / other），最後才回退全部事件
-    ordered_candidates = [e for e in half_events if e["event_type"] != "pa"] + [
-        e for e in half_events if e["event_type"] == "pa"
-    ]
-    for ev in ordered_candidates:
-        ev_idx = int(ev["event_index"])
-        if ev_idx in used_event_indices:
-            continue
-        norm_ev = re.sub(r"\s+", "", str(ev.get("event_text") or ""))
-        if not norm_ev:
-            continue
-        if norm_anchor == norm_ev or norm_anchor in norm_ev or norm_ev in norm_anchor:
-            return ev
-    return None
 
 
 def _load_existing_overrides(
@@ -560,6 +452,14 @@ def evaluate_manifest_file(
             ).fetchall()
         ]
         summary.total_db_clips = len(db_clips)
+
+        # 防逆向覆寫保護：若該場已由原生 Track M 產出，禁止再寫入 overrides.csv 洗成 manual_override
+        if any(str(cl.get("align_method") or "") in NATIVE_TRACK_M_METHODS for cl in db_clips):
+            summary.warnings.append(
+                f"[SKIP_NATIVE_TRACK_M] match_id={mid} 已有原生 gemini_manifest 片段，略過舊版 overrides.csv 校準匯入"
+            )
+            summaries.append(summary)
+            continue
 
         clips_by_ev: dict[tuple[int, str, int], list[dict[str, Any]]] = {}
         for cl in db_clips:

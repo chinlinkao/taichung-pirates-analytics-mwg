@@ -1,9 +1,11 @@
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
+  buildCommandPreview,
   buildGitStageTargets,
   normalizeClipsJsonText,
   normalizePiratesJsonText,
+  validateStartParams,
 } from "../../vite-plugin-local-clips";
 
 describe("本機影片與 GameDay 同步外掛輔助函式", () => {
@@ -104,5 +106,21 @@ describe("本機影片與 GameDay 同步外掛輔助函式", () => {
     expect(targets).toContain("web/public/data/pirates.json");
     expect(targets).toContain("web/public/gameday");
     expect(targets).toContain("data/review_pages");
+  });
+
+  it("validateStartParams 與 buildCommandPreview 應預設顯式帶入 --manifest-mode auto 並支援 only/off", () => {
+    const defParams = validateStartParams({});
+    expect(defParams.manifestMode).toBe("auto");
+    expect(buildCommandPreview(defParams)).toContain("--manifest-mode auto");
+
+    const onlyParams = validateStartParams({ manifestMode: "only" });
+    expect(onlyParams.manifestMode).toBe("only");
+    expect(buildCommandPreview(onlyParams)).toContain("--manifest-mode only");
+
+    const offParams = validateStartParams({ manifestMode: "off" });
+    expect(offParams.manifestMode).toBe("off");
+    expect(buildCommandPreview(offParams)).toContain("--manifest-mode off");
+
+    expect(() => validateStartParams({ manifestMode: "invalid" })).toThrow();
   });
 });

@@ -324,16 +324,20 @@ def plan_modal_dispatch_work(
     precache_unpublished: bool = True,
     force_realign: bool = False,
     force_gpu: bool = False,
+    manifest_eligible_vids: Optional[set[str]] = None,
 ) -> dict[str, Any]:
-    """比對 Muse 遠端影片、Drive 快取與最新 pirates.db，決定是否須啟動 GPU 與精準下載清單。"""
+    """比對 Muse 遠端影片、Drive 快取與最新 pirates.db，決定是否須啟動 GPU 或免 GPU CPU 路徑與精準下載清單。"""
+    mf_vids = manifest_eligible_vids or set()
     if not muse_remote_videos and not force_gpu:
         return {
             "should_launch_gpu": False,
+            "should_run_cpu_align": False,
             "reason": "Muse 上傳目錄目前無有效比賽影片，略過 GPU 啟動。",
             "muse_video_count": 0,
             "gpu_needed_video_ids": [],
             "align_needed_match_ids": [],
             "align_needed_video_ids": [],
+            "manifest_fast_track_video_ids": [],
             "unpublished_precached_video_ids": [],
             "already_done_video_ids": [],
             "files_to_download": [],
@@ -379,10 +383,12 @@ def plan_modal_dispatch_work(
     gpu_needed_video_ids: list[str] = []
     align_needed_match_ids: list[int] = []
     align_needed_video_ids: list[str] = []
+    manifest_fast_track_video_ids: list[str] = []
     unpublished_precached_video_ids: list[str] = []
     already_done_video_ids: list[str] = []
 
     for vid in sorted(muse_remote_videos.keys()):
+        is_manifest_eligible = vid in mf_vids
         has_both_caches = (vid in cached_timeline_vids) and (vid in cached_transcript_vids)
         bound_matches = bindings_by_vid.get(vid, [])
         playable_in_scope = [
@@ -398,30 +404,63 @@ def plan_modal_dispatch_work(
                 m["match_id"] for m in playable_in_scope
                 if force_realign or m["match_id"] not in clips_match_ids
             ]
-            if not has_both_caches:
-                gpu_needed_video_ids.append(vid)
-            if missing_clips_mids or not has_both_caches:
-                align_needed_video_ids.append(vid)
-                for mid in missing_clips_mids or [m["match_id"] for m in playable_in_scope]:
-                    if mid not in align_needed_match_ids:
-                        align_needed_match_ids.append(mid)
+            if is_manifest_eligible:
+                # 具合格 Manifest 之影片絕不列入 gpu_needed_video_ids 與 MP4 下載清單
+                if missing_clips_mids:
+                    manifest_fast_track_video_ids.append(vid)
+                    align_needed_video_ids.append(vid)
+                    for mid in missing_clips_mids:
+                        if mid not in align_needed_match_ids:
+                            align_needed_match_ids.append(mid)
+                else:
+                    already_done_video_ids.append(vid)
             else:
-                already_done_video_ids.append(vid)
+                if not has_both_caches:
+                    gpu_needed_video_ids.append(vid)
+                if missing_clips_mids or not has_both_caches:
+                    align_needed_video_ids.append(vid)
+                    for mid in missing_clips_mids or [m["match_id"] for m in playable_in_scope]:
+                        if mid not in align_needed_match_ids:
+                            align_needed_match_ids.append(mid)
+                else:
+                    already_done_video_ids.append(vid)
         elif only_older_matches:
             already_done_video_ids.append(vid)
         else:
             # 未綁定 DB 或官網尚無 Boxscore/PBP 文字紀錄
-            if not has_both_caches and precache_unpublished:
+            if is_manifest_eligible:
+                unpublished_precached_video_ids.append(vid)
+            elif not has_both_caches and precache_unpublished:
                 gpu_needed_video_ids.append(vid)
             else:
                 unpublished_precached_video_ids.append(vid)
 
-    target_vids = set(muse_remote_videos.keys()) if force_gpu else (set(gpu_needed_video_ids) | set(align_needed_video_ids))
-    files_to_download = [muse_remote_videos[v]["path"] for v in sorted(target_vids) if v in muse_remote_videos]
+    # 僅下載非 Manifest 豁免且需要 GPU / 傳統對齊之 MP4
+    gpu_target_vids = (
+        set(muse_remote_videos.keys())
+        if force_gpu
+        else (set(gpu_needed_video_ids) | (set(align_needed_video_ids) - mf_vids))
+    )
+    files_to_download = [muse_remote_videos[v]["path"] for v in sorted(gpu_target_vids) if v in muse_remote_videos]
 
-    should_launch = bool(force_gpu or gpu_needed_video_ids or align_needed_match_ids)
+    should_run_cpu_align = bool(
+        not force_gpu
+        and not gpu_needed_video_ids
+        and align_needed_match_ids
+        and all(v in mf_vids for v in align_needed_video_ids)
+    )
+    should_launch = bool(
+        force_gpu
+        or gpu_needed_video_ids
+        or (align_needed_match_ids and not should_run_cpu_align)
+    )
     if force_gpu:
         reason = "已設定 force_gpu=True，強制啟動 GPU Worker。"
+    elif should_run_cpu_align:
+        reason = (
+            f"偵測到 {len(align_needed_match_ids)} 場待對齊場次皆具合格 Manifest（{manifest_fast_track_video_ids}），"
+            "走免 GPU 輕量 CPU 快速通道。"
+        )
     elif gpu_needed_video_ids or align_needed_match_ids:
         reason = (
             f"偵測到待處理任務：需 GPU 補快取/預熱 {len(gpu_needed_video_ids)} 支，"
@@ -435,11 +474,13 @@ def plan_modal_dispatch_work(
 
     return {
         "should_launch_gpu": should_launch,
+        "should_run_cpu_align": should_run_cpu_align,
         "reason": reason,
         "muse_video_count": len(muse_remote_videos),
         "gpu_needed_video_ids": gpu_needed_video_ids,
         "align_needed_match_ids": align_needed_match_ids,
         "align_needed_video_ids": align_needed_video_ids,
+        "manifest_fast_track_video_ids": manifest_fast_track_video_ids,
         "unpublished_precached_video_ids": unpublished_precached_video_ids,
         "already_done_video_ids": already_done_video_ids,
         "files_to_download": files_to_download,
@@ -561,6 +602,12 @@ def execute_dispatcher_job(
         muse_videos = parse_rclone_lsjson_videos(muse_raw, known_video_ids=known_vids)
         tl_stems = parse_rclone_lsjson_stem_set(tl_raw)
         tr_stems = parse_rclone_lsjson_stem_set(tr_raw)
+        manifest_dir = repo_dir / "data" / "gemini_manifests"
+        manifest_eligible_vids = {
+            p.stem
+            for p in manifest_dir.glob("*.json")
+            if p.name != "manifest_index.json" and not p.name.startswith(".") and ".tmp" not in p.name
+        } if manifest_dir.is_dir() else set()
 
         plan = plan_modal_dispatch_work(
             db_path=db_path,
@@ -571,6 +618,7 @@ def execute_dispatcher_job(
             precache_unpublished=precache_unpublished,
             force_realign=force_realign,
             force_gpu=force_gpu,
+            manifest_eligible_vids=manifest_eligible_vids,
         )
         if run_data_sync_first and not plan["should_launch_gpu"]:
             plan["should_launch_gpu"] = True
@@ -794,6 +842,7 @@ if modal is not None:
     cpu_image = (
         modal.Image.debian_slim(python_version="3.11")
         .apt_install("git", "rclone", "ca-certificates")
+        .pip_install("httpx", "beautifulsoup4", "lxml", "tenacity", "python-dotenv")
     )
 
     gpu_image = (
@@ -887,6 +936,32 @@ if modal is not None:
             force_gpu=force_gpu,
             run_data_sync_first=run_data_sync_first,
         )
+        if plan.get("should_run_cpu_align") and not dry_run:
+            # 免 GPU 輕量 CPU 路徑：直接走 Track M (--manifest-mode only) 處理已具合格 Manifest 之場次
+            work_dir = Path(tempfile.mkdtemp(prefix="modal_cpu_track_m_"))
+            try:
+                ws_dir = work_dir / "workspace"
+                _run_cmd(["git", "clone", "-b", REPO_BRANCH, REPO_URL, str(ws_dir)], stream=True)
+                _run_cmd(
+                    [
+                        sys.executable,
+                        "-u",
+                        "scripts/cloud_clips_update.py",
+                        "--repo-root",
+                        str(ws_dir),
+                        "--manifest-mode",
+                        "only",
+                        "--skip-yt-preflight",
+                        "--no-precache-unpublished",
+                        "--auto-git-push" if auto_git_push else "--no-git-push",
+                    ],
+                    cwd=ws_dir,
+                    stream=True,
+                )
+            finally:
+                shutil.rmtree(work_dir, ignore_errors=True)
+            return {"dispatched": True, "cpu_fast_track": True, "plan": plan}
+
         if not plan["should_launch_gpu"]:
             return {"dispatched": False, "plan": plan}
 

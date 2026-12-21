@@ -61,6 +61,7 @@ MAX_WINDOW_SPAN_SEC = 1080
 
 PROTECTED_ALIGN_METHODS: frozenset[str] = frozenset(
     {
+        "gemini_manifest",
         "dual_track",
         "dual_track_bracket",
         "scorebug_anchor",
@@ -328,9 +329,23 @@ def detect_blind_windows(
 
         pa_clips = [c for c in h_clips if c.get("clip_type") == "batting"]
         if pa_clips:
-            dual_ratio = sum(1 for c in pa_clips if c.get("align_method") in ("dual_track", "dual_track_bracket")) / len(pa_clips)
+            dual_ratio = (
+                sum(
+                    1
+                    for c in pa_clips
+                    if c.get("align_method") in ("gemini_manifest", "dual_track", "dual_track_bracket")
+                )
+                / len(pa_clips)
+            )
         elif h_clips:
-            dual_ratio = sum(1 for c in h_clips if c.get("align_method") in ("dual_track", "dual_track_bracket")) / len(h_clips)
+            dual_ratio = (
+                sum(
+                    1
+                    for c in h_clips
+                    if c.get("align_method") in ("gemini_manifest", "dual_track", "dual_track_bracket")
+                )
+                / len(h_clips)
+            )
         else:
             dual_ratio = 0.0
 
@@ -372,7 +387,8 @@ def detect_blind_windows(
         dual_track_secs = [
             int(c["start_sec"])
             for c in h_clips
-            if c.get("align_method") in ("dual_track", "dual_track_bracket") and c.get("start_sec") is not None
+            if c.get("align_method") in ("gemini_manifest", "dual_track", "dual_track_bracket")
+            and c.get("start_sec") is not None
         ]
 
         half_statuses.append(

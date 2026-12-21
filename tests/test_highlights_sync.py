@@ -625,6 +625,66 @@ class TestHighlightsSync(unittest.TestCase):
             mock_import.assert_called_once()
             self.assertEqual(res["manifest_import"], {"matches": 0, "updates": 0})
 
+    def test_sync_gemini_manifests_sanitizes_and_keeps_raw_md5_dedup(self) -> None:
+        from src.highlights_sync import _resolve_manifest_video_id
+
+        sub_name = "20261026_468_XegkC7ILcrs_臺中U12小聯盟_G16_台中小海盜黑_vs_台中仁美M"
+        raw_payload = json.dumps(
+            {
+                "source": "https://www.youtube.com/watch?v=XegkC7ILcrs",
+                "audit_notes": "未遮罩真名王大明",
+                "clips": [
+                    {
+                        "pa_id": "PA_01",
+                        "inning_half_guess": "1上",
+                        "official_batter": "王〇明",
+                        "clip_start_sec": 144.0,
+                        "asr_text": "王大明揮棒",
+                        "notes": "敏感備註",
+                    }
+                ],
+            },
+            ensure_ascii=False,
+        ).encode("utf-8")
+        tree = {
+            "root_hl": [{"id": "sub_157", "name": sub_name, "mimeType": FOLDER_MIME}],
+            "sub_157": [
+                {
+                    "id": "mf_157",
+                    "name": "pa_clips_manifest.json",
+                    "mimeType": "application/json",
+                    "size": str(len(raw_payload)),
+                    "modifiedTime": "2026-12-18T01:00:00Z",
+                    "md5Checksum": "orig_raw_md5_1",
+                }
+            ],
+        }
+        drive = _FakeDriveService(tree, {"mf_157": raw_payload})
+        download_calls: list[str] = []
+
+        def _counting_dl(drv, fid: str, dest: Path) -> Path:
+            download_calls.append(fid)
+            return _fake_download_drive_file(drv, fid, dest)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            cache_dir = Path(tmp) / "gemini_manifests"
+            with patch("src.highlights_sync.download_drive_file", side_effect=_counting_dl):
+                r1 = sync_gemini_manifests(drive_service=drive, folder_id="root_hl", manifest_cache_dir=cache_dir)
+                r2 = sync_gemini_manifests(drive_service=drive, folder_id="root_hl", manifest_cache_dir=cache_dir)
+
+            self.assertEqual(r1["synced"], 1)
+            self.assertEqual(r2["unchanged"], 1)
+            self.assertEqual(len(download_calls), 1)
+            saved_text = (cache_dir / "XegkC7ILcrs.json").read_text(encoding="utf-8")
+            self.assertNotIn("王大明", saved_text)
+            self.assertNotIn("asr_text", saved_text)
+            idx_data = json.loads((cache_dir / "manifest_index.json").read_text(encoding="utf-8"))
+            self.assertEqual(idx_data["files"]["mf_157"]["md5_checksum"], "orig_raw_md5_1")
+
+        # 多段影片資料夾缺 source 時應拒絕猜測
+        multi_folder = "20261026_468_XegkC7ILcrs_akXKpIQUDTM_G16"
+        self.assertIsNone(_resolve_manifest_video_id({"clips": []}, multi_folder))
+
 
 if __name__ == "__main__":
     unittest.main()

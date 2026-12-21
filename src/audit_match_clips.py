@@ -690,8 +690,12 @@ def audit_match_timeline(
                 )
                 overlaps_end_cue = cue_end_sec is not None and curr["start_sec"] <= cue_end_sec + 15
 
+                both_manifest = (
+                    "gemini_manifest" in prev["align_methods"]
+                    and "gemini_manifest" in curr["align_methods"]
+                )
                 if delta < 45 or (delta < 75 and (overlaps_end_cue or (is_sb_half_start and near_sb_start))):
-                    sev = "error" if (delta < 45 or overlaps_end_cue) else "warning"
+                    sev = "info" if both_manifest else ("error" if (delta < 45 or overlaps_end_cue) else "warning")
                     extra = (
                         f"（語音時間訊號顯示上一半局結束口播約在 {fmt_mmss(int(cue_end_sec))}，幾乎無換場時間）"
                         if overlaps_end_cue and cue_end_sec is not None
@@ -705,20 +709,29 @@ def audit_match_timeline(
                             half_side=curr["half_side"],
                             event_index=curr["event_index"],
                             clip_ids=curr["clip_ids"],
-                            title="跨半局換場間隔過短",
+                            title="跨半局換場間隔過短" if not both_manifest else "跨半局換場間隔偏緊（Manifest 實測）",
                             detail=(
                                 f"{prev_label} #{prev['event_index']:02d} ({fmt_mmss(prev['start_sec'])}) 到 "
                                 f"{curr_label} #{curr['event_index']:02d} ({fmt_mmss(curr['start_sec'])}) 僅相隔 {delta}s{extra}。"
                             ),
                             pipeline_hint=(
-                                "軌道 A scorebug_half_start 常見於三出局當下計分板提前切換；"
-                                "若為 VLM/ASR，須加上跨半局攻守交換 >= 50s 約束。"
+                                "前後事件皆由 gemini_manifest 直接鎖定，僅供資訊提示。"
+                                if both_manifest
+                                else (
+                                    "軌道 A scorebug_half_start 常見於三出局當下計分板提前切換；"
+                                    "若為 VLM/ASR，須加上跨半局攻守交換 >= 50s 約束。"
+                                )
                             ),
                         )
                     )
 
                     # 若上一半局末事件是 dual_track 且附近為事後回顧語境，另加註 ASR 根因提示
-                    if "dual_track" in prev["align_methods"] and tr_segs and _has_retrospective_asr_cue(tr_segs, prev["start_sec"]):
+                    if (
+                        not both_manifest
+                        and "dual_track" in prev["align_methods"]
+                        and tr_segs
+                        and _has_retrospective_asr_cue(tr_segs, prev["start_sec"])
+                    ):
                         findings.append(
                             AuditFinding(
                                 rule_id="ASR_RETROSPECTIVE_CUE",
@@ -739,7 +752,7 @@ def audit_match_timeline(
                     findings.append(
                         AuditFinding(
                             rule_id="HALF_SWITCH_TOO_SHORT",
-                            severity="warning",
+                            severity="info" if both_manifest else "warning",
                             inning=curr["inning"],
                             half_side=curr["half_side"],
                             event_index=curr["event_index"],
@@ -749,7 +762,11 @@ def audit_match_timeline(
                                 f"{prev_label} #{prev['event_index']:02d} ({fmt_mmss(prev['start_sec'])}) 到 "
                                 f"{curr_label} #{curr['event_index']:02d} ({fmt_mmss(curr['start_sec'])}) 相隔 {delta}s（低於 70s）。"
                             ),
-                            pipeline_hint="建議點擊確認是否包含完整攻守交換與半局開打首球。",
+                            pipeline_hint=(
+                                "前後事件皆由 gemini_manifest 直接鎖定，僅供資訊提示。"
+                                if both_manifest
+                                else "建議點擊確認是否包含完整攻守交換與半局開打首球。"
+                            ),
                         )
                     )
                 continue
@@ -760,7 +777,15 @@ def audit_match_timeline(
                 and (curr["event_type"] == "pitch_change" or "scorebug_reliever_entry" in curr["align_methods"])
             )
             if is_reliever and delta < 50:
-                sev = "error" if delta < 30 else "warning"
+                _trusted_methods = {"gemini_manifest", "manual", "manual_override"}
+                reliever_anchored = (
+                    "gemini_manifest" in curr["align_methods"]
+                    or (
+                        any(m in _trusted_methods for m in curr["align_methods"])
+                        and any(m in _trusted_methods for m in prev["align_methods"])
+                    )
+                )
+                sev = "info" if reliever_anchored else ("error" if delta < 30 else "warning")
                 reliever_flagged_keys.add(curr["key"])
                 findings.append(
                     AuditFinding(
@@ -770,12 +795,21 @@ def audit_match_timeline(
                         half_side=curr["half_side"],
                         event_index=curr["event_index"],
                         clip_ids=curr["clip_ids"],
-                        title="中繼換投與前一事件間隔過短",
+                        title="中繼換投與前一事件間隔偏短（Manifest 實測）" if reliever_anchored else "中繼換投與前一事件間隔過短",
                         detail=(
                             f"{curr_label} #{curr['event_index']:02d} 換投 ({fmt_mmss(curr['start_sec'])}) "
-                            f"距離上一事件 #{prev['event_index']:02d} ({fmt_mmss(prev['start_sec'])}) 僅 {delta}s，不足以完成守備結束與換投熱身。"
+                            f"距離上一事件 #{prev['event_index']:02d} ({fmt_mmss(prev['start_sec'])}) 僅 {delta}s。"
+                            if reliever_anchored
+                            else (
+                                f"{curr_label} #{curr['event_index']:02d} 換投 ({fmt_mmss(curr['start_sec'])}) "
+                                f"距離上一事件 #{prev['event_index']:02d} ({fmt_mmss(prev['start_sec'])}) 僅 {delta}s，不足以完成守備結束與換投熱身。"
+                            )
                         ),
-                        pipeline_hint="軌道 A (scorebug_reliever_entry) 應設定相對前事件 >= 35~45s 的最小換投緩衝。",
+                        pipeline_hint=(
+                            "換投節點由 gemini_manifest 直接鎖定，僅供資訊提示。"
+                            if reliever_anchored
+                            else "軌道 A (scorebug_reliever_entry) 應設定相對前事件 >= 35~45s 的最小換投緩衝。"
+                        ),
                     )
                 )
                 continue
@@ -826,7 +860,22 @@ def audit_match_timeline(
                     continue
 
             # 同半局規則 7：不同 event_index 堆疊同秒或 <10s
-            if abs(delta) < 10 and curr["key"] not in reliever_flagged_keys:
+            # 豁免 gemini_manifest 精準鎖定之開局投球＋首棒短打席守備或相鄰原生錨點
+            is_manifest_close_pair = 0 <= delta < 10 and (
+                (
+                    "gemini_manifest" in prev["align_methods"]
+                    and "gemini_manifest" in curr["align_methods"]
+                )
+                or (
+                    "pitching" in prev["clip_types"]
+                    and "fielding" in curr["clip_types"]
+                    and (
+                        "gemini_manifest" in prev["align_methods"]
+                        or "gemini_manifest" in curr["align_methods"]
+                    )
+                )
+            )
+            if abs(delta) < 10 and curr["key"] not in reliever_flagged_keys and not is_manifest_close_pair:
                 findings.append(
                     AuditFinding(
                         rule_id="DUPLICATE_OR_STACKED_TIMESTAMP",

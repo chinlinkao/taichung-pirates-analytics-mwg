@@ -45,6 +45,11 @@ from scripts.sync_colab_outputs import (  # noqa: E402
     inspect_db_summary,
     validate_player_clips_json,
 )
+from src.clips_manifest import (  # noqa: E402
+    ALLOWED_MANIFEST_MODES,
+    DEFAULT_MANIFEST_MODE,
+    load_manifest_cache_by_video_id,
+)
 
 DRIVE_CACHE_SUBDIRS: tuple[str, ...] = (
     "raw_html",
@@ -113,6 +118,7 @@ class CloudUpdateConfig:
     since: str = "2026-11-01"
     match_ids: Optional[str] = None
     video_id: Optional[str] = None
+    manifest_mode: str = DEFAULT_MANIFEST_MODE
     asr_mode: str = "voice_first"
     model: Optional[str] = None
     upgrade_asr_model: bool = False
@@ -226,6 +232,8 @@ def validate_config(config: CloudUpdateConfig) -> None:
     except ValueError as exc:
         raise ValueError(f"無效的 --since 日期數值：{config.since}") from exc
 
+    if config.manifest_mode not in ALLOWED_MANIFEST_MODES:
+        raise ValueError(f"不支援的 --manifest-mode 參數：{config.manifest_mode}")
     if config.asr_mode not in ALLOWED_ASR_MODES:
         raise ValueError(f"不支援的 --asr-mode 參數：{config.asr_mode}")
     if config.vlm_mode not in ALLOWED_VLM_MODES:
@@ -947,6 +955,8 @@ def precache_unpublished_videos(
     *,
     repo_root: Path,
     db_path: Path,
+    manifest_mode: str = DEFAULT_MANIFEST_MODE,
+    manifest_dir: Optional[Path] = None,
     asr_mode: str = "voice_first",
     model_size: Optional[str] = None,
     force_scorebug: bool = False,
@@ -964,6 +974,11 @@ def precache_unpublished_videos(
         compute_missing_windows,
     )
     from src.clips_scorebug import ScorebugOCR, scan_video_scorebug
+
+    manifest_vids: set[str] = set()
+    if manifest_mode != "off":
+        mf_root = manifest_dir if manifest_dir is not None else (repo_root / "data" / "gemini_manifests")
+        manifest_vids = set(load_manifest_cache_by_video_id(mf_root).keys())
 
     timeline_dir = repo_root / "data" / "video_timelines"
     transcript_dir = repo_root / "data" / "transcripts"
@@ -983,6 +998,11 @@ def precache_unpublished_videos(
     try:
         for vid, src_path in sorted(video_sources.items()):
             if not src_path.is_file():
+                continue
+
+            if vid in manifest_vids:
+                _emit(f"  [預熱略過-Manifest] {vid} 已有去敏 Manifest 快取，跳過 GPU OCR / Whisper 預熱。", logger, secrets)
+                already_cached.append(vid)
                 continue
 
             did_work = False
@@ -1197,14 +1217,13 @@ def inspect_pending_media_videos(
     since_date: str,
     match_ids: Optional[list[int]] = None,
     video_id_filter: Optional[str] = None,
+    manifest_mode: str = DEFAULT_MANIFEST_MODE,
+    manifest_dir: Optional[Path] = None,
     asr_mode: str = "voice_first",
     repo_root: Optional[Path] = None,
     video_cache_dir: Optional[Path] = None,
 ) -> dict[str, Any]:
     """檢查範圍內影片快取缺口，區分『已有 Drive/Muse 快取』與『需透過 yt-dlp 下載』清單。"""
-    from src.clips_asr import _window_covered, compute_missing_windows, find_cached_audio
-    from src.clips_scorebug import find_cached_video
-
     base_root = repo_root or ROOT
     resolved_db = db_path.resolve()
     if not resolved_db.is_file():
@@ -1215,6 +1234,23 @@ def inspect_pending_media_videos(
             "need_download": [],
             "cached_media_hits": [],
         }
+
+    if manifest_mode == "only":
+        return {
+            "total_videos": 0,
+            "missing_scorebug": [],
+            "missing_asr": [],
+            "need_download": [],
+            "cached_media_hits": [],
+        }
+
+    manifest_vids: set[str] = set()
+    if manifest_mode != "off":
+        mf_root = manifest_dir if manifest_dir is not None else (base_root / "data" / "gemini_manifests")
+        manifest_vids = set(load_manifest_cache_by_video_id(mf_root).keys())
+
+    from src.clips_asr import _window_covered, compute_missing_windows, find_cached_audio
+    from src.clips_scorebug import find_cached_video
 
     conn = sqlite3.connect(f"{resolved_db.as_uri()}?mode=ro", uri=True)
     conn.execute("PRAGMA foreign_keys = ON;")
@@ -1254,6 +1290,9 @@ def inspect_pending_media_videos(
 
     for r in rows:
         vid = str(r["video_id"])
+        if vid in manifest_vids:
+            # 具合格 Manifest 快取者走 Track M 免三軌，豁免 missing_scorebug / missing_asr / need_download
+            continue
         dur_sec = int(r["duration_sec"] or 0)
 
         tl_path = timeline_dir / f"{vid}.json"
@@ -1341,6 +1380,7 @@ def check_preflight_media_readiness(
         since_date=config.since.strip(),
         match_ids=match_ids,
         video_id_filter=config.video_id,
+        manifest_mode=config.manifest_mode,
         asr_mode=config.asr_mode,
         repo_root=config.repo_root,
         video_cache_dir=video_cache_dir,
@@ -1535,6 +1575,8 @@ def _build_clips_cmd(
         "src/clips_pipeline.py",
         "--since",
         config.since.strip(),
+        "--manifest-mode",
+        config.manifest_mode,
         "--asr-mode",
         config.asr_mode,
         "--vlm-mode",
@@ -1785,12 +1827,13 @@ def run_cloud_clips_update(config: CloudUpdateConfig) -> CloudUpdateResult:
                                 secrets,
                             )
 
-                # GPU Provider 預檢（加固項目 7）
-                check_gpu_provider_readiness(
-                    config.require_gpu_provider,
-                    logger=logger,
-                    secrets=secrets,
-                )
+                # GPU Provider 預檢（加固項目 7；manifest_mode=only 免 GPU 跳過）
+                if config.manifest_mode != "only":
+                    check_gpu_provider_readiness(
+                        config.require_gpu_provider,
+                        logger=logger,
+                        secrets=secrets,
+                    )
 
                 # Preflight 媒體檢查（與隔離 Cookie 副本建立）
                 preflight_summary: dict[str, Any] = {
@@ -1862,15 +1905,16 @@ def run_cloud_clips_update(config: CloudUpdateConfig) -> CloudUpdateResult:
                     if py_res.returncode != 0:
                         raise RuntimeError(f"clips_pipeline.py 執行失敗（exit code {py_res.returncode}）")
 
-                # 尚無官網文字紀錄之 Muse 影片 GPU 預熱快取（只寫 Drive 快取子目錄，不動 DB）
+                # 尚無官網文字紀錄之 Muse 影片 GPU 預熱快取（只寫 Drive 快取子目錄，不動 DB；only 模式免 GPU 略過）
                 precached_videos: list[str] = []
-                if config.precache_unpublished and not config.align_only and muse_sources:
+                if config.precache_unpublished and config.manifest_mode != "only" and not config.align_only and muse_sources:
                     t_precache = time.perf_counter()
                     _emit("[GPU 預熱] 檢查尚無官網文字紀錄或未進主流程之 Muse 影片快取狀態...", logger, secrets)
                     precache_res = precache_unpublished_videos(
                         muse_sources,
                         repo_root=repo_root,
                         db_path=db_path,
+                        manifest_mode=config.manifest_mode,
                         asr_mode=config.asr_mode,
                         model_size=config.model,
                         force_scorebug=config.force_scorebug,
@@ -2226,6 +2270,12 @@ def build_arg_parser() -> argparse.ArgumentParser:
     parser.add_argument("--since", type=str, default="2026-11-01", help="起始比賽日期 (YYYY-MM-DD)")
     parser.add_argument("--match-ids", type=str, default=None, help="指定處理之 match_id（逗號分隔）")
     parser.add_argument("--video-id", type=str, default=None, help="僅處理單支 video_id")
+    parser.add_argument(
+        "--manifest-mode",
+        choices=ALLOWED_MANIFEST_MODES,
+        default=DEFAULT_MANIFEST_MODE,
+        help=f"Track M Manifest 快速通道模式 (預設 {DEFAULT_MANIFEST_MODE})",
+    )
     parser.add_argument("--asr-mode", choices=ALLOWED_ASR_MODES, default="voice_first", help="ASR 語音精修模式")
     parser.add_argument("--model", type=str, default=None, help="指定 faster-whisper 模型（未指定時由管線自動選擇）")
     parser.add_argument("--upgrade-asr-model", action="store_true", help="透傳 --upgrade-asr-model 升級舊版模型逐字稿")
@@ -2281,6 +2331,7 @@ def main(argv: Optional[list[str]] = None) -> int:
         since=args.since,
         match_ids=args.match_ids,
         video_id=args.video_id,
+        manifest_mode=args.manifest_mode,
         asr_mode=args.asr_mode,
         model=args.model,
         upgrade_asr_model=bool(args.upgrade_asr_model),

@@ -58,10 +58,12 @@ jobs:
         with:
           python-version: "3.12"
           cache: "pip"
-          cache-dependency-path: "requirements-crawler.txt"
+          cache-dependency-path: |
+            requirements-crawler.txt
+            requirements-highlights.txt
 
-      - name: 安裝爬蟲與管線依賴
-        run: pip install -r requirements-crawler.txt
+      - name: 安裝爬蟲、精華同步與管線依賴
+        run: pip install -r requirements-crawler.txt -r requirements-highlights.txt
 
       - name: 還原並保存 HTML 本地快取
         uses: actions/cache@v6
@@ -71,6 +73,21 @@ jobs:
           restore-keys: |
             raw-html-v1-${{ hashFiles('data/海盜隊網頁標題.csv') }}-
             raw-html-v1-
+
+      - name: 條件式增量同步雲端去敏 Manifest（失敗僅警告不阻斷賽果同步）
+        env:
+          GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+          GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+          GOOGLE_REFRESH_TOKEN: ${{ secrets.GOOGLE_REFRESH_TOKEN }}
+          GDRIVE_HIGHLIGHTS_FOLDER_ID: ${{ secrets.GDRIVE_HIGHLIGHTS_FOLDER_ID }}
+        run: |
+          if [ -z "$GOOGLE_CLIENT_ID" ] || [ -z "$GOOGLE_CLIENT_SECRET" ] || [ -z "$GOOGLE_REFRESH_TOKEN" ] || [ -z "$GDRIVE_HIGHLIGHTS_FOLDER_ID" ]; then
+            echo "::warning::未完整設定 Google Drive OAuth Secrets，改為直接讀取 Git 內既有 data/gemini_manifests/ 快取。"
+            exit 0
+          fi
+          if ! python -u src/highlights_sync.py --manifests-only; then
+            echo "::warning::雲端 Manifest 增量同步暫時失敗，改退回使用 Git 內既有快取，不阻斷每日賽果同步。"
+          fi
 
       - name: 執行數據同步與驗證管線
         env:
@@ -104,6 +121,14 @@ jobs:
           echo "執行參數: ${args[*]}"
           python -u run_pipeline.py "${args[@]}"
 
+      - name: 執行免 GPU Track M 片段直建與 Gameday 完整重繪
+        run: |
+          python -u src/clips_pipeline.py --manifest-mode only
+          python -u src/export_pbp_review.py --all
+          python -u src/export_clips_json.py
+          python -u src/export_json.py
+          python -u src/verify.py
+
       - name: 檢查核心賽事數據是否有實質異動
         id: detect
         run: |
@@ -118,37 +143,53 @@ jobs:
               with open(out_path, "a", encoding="utf-8") as f:
                   f.write(f"{name}={value}\n")
 
-          # 1. 檢查種子 CSV 是否有變更
-          csv_diff = subprocess.run(
-              ["git", "status", "--porcelain", "--", "data/海盜隊網頁標題.csv"],
+          # 1. 檢查種子 CSV、Manifest 快取、Gameday/Audit 網頁與覆寫表是否有變更
+          meta_diff = subprocess.run(
+              [
+                  "git",
+                  "status",
+                  "--porcelain",
+                  "--",
+                  "data/海盜隊網頁標題.csv",
+                  "data/gemini_manifests",
+                  "data/player_clip_overrides.csv",
+                  "data/review_pages",
+                  "web/public/gameday",
+              ],
               capture_output=True,
               text=True,
               check=True,
           )
-          csv_changed = bool(csv_diff.stdout.strip())
+          csv_changed = bool(meta_diff.stdout.strip())
 
-          # 2. 比對新舊 pirates.json（排除每次執行皆會變動的 meta.generated_at）
-          json_changed = False
-          new_json_path = Path("web/public/data/pirates.json")
-          new_data = json.loads(new_json_path.read_text(encoding="utf-8"))
-          if isinstance(new_data.get("meta"), dict):
-              new_data["meta"].pop("generated_at", None)
+          # 2. 比對新舊 pirates.json 與 player-clips.json（排除每次執行皆會變動的 meta.generated_at）
+          def _json_payload_changed(rel_path: str) -> bool:
+              p = Path(rel_path)
+              if not p.exists():
+                  return False
+              new_data = json.loads(p.read_text(encoding="utf-8"))
+              if isinstance(new_data.get("meta"), dict):
+                  new_data["meta"].pop("generated_at", None)
 
-          old_res = subprocess.run(
-              ["git", "show", "HEAD:web/public/data/pirates.json"],
-              capture_output=True,
-              text=True,
-          )
-          if old_res.returncode != 0:
-              json_changed = True
-          else:
+              old_res = subprocess.run(
+                  ["git", "show", f"HEAD:{rel_path}"],
+                  capture_output=True,
+                  text=True,
+              )
+              if old_res.returncode != 0:
+                  return True
               old_data = json.loads(old_res.stdout)
               if isinstance(old_data.get("meta"), dict):
                   old_data["meta"].pop("generated_at", None)
-              json_changed = (old_data != new_data)
+              return old_data != new_data
+
+          json_changed = (
+              _json_payload_changed("web/public/data/pirates.json")
+              or _json_payload_changed("web/public/data/player-clips.json")
+          )
 
           if csv_changed or json_changed:
-              print(f"偵測到實質數據變動 (csv_changed={csv_changed}, json_changed={json_changed})")
+              print(f"偵測到實質數據變動 (meta_changed={csv_changed}, json_changed={json_changed})")
               write_output("data_changed", "true")
           else:
               print("今日無新賽事或數據變動，略過提交與重部署。")
@@ -159,11 +200,16 @@ jobs:
                       "--",
                       "data/pirates.db",
                       "web/public/data/pirates.json",
+                      "web/public/data/player-clips.json",
                       "data/youtube_videos.json",
                       "data/youtube_match_mapping_report.csv",
                       "data/highlight_videos.json",
                       "data/highlight_match_mapping_report.csv",
                       "data/highlight_manual_overrides.csv",
+                      "data/gemini_manifests",
+                      "data/player_clip_overrides.csv",
+                      "data/review_pages",
+                      "web/public/gameday",
                   ],
                   check=False,
               )
@@ -176,7 +222,19 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -- "data/pirates.db" "data/海盜隊網頁標題.csv" "web/public/data/pirates.json" "data/youtube_videos.json" "data/youtube_match_mapping_report.csv" "data/highlight_match_mapping_report.csv"
+          git add -- "data/pirates.db" "data/海盜隊網頁標題.csv" "web/public/data/pirates.json" "web/public/data/player-clips.json" "data/youtube_videos.json" "data/youtube_match_mapping_report.csv" "data/highlight_match_mapping_report.csv"
+          if [ -d "data/gemini_manifests" ]; then
+            git add -- "data/gemini_manifests"
+          fi
+          if [ -d "web/public/gameday" ]; then
+            git add -- "web/public/gameday"
+          fi
+          if [ -d "data/review_pages" ]; then
+            git add -- "data/review_pages"
+          fi
+          if [ -f "data/player_clip_overrides.csv" ]; then
+            git add -- "data/player_clip_overrides.csv"
+          fi
           if [ -f "data/youtube_manual_overrides.csv" ]; then
             git add -- "data/youtube_manual_overrides.csv"
           fi

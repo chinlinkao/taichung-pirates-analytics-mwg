@@ -30,6 +30,7 @@ _AUDIO_CACHE_EXTS: tuple[str, ...] = (".m4a", ".opus", ".webm", ".mp3", ".aac", 
 TMP_MEDIA_DIR = Path((os.getenv("CLIPS_TMP_MEDIA_DIR") or "").strip() or "data/tmp_clips_media")
 RESULT_PRE_ROLL_SEC = 18.0
 _MANUAL_ALIGN_METHODS: frozenset[str] = frozenset({"manual", "manual_override"})
+_PROTECTED_ALIGN_ANCHORS: frozenset[str] = frozenset({"manual", "manual_override", "gemini_manifest"})
 
 _CN_DIGITS = ["零", "一", "二", "三", "四", "五", "六", "七", "八", "九"]
 _PA_POSITIVE_CUES = (
@@ -2205,7 +2206,7 @@ def _postprocess_batting_half_anchors(
     anchor_indices = [
         i
         for i, c in enumerate(group)
-        if c.get("align_method") in _MANUAL_ALIGN_METHODS
+        if c.get("align_method") in _PROTECTED_ALIGN_ANCHORS
         or c["align_method"] == "dual_track"
         or i in selected_fixed_indices
     ]
@@ -2229,7 +2230,7 @@ def _postprocess_batting_half_anchors(
             for mid_i in range(p + 1, q):
                 mc = group[mid_i]
                 if (
-                    mc.get("align_method") in _MANUAL_ALIGN_METHODS
+                    mc.get("align_method") in _PROTECTED_ALIGN_ANCHORS
                     or mc["align_method"] == "dual_track"
                     or mc["confidence"] == "high"
                 ):
@@ -2253,7 +2254,7 @@ def _postprocess_batting_half_anchors(
         if first_a >= 3 and first_sec < first_a * 32:
             for pre_i in range(first_a):
                 pc = group[pre_i]
-                if pc.get("align_method") in ("dual_track", "manual", "manual_override"):
+                if pc.get("align_method") in ("gemini_manifest", "dual_track", "manual", "manual_override"):
                     continue
                 pc["start_sec"] = 0
                 pc["align_method"] = "pre_broadcast"
@@ -2261,7 +2262,7 @@ def _postprocess_batting_half_anchors(
 
     if (
         asr_open_sec is not None
-        and group[0].get("align_method") not in ("manual", "manual_override", "dual_track", "pre_broadcast")
+        and group[0].get("align_method") not in ("manual", "manual_override", "gemini_manifest", "dual_track", "pre_broadcast")
         and int(group[0]["start_sec"]) < asr_open_sec - 65
     ):
         eff_open = max(0, int(asr_open_sec) - 5)
@@ -2273,7 +2274,7 @@ def _postprocess_batting_half_anchors(
                 for pos in range(first_a):
                     mc = group[pos]
                     if (
-                        mc.get("align_method") in ("manual", "manual_override", "dual_track", "pre_broadcast")
+                        mc.get("align_method") in ("manual", "manual_override", "gemini_manifest", "dual_track", "pre_broadcast")
                         or mc.get("confidence") == "high"
                     ):
                         continue
@@ -2290,7 +2291,7 @@ def _postprocess_batting_half_anchors(
                 mc = group[pos]
                 if (
                     mc.get("align_method") in _MANUAL_ALIGN_METHODS
-                    or mc.get("align_method") in ("dual_track", "pre_broadcast", "scorebug_anchor")
+                    or mc.get("align_method") in ("gemini_manifest", "dual_track", "pre_broadcast", "scorebug_anchor")
                     or mc.get("confidence") == "high"
                 ):
                     continue
@@ -2306,7 +2307,7 @@ def _postprocess_batting_half_anchors(
                 mc = group[pos]
                 if (
                     mc.get("align_method") in _MANUAL_ALIGN_METHODS
-                    or mc.get("align_method") in ("dual_track", "pre_broadcast", "scorebug_anchor")
+                    or mc.get("align_method") in ("gemini_manifest", "dual_track", "pre_broadcast", "scorebug_anchor")
                     or mc.get("confidence") == "high"
                 ):
                     continue
@@ -2347,16 +2348,16 @@ def _solve_batting_dp(
     cands_per_pa: list[list[dict[str, Any]]] = []
 
     for idx_c, c in enumerate(group):
-        if c.get("align_method") in _MANUAL_ALIGN_METHODS:
+        if c.get("align_method") in _PROTECTED_ALIGN_ANCHORS:
             fixed_t = float(c["start_sec"])
             cands_per_pa.append(
                 [
                     {
                         "est_start": fixed_t,
                         "exact_sec": fixed_t,
-                        "node_score": 1_000_000.0,
+                        "node_score": 1_000_000.0 if c.get("align_method") in _MANUAL_ALIGN_METHODS else 100_000.0,
                         "is_fixed": True,
-                        "is_manual": True,
+                        "is_manual": c.get("align_method") in _MANUAL_ALIGN_METHODS,
                         "is_result": False,
                         "seg": None,
                     }
@@ -2568,16 +2569,16 @@ def _solve_multi_half_batting_dp(
     ]
     cands_per_pa: list[list[dict[str, Any]]] = []
     for idx_c, (_, h_meta, c) in enumerate(flat_items):
-        if c.get("align_method") in _MANUAL_ALIGN_METHODS:
+        if c.get("align_method") in _PROTECTED_ALIGN_ANCHORS:
             fixed_t = float(c["start_sec"])
             cands_per_pa.append(
                 [
                     {
                         "est_start": fixed_t,
                         "exact_sec": fixed_t,
-                        "node_score": 1_000_000.0,
+                        "node_score": 1_000_000.0 if c.get("align_method") in _MANUAL_ALIGN_METHODS else 100_000.0,
                         "is_fixed": True,
-                        "is_manual": True,
+                        "is_manual": c.get("align_method") in _MANUAL_ALIGN_METHODS,
                         "is_result": False,
                         "seg": None,
                     }
@@ -2692,7 +2693,7 @@ def _solve_multi_half_batting_dp(
         anchor_secs = [
             int(c["start_sec"])
             for c in grp
-            if c.get("align_method") in _MANUAL_ALIGN_METHODS or c.get("align_method") == "dual_track"
+            if c.get("align_method") in _PROTECTED_ALIGN_ANCHORS or c.get("align_method") == "dual_track"
         ]
         if len(anchor_secs) >= 2:
             next_anchor_min: Optional[int] = None
@@ -2700,7 +2701,7 @@ def _solve_multi_half_batting_dp(
                 nxt_secs = [
                     int(nc["start_sec"])
                     for nc in nxt_meta["group"]
-                    if nc.get("align_method") in _MANUAL_ALIGN_METHODS or nc.get("align_method") == "dual_track"
+                    if nc.get("align_method") in _PROTECTED_ALIGN_ANCHORS or nc.get("align_method") == "dual_track"
                 ]
                 if nxt_secs:
                     next_anchor_min = min(nxt_secs)
@@ -2778,7 +2779,7 @@ def _refine_pitching_clips(
                 and not is_early_starter
             )
             is_protected_reliever = (not allow_reliever_override) and (pc["confidence"] == "high")
-            if am in _MANUAL_ALIGN_METHODS or is_protected_starter or is_protected_reliever:
+            if am in _PROTECTED_ALIGN_ANCHORS or is_protected_starter or is_protected_reliever:
                 min_pitch_sec = max(min_pitch_sec, float(pc["start_sec"]) + 8.0)
                 continue
             matcher = matchers_by_uid.get(pc["player_uid"])
@@ -2904,7 +2905,7 @@ def _refine_fielding_clips(
 
         def _is_editable_fielding(clip: dict[str, Any]) -> bool:
             am = clip.get("align_method")
-            if am in _MANUAL_ALIGN_METHODS:
+            if am in _PROTECTED_ALIGN_ANCHORS:
                 return False
             if allow_sb_override:
                 return am != "dual_track"
@@ -2921,7 +2922,7 @@ def _refine_fielding_clips(
 
         for idx_e, ev_idx in enumerate(ev_list):
             ev_clips = by_ev_idx[ev_idx]
-            manual_clips = [c for c in ev_clips if c.get("align_method") in _MANUAL_ALIGN_METHODS]
+            manual_clips = [c for c in ev_clips if c.get("align_method") in _PROTECTED_ALIGN_ANCHORS]
             editable_clips = [c for c in ev_clips if _is_editable_fielding(c)]
             if manual_clips or not editable_clips:
                 fixed_t = float(manual_clips[0]["start_sec"] if manual_clips else ev_clips[0]["start_sec"])

@@ -40,11 +40,21 @@ on:
         required: false
         type: boolean
         default: false
-      run_manifest_import:
-        description: "是否於配對後執行 import_gemini_manifest.py 批次校準球員片段秒數"
+      run_track_m_clips:
+        description: "是否執行免 GPU 之 Track M 球員片段直建與 Gameday 完整重繪"
         required: false
         type: boolean
         default: true
+      sync_youtube_sources:
+        description: "選填：完賽當晚 update-data.yml 尚未執行時，先同步 YouTube 原片配對"
+        required: false
+        type: boolean
+        default: false
+      run_manifest_import:
+        description: "是否於配對後執行舊版 import_gemini_manifest.py（Track M 上線後預設關閉）"
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -78,6 +88,15 @@ jobs:
 
       - name: 安裝精華同步與管線依賴
         run: pip install -r requirements-crawler.txt -r requirements-highlights.txt
+
+      - name: 還原並保存 HTML 本地快取
+        uses: actions/cache@v6
+        with:
+          path: data/raw_html
+          key: raw-html-v1-${{ hashFiles('data/海盜隊網頁標題.csv') }}-${{ github.run_id }}
+          restore-keys: |
+            raw-html-v1-${{ hashFiles('data/海盜隊網頁標題.csv') }}-
+            raw-html-v1-
 
       - name: 檢查 OAuth 與資料夾 Secrets
         id: secrets_check
@@ -132,16 +151,29 @@ jobs:
           fi
           python -u src/highlights_sync.py "${args[@]}"
 
-      - name: 執行離線配對、Manifest 校準、驗算與靜態 JSON 匯出
+      - name: 執行離線配對、Track M 片段直建、驗算與靜態 JSON 匯出
         if: inputs.dry_run != true
         env:
+          INPUT_SYNC_YOUTUBE_SOURCES: ${{ inputs.sync_youtube_sources }}
+          INPUT_RUN_TRACK_M_CLIPS: ${{ inputs.run_track_m_clips }}
           INPUT_RUN_MANIFEST_IMPORT: ${{ inputs.run_manifest_import }}
         run: |
+          if [ "${INPUT_SYNC_YOUTUBE_SOURCES:-false}" = "true" ]; then
+            python -u src/youtube_sync.py
+            python -u src/youtube_match.py
+          fi
           python -u src/highlights_match.py
-          if [ "${INPUT_RUN_MANIFEST_IMPORT:-true}" = "true" ]; then
+          if [ "${INPUT_RUN_TRACK_M_CLIPS:-true}" = "true" ]; then
+            python -u src/clips_pipeline.py --manifest-mode only
+          fi
+          if [ "${INPUT_RUN_MANIFEST_IMPORT:-false}" = "true" ]; then
             python -u src/import_gemini_manifest.py data/gemini_manifests --apply --allow-empty
           fi
+          if [ "${INPUT_RUN_TRACK_M_CLIPS:-true}" = "true" ]; then
+            python -u src/export_pbp_review.py --all
+          fi
           python -u src/export_pbp_review.py --sync-highlights
+          python -u src/export_clips_json.py
           python -u src/verify.py
           python -u src/export_json.py
 
@@ -168,6 +200,8 @@ jobs:
                   "--",
                   "data/highlight_videos.json",
                   "data/highlight_manual_overrides.csv",
+                  "data/youtube_videos.json",
+                  "data/youtube_match_mapping_report.csv",
                   "data/gemini_manifests",
                   "data/player_clip_overrides.csv",
                   "data/review_pages",
@@ -221,6 +255,8 @@ jobs:
                       "data/highlight_videos.json",
                       "data/highlight_match_mapping_report.csv",
                       "data/highlight_manual_overrides.csv",
+                      "data/youtube_videos.json",
+                      "data/youtube_match_mapping_report.csv",
                       "data/gemini_manifests",
                       "data/player_clip_overrides.csv",
                       "data/review_pages",
@@ -237,7 +273,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -- "data/pirates.db" "web/public/data/pirates.json" "web/public/data/player-clips.json" "data/highlight_videos.json" "data/highlight_match_mapping_report.csv" "data/highlight_manual_overrides.csv" "data/gemini_manifests" "data/player_clip_overrides.csv" "data/review_pages" "web/public/gameday"
+          git add -- "data/pirates.db" "web/public/data/pirates.json" "web/public/data/player-clips.json" "data/highlight_videos.json" "data/highlight_match_mapping_report.csv" "data/highlight_manual_overrides.csv" "data/youtube_videos.json" "data/youtube_match_mapping_report.csv" "data/gemini_manifests" "data/player_clip_overrides.csv" "data/review_pages" "web/public/gameday"
           git commit -m "chore(highlights): 自動同步賽事精華影片與戰情看板 [skip ci]"
           git pull --rebase origin main
           git push origin main

@@ -14,6 +14,7 @@ import type { Plugin } from "vite";
 
 const API_PREFIX = "/__local-api/clips-update";
 const MAX_LOG_LINES = 800;
+const ALLOWED_MANIFEST_MODES = new Set(["auto", "only", "off"]);
 const ALLOWED_ASR_MODES = new Set([
   "targeted",
   "low_medium",
@@ -49,6 +50,7 @@ interface JobSnapshot {
 
 interface StartParams {
   since: string;
+  manifestMode: string;
   asrMode: string;
   model: string;
   autoGitPush: boolean;
@@ -64,8 +66,8 @@ function createInitialSteps(): StepState[] {
   ];
 }
 
-function buildCommandPreview(params: StartParams): string {
-  return `.venv\\Scripts\\python.exe -u src/clips_pipeline.py --since ${params.since} --asr-mode ${params.asrMode} --model ${params.model} && export_pbp_review.py --all && export_clips_json.py && export_json.py`;
+export function buildCommandPreview(params: StartParams): string {
+  return `.venv\\Scripts\\python.exe -u src/clips_pipeline.py --since ${params.since} --manifest-mode ${params.manifestMode} --asr-mode ${params.asrMode} --model ${params.model} && export_pbp_review.py --all && export_clips_json.py && export_json.py`;
 }
 
 function isLocalRequest(req: IncomingMessage): boolean {
@@ -118,8 +120,9 @@ function readJsonBody(req: IncomingMessage): Promise<Record<string, unknown>> {
   });
 }
 
-function validateStartParams(body: Record<string, unknown>): StartParams {
+export function validateStartParams(body: Record<string, unknown>): StartParams {
   const rawSince = body.since ?? "2026-11-01";
+  const rawManifestMode = body.manifestMode ?? "auto";
   const rawAsrMode = body.asrMode ?? "speech_pa";
   const rawModel = body.model ?? "small";
   const rawAutoGitPush = body.autoGitPush ?? true;
@@ -130,6 +133,10 @@ function validateStartParams(body: Record<string, unknown>): StartParams {
   const parsedDate = new Date(`${rawSince.trim()}T00:00:00Z`);
   if (Number.isNaN(parsedDate.getTime())) {
     throw new Error("無效的 --since 日期數值");
+  }
+
+  if (typeof rawManifestMode !== "string" || !ALLOWED_MANIFEST_MODES.has(rawManifestMode)) {
+    throw new Error("不支援的 --manifest-mode 參數");
   }
 
   if (typeof rawAsrMode !== "string" || !ALLOWED_ASR_MODES.has(rawAsrMode)) {
@@ -146,6 +153,7 @@ function validateStartParams(body: Record<string, unknown>): StartParams {
 
   return {
     since: rawSince.trim(),
+    manifestMode: rawManifestMode,
     asrMode: rawAsrMode,
     model: rawModel,
     autoGitPush: rawAutoGitPush,
@@ -250,6 +258,7 @@ export function localClipsUpdatePlugin(): Plugin {
 
   const defaultParams: StartParams = {
     since: "2026-11-01",
+    manifestMode: "auto",
     asrMode: "speech_pa",
     model: "small",
     autoGitPush: true,
@@ -527,6 +536,8 @@ export function localClipsUpdatePlugin(): Plugin {
         "src/clips_pipeline.py",
         "--since",
         params.since,
+        "--manifest-mode",
+        params.manifestMode,
         "--asr-mode",
         params.asrMode,
         "--model",

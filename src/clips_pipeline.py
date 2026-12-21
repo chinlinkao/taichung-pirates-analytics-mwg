@@ -14,6 +14,7 @@ import argparse
 import asyncio
 import csv
 import json
+import os
 import shutil
 import sqlite3
 import sys
@@ -22,38 +23,104 @@ from pathlib import Path
 from typing import Any, Optional
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from src.clips_asr import (
-    DEFAULT_TRANSCRIPT_DIR,
-    _get_whisper_model,
-    _merge_windows,
-    _resolve_whisper_config,
-    _transcribe_audio_windows,
-    _window_covered,
-    compute_missing_windows,
-    download_temp_audio,
-    refine_clips_with_asr,
+from src.clips_manifest import (
+    ALLOWED_MANIFEST_MODES,
+    DEFAULT_MANIFEST_CACHE_DIR,
+    DEFAULT_MANIFEST_MODE,
+    align_game_from_manifests,
+    check_game_manifest_eligibility,
+    load_manifest_cache_by_video_id,
 )
-from src.clips_scorebug import (
-    PRE_ROLL_FIELD_SEC,
-    PRE_ROLL_PITCH_SEC,
-    TMP_MEDIA_DIR,
-    align_game_all_players,
-    ensure_scorebug_scans,
-    get_tmp_media_dir,
+
+# 輕量 CI 環境（未安裝 cv2 / numpy / faster-whisper / pypinyin）安全匯入三軌模組
+_DEFAULT_PROTECTED_ALIGN_METHODS: frozenset[str] = frozenset(
+    {
+        "gemini_manifest",
+        "dual_track",
+        "dual_track_bracket",
+        "scorebug_anchor",
+        "scorebug_half_start",
+        "scorebug_reliever_entry",
+        "pre_broadcast",
+        "manual",
+        "manual_override",
+    }
 )
-from src.clips_vlm_fallback import (
-    DEFAULT_VLM_MODEL,
-    PROTECTED_ALIGN_METHODS,
-    refine_clips_with_vlm_fallback,
-)
+
+
+def _missing_heavy_dep(name: str) -> Any:
+    def _raiser(*_args: Any, **_kwargs: Any) -> Any:
+        raise RuntimeError(
+            f"當前輕量執行環境缺少重型三軌依賴，無法呼叫 {name}（請使用 --manifest-mode only 或於完整環境執行）。"
+        )
+
+    return _raiser
+
+
+try:
+    from src.clips_asr import (
+        DEFAULT_TRANSCRIPT_DIR,
+        _get_whisper_model,
+        _merge_windows,
+        _resolve_whisper_config,
+        _transcribe_audio_windows,
+        _window_covered,
+        compute_missing_windows,
+        download_temp_audio,
+        refine_clips_with_asr,
+    )
+except ImportError:  # pragma: no cover - 輕量 CI 安全退回
+    DEFAULT_TRANSCRIPT_DIR = Path("data/transcripts")
+    _get_whisper_model = _missing_heavy_dep("_get_whisper_model")
+    _merge_windows = _missing_heavy_dep("_merge_windows")
+    _resolve_whisper_config = _missing_heavy_dep("_resolve_whisper_config")
+    _transcribe_audio_windows = _missing_heavy_dep("_transcribe_audio_windows")
+    _window_covered = _missing_heavy_dep("_window_covered")
+    compute_missing_windows = _missing_heavy_dep("compute_missing_windows")
+    download_temp_audio = _missing_heavy_dep("download_temp_audio")
+    refine_clips_with_asr = _missing_heavy_dep("refine_clips_with_asr")
+
+try:
+    from src.clips_scorebug import (
+        PRE_ROLL_FIELD_SEC,
+        PRE_ROLL_PITCH_SEC,
+        TMP_MEDIA_DIR,
+        align_game_all_players,
+        ensure_scorebug_scans,
+        get_tmp_media_dir,
+    )
+except ImportError:  # pragma: no cover - 輕量 CI 安全退回
+    PRE_ROLL_FIELD_SEC = 12
+    PRE_ROLL_PITCH_SEC = 5
+    TMP_MEDIA_DIR = Path((os.getenv("CLIPS_TMP_MEDIA_DIR") or "").strip() or "data/tmp_clips_media")
+    align_game_all_players = _missing_heavy_dep("align_game_all_players")
+    ensure_scorebug_scans = _missing_heavy_dep("ensure_scorebug_scans")
+
+    def get_tmp_media_dir() -> Path:
+        override = (os.getenv("CLIPS_TMP_MEDIA_DIR") or "").strip()
+        return Path(override) if override else TMP_MEDIA_DIR
+
+try:
+    from src.clips_vlm_fallback import (
+        DEFAULT_VLM_MODEL,
+        PROTECTED_ALIGN_METHODS,
+        refine_clips_with_vlm_fallback,
+    )
+except ImportError:  # pragma: no cover - 輕量 CI 安全退回
+    DEFAULT_VLM_MODEL = "gemini-3.8-flash"
+    PROTECTED_ALIGN_METHODS = _DEFAULT_PROTECTED_ALIGN_METHODS
+    refine_clips_with_vlm_fallback = _missing_heavy_dep("refine_clips_with_vlm_fallback")
 
 _VLM_METHODS: frozenset[str] = frozenset({"vlm_fallback", "vlm_cv_refined"})
 _MANUAL_ALIGN_METHODS: frozenset[str] = frozenset({"manual", "manual_override"})
+_MANIFEST_METHODS: frozenset[str] = frozenset({"gemini_manifest", "gemini_manifest_interp"})
+_GEMINI_AUTO_NOTE_PREFIX = "[gemini_manifest]"
 from src.db import DEFAULT_DB_PATH, get_db_connection, init_db
 from src.export_clips_json import DEFAULT_CLIPS_OUTPUT_PATH, export_clips_json
 from src.match_events import fetch_and_parse_matches
 
 DEFAULT_OVERRIDES_CSV = Path("data/player_clip_overrides.csv")
+DEFAULT_SINCE_FALLBACK = "2026-10-01"
 
 
 def ensure_overrides_template(csv_path: Path = DEFAULT_OVERRIDES_CSV) -> None:
@@ -81,18 +148,24 @@ def ensure_overrides_template(csv_path: Path = DEFAULT_OVERRIDES_CSV) -> None:
 def apply_manual_overrides(
     clips_by_match: dict[int, list[dict[str, Any]]],
     csv_path: Path = DEFAULT_OVERRIDES_CSV,
+    skip_gemini_auto_match_ids: Optional[set[int]] = None,
 ) -> int:
-    """套用人工微調覆寫秒數。"""
+    """套用人工微調覆寫秒數（Track M 場次會略過 `[gemini_manifest]` 舊自動列，但永遠保留純人工列）。"""
     if not csv_path.exists():
         return 0
+    skip_auto_ids = skip_gemini_auto_match_ids or set()
     overrides: dict[tuple[int, str, str, int, str, int], dict[str, Any]] = {}
     with open(csv_path, mode="r", newline="", encoding="utf-8-sig") as f:
         for row in csv.DictReader(f):
             if not (row.get("match_id") and row.get("player_uid") and row.get("start_sec")):
                 continue
             try:
+                mid = int(row["match_id"])
+                note = str(row.get("note") or "").strip()
+                if mid in skip_auto_ids and note.startswith(_GEMINI_AUTO_NOTE_PREFIX):
+                    continue
                 key = (
-                    int(row["match_id"]),
+                    mid,
                     row["player_uid"].strip(),
                     row["clip_type"].strip(),
                     int(row["inning"]),
@@ -307,7 +380,7 @@ def propagate_manual_anchors(clips_by_match: dict[int, list[dict[str, Any]]]) ->
             for pos, c in enumerate(b_list):
                 if pos in manual_pos:
                     continue
-                if c.get("align_method") not in ("dual_track", "scorebug_anchor"):
+                if c.get("align_method") not in ("gemini_manifest", "dual_track", "scorebug_anchor"):
                     continue
                 st = int(c["start_sec"])
                 conflict = False
@@ -344,6 +417,10 @@ def propagate_manual_anchors(clips_by_match: dict[int, list[dict[str, Any]]]) ->
                 span = sq - sp
                 step_cnt = rp - lp
                 upgrade_bracket = span >= 10 and (span / step_cnt) >= 28.0
+                neighbor_has_manifest = (
+                    b_list[lp].get("align_method") == "gemini_manifest"
+                    or b_list[rp].get("align_method") == "gemini_manifest"
+                )
                 for mid in range(lp + 1, rp):
                     mc = b_list[mid]
                     if mc.get("align_method") in _MANUAL_ALIGN_METHODS or mc.get("confidence") == "high":
@@ -352,7 +429,10 @@ def propagate_manual_anchors(clips_by_match: dict[int, list[dict[str, Any]]]) ->
                     if int(mc["start_sec"]) != new_sec:
                         mc["start_sec"] = new_sec
                         updated += 1
-                    if upgrade_bracket and mc.get("align_method") != "dual_track_bracket":
+                    if neighbor_has_manifest and mc.get("align_method") != "dual_track_bracket":
+                        mc["align_method"] = "gemini_manifest_interp"
+                        mc["confidence"] = "medium"
+                    elif upgrade_bracket and mc.get("align_method") != "dual_track_bracket":
                         mc["align_method"] = "dual_track_bracket"
                         mc["confidence"] = "medium"
                     updated_halves.add(vh)
@@ -441,7 +521,7 @@ def _sanitize_match_clips_monotonicity(clips: list[dict[str, Any]]) -> int:
         for idx, c in enumerate(b_list):
             if c.get("align_method") in _MANUAL_ALIGN_METHODS:
                 continue
-            if c.get("align_method") not in ("dual_track", "dual_track_bracket"):
+            if c.get("align_method") not in ("gemini_manifest", "dual_track", "dual_track_bracket"):
                 continue
             hs = c.get("half_start_sec")
             he = c.get("half_end_sec")
@@ -450,18 +530,23 @@ def _sanitize_match_clips_monotonicity(clips: list[dict[str, Any]]) -> int:
                 if st < int(hs) - 45 or st > int(he) + 45:
                     outliers.add(idx)
 
-        # 2. 對人工錨點（權重 10000）與其餘 dual_track 錨點（權重 1）求加權最大時序一致子序列
+        # 2. 對人工錨點（權重 10000）、gemini_manifest（權重 150）與其餘 dual_track 錨點（權重 1）求加權最大時序一致子序列
         anchor_idxs = [
             idx
             for idx, c in enumerate(b_list)
             if idx not in outliers
-            and (c.get("align_method") in _MANUAL_ALIGN_METHODS or c.get("align_method") == "dual_track")
+            and (
+                c.get("align_method") in _MANUAL_ALIGN_METHODS
+                or c.get("align_method") in ("gemini_manifest", "dual_track")
+            )
         ]
         manual_idxs = [idx for idx in anchor_idxs if b_list[idx].get("align_method") in _MANUAL_ALIGN_METHODS]
         if len(anchor_idxs) >= 2:
             m = len(anchor_idxs)
             weights = [
-                10000 if b_list[idx].get("align_method") in _MANUAL_ALIGN_METHODS else 1
+                10000
+                if b_list[idx].get("align_method") in _MANUAL_ALIGN_METHODS
+                else (150 if b_list[idx].get("align_method") == "gemini_manifest" else 1)
                 for idx in anchor_idxs
             ]
             dp_score = list(weights)
@@ -513,7 +598,10 @@ def _sanitize_match_clips_monotonicity(clips: list[dict[str, Any]]) -> int:
             idx
             for idx, c in enumerate(b_list)
             if idx not in outliers
-            and (c.get("align_method") in _MANUAL_ALIGN_METHODS or c.get("align_method") == "dual_track")
+            and (
+                c.get("align_method") in _MANUAL_ALIGN_METHODS
+                or c.get("align_method") in ("gemini_manifest", "dual_track")
+            )
         }
         for idx, c in enumerate(b_list):
             if idx in outliers or idx in valid_anchors:
@@ -552,9 +640,12 @@ def _sanitize_match_clips_monotonicity(clips: list[dict[str, Any]]) -> int:
                 if gi not in outliers
                 and (
                     b_list[gi].get("align_method") in _MANUAL_ALIGN_METHODS
-                    or b_list[gi].get("align_method") == "dual_track"
+                    or b_list[gi].get("align_method") in ("gemini_manifest", "dual_track")
                 )
             ]
+            has_manifest_good = any(
+                b_list[idxs[gp]].get("align_method") == "gemini_manifest" for gp in good_pos
+            )
             hs = int(b_list[idxs[0]].get("half_start_sec") or 0)
             he = int(b_list[idxs[0]].get("half_end_sec") or hs + 60)
             for pos, gi in enumerate(idxs):
@@ -569,7 +660,13 @@ def _sanitize_match_clips_monotonicity(clips: list[dict[str, Any]]) -> int:
                     rs = int(b_list[idxs[rp]]["start_sec"])
                     if rs >= ls + 10:
                         c["start_sec"] = max(0, int(round(ls + (rs - ls) * ((pos - lp) / (rp - lp)))))
-                        c["align_method"] = "dual_track_bracket"
+                        if (
+                            b_list[idxs[lp]].get("align_method") == "gemini_manifest"
+                            or b_list[idxs[rp]].get("align_method") == "gemini_manifest"
+                        ):
+                            c["align_method"] = "gemini_manifest_interp"
+                        else:
+                            c["align_method"] = "dual_track_bracket"
                         c["confidence"] = "medium"
                         sanitized += 1
                         sanitized_halves.add((vid, hl))
@@ -579,8 +676,12 @@ def _sanitize_match_clips_monotonicity(clips: list[dict[str, Any]]) -> int:
                     rs = int(b_list[idxs[rp]]["start_sec"])
                     eff_hs = hs if hs <= rs - rp else max(0, rs - rp * 30)
                     c["start_sec"] = max(0, int(round(eff_hs + (rs - eff_hs) * (pos / rp))))
-                    c["align_method"] = "asr_half_interp" if hs > 0 or he > 60 else "bracket_interp"
-                    c["confidence"] = "low"
+                    if has_manifest_good or b_list[idxs[rp]].get("align_method") == "gemini_manifest":
+                        c["align_method"] = "gemini_manifest_interp"
+                        c["confidence"] = "medium"
+                    else:
+                        c["align_method"] = "asr_half_interp" if hs > 0 or he > 60 else "bracket_interp"
+                        c["confidence"] = "low"
                     sanitized += 1
                     sanitized_halves.add((vid, hl))
                     continue
@@ -590,8 +691,12 @@ def _sanitize_match_clips_monotonicity(clips: list[dict[str, Any]]) -> int:
                     rem = len(idxs) - lp
                     eff_he = he if he >= ls + rem else ls + rem * 35
                     c["start_sec"] = max(ls + (pos - lp), int(round(ls + (eff_he - ls) * ((pos - lp) / rem))))
-                    c["align_method"] = "asr_half_interp" if hs > 0 or he > 60 else "bracket_interp"
-                    c["confidence"] = "low"
+                    if has_manifest_good or b_list[idxs[lp]].get("align_method") == "gemini_manifest":
+                        c["align_method"] = "gemini_manifest_interp"
+                        c["confidence"] = "medium"
+                    else:
+                        c["align_method"] = "asr_half_interp" if hs > 0 or he > 60 else "bracket_interp"
+                        c["confidence"] = "low"
                     sanitized += 1
                     sanitized_halves.add((vid, hl))
                     continue
@@ -610,12 +715,14 @@ def _sanitize_match_clips_monotonicity(clips: list[dict[str, Any]]) -> int:
     _DEFENSE_METHOD_WEIGHTS: dict[str, int] = {
         "manual": 10000,
         "manual_override": 10000,
+        "gemini_manifest": 150,
         "dual_track": 100,
         "scorebug_half_start": 60,
         "scorebug_anchor": 60,
         "scorebug_bs_reset": 60,
         "vlm_cv_refined": 40,
         "vlm_fallback": 40,
+        "gemini_manifest_interp": 35,
         "scorebug_reliever_entry": 20,
         "scorebug_anchor_interp": 20,
         "dual_track_bracket": 20,
@@ -756,7 +863,7 @@ def _sanitize_match_clips_monotonicity(clips: list[dict[str, Any]]) -> int:
                 continue
             if nd["has_pitching"] and nd["event_index"] <= 1:
                 continue
-            if any(c.get("align_method") == "dual_track" for c in nd["clips"]):
+            if any(c.get("align_method") in ("gemini_manifest", "dual_track") for c in nd["clips"]):
                 continue
             prev_sec = nodes[pos - 1]["start_sec"]
             cur_sec = nd["start_sec"]
@@ -781,7 +888,7 @@ def _sanitize_match_clips_monotonicity(clips: list[dict[str, Any]]) -> int:
         b_list.sort(key=lambda x: int(x["event_index"]))
         for pos in range(1, len(b_list)):
             cur_c = b_list[pos]
-            if cur_c.get("align_method") in _MANUAL_ALIGN_METHODS or cur_c.get("align_method") == "dual_track":
+            if cur_c.get("align_method") in _MANUAL_ALIGN_METHODS or cur_c.get("align_method") in ("gemini_manifest", "dual_track"):
                 continue
             prev_sec = int(b_list[pos - 1]["start_sec"])
             cur_sec = int(cur_c["start_sec"])
@@ -802,12 +909,18 @@ def store_player_clips_to_db(
     clips_by_match: dict[int, list[dict[str, Any]]],
     preserve_higher_confidence: bool = True,
     allow_vlm_rollback: bool = False,
+    preserved_halves_by_match: Optional[dict[int, set[tuple[int, str]]]] = None,
+    manifest_match_ids: Optional[set[int]] = None,
 ) -> int:
-    """將對齊結果冪等寫入 SQLite player_video_clips（保留既有高可信度，同時阻斷跨版本半局越界／倒置殘留）。"""
+    """將對齊結果冪等寫入 SQLite player_video_clips（保留既有高可信度，保護 skipped_halves 不誤刪，並允許 Track M 升級舊自動殘留列）。"""
     total = 0
+    manifest_mids = manifest_match_ids or set()
+    preserved_map = preserved_halves_by_match or {}
     with conn:
         for match_id, clist in clips_by_match.items():
             mid = int(match_id)
+            preserved_halves = preserved_map.get(mid, set())
+            is_manifest_match = mid in manifest_mids
             existing_rows = conn.execute(
                 """
                 SELECT id, player_uid, clip_type, inning, half_side, event_index,
@@ -839,10 +952,12 @@ def store_player_clips_to_db(
                 for c in clist
             }
 
+            # P0-1 防誤刪：位於 skipped_halves（preserved_halves）內的既有 DB 紀錄嚴禁列入 stale_ids 刪除
             stale_ids = [
                 (int(r[0]),)
                 for r in existing_rows
                 if (str(r[1]), str(r[2]), int(r[3]), str(r[4]), int(r[5])) not in new_keys
+                and (int(r[3]), str(r[4]).upper()) not in preserved_halves
             ]
             if stale_ids:
                 conn.executemany(
@@ -883,8 +998,21 @@ def store_player_clips_to_db(
                             if old[1] < int(hs) - 45 or old[1] > int(he) + 45:
                                 in_half_bounds = False
 
+                        # P2-1：Track M 場次且新列非純人工覆寫者（真純人工列已由 apply_manual_overrides 標回 manual_override），
+                        # 允許直接覆寫 DB 內歷史 [gemini_manifest] 殘留之舊 manual_override 或舊三軌片段。
+                        if is_manifest_match:
+                            pass
                         # 硬保護：即使在 --force-realign 下，既有保護錨點若位於新半局邊界內，嚴禁被 VLM 覆寫或降級
-                        if align_method in _VLM_METHODS and old[2] in PROTECTED_ALIGN_METHODS and in_half_bounds:
+                        elif align_method in _VLM_METHODS and old[2] in PROTECTED_ALIGN_METHODS and in_half_bounds:
+                            vid, start_sec, align_method, conf = old
+                            used_old = True
+                        elif (
+                            preserve_higher_confidence
+                            and old[2] == "gemini_manifest"
+                            and align_method not in _MANIFEST_METHODS
+                            and in_half_bounds
+                        ):
+                            # 未來切回 auto 時禁止三軌覆寫降級既有 gemini_manifest 錨點
                             vid, start_sec, align_method, conf = old
                             used_old = True
                         elif preserve_higher_confidence:
@@ -1143,10 +1271,132 @@ def _load_or_prepare_zero_scorebug_transcripts(
     return transcripts_by_vid
 
 
+def _find_manifest_candidate_match_ids(
+    db_path: Path | str,
+    manifest_vids: set[str],
+    *,
+    since_date: Optional[str] = None,
+    video_id_filter: Optional[str] = None,
+) -> tuple[list[int], list[str]]:
+    """由 SQLite `match_videos` 反查 Manifest 對應之候選 `match_id` 與查無配對之孤兒 `video_id`。"""
+    if not manifest_vids:
+        return [], []
+    conn = get_db_connection(db_path)
+    try:
+        all_vids = sorted(manifest_vids)
+        ph = ",".join("?" for _ in all_vids)
+        bound_rows = conn.execute(
+            f"SELECT DISTINCT video_id FROM match_videos WHERE video_id IN ({ph})",
+            tuple(all_vids),
+        ).fetchall()
+        bound_vids = {str(r[0]) for r in bound_rows}
+        orphan_vids = [v for v in all_vids if v not in bound_vids]
+
+        target_vids = [video_id_filter] if video_id_filter else all_vids
+        if not target_vids:
+            return [], orphan_vids
+        ph_t = ",".join("?" for _ in target_vids)
+        where = [
+            f"mv.video_id IN ({ph_t})",
+            "m.boxscore_url IS NOT NULL",
+            "m.pbp_url IS NOT NULL",
+        ]
+        params: list[Any] = list(target_vids)
+        if since_date:
+            where.append("m.match_date_iso >= ?")
+            params.append(since_date)
+        rows = conn.execute(
+            f"""
+            SELECT DISTINCT mv.match_id
+            FROM match_videos mv
+            JOIN matches m ON m.id = mv.match_id
+            WHERE {' AND '.join(where)}
+            ORDER BY mv.match_id ASC
+            """,
+            tuple(params),
+        ).fetchall()
+        return [int(r[0]) for r in rows], orphan_vids
+    finally:
+        conn.close()
+
+
+def _report_pending_manifest_matches(
+    db_path: Path | str,
+    rejected_manifest_games: Optional[list[tuple[int, str, str, str, str]]] = None,
+) -> list[dict[str, Any]]:
+    """統計並單行清楚輸出 `[PENDING_MANIFEST]` 待補場次與退件對帳摘要。"""
+    pending_items: list[dict[str, Any]] = []
+    seen_mids: set[int] = set()
+    conn = get_db_connection(db_path)
+    try:
+        rows = conn.execute(
+            """
+            SELECT m.id AS match_id, m.match_date_iso, m.away_team, m.home_team,
+                   GROUP_CONCAT(DISTINCT mv.video_id) AS video_ids
+            FROM matches m
+            JOIN match_videos mv ON mv.match_id = m.id
+            LEFT JOIN player_video_clips pvc ON pvc.match_id = m.id
+            WHERE pvc.id IS NULL
+              AND (
+                  EXISTS (SELECT 1 FROM match_events me WHERE me.match_id = m.id)
+                  OR m.away_score IS NOT NULL
+              )
+            GROUP BY m.id
+            ORDER BY m.match_date_iso ASC, m.id ASC
+            """
+        ).fetchall()
+        for r in rows:
+            mid = int(r[0])
+            seen_mids.add(mid)
+            pending_items.append(
+                {
+                    "match_id": mid,
+                    "match_date_iso": str(r[1] or ""),
+                    "away_team": str(r[2] or ""),
+                    "home_team": str(r[3] or ""),
+                    "video_id": str(r[4] or ""),
+                    "reason": "尚無 player_video_clips（等待 Manifest）",
+                }
+            )
+    except sqlite3.OperationalError:
+        pass
+    finally:
+        conn.close()
+
+    for mid, mdate, away, home, vid, reason in rejected_manifest_games or []:
+        if mid in seen_mids:
+            continue
+        pending_items.append(
+            {
+                "match_id": mid,
+                "match_date_iso": mdate,
+                "away_team": away,
+                "home_team": home,
+                "video_id": vid,
+                "reason": reason,
+            }
+        )
+
+    if pending_items:
+        summary_parts = [
+            f"match_id={it['match_id']}({it['match_date_iso']} {it['away_team']}vs{it['home_team']} vid={it['video_id']})"
+            for it in pending_items
+        ]
+        print(
+            f"[PENDING_MANIFEST] 共 {len(pending_items)} 場待補或退件：{', '.join(summary_parts)}",
+            flush=True,
+        )
+    else:
+        print("[PENDING_MANIFEST] 目前無待補場次（0 筆）。", flush=True)
+    return pending_items
+
+
 async def run_clips_pipeline(
-    since_date: Optional[str] = "2026-10-01",
+    since_date: Optional[str] = None,
     match_ids: Optional[list[int]] = None,
     video_id_filter: Optional[str] = None,
+    manifest_mode: str = DEFAULT_MANIFEST_MODE,
+    manifest_dir: Path | str = DEFAULT_MANIFEST_CACHE_DIR,
     asr_mode: str = "voice_first",
     model_size: Optional[str] = None,
     pa_pre_roll: Optional[float] = None,
@@ -1164,19 +1414,65 @@ async def run_clips_pipeline(
     db_path: Path | str = DEFAULT_DB_PATH,
     json_output: Path | str = DEFAULT_CLIPS_OUTPUT_PATH,
 ) -> None:
+    if manifest_mode not in ALLOWED_MANIFEST_MODES:
+        raise ValueError(f"不支援的 --manifest-mode：{manifest_mode}（允許：{ALLOWED_MANIFEST_MODES}）")
+
+    # 動態 --since 預設：only 模式不套用 2026-10-01 截斷，避免遺漏歷史補檔（如 match_id=97）；
+    # auto / off 模式維持既有預設 2026-10-01。
+    effective_since = (
+        since_date
+        if since_date is not None
+        else (None if manifest_mode == "only" else DEFAULT_SINCE_FALLBACK)
+    )
+
     print("=" * 60)
-    print(f"【球員影片集合三軌定位管線】啟動 (since={since_date}, asr={asr_mode}, vlm={vlm_mode})")
+    print(
+        f"【球員影片集合定位管線】啟動 (manifest={manifest_mode}, since={effective_since}, "
+        f"asr={asr_mode}, vlm={vlm_mode})"
+    )
     print("=" * 60)
 
     init_db(db_path)
     ensure_overrides_template()
 
+    # 0. 載入 Manifest 快取（off 模式跳過）
+    manifests_by_vid: dict[str, tuple[Path, dict[str, Any]]] = {}
+    if manifest_mode != "off":
+        manifests_by_vid = load_manifest_cache_by_video_id(Path(manifest_dir))
+        print(f"  - 已載入 Manifest 快取：{len(manifests_by_vid)} 份 ({manifest_dir})", flush=True)
+
+    # 1. only 模式且未指定 match_ids 時：預篩選候選場次＋孤兒 Manifest 告警
+    effective_match_ids = match_ids
+    if manifest_mode == "only" and match_ids is None:
+        if not manifests_by_vid:
+            print("  - [SKIP] manifest_mode=only 且快取目錄無任何 Manifest，略過抓取與三軌流程。", flush=True)
+            _report_pending_manifest_matches(db_path, [])
+            return
+        cand_ids, orphan_vids = _find_manifest_candidate_match_ids(
+            db_path,
+            set(manifests_by_vid.keys()),
+            since_date=effective_since,
+            video_id_filter=video_id_filter,
+        )
+        for ovid in orphan_vids:
+            print(
+                f"  [WARN] Manifest video_id={ovid} 尚未配對至任何 match_videos"
+                "（可能原片尚未同步、標題未匹配或為 unlisted）",
+                flush=True,
+            )
+        if not cand_ids:
+            print("  - [SKIP] manifest_mode=only 下目前無任何對應到 match_videos 的候選場次。", flush=True)
+            _report_pending_manifest_matches(db_path, [])
+            return
+        effective_match_ids = cand_ids
+        print(f"  - Manifest 白名單預篩選候選場次：{len(effective_match_ids)} 場 {effective_match_ids}", flush=True)
+
     # 1. 官網單場解析
     print("\n>>> [1/6] 解析官網單場攻守與逐打席紀錄...", flush=True)
     games = fetch_and_parse_matches(
         db_path=db_path,
-        since_date=since_date,
-        match_ids=match_ids,
+        since_date=effective_since,
+        match_ids=effective_match_ids,
         parse_only=parse_only or align_only,
         force_refresh=refresh_html,
     )
@@ -1187,88 +1483,160 @@ async def run_clips_pipeline(
         ]
     print(f"  - 取得 {len(games)} 場含逐打席紀錄賽事", flush=True)
 
-    # 2. 軌道 A：Scorebug 掃描與初版對齊（零偵測場次改採軌道 B-0 語音半局重建）
-    print("\n>>> [2/6] 軌道 A：Scorebug 視覺狀態機掃描與對齊...", flush=True)
-    raw_scans = await ensure_scorebug_scans(games, align_only=align_only, force_rescan=force_scorebug)
-    transcripts_by_vid = _load_or_prepare_zero_scorebug_transcripts(
-        games=games,
-        raw_scans=raw_scans,
-        asr_mode=asr_mode,
-        model_size=model_size,
-        align_only=align_only,
-        force_asr=force_asr,
-        upgrade_asr_model=upgrade_asr_model,
-    )
+    # 1.5 Track M 分流：優先以 Manifest 免三軌直建
+    allow_partial = manifest_mode == "only"
+    manifest_games: list[dict[str, Any]] = []
+    fallback_games: list[dict[str, Any]] = []
+    rejected_manifest_games: list[tuple[int, str, str, str, str, str]] = []
+    manifest_match_ids: set[int] = set()
+    preserved_halves_by_match: dict[int, set[tuple[int, str]]] = {}
+    clips_by_match: dict[int, list[dict[str, Any]]] = {}
+
+    if manifest_mode != "off":
+        for g in games:
+            mid = int(g["match_id"])
+            g_vids = [str(v.get("video_id") or "") for v in g.get("youtube_videos", [])]
+            has_any_mf = any(v in manifests_by_vid for v in g_vids)
+            eligible, reason, _ = check_game_manifest_eligibility(
+                g,
+                manifests_by_vid,
+                allow_partial_halves=allow_partial,
+            )
+            if eligible:
+                manifest_games.append(g)
+            else:
+                if has_any_mf:
+                    rejected_manifest_games.append(
+                        (
+                            mid,
+                            str(g.get("match_date_iso") or ""),
+                            str(g.get("away_team") or ""),
+                            str(g.get("home_team") or ""),
+                            ",".join(v for v in g_vids if v),
+                            f"Track M 退件: {reason}",
+                        )
+                    )
+                if manifest_mode == "only":
+                    print(
+                        f"  [SKIP] match_id={mid} ({g.get('match_date_iso')} {g.get('away_team')} vs {g.get('home_team')}) "
+                        f"略過（{reason}），保留既有 DB 紀錄不啟動三軌。",
+                        flush=True,
+                    )
+                else:
+                    fallback_games.append(g)
+    else:
+        fallback_games = list(games)
+
+    if manifest_games:
+        print(f"\n>>> [Track M] Manifest 快速通道直建 {len(manifest_games)} 場（免 OCR / ASR / VLM）...", flush=True)
+        for g in manifest_games:
+            mid = int(g["match_id"])
+            clist, skipped_halves = align_game_from_manifests(
+                g,
+                manifests_by_vid,
+                allow_partial_halves=allow_partial,
+            )
+            clips_by_match[mid] = clist
+            manifest_match_ids.add(mid)
+            if skipped_halves:
+                preserved_halves_by_match[mid] = skipped_halves
+        track_m_total = sum(len(clips_by_match[mid]) for mid in manifest_match_ids)
+        print(f"  - Track M 完成：{len(manifest_games)} 場，共 {track_m_total} 筆片段", flush=True)
+
+    # 僅在 fallback_games 非空（auto / off 模式）時才啟動傳統軌道 A / B / C
+    fallback_clips_by_match: dict[int, list[dict[str, Any]]] = {}
+    if fallback_games:
+        # 2. 軌道 A：Scorebug 掃描與初版對齊（零偵測場次改採軌道 B-0 語音半局重建）
+        print("\n>>> [2/6] 軌道 A：Scorebug 視覺狀態機掃描與對齊...", flush=True)
+        raw_scans = await ensure_scorebug_scans(fallback_games, align_only=align_only, force_rescan=force_scorebug)
+        transcripts_by_vid = _load_or_prepare_zero_scorebug_transcripts(
+            games=fallback_games,
+            raw_scans=raw_scans,
+            asr_mode=asr_mode,
+            model_size=model_size,
+            align_only=align_only,
+            force_asr=force_asr,
+            upgrade_asr_model=upgrade_asr_model,
+        )
+    else:
+        print("\n>>> [2/6~4/6] 無需回退傳統三軌（fallback_games=0），已完全跳過 OCR / Whisper / VLM。", flush=True)
 
     conn = get_db_connection(db_path)
     try:
-        clips_by_match: dict[int, list[dict[str, Any]]] = {}
-        for g in games:
-            clist = align_game_all_players(
-                g,
-                raw_scans,
+        if fallback_games:
+            for g in fallback_games:
+                clist = align_game_all_players(
+                    g,
+                    raw_scans,
+                    conn=conn,
+                    transcripts_by_vid=transcripts_by_vid,
+                )
+                fallback_clips_by_match[int(g["match_id"])] = clist
+
+            track_a_total = sum(len(v) for v in fallback_clips_by_match.values())
+            print(f"  - 軌道 A 初版對齊完成：共 {track_a_total} 筆片段", flush=True)
+
+            # 前置載入人工覆寫作為全局硬錨點，並先傳播至同半局鄰近打席與衍生片段
+            pre_ov_cnt = apply_manual_overrides(fallback_clips_by_match)
+            if pre_ov_cnt > 0:
+                prop_cnt = propagate_manual_anchors(fallback_clips_by_match)
+                print(
+                    f"  - [前置人工錨點] 套用 {pre_ov_cnt} 筆覆寫並連動更新 {prop_cnt} 筆鄰近/衍生片段",
+                    flush=True,
+                )
+
+            # 3. 軌道 B：本機 faster-whisper ASR 語音逐字稿精修
+            print("\n>>> [3/6] 軌道 B：本機 faster-whisper ASR 語音精修...", flush=True)
+            asr_stats = refine_clips_with_asr(
+                games=fallback_games,
+                clips_by_match=fallback_clips_by_match,
                 conn=conn,
-                transcripts_by_vid=transcripts_by_vid,
+                asr_mode=asr_mode,
+                model_size=model_size,
+                pa_pre_roll=pa_pre_roll,
+                force_asr=(force_asr and asr_mode != "voice_first"),
+                align_only=align_only,
             )
-            clips_by_match[int(g["match_id"])] = clist
-
-        track_a_total = sum(len(v) for v in clips_by_match.values())
-        print(f"  - 軌道 A 初版對齊完成：共 {track_a_total} 筆片段", flush=True)
-
-        # 前置載入人工覆寫作為全局硬錨點，並先傳播至同半局鄰近打席與衍生片段
-        pre_ov_cnt = apply_manual_overrides(clips_by_match)
-        if pre_ov_cnt > 0:
-            prop_cnt = propagate_manual_anchors(clips_by_match)
             print(
-                f"  - [前置人工錨點] 套用 {pre_ov_cnt} 筆覆寫並連動更新 {prop_cnt} 筆鄰近/衍生片段",
+                f"  - 軌道 B 完成：新轉錄影片 {asr_stats['videos_transcribed']} 支，"
+                f"雙軌精修升級 {asr_stats['clips_upgraded']} 筆片段為 high",
                 flush=True,
             )
 
-        # 3. 軌道 B：本機 faster-whisper ASR 語音逐字稿精修
-        print("\n>>> [3/6] 軌道 B：本機 faster-whisper ASR 語音精修...", flush=True)
-        asr_stats = refine_clips_with_asr(
-            games=games,
-            clips_by_match=clips_by_match,
-            conn=conn,
-            asr_mode=asr_mode,
-            model_size=model_size,
-            pa_pre_roll=pa_pre_roll,
-            force_asr=(force_asr and asr_mode != "voice_first"),
-            align_only=align_only,
-        )
-        print(
-            f"  - 軌道 B 完成：新轉錄影片 {asr_stats['videos_transcribed']} 支，"
-            f"雙軌精修升級 {asr_stats['clips_upgraded']} 筆片段為 high",
-            flush=True,
-        )
+            # 4. 軌道 C：Targeted VLM Fallback ＋ OpenCV ±2s 局部微調（僅處理無 ASR 且無 Scorebug 盲區）
+            print("\n>>> [4/6] 軌道 C：Targeted VLM Fallback 盲區定位與微調...", flush=True)
+            vlm_stats = refine_clips_with_vlm_fallback(
+                games=fallback_games,
+                clips_by_match=fallback_clips_by_match,
+                conn=conn,
+                vlm_mode=vlm_mode,
+                model_name=vlm_model,
+                use_opencv_refine=vlm_opencv_refine,
+                align_only=align_only,
+            )
+            print(
+                f"  - 軌道 C 完成：偵測盲區 {vlm_stats['blind_windows']} 段，"
+                f"快取命中 {vlm_stats['cache_hits']}，API 呼叫 {vlm_stats['vlm_calls']}，"
+                f"升級 {vlm_stats['clips_upgraded']} 筆片段",
+                flush=True,
+            )
 
-        # 4. 軌道 C：Targeted VLM Fallback ＋ OpenCV ±2s 局部微調（僅處理無 ASR 且無 Scorebug 盲區）
-        print("\n>>> [4/6] 軌道 C：Targeted VLM Fallback 盲區定位與微調...", flush=True)
-        vlm_stats = refine_clips_with_vlm_fallback(
-            games=games,
-            clips_by_match=clips_by_match,
-            conn=conn,
-            vlm_mode=vlm_mode,
-            model_name=vlm_model,
-            use_opencv_refine=vlm_opencv_refine,
-            align_only=align_only,
-        )
-        print(
-            f"  - 軌道 C 完成：偵測盲區 {vlm_stats['blind_windows']} 段，"
-            f"快取命中 {vlm_stats['cache_hits']}，API 呼叫 {vlm_stats['vlm_calls']}，"
-            f"升級 {vlm_stats['clips_upgraded']} 筆片段",
-            flush=True,
-        )
+            clips_by_match.update(fallback_clips_by_match)
 
-        # 5. 全局單調性淨化、人工覆寫與入庫
+        # 5. 全局單調性淨化、人工覆寫（Track M 略過 [gemini_manifest] 舊自動列）與入庫
         print("\n>>> [5/6] 執行單調性淨化、套用人工覆寫並寫入 player_video_clips...", flush=True)
         san_cnt = sum(_sanitize_match_clips_monotonicity(clist) for clist in clips_by_match.values())
-        ov_cnt = apply_manual_overrides(clips_by_match)
+        ov_cnt = apply_manual_overrides(
+            clips_by_match,
+            skip_gemini_auto_match_ids=manifest_match_ids,
+        )
         stored_cnt = store_player_clips_to_db(
             conn,
             clips_by_match,
             preserve_higher_confidence=not (force_asr or force_realign),
             allow_vlm_rollback=reset_vlm,
+            preserved_halves_by_match=preserved_halves_by_match,
+            manifest_match_ids=manifest_match_ids,
         )
         print(f"  - 入庫完成：共 {stored_cnt} 筆 (單調性淨化 {san_cnt} 筆，人工覆寫 {ov_cnt} 筆)", flush=True)
     finally:
@@ -1279,12 +1647,32 @@ async def run_clips_pipeline(
     print("\n>>> [6/6] 匯出靜態前端 player-clips.json...", flush=True)
     export_clips_json(db_path=db_path, output_path=json_output)
 
+    # 結尾輸出 [PENDING_MANIFEST] 待補場次與退件對帳摘要
+    _report_pending_manifest_matches(db_path, rejected_manifest_games)
+
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="台中小海盜 球員影片集合雙軌定位管線")
-    parser.add_argument("--since", type=str, default="2026-10-01", help="起始比賽日期 (YYYY-MM-DD)")
+    parser = argparse.ArgumentParser(description="台中小海盜 球員影片集合定位管線（支援 Track M 免三軌快速通道）")
+    parser.add_argument(
+        "--since",
+        type=str,
+        default=None,
+        help="起始比賽日期 (YYYY-MM-DD)；未指定時 only 模式不截斷歷史補檔，auto/off 預設 2026-10-01",
+    )
     parser.add_argument("--match-ids", type=str, help="僅處理指定之 match_id 清單 (逗號分隔，例如 154,155,156,157)")
     parser.add_argument("--video-id", type=str, help="僅處理指定單支 video_id (測試用)")
+    parser.add_argument(
+        "--manifest-mode",
+        choices=ALLOWED_MANIFEST_MODES,
+        default=DEFAULT_MANIFEST_MODE,
+        help=f"Track M Manifest 快速通道模式 (預設 {DEFAULT_MANIFEST_MODE}：僅處理有 Manifest 場次，無檔安靜略過不開 GPU)",
+    )
+    parser.add_argument(
+        "--manifest-dir",
+        type=str,
+        default=str(DEFAULT_MANIFEST_CACHE_DIR),
+        help="Gemini Manifest 去敏快取資料夾路徑",
+    )
     parser.add_argument(
         "--asr-mode",
         choices=["voice_first", "targeted", "low_medium", "speech_pa", "full", "off"],
@@ -1348,6 +1736,8 @@ def main() -> None:
             since_date=args.since,
             match_ids=parsed_match_ids,
             video_id_filter=args.video_id,
+            manifest_mode=args.manifest_mode,
+            manifest_dir=args.manifest_dir,
             asr_mode=args.asr_mode,
             model_size=args.model,
             pa_pre_roll=args.pa_pre_roll,

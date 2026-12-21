@@ -19,6 +19,8 @@ export type LeaderboardMode = "career" | "season";
 export type ClipType = "batting" | "pitching" | "fielding";
 export type ClipConfidence = "high" | "medium" | "low";
 export type ClipAlignMethod =
+  | "gemini_manifest"
+  | "gemini_manifest_interp"
   | "dual_track"
   | "dual_track_bracket"
   | "asr_half_interp"
@@ -99,6 +101,7 @@ export interface PlayerClipsDataset {
       videos: number;
       total_clips: number;
       dual_track_clips: number;
+      manifest_clips?: number;
       confidence: {
         high: number;
         medium: number;

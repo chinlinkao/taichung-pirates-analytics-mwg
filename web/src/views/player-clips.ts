@@ -93,23 +93,27 @@ function createPlayIconSvg(): SVGSVGElement {
 
 function formatConfidenceTitle(clip: PlayerClipItem): string {
   const methodLabel =
-    clip.align_method === "dual_track"
-      ? "雙軌定位（Scorebug + 語音逐字稿精修）"
-      : clip.align_method === "vlm_cv_refined"
-        ? "視覺九宮格 AI ＋ OpenCV 動作微調"
-        : clip.align_method === "vlm_fallback"
-          ? "視覺九宮格 AI 盲區定位（VLM Fallback）"
-          : clip.align_method === "dual_track_bracket"
-            ? "雙軌夾擠精修"
-          : clip.align_method === "pre_broadcast"
-            ? "影片開播前已結束，暫指片頭（未收錄於轉播影像）"
-            : clip.align_method === "manual" || clip.align_method === "manual_override"
-              ? "人工微調校準"
-              : clip.confidence === "high"
-                ? "Scorebug 錨點精準鎖定"
-                : clip.confidence === "medium"
-                  ? "Scorebug 出局區間推算"
-                  : "記分板缺漏區間推估（建議前後略微拖曳）";
+    clip.align_method === "gemini_manifest"
+      ? "Gemini 逐打席精華時間軸精準鎖定"
+      : clip.align_method === "gemini_manifest_interp"
+        ? "Gemini 精華鄰近打席時間推算"
+        : clip.align_method === "dual_track"
+          ? "雙軌定位（Scorebug + 語音逐字稿精修）"
+          : clip.align_method === "vlm_cv_refined"
+            ? "視覺九宮格 AI ＋ OpenCV 動作微調"
+            : clip.align_method === "vlm_fallback"
+              ? "視覺九宮格 AI 盲區定位（VLM Fallback）"
+              : clip.align_method === "dual_track_bracket"
+                ? "雙軌夾擠精修"
+                : clip.align_method === "pre_broadcast"
+                  ? "影片開播前已結束，暫指片頭（未收錄於轉播影像）"
+                  : clip.align_method === "manual" || clip.align_method === "manual_override"
+                    ? "人工微調校準"
+                    : clip.confidence === "high"
+                      ? "Scorebug 錨點精準鎖定"
+                      : clip.confidence === "medium"
+                        ? "Scorebug 出局區間推算"
+                        : "記分板缺漏區間推估（建議前後略微拖曳）";
   return `${clip.event_detail}\n開始秒數：${clip.time_display}（${methodLabel}）`;
 }
 
@@ -130,6 +134,7 @@ function renderClipListCell(
     if (clip.confidence === "low") {
       a.classList.add("clip-pill--low");
     } else if (
+      clip.align_method === "gemini_manifest" ||
       clip.align_method === "dual_track" ||
       clip.align_method === "vlm_cv_refined" ||
       clip.align_method === "vlm_fallback"
@@ -149,7 +154,10 @@ function renderClipListCell(
     );
 
     const textSpan = document.createElement("span");
-    const dualMark = clip.align_method === "dual_track" ? " ✦" : "";
+    const dualMark =
+      clip.align_method === "dual_track" || clip.align_method === "gemini_manifest"
+        ? " ✦"
+        : "";
     textSpan.textContent = isPreBroadcast
       ? `${clip.half_label} ${clip.label_short} (開播前・暫指片頭)`
       : `${clip.half_label} ${clip.label_short} (${clip.time_display})${dualMark}`;
@@ -343,7 +351,7 @@ export function createPlayerClipsView(
   const legendEl = document.createElement("p");
   legendEl.className = "brand-subtitle";
   legendEl.textContent =
-    "說明：✦ 表示已透過本機語音逐字稿雙軌精修；虛線框表示記分板該半局缺漏採區間推估。點擊任一膠囊將直接跳轉至對應 YouTube 開始秒數。";
+    "說明：✦ 表示高精度定位（本機語音雙軌精修或 Gemini 逐打席精華時間軸鎖定）；虛線框表示記分板缺漏或開播前區間推估。點擊任一膠囊將直接跳轉至對應 YouTube 開始秒數。";
 
   const filterRow = document.createElement("div");
   filterRow.className = "clip-filter-group";
@@ -367,7 +375,7 @@ export function createPlayerClipsView(
   const kpiMatches = createKpiCard("收錄出賽場次");
   const kpiBatting = createKpiCard("打席影片數");
   const kpiPitching = createKpiCard("投球半局數");
-  const kpiFielding = createKpiCard("守備與雙軌精修");
+  const kpiFielding = createKpiCard("守備與高精度定位");
   kpiGrid.append(kpiMatches.card, kpiBatting.card, kpiPitching.card, kpiFielding.card);
 
   // 5. 無片段提示與快速體驗球員列
@@ -653,9 +661,14 @@ export function createPlayerClipsView(
     const batCount = matchedGames.reduce((acc, m) => acc + m.batting_clips.length, 0);
     const pitchCount = matchedGames.reduce((acc, m) => acc + m.pitching_clips.length, 0);
     const fieldCount = matchedGames.reduce((acc, m) => acc + m.fielding_clips.length, 0);
-    const dualCount = matchedGames.reduce((acc, m) => {
+    const highPrecisionCount = matchedGames.reduce((acc, m) => {
       const all = [...m.batting_clips, ...m.pitching_clips, ...m.fielding_clips];
-      return acc + all.filter((c) => c.align_method === "dual_track").length;
+      return (
+        acc +
+        all.filter(
+          (c) => c.align_method === "dual_track" || c.align_method === "gemini_manifest"
+        ).length
+      );
     }, 0);
 
     kpiMatches.valueEl.textContent = `${matchedGames.length} 場`;
@@ -668,7 +681,7 @@ export function createPlayerClipsView(
     kpiPitching.subEl.textContent = "投球登板半局數";
 
     kpiFielding.valueEl.textContent = `${fieldCount}`;
-    kpiFielding.subEl.textContent = `全場 ✦ 雙軌語音精修 ${dualCount} 筆`;
+    kpiFielding.subEl.textContent = `全場 ✦ 高精度定位 ${highPrecisionCount} 筆`;
 
     exportBtn.disabled = visibleGames.length === 0;
 

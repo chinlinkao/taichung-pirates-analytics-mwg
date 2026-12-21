@@ -28,6 +28,11 @@ from typing import Any, Optional
 # 支援直接執行腳本時能匯入根目錄模組
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
+from src.clips_manifest import (
+    DEFAULT_MANIFEST_CACHE_DIR,
+    extract_youtube_video_id,
+    sanitize_manifest_payload,
+)
 from src.db import DEFAULT_DB_PATH, get_db_connection, init_db
 from src.highlights_match import (
     DEFAULT_HIGHLIGHTS_CACHE_PATH,
@@ -39,7 +44,6 @@ from src.highlights_match import (
     resolve_highlight_event,
     save_highlights_cache,
 )
-from src.import_gemini_manifest import extract_youtube_video_id
 from src.youtube_match import load_match_events
 
 try:
@@ -71,7 +75,6 @@ MAX_RETRIES = 5
 RETRIABLE_STATUS_CODES = {429, 500, 502, 503, 504}
 IGNORED_SUBFOLDER_NAMES = {"uploaded", "mp4_segments", "segments", "tmp", "temp", ".git"}
 MANIFEST_FILE_NAMES = {"pa_clips_manifest.json"}
-DEFAULT_MANIFEST_CACHE_DIR = Path("data/gemini_manifests")
 MANIFEST_INDEX_FILENAME = "manifest_index.json"
 MANIFEST_INDEX_SCHEMA_VERSION = "1.0.0"
 
@@ -527,8 +530,15 @@ def _resolve_manifest_video_id(
     if parent_folder_name:
         parsed = parse_highlight_filename(parent_folder_name)
         src_vids = parsed.get("source_video_ids") or []
-        if src_vids:
+        if len(src_vids) == 1:
             return str(src_vids[0])
+        if len(src_vids) > 1:
+            print(
+                f"  [WARN] 資料夾 {parent_folder_name!r} 對應多段影片 {src_vids} 且 manifest 缺少 source，"
+                "拒絕猜測 video_id 以防張冠李戴",
+                flush=True,
+            )
+            return None
     return None
 
 
@@ -628,8 +638,10 @@ def sync_gemini_manifests(
                 continue
         seen_video_mtime[video_id] = (cur_mtime, label)
 
+        # 寫入快取前強制執行白名單欄位去敏（剝除可能含主播口播未遮罩全名之聽寫與備註欄位）
+        sanitized_payload = sanitize_manifest_payload(payload, resolved_video_id=video_id)
         dest_path = cache_dir / f"{video_id}.json"
-        _atomic_write_text(dest_path, raw_text if raw_text.endswith("\n") else raw_text + "\n")
+        _atomic_write_json(dest_path, sanitized_payload)
 
         synced_at = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
         files_index[fid] = {
