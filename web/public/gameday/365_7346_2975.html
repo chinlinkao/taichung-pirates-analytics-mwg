@@ -229,6 +229,37 @@
       border-color: transparent;
     }
 
+    .ext-pill.ext-hl {
+      --hl-bg: #f5f3ff;
+      --hl-fg: #5b21b6;
+      --hl-border: #8b5cf6;
+      gap: 0.35rem;
+      background: var(--hl-bg);
+      color: var(--hl-fg);
+      border-color: var(--hl-border);
+      font-weight: 700;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      .ext-pill.ext-hl {
+        --hl-bg: #241b3a;
+        --hl-fg: #ddd6fe;
+        --hl-border: #8b5cf6;
+      }
+    }
+
+    @supports (color: light-dark(white, black)) {
+      .ext-pill.ext-hl {
+        --hl-bg: light-dark(#f5f3ff, #241b3a);
+        --hl-fg: light-dark(#5b21b6, #ddd6fe);
+        --hl-border: light-dark(#8b5cf6, #8b5cf6);
+      }
+    }
+
+    .ext-icon {
+      flex: none;
+    }
+
     section.card-section {
       background: var(--surface);
       border: 1px solid var(--border);
@@ -798,7 +829,7 @@
   </main>
 
   <footer class="page-footer">
-    <p>台中小海盜數據庫 · 單場文字紀錄複刻與三軌時間軸審核頁 · 產出時間：2026-12-11 06:42 UTC</p>
+    <p>台中小海盜數據庫 · 單場文字紀錄複刻與三軌時間軸審核頁 · 產出時間：2026-12-21 01:51 UTC</p>
     <p>開發者除錯：於網址尾端加上 <code>?debug=1</code> 可展開審核總覽並顯示複製覆寫 CSV 按鈕。</p>
   </footer>
 

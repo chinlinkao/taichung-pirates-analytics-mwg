@@ -11,7 +11,7 @@
     "total_clips": 48,
     "linked_events": 48,
     "error": 0,
-    "warning": 1,
+    "warning": 0,
     "info": 4,
     "missing_clips": 2
   },
@@ -37,19 +37,6 @@
       "title": "因換投移防官網未載明補位人選",
       "detail": "2局下 #02（黃〇多打到一壘方向的滾地球，一壘手接到後踩一壘刺殺打者出局）涉及守位 一，但先前換投移防後官網未載明補位球員，依保守原則不猜測歸戶。",
       "pipeline_hint": "局中換投移防未記補位人選時保留空白，避免誤歸戶他人數據。"
-    },
-    {
-      "rule_id": "MULTI_EVENT_COMPRESSION",
-      "severity": "warning",
-      "inning": 3,
-      "half_side": "TOP",
-      "event_index": 15,
-      "clip_ids": [
-        54991
-      ],
-      "title": "跨多個跑壘事件時間過緊",
-      "detail": "3局上 #11 (42:31) 到 #15 (42:39) 間隔 3 個跑壘事件卻僅差 8s。",
-      "pipeline_hint": "建議複核跑壘推進／暴投／得分之間的實際時間跨度。"
     },
     {
       "rule_id": "MISSING_PIRATE_CLIP",
@@ -87,11 +74,6 @@
     ]
   ],
   "pipeline_recommendations": [
-    {
-      "track": "軌道 C (clips_vlm_fallback.py)",
-      "issue": "Scorebug 缺漏半局的 VLM 定位未強制檢查跨多打席最小物理耗時",
-      "suggestion": "在 VLM 後處理與 DP 路徑約束中，若兩筆鎖定事件之間隔了 k 個未鎖定打席，強制要求時間差 >= (k + 1) * 25s，避免相鄰數個事件被壓縮在同一格九宮格時間窗內。"
-    },
     {
       "track": "文字解析與守備歸戶 (match_events.py)",
       "issue": "局中換投／守備異動後未追蹤最新守位，且部分傳一壘刺殺未統一產生一壘手接傳參與片段",
