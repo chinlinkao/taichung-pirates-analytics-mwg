@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-21T01:41:20Z",
+  "updated_at": "2026-12-21T07:52:19Z",
   "videos": {
     "-Onb2HuiG6M": {
       "video_id": "-Onb2HuiG6M",
@@ -496,6 +496,22 @@
       "part_label": null,
       "is_match_video": 1,
       "fetched_at": "2026-11-25T06:15:28Z"
+    },
+    "6o3B2VCvO0c": {
+      "video_id": "6o3B2VCvO0c",
+      "channel_id": "UCPV6fPtF1DjGid4uxduEgYA",
+      "channel_handle": "@justbestgames6021",
+      "source_tab": "videos",
+      "title": "【臺中U10大聯盟】G16 MVP #6(台中小海盜)＆G18 MVP #15(台中小海盜)",
+      "url": "https://www.youtube.com/watch?v=6o3B2VCvO0c",
+      "duration_sec": 54,
+      "is_live_content": null,
+      "broadcast_start_utc": null,
+      "broadcast_date_iso": null,
+      "broadcast_time": null,
+      "part_label": null,
+      "is_match_video": 0,
+      "fetched_at": "2026-12-21T07:52:19Z"
     },
     "6qPf9KHTojQ": {
       "video_id": "6qPf9KHTojQ",
