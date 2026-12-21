@@ -10,26 +10,12 @@
     "total_events": 55,
     "total_clips": 33,
     "linked_events": 31,
-    "error": 1,
+    "error": 0,
     "warning": 0,
     "info": 0,
     "missing_clips": 0
   },
-  "findings": [
-    {
-      "rule_id": "TIME_REVERSAL",
-      "severity": "error",
-      "inning": 4,
-      "half_side": "BOT",
-      "event_index": 10,
-      "clip_ids": [
-        34507
-      ],
-      "title": "時間軸倒置異常",
-      "detail": "4局下 #10 (2:00:22) 早於較前事件 4局下 #09 (2:01:30) 達 68s。",
-      "pipeline_hint": "檢查 _sanitize_match_clips_monotonicity 與軌道 B/C 誤鎖相鄰相似姓名或幻覺句。"
-    }
-  ],
+  "findings": [],
   "missing_clip_keys": [],
   "pipeline_recommendations": []
 }

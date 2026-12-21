@@ -10,7 +10,7 @@
     "total_events": 97,
     "total_clips": 53,
     "linked_events": 50,
-    "error": 4,
+    "error": 1,
     "warning": 0,
     "info": 1,
     "missing_clips": 0
@@ -39,45 +39,6 @@
       "title": "官網未載明守備員，無法歸戶片段",
       "detail": "1局下 #09（壘上跑者丁〇辰因守備失誤上到三壘）未寫明實際守備位置，依保守原則不猜測歸戶。",
       "pipeline_hint": "此類紀錄僅為官網文字未指名守備員（如跑者失誤或牽制），屬正常資訊標註。"
-    },
-    {
-      "rule_id": "TIME_REVERSAL",
-      "severity": "error",
-      "inning": 2,
-      "half_side": "TOP",
-      "event_index": 1,
-      "clip_ids": [
-        34447
-      ],
-      "title": "時間軸倒置異常",
-      "detail": "2局上 #01 (21:51) 早於較前事件 1局下 #14 (24:29) 達 158s。",
-      "pipeline_hint": "檢查 _sanitize_match_clips_monotonicity 與軌道 B/C 誤鎖相鄰相似姓名或幻覺句。"
-    },
-    {
-      "rule_id": "TIME_REVERSAL",
-      "severity": "error",
-      "inning": 3,
-      "half_side": "TOP",
-      "event_index": 1,
-      "clip_ids": [
-        34448
-      ],
-      "title": "時間軸倒置異常",
-      "detail": "3局上 #01 (37:08) 早於較前事件 2局下 #08 (39:53) 達 165s。",
-      "pipeline_hint": "檢查 _sanitize_match_clips_monotonicity 與軌道 B/C 誤鎖相鄰相似姓名或幻覺句。"
-    },
-    {
-      "rule_id": "TIME_REVERSAL",
-      "severity": "error",
-      "inning": 4,
-      "half_side": "TOP",
-      "event_index": 1,
-      "clip_ids": [
-        34449
-      ],
-      "title": "時間軸倒置異常",
-      "detail": "4局上 #01 (52:37) 早於較前事件 3局下 #17 (1:00:33) 達 476s。",
-      "pipeline_hint": "檢查 _sanitize_match_clips_monotonicity 與軌道 B/C 誤鎖相鄰相似姓名或幻覺句。"
     }
   ],
   "missing_clip_keys": [],

@@ -11,7 +11,7 @@
     "total_clips": 39,
     "linked_events": 33,
     "error": 3,
-    "warning": 1,
+    "warning": 0,
     "info": 1,
     "missing_clips": 0
   },
@@ -21,12 +21,12 @@
       "severity": "error",
       "inning": 1,
       "half_side": "BOT",
-      "event_index": 4,
+      "event_index": 2,
       "clip_ids": [
-        54812
+        54809
       ],
       "title": "時間軸倒置異常",
-      "detail": "1局下 #04 (02:19) 早於較前事件 1局下 #02 (06:28) 達 249s。",
+      "detail": "1局下 #02 (00:10) 早於較前事件 1局上 #03 (03:24) 達 194s。",
       "pipeline_hint": "檢查 _sanitize_match_clips_monotonicity 與軌道 B/C 誤鎖相鄰相似姓名或幻覺句。"
     },
     {
@@ -34,26 +34,26 @@
       "severity": "error",
       "inning": 1,
       "half_side": "BOT",
-      "event_index": 15,
+      "event_index": 13,
       "clip_ids": [
-        54844
+        54838
       ],
       "title": "時間軸倒置異常",
-      "detail": "1局下 #15 (02:37) 早於較前事件 1局下 #13 (18:58) 達 981s。",
+      "detail": "1局下 #13 (17:19) 早於較前事件 1局下 #12 (18:24) 達 65s。",
       "pipeline_hint": "檢查 _sanitize_match_clips_monotonicity 與軌道 B/C 誤鎖相鄰相似姓名或幻覺句。"
     },
     {
-      "rule_id": "RELIEVER_ENTRY_TOO_CLOSE",
-      "severity": "warning",
-      "inning": 4,
-      "half_side": "TOP",
-      "event_index": 4,
+      "rule_id": "TIME_REVERSAL",
+      "severity": "error",
+      "inning": 3,
+      "half_side": "BOT",
+      "event_index": 1,
       "clip_ids": [
-        54846
+        54839
       ],
-      "title": "中繼換投與前一事件間隔過短",
-      "detail": "4局上 #04 換投 (1:11:34) 距離上一事件 #01 (1:10:53) 僅 41s，不足以完成守備結束與換投熱身。",
-      "pipeline_hint": "軌道 A (scorebug_reliever_entry) 應設定相對前事件 >= 35~45s 的最小換投緩衝。"
+      "title": "時間軸倒置異常",
+      "detail": "3局下 #01 (00:00) 早於較前事件 3局上 #08 (52:51) 達 3171s。",
+      "pipeline_hint": "檢查 _sanitize_match_clips_monotonicity 與軌道 B/C 誤鎖相鄰相似姓名或幻覺句。"
     },
     {
       "rule_id": "MISSING_PIRATE_CLIP",
@@ -65,33 +65,10 @@
       "title": "官網未載明守備員，無法歸戶片段",
       "detail": "4局上 #07（壘上跑者曾〇盛因守備失誤回本壘得分）未寫明實際守備位置，依保守原則不猜測歸戶。",
       "pipeline_hint": "此類紀錄僅為官網文字未指名守備員（如跑者失誤或牽制），屬正常資訊標註。"
-    },
-    {
-      "rule_id": "MULTI_EVENT_COMPRESSION",
-      "severity": "error",
-      "inning": 4,
-      "half_side": "TOP",
-      "event_index": 11,
-      "clip_ids": [
-        54833
-      ],
-      "title": "跨多打席事件時間嚴重壓縮",
-      "detail": "4局上 #04 (1:11:34) 到 #11 (1:11:42) 中間隔了 2 個完整打席與 4 個跑壘/其他事件，但時間僅差 8s。",
-      "pipeline_hint": "軌道 C (VLM) 或軌道 A 內插未加入跨打席物理耗時下限 (skipped_pa + 1) * 25s。"
     }
   ],
   "missing_clip_keys": [],
   "pipeline_recommendations": [
-    {
-      "track": "軌道 C (clips_vlm_fallback.py)",
-      "issue": "Scorebug 缺漏半局的 VLM 定位未強制檢查跨多打席最小物理耗時",
-      "suggestion": "在 VLM 後處理與 DP 路徑約束中，若兩筆鎖定事件之間隔了 k 個未鎖定打席，強制要求時間差 >= (k + 1) * 25s，避免相鄰數個事件被壓縮在同一格九宮格時間窗內。"
-    },
-    {
-      "track": "軌道 A / 中繼換投 (clips_scorebug.py)",
-      "issue": "中繼換投登板點緊貼前一守備／打席事件，忽略換投熱身與守位交替時間",
-      "suggestion": "計算 scorebug_reliever_entry 時，除計分板或打序變化外，應確保距離前一事件至少 >= 35~45s，並與換投後首位打者的首次 bs != '0-0' 球數變化對齊。"
-    },
     {
       "track": "文字解析與守備歸戶 (match_events.py)",
       "issue": "局中換投／守備異動後未追蹤最新守位，且部分傳一壘刺殺未統一產生一壘手接傳參與片段",

@@ -1,0 +1,448 @@
+{
+  "source": "/tmp/baseball_pa_G054/raw_hq.mp4",
+  "video_id": "MFqWqA6gkLM",
+  "clips": [
+    {
+      "pa_id": "PA_01",
+      "pa_index": 1,
+      "inning_half_guess": "1上",
+      "official_batter": "許〇士",
+      "batter_enter_sec": 98.0,
+      "clip_start_sec": 171.0,
+      "clip_end_sec": 181.5,
+      "result_short": "失誤上壘"
+    },
+    {
+      "pa_id": "PA_02",
+      "pa_index": 2,
+      "inning_half_guess": "1上",
+      "batter_enter_sec": 189.0,
+      "clip_start_sec": 264.0,
+      "clip_end_sec": 275.5,
+      "result_short": "站著三振"
+    },
+    {
+      "pa_id": "PA_03",
+      "pa_index": 3,
+      "inning_half_guess": "1上",
+      "official_batter": "鄭〇威",
+      "batter_enter_sec": 274,
+      "clip_start_sec": 357.0,
+      "clip_end_sec": 368.5,
+      "result_short": "保送/觸身"
+    },
+    {
+      "pa_id": "PA_04",
+      "pa_index": 4,
+      "inning_half_guess": "1上",
+      "official_batter": "戴〇紘",
+      "batter_enter_sec": 369,
+      "clip_start_sec": 396.0,
+      "clip_end_sec": 407.5,
+      "result_short": "保送/觸身"
+    },
+    {
+      "pa_id": "PA_05",
+      "pa_index": 5,
+      "inning_half_guess": "1上",
+      "official_batter": "蔡〇宇",
+      "batter_enter_sec": 444,
+      "clip_start_sec": 499.0,
+      "clip_end_sec": 523.5,
+      "result_short": "四壞球保送"
+    },
+    {
+      "pa_id": "PA_06",
+      "pa_index": 6,
+      "inning_half_guess": "1上",
+      "official_batter": "張〇睿",
+      "batter_enter_sec": 527,
+      "clip_start_sec": 590.0,
+      "clip_end_sec": 602.5,
+      "result_short": "保送/觸身"
+    },
+    {
+      "pa_id": "PA_07",
+      "pa_index": 7,
+      "inning_half_guess": "1上",
+      "official_batter": "黃〇翰",
+      "batter_enter_sec": 601,
+      "clip_start_sec": 649.0,
+      "clip_end_sec": 660.5,
+      "result_short": "滾地出局"
+    },
+    {
+      "pa_id": "PA_08",
+      "pa_index": 8,
+      "inning_half_guess": "1下",
+      "official_batter": "黃〇鈞",
+      "batter_enter_sec": 804.0,
+      "clip_start_sec": 823.0,
+      "clip_end_sec": 835.5,
+      "result_short": "保送/觸身"
+    },
+    {
+      "pa_id": "PA_09",
+      "pa_index": 9,
+      "inning_half_guess": "1下",
+      "official_batter": "林〇諒",
+      "batter_enter_sec": null,
+      "clip_start_sec": 939.0,
+      "clip_end_sec": 950.5,
+      "result_short": "揮空三振"
+    },
+    {
+      "pa_id": "PA_10",
+      "pa_index": 10,
+      "inning_half_guess": "1下",
+      "batter_enter_sec": 949,
+      "clip_start_sec": 974.0,
+      "clip_end_sec": 989.5,
+      "result_short": "飛球/平飛出局"
+    },
+    {
+      "pa_id": "PA_11",
+      "pa_index": 11,
+      "inning_half_guess": "1下",
+      "official_batter": "周〇岳",
+      "batter_enter_sec": 992,
+      "clip_start_sec": 1059.0,
+      "clip_end_sec": 1071.5,
+      "result_short": "飛球/平飛出局"
+    },
+    {
+      "pa_id": "PA_12",
+      "pa_index": 12,
+      "inning_half_guess": "2上",
+      "official_batter": "林〇晏",
+      "batter_enter_sec": 1210,
+      "clip_start_sec": 1227.0,
+      "clip_end_sec": 1237.5,
+      "result_short": "失誤上壘"
+    },
+    {
+      "pa_id": "PA_13",
+      "pa_index": 13,
+      "inning_half_guess": "2上",
+      "official_batter": "蔡〇睿",
+      "batter_enter_sec": null,
+      "clip_start_sec": 1308.0,
+      "clip_end_sec": 1318.5,
+      "result_short": "飛球/平飛出局"
+    },
+    {
+      "pa_id": "PA_14",
+      "pa_index": 14,
+      "inning_half_guess": "2上",
+      "official_batter": "許〇士",
+      "batter_enter_sec": 1321,
+      "clip_start_sec": 1334.0,
+      "clip_end_sec": 1354.5,
+      "result_short": "長打"
+    },
+    {
+      "pa_id": "PA_15",
+      "pa_index": 15,
+      "inning_half_guess": "2上",
+      "official_batter": "蔡〇承",
+      "batter_enter_sec": 1368,
+      "clip_start_sec": 1418.0,
+      "clip_end_sec": 1428.5,
+      "result_short": "飛球/平飛出局"
+    },
+    {
+      "pa_id": "PA_16",
+      "pa_index": 16,
+      "inning_half_guess": "2上",
+      "official_batter": "鄭〇威",
+      "batter_enter_sec": 1474,
+      "clip_start_sec": 1500.0,
+      "clip_end_sec": 1512.5,
+      "result_short": "滾地出局"
+    },
+    {
+      "pa_id": "PA_17",
+      "pa_index": 17,
+      "inning_half_guess": "2下",
+      "official_batter": "李〇駿",
+      "batter_enter_sec": 1680,
+      "clip_start_sec": 1699.0,
+      "clip_end_sec": 1708.0,
+      "result_short": "揮空三振"
+    },
+    {
+      "pa_id": "PA_18",
+      "pa_index": 18,
+      "inning_half_guess": "2下",
+      "official_batter": "賴〇霆",
+      "batter_enter_sec": 1715,
+      "clip_start_sec": 1738.0,
+      "clip_end_sec": 1753.5,
+      "result_short": "一壘安打"
+    },
+    {
+      "pa_id": "PA_19",
+      "pa_index": 19,
+      "inning_half_guess": "2下",
+      "official_batter": "鍾〇維",
+      "batter_enter_sec": 1850,
+      "clip_start_sec": 1877.0,
+      "clip_end_sec": 1885.5,
+      "result_short": "揮空三振"
+    },
+    {
+      "pa_id": "PA_20",
+      "pa_index": 20,
+      "inning_half_guess": "2下",
+      "batter_enter_sec": 1944,
+      "clip_start_sec": 2010.0,
+      "clip_end_sec": 2019.5,
+      "result_short": "站著三振"
+    },
+    {
+      "pa_id": "PA_21",
+      "pa_index": 21,
+      "inning_half_guess": "3上",
+      "official_batter": "戴〇紘",
+      "batter_enter_sec": 2145,
+      "clip_start_sec": 2167.0,
+      "clip_end_sec": 2191.5,
+      "result_short": "長打"
+    },
+    {
+      "pa_id": "PA_22",
+      "pa_index": 22,
+      "inning_half_guess": "3上",
+      "official_batter": "蔡〇宇",
+      "batter_enter_sec": 2242,
+      "clip_start_sec": 2286.0,
+      "clip_end_sec": 2300.5,
+      "result_short": "一壘安打"
+    },
+    {
+      "pa_id": "PA_23",
+      "pa_index": 23,
+      "inning_half_guess": "3上",
+      "official_batter": "張〇睿",
+      "batter_enter_sec": 2306,
+      "clip_start_sec": 2373.0,
+      "clip_end_sec": 2392.0,
+      "result_short": "失誤上壘"
+    },
+    {
+      "pa_id": "PA_24",
+      "pa_index": 24,
+      "inning_half_guess": "3上",
+      "official_batter": "黃〇翰",
+      "batter_enter_sec": 2398,
+      "clip_start_sec": 2425.0,
+      "clip_end_sec": 2441.5,
+      "result_short": "一壘安打"
+    },
+    {
+      "pa_id": "PA_25",
+      "pa_index": 25,
+      "inning_half_guess": "3上",
+      "official_batter": "林〇靚",
+      "batter_enter_sec": 2452,
+      "clip_start_sec": 2484.0,
+      "clip_end_sec": 2494.5,
+      "result_short": "飛球/平飛出局"
+    },
+    {
+      "pa_id": "PA_26",
+      "pa_index": 26,
+      "inning_half_guess": "3上",
+      "official_batter": "蔡〇睿",
+      "batter_enter_sec": 2510,
+      "clip_start_sec": 2547.0,
+      "clip_end_sec": 2558.5,
+      "result_short": "滾地出局"
+    },
+    {
+      "pa_id": "PA_27",
+      "pa_index": 27,
+      "inning_half_guess": "3上",
+      "official_batter": "許〇士",
+      "batter_enter_sec": 2574,
+      "clip_start_sec": 2607.0,
+      "clip_end_sec": 2625.5,
+      "result_short": "失誤上壘"
+    },
+    {
+      "pa_id": "PA_28",
+      "pa_index": 28,
+      "inning_half_guess": "3上",
+      "official_batter": "蔡〇承",
+      "batter_enter_sec": 2645,
+      "clip_start_sec": 2679.0,
+      "clip_end_sec": 2701.5,
+      "result_short": "長打"
+    },
+    {
+      "pa_id": "PA_29",
+      "pa_index": 29,
+      "inning_half_guess": "3下",
+      "official_batter": "張〇銘",
+      "batter_enter_sec": 2922,
+      "clip_start_sec": 2973.0,
+      "clip_end_sec": 2982.5,
+      "result_short": "揮空三振"
+    },
+    {
+      "pa_id": "PA_30",
+      "pa_index": 30,
+      "inning_half_guess": "3下",
+      "official_batter": "黃〇鈞",
+      "batter_enter_sec": 3002,
+      "clip_start_sec": 3045.0,
+      "clip_end_sec": 3056.5,
+      "result_short": "滾地出局"
+    },
+    {
+      "pa_id": "PA_31",
+      "pa_index": 31,
+      "inning_half_guess": "3下",
+      "official_batter": "陳〇凱",
+      "batter_enter_sec": 3102,
+      "clip_start_sec": 3146.0,
+      "clip_end_sec": 3155.5,
+      "result_short": "揮空三振"
+    },
+    {
+      "pa_id": "PA_32",
+      "pa_index": 32,
+      "inning_half_guess": "4上",
+      "official_batter": "鄭〇威",
+      "batter_enter_sec": 3290,
+      "clip_start_sec": 3351.0,
+      "clip_end_sec": 3362.5,
+      "result_short": "保送/觸身"
+    },
+    {
+      "pa_id": "PA_33",
+      "pa_index": 33,
+      "inning_half_guess": "4上",
+      "official_batter": "戴〇紘",
+      "batter_enter_sec": 3370,
+      "clip_start_sec": 3407.0,
+      "clip_end_sec": 3421.5,
+      "result_short": "失誤上壘"
+    },
+    {
+      "pa_id": "PA_34",
+      "pa_index": 34,
+      "inning_half_guess": "4上",
+      "official_batter": "蔡〇宇",
+      "batter_enter_sec": 3452,
+      "clip_start_sec": 3517.0,
+      "clip_end_sec": 3532.5,
+      "result_short": "滾地出局"
+    },
+    {
+      "pa_id": "PA_35",
+      "pa_index": 35,
+      "inning_half_guess": "4上",
+      "official_batter": "張〇睿",
+      "batter_enter_sec": 3554,
+      "clip_start_sec": 3558.0,
+      "clip_end_sec": 3571.5,
+      "result_short": "滾地出局"
+    },
+    {
+      "pa_id": "PA_36",
+      "pa_index": 36,
+      "inning_half_guess": "4上",
+      "official_batter": "蔡〇宇",
+      "batter_enter_sec": 3650,
+      "clip_start_sec": 3692.0,
+      "clip_end_sec": 3716.5,
+      "result_short": "保送/觸身"
+    },
+    {
+      "pa_id": "PA_37",
+      "pa_index": 37,
+      "inning_half_guess": "4上",
+      "official_batter": "林〇靚",
+      "batter_enter_sec": 3746,
+      "clip_start_sec": 3775.0,
+      "clip_end_sec": 3787.5,
+      "result_short": "滾地出局"
+    },
+    {
+      "pa_id": "PA_38",
+      "pa_index": 38,
+      "inning_half_guess": "4下",
+      "official_batter": "謝〇同",
+      "batter_enter_sec": 3870,
+      "clip_start_sec": 3912.0,
+      "clip_end_sec": 3921.5,
+      "result_short": "揮空三振"
+    },
+    {
+      "pa_id": "PA_39",
+      "pa_index": 39,
+      "inning_half_guess": "4下",
+      "official_batter": "洪〇升",
+      "batter_enter_sec": 3974,
+      "clip_start_sec": 3981.0,
+      "clip_end_sec": 3993.5,
+      "result_short": "揮空三振"
+    },
+    {
+      "pa_id": "PA_40",
+      "pa_index": 40,
+      "inning_half_guess": "4下",
+      "official_batter": "李〇駿",
+      "batter_enter_sec": 4020,
+      "clip_start_sec": 4059.0,
+      "clip_end_sec": 4078.5,
+      "result_short": "長打"
+    },
+    {
+      "pa_id": "PA_41",
+      "pa_index": 41,
+      "inning_half_guess": "4下",
+      "official_batter": "賴〇霆",
+      "batter_enter_sec": 4085,
+      "clip_start_sec": 4107.0,
+      "clip_end_sec": 4118.5,
+      "result_short": "滾地出局"
+    }
+  ],
+  "non_pa_event_anchors": {
+    "1上": [
+      {
+        "text": "壘上跑者許〇士盜壘成功上到二壘",
+        "start_sec": 205.0,
+        "end_sec": 215.0
+      },
+      {
+        "text": "壘上跑者許〇士在本壘遭到捕手觸殺出局",
+        "start_sec": 424.0,
+        "end_sec": 438.0
+      }
+    ],
+    "2上": [
+      {
+        "text": "壘上跑者林〇晏盜壘成功上到二壘",
+        "start_sec": 1265.0,
+        "end_sec": 1275.0
+      }
+    ],
+    "3上": [
+      {
+        "text": "壘上跑者蔡〇承盜本壘失敗，跑者出局",
+        "start_sec": 2780.0,
+        "end_sec": 2792.0
+      }
+    ],
+    "4上": [
+      {
+        "text": "壘上跑者戴〇紘因暴投回本壘得分",
+        "start_sec": 3631.0,
+        "end_sec": 3639.0
+      }
+    ]
+  }
+}

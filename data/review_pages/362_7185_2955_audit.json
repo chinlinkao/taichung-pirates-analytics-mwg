@@ -12,7 +12,7 @@
     "total_clips": 51,
     "linked_events": 39,
     "error": 3,
-    "warning": 3,
+    "warning": 2,
     "info": 3,
     "missing_clips": 0
   },
@@ -68,19 +68,6 @@
       "pipeline_hint": "此類紀錄僅為官網文字未指名守備員（如跑者失誤或牽制），屬正常資訊標註。"
     },
     {
-      "rule_id": "EARLY_HALF_START_GAP",
-      "severity": "warning",
-      "inning": 4,
-      "half_side": "TOP",
-      "event_index": 1,
-      "clip_ids": [
-        30599
-      ],
-      "title": "疑似 Scorebug 切局過早導致半局首事件早標",
-      "detail": "4局上 #01 標記於 38:38 (scorebug_half_start)：語音時間訊號顯示 4局上 開局播報約在 43:22（早標約 284s）。",
-      "pipeline_hint": "軌道 A (clips_scorebug.py) 不應直接取換局首幀 - 5s，應等待首次 bs != '0-0' 球數變動或跨局最小緩衝。"
-    },
-    {
       "rule_id": "RELIEVER_ENTRY_TOO_CLOSE",
       "severity": "warning",
       "inning": 4,
@@ -133,11 +120,6 @@
   ],
   "missing_clip_keys": [],
   "pipeline_recommendations": [
-    {
-      "track": "軌道 A (clips_scorebug.py)",
-      "issue": "Scorebug 換局瞬間即切至下一半局，導致 scorebug_half_start 與首棒內插系統性早標",
-      "suggestion": "勿直接以計分板半局首幀 - 5s 當作開打時間；應在該半局尋找第一個好壞球變化點 (bs != '0-0') 作為實際首球錨點，且必須與上一半局最後事件或三出局點拉開至少 50~60s 攻守交替緩衝。"
-    },
     {
       "track": "軌道 A / 中繼換投 (clips_scorebug.py)",
       "issue": "中繼換投登板點緊貼前一守備／打席事件，忽略換投熱身與守位交替時間",

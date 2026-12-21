@@ -12,10 +12,25 @@
     "linked_events": 38,
     "error": 0,
     "warning": 0,
-    "info": 1,
+    "info": 2,
     "missing_clips": 1
   },
   "findings": [
+    {
+      "rule_id": "HALF_SWITCH_TOO_SHORT",
+      "severity": "info",
+      "inning": 3,
+      "half_side": "TOP",
+      "event_index": 1,
+      "clip_ids": [
+        35452,
+        35460,
+        35465
+      ],
+      "title": "跨半局換場間隔偏緊",
+      "detail": "2局下 #03 (26:23) 到 3局上 #01 (27:08) 相隔 45s（低於 70s）。",
+      "pipeline_hint": "前後事件皆由 gemini_manifest 直接鎖定，僅供資訊提示。"
+    },
     {
       "rule_id": "MISSING_PIRATE_CLIP",
       "severity": "info",
@@ -36,6 +51,11 @@
     ]
   ],
   "pipeline_recommendations": [
+    {
+      "track": "軌道 A (clips_scorebug.py)",
+      "issue": "Scorebug 換局瞬間即切至下一半局，導致 scorebug_half_start 與首棒內插系統性早標",
+      "suggestion": "勿直接以計分板半局首幀 - 5s 當作開打時間；應在該半局尋找第一個好壞球變化點 (bs != '0-0') 作為實際首球錨點，且必須與上一半局最後事件或三出局點拉開至少 50~60s 攻守交替緩衝。"
+    },
     {
       "track": "文字解析與守備歸戶 (match_events.py)",
       "issue": "局中換投／守備異動後未追蹤最新守位，且部分傳一壘刺殺未統一產生一壘手接傳參與片段",

@@ -10,8 +10,8 @@
     "total_events": 65,
     "total_clips": 48,
     "linked_events": 38,
-    "error": 2,
-    "warning": 1,
+    "error": 1,
+    "warning": 2,
     "info": 2,
     "missing_clips": 0
   },
@@ -26,7 +26,7 @@
         30059
       ],
       "title": "跨半局換場間隔過短",
-      "detail": "1局上 #05 (05:24) 到 1局下 #01 (05:47) 僅相隔 23s（語音時間訊號顯示上一半局結束口播約在 06:06，幾乎無換場時間）。",
+      "detail": "1局上 #05 (05:24) 到 1局下 #01 (05:47) 僅相隔 23s。",
       "pipeline_hint": "軌道 A scorebug_half_start 常見於三出局當下計分板提前切換；若為 VLM/ASR，須加上跨半局攻守交換 >= 50s 約束。"
     },
     {
@@ -42,16 +42,16 @@
     },
     {
       "rule_id": "HALF_SWITCH_TOO_SHORT",
-      "severity": "error",
+      "severity": "warning",
       "inning": 4,
       "half_side": "BOT",
       "event_index": 1,
       "clip_ids": [
         30062
       ],
-      "title": "跨半局換場間隔過短",
-      "detail": "4局上 #05 (44:54) 到 4局下 #01 (45:47) 僅相隔 53s（語音時間訊號顯示上一半局結束口播約在 45:53，幾乎無換場時間）。",
-      "pipeline_hint": "軌道 A scorebug_half_start 常見於三出局當下計分板提前切換；若為 VLM/ASR，須加上跨半局攻守交換 >= 50s 約束。"
+      "title": "跨半局換場間隔偏緊",
+      "detail": "4局上 #05 (44:54) 到 4局下 #01 (45:47) 相隔 53s（低於 70s）。",
+      "pipeline_hint": "建議點擊確認是否包含完整攻守交換與半局開打首球。"
     },
     {
       "rule_id": "DUPLICATE_OR_STACKED_TIMESTAMP",

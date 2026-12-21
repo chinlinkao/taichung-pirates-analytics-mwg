@@ -10,7 +10,7 @@
     "total_events": 82,
     "total_clips": 52,
     "linked_events": 46,
-    "error": 7,
+    "error": 1,
     "warning": 0,
     "info": 3,
     "missing_clips": 1
@@ -37,34 +37,7 @@
         35139
       ],
       "title": "跨半局換場間隔過短",
-      "detail": "1局下 #09 (20:51) 到 2局上 #01 (21:08) 僅相隔 17s。",
-      "pipeline_hint": "軌道 A scorebug_half_start 常見於三出局當下計分板提前切換；若為 VLM/ASR，須加上跨半局攻守交換 >= 50s 約束。"
-    },
-    {
-      "rule_id": "TIME_REVERSAL",
-      "severity": "error",
-      "inning": 3,
-      "half_side": "BOT",
-      "event_index": 3,
-      "clip_ids": [
-        35143
-      ],
-      "title": "時間軸倒置異常",
-      "detail": "3局下 #03 (50:05) 早於較前事件 3局下 #01 (53:19) 達 194s。",
-      "pipeline_hint": "檢查 _sanitize_match_clips_monotonicity 與軌道 B/C 誤鎖相鄰相似姓名或幻覺句。"
-    },
-    {
-      "rule_id": "HALF_SWITCH_TOO_SHORT",
-      "severity": "error",
-      "inning": 4,
-      "half_side": "BOT",
-      "event_index": 1,
-      "clip_ids": [
-        35155,
-        35159
-      ],
-      "title": "跨半局換場間隔過短",
-      "detail": "4局上 #04 (1:01:46) 到 4局下 #01 (1:02:03) 僅相隔 17s。",
+      "detail": "1局下 #09 (21:26) 到 2局上 #01 (22:02) 僅相隔 36s。",
       "pipeline_hint": "軌道 A scorebug_half_start 常見於三出局當下計分板提前切換；若為 VLM/ASR，須加上跨半局攻守交換 >= 50s 約束。"
     },
     {
@@ -79,20 +52,6 @@
       "pipeline_hint": "此類紀錄僅為官網文字未指名守備員（如跑者失誤或牽制），屬正常資訊標註。"
     },
     {
-      "rule_id": "TIME_REVERSAL",
-      "severity": "error",
-      "inning": 5,
-      "half_side": "BOT",
-      "event_index": 2,
-      "clip_ids": [
-        35146,
-        47151
-      ],
-      "title": "時間軸倒置異常",
-      "detail": "5局下 #02 (1:27:37) 早於較前事件 5局下 #01 (1:30:55) 達 198s。",
-      "pipeline_hint": "檢查 _sanitize_match_clips_monotonicity 與軌道 B/C 誤鎖相鄰相似姓名或幻覺句。"
-    },
-    {
       "rule_id": "MISSING_PIRATE_CLIP",
       "severity": "info",
       "inning": 5,
@@ -102,47 +61,6 @@
       "title": "因換投移防官網未載明補位人選",
       "detail": "5局下 #03（羅〇珩打擊成飛球遭到三壘手接殺出局）涉及守位 三，但先前換投移防後官網未載明補位球員，依保守原則不猜測歸戶。",
       "pipeline_hint": "局中換投移防未記補位人選時保留空白，避免誤歸戶他人數據。"
-    },
-    {
-      "rule_id": "HALF_SWITCH_TOO_SHORT",
-      "severity": "error",
-      "inning": 6,
-      "half_side": "TOP",
-      "event_index": 1,
-      "clip_ids": [
-        35129
-      ],
-      "title": "跨半局換場間隔過短",
-      "detail": "5局下 #05 (1:30:43) 到 6局上 #01 (1:31:03) 僅相隔 20s。",
-      "pipeline_hint": "軌道 A scorebug_half_start 常見於三出局當下計分板提前切換；若為 VLM/ASR，須加上跨半局攻守交換 >= 50s 約束。"
-    },
-    {
-      "rule_id": "HALF_SWITCH_TOO_SHORT",
-      "severity": "error",
-      "inning": 6,
-      "half_side": "BOT",
-      "event_index": 1,
-      "clip_ids": [
-        35148,
-        35172,
-        47153
-      ],
-      "title": "跨半局換場間隔過短",
-      "detail": "6局上 #05 (1:38:38) 到 6局下 #01 (1:39:03) 僅相隔 25s。",
-      "pipeline_hint": "軌道 A scorebug_half_start 常見於三出局當下計分板提前切換；若為 VLM/ASR，須加上跨半局攻守交換 >= 50s 約束。"
-    },
-    {
-      "rule_id": "HALF_SWITCH_TOO_SHORT",
-      "severity": "error",
-      "inning": 7,
-      "half_side": "TOP",
-      "event_index": 1,
-      "clip_ids": [
-        35151
-      ],
-      "title": "跨半局換場間隔過短",
-      "detail": "6局下 #06 (1:47:18) 到 7局上 #01 (1:47:44) 僅相隔 26s。",
-      "pipeline_hint": "軌道 A scorebug_half_start 常見於三出局當下計分板提前切換；若為 VLM/ASR，須加上跨半局攻守交換 >= 50s 約束。"
     }
   ],
   "missing_clip_keys": [

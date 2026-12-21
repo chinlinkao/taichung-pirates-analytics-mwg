@@ -10,7 +10,7 @@
     "total_events": 88,
     "total_clips": 53,
     "linked_events": 46,
-    "error": 2,
+    "error": 1,
     "warning": 0,
     "info": 2,
     "missing_clips": 0
@@ -26,19 +26,6 @@
       "title": "官網未載明守備員，無法歸戶片段",
       "detail": "1局上 #05（壘上跑者陳〇騰因守備失誤上到二壘）未寫明實際守備位置，依保守原則不猜測歸戶。",
       "pipeline_hint": "此類紀錄僅為官網文字未指名守備員（如跑者失誤或牽制），屬正常資訊標註。"
-    },
-    {
-      "rule_id": "TIME_REVERSAL",
-      "severity": "error",
-      "inning": 1,
-      "half_side": "BOT",
-      "event_index": 2,
-      "clip_ids": [
-        34845
-      ],
-      "title": "時間軸倒置異常",
-      "detail": "1局下 #02 (02:28) 早於較前事件 1局上 #13 (06:53) 達 265s。",
-      "pipeline_hint": "檢查 _sanitize_match_clips_monotonicity 與軌道 B/C 誤鎖相鄰相似姓名或幻覺句。"
     },
     {
       "rule_id": "MULTI_EVENT_COMPRESSION",
