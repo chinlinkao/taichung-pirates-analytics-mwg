@@ -86,6 +86,11 @@
 
 1. **獨立 GAS 專案（推薦）**：於 [script.google.com](https://script.google.com) 建立新專案，貼上 [trigger_sync_highlights.gs](./trigger_sync_highlights.gs)。
 2. **併入既有 `baseball_pa_batch_queue` 試算表 Apps Script 專案**：所有頂層常數與函式皆加上 `SYNC_HL_` / `syncHl` 前綴，可直接在同專案新增一個 `.gs` 檔案貼上，不與既有 `Code.gs` 發生命名衝突。
+   - **同專案 `appsscript.json` 權限補充**：由於 `Code.gs` 的 `appsscript.json` 鎖定最小 `oauthScopes`，併入同專案部署時必須於 `oauthScopes` 額外補上：
+     - `"https://www.googleapis.com/auth/drive.readonly"`（供 `DriveApp.getFolderById` 檢查 `uploaded/` 子資料夾）
+     - `"https://www.googleapis.com/auth/script.external_request"`（供 `UrlFetchApp.fetch` 呼叫 GitHub REST API）
+     - 告警信已統一使用 `GmailApp.sendEmail`，直接沿用既有 `"https://www.googleapis.com/auth/gmail.send"`。
+   - **同專案 `SPREADSHEET_ID` 注意事項**：請**勿**設定 `SPREADSHEET_ID` 指令碼屬性（保持留空），讓腳本自動使用 `SpreadsheetApp.getActiveSpreadsheet()`，即可相容原本的 `"https://www.googleapis.com/auth/spreadsheets.currentonly"`。
 
 ### 指令碼屬性（Script Properties）
 

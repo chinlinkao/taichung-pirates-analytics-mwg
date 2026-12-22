@@ -1,7 +1,7 @@
 # 新賽事自動入列 Google Sheet、Gemini Gmail Monitor 派工與多段精華無損合併整合實行計畫 (IMPLEMENTATION_PLAN_GEMINI_HIGHLIGHTS_AUTOMATION.md)
 
-> **更新日期**：2026-12-22  
-> **版本狀態**：規劃草案 v2.2（雙分頁優先派發 `new_games_queue` × `baseball_pa_batch_queue` ＋ 三通道無損合併：GitHub Actions 全自動排程 / Colab CPU 一鍵批次 / 本機 CLI，待審核定稿）  
+> **更新日期**：2026-12-23  
+> **版本狀態**：v2.2 已實作（Phase 0–3 程式碼、CI/CD、Colab Notebook、GAS 觸發橋接與線上雙分頁結構均已完成並通過驗證閘道；待完成雲端人工部署確認與首場真實新賽端到端閉環驗收）  
 > **適用環境**：GitHub Actions ＋ Google Sheets API v4 / Google Drive API v3 / YouTube Data API v3 ＋ Google Apps Script (`Code.gs`) ＋ Gemini App Gmail Monitor（`baseball-pa-batch-dispatcher` ＋ `baseball-pa-highlight-clipper-gemini-vm`）＋ Google Colab（免費 CPU Runtime，雲端一鍵批次合併）＋ `ffmpeg` / `ffprobe`（雲端與本機雙用）  
 > **核心目標**：徹底取代 v1.0 的本機 Chrome CDP 方案，改為直接接軌既有 `baseball-pa-highlight-clipper-gemini-vm` 專案之純雲端派工架構（**100% 僅消耗 Google AI Pro 訂閱額度、零付費 Gemini API、零瀏覽器模擬登入**）：
 > 1. **新比賽官方文字紀錄偵測與優先插隊入列 Google Sheet**：`就是棒MWG` 每日偵測新完賽且實質抓到逐打席文字紀錄（`match_events > 0`）的場次，經跨雙分頁去重後直接寫入線上 Google Sheet 新增的優先分頁 **`new_games_queue`（`N001` 起編）**；由升級版 `Code.gs` 跨雙分頁嚴格單工並優先派發，預設透過單一常駐 `[BASEBALL_PA_NEW]` Gmail Monitor 即時觸發 `baseball-pa-batch-dispatcher` 與 `baseball-pa-highlight-clipper-gemini-vm` 剪輯精華並存至 `我的雲端硬碟\pirates_baseball\highlights`，**不需排在舊比賽之後也不受舊波次上限卡死**。
@@ -395,7 +395,7 @@ _SEGMENT_VIDEO_RE = re.compile(
 1. 在 `run_pipeline.py` 與 Track M 執行完畢後，新增條件式步驟「偵測新完賽文字紀錄並自動入列 Google Sheet」：
    - 若已完整設定 `GOOGLE_CLIENT_ID`、`GOOGLE_CLIENT_SECRET`、`GOOGLE_REFRESH_TOKEN`、`GDRIVE_BATCH_QUEUE_SHEET_ID`，執行（預設讀取 `CONFIG!PRIORITY_QUEUE_SHEET`，寫入 `new_games_queue`）：
      ```bash
-     python -u src/batch_queue_enqueue.py --since 2026-12-01 --write-step-summary
+     python -u src/batch_queue_enqueue.py --since 2026-12-01 --reactivate-completed --write-step-summary
      ```
    - 若缺 Secrets、`spreadsheets` scope 未重新授權、或暫時連線失敗，僅輸出 `::warning::`，**絕不阻斷每日賽果更新與戰情看板部署**。
 2. 維持既有 `concurrency: group: "data-pipeline", cancel-in-progress: false`。

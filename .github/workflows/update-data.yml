@@ -140,7 +140,7 @@ jobs:
             echo "::warning::未完整設定 Google Sheets OAuth Secrets 或 GDRIVE_BATCH_QUEUE_SHEET_ID，略過新場次自動入列 new_games_queue。"
             exit 0
           fi
-          if ! python -u src/batch_queue_enqueue.py --since 2026-12-01 --write-step-summary; then
+          if ! python -u src/batch_queue_enqueue.py --since 2026-12-01 --reactivate-completed --write-step-summary; then
             echo "::warning::新場次自動入列 Google Sheet 暫時失敗（請確認已啟用 Google Sheets API 且 GOOGLE_REFRESH_TOKEN 包含 spreadsheets scope），不阻斷每日賽果同步與戰情看板部署。"
           fi
 

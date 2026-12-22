@@ -110,6 +110,7 @@ def test_gas_trigger_sync_highlights_syntax_and_contracts() -> None:
         "writeback_sheet: true",
         "ALREADY_UPLOADED",
         "TRIGGERED",
+        "GmailApp.sendEmail",
         "function triggerSyncHighlights()",
         "function previewSyncHighlightsCandidates()",
         "function setupSyncHighlightsTrigger()",
@@ -117,6 +118,7 @@ def test_gas_trigger_sync_highlights_syntax_and_contracts() -> None:
         "function resetStuckTriggeredRows()",
     ):
         assert required in gs_text, f"trigger_sync_highlights.gs 缺少契約內容：{required}"
+    assert "MailApp." not in gs_text, "trigger_sync_highlights.gs 應統一使用 GmailApp.sendEmail 以相容 Code.gs gmail.send scope"
 
     # 4. 確認 _SEGMENT_VIDEO_RE 行為與 Python 端一致：不誤判雙段主精華 _part_2.mp4
     js_probe = (

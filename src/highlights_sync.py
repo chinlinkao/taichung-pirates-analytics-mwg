@@ -1107,10 +1107,37 @@ def writeback_highlight_to_sheet(
             if not matched:
                 continue
 
-            url_a1 = f"{sheet_name}!{_col_index_to_a1(url_col)}{row_offset}"
-            status_a1 = f"{sheet_name}!{_col_index_to_a1(status_col)}{row_offset}"
+            missing_url_header = url_col >= len(header) or not header[url_col]
+            missing_status_header = status_col >= len(header) or not header[status_col]
+            url_col_a1 = _col_index_to_a1(url_col)
+            status_col_a1 = _col_index_to_a1(status_col)
+            if missing_url_header and missing_status_header and status_col == url_col + 1:
+                sheets_service.spreadsheets().values().update(
+                    spreadsheetId=spreadsheet_id,
+                    range=f"{sheet_name}!{url_col_a1}1:{status_col_a1}1",
+                    valueInputOption="USER_ENTERED",
+                    body={"values": [["yt_highlight_url", "merge_status"]]},
+                ).execute()
+            else:
+                if missing_url_header:
+                    sheets_service.spreadsheets().values().update(
+                        spreadsheetId=spreadsheet_id,
+                        range=f"{sheet_name}!{url_col_a1}1",
+                        valueInputOption="USER_ENTERED",
+                        body={"values": [["yt_highlight_url"]]},
+                    ).execute()
+                if missing_status_header:
+                    sheets_service.spreadsheets().values().update(
+                        spreadsheetId=spreadsheet_id,
+                        range=f"{sheet_name}!{status_col_a1}1",
+                        valueInputOption="USER_ENTERED",
+                        body={"values": [["merge_status"]]},
+                    ).execute()
+
+            url_a1 = f"{sheet_name}!{url_col_a1}{row_offset}"
+            status_a1 = f"{sheet_name}!{status_col_a1}{row_offset}"
             if status_col == url_col + 1:
-                write_range = f"{url_a1}:{_col_index_to_a1(status_col)}{row_offset}"
+                write_range = f"{url_a1}:{status_col_a1}{row_offset}"
                 sheets_service.spreadsheets().values().update(
                     spreadsheetId=spreadsheet_id,
                     range=write_range,

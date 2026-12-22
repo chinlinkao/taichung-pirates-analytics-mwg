@@ -932,6 +932,8 @@ class TestHighlightsSync(unittest.TestCase):
         )
         self.assertEqual(wb2, {"sheet_name": "baseball_pa_batch_queue", "row_index": 2, "job_id": "G071"})
         self.assertEqual(updated_calls[-1]["range"], "baseball_pa_batch_queue!Q2:R2")
+        # 既有 18 欄標題齊全時不應重複寫入第 1 列
+        self.assertEqual(len(updated_calls), 2)
 
         # 3. auto_merge=True 在掃描前先呼叫 merge_highlights；writeback 異常不中斷主流程
         with tempfile.TemporaryDirectory() as tmp:
@@ -969,6 +971,51 @@ class TestHighlightsSync(unittest.TestCase):
             self.assertEqual(mock_merge.call_args.kwargs.get("min_stable_sec"), 180.0)
             self.assertEqual(summary["uploaded"], 1)
             self.assertEqual(summary["merge"], {"merged": 1, "failed": 0})
+
+    def test_writeback_highlight_backfills_missing_extension_headers(self) -> None:
+        header_16 = [
+            "job_id", "game_date", "game_name", "youtube_url", "yt_video_id",
+            "official_pbp_url", "official_game_id", "pure_visual", "status",
+            "attempts", "pa_count", "needs_review_count", "drive_folder_url",
+            "error_note", "updated_at", "youtube_url_2",
+        ]
+        sheet_data = {
+            "new_games_queue!A1:R": [header_16 + ["yt_highlight_url", "merge_status"]],
+            "baseball_pa_batch_queue!A1:R": [
+                header_16,
+                ["G071", "20260405", "G15", "https://www.youtube.com/watch?v=BH_M_mE5vsA", "BH_M_mE5vsA", "", "8096", "FALSE", "DONE", "1", "46", "0", "", "", "", ""],
+            ],
+        }
+        updated_calls: list[dict] = []
+
+        class _FakeValues:
+            def get(self, spreadsheetId: str, range: str):
+                return _FakeExecute({"values": sheet_data.get(range, [])})
+
+            def update(self, spreadsheetId: str, range: str, valueInputOption: str, body: dict):
+                updated_calls.append({"range": range, "body": body, "opt": valueInputOption})
+                return _FakeExecute({})
+
+        class _FakeSpreadsheets:
+            def values(self):
+                return _FakeValues()
+
+        class _FakeSheetsService:
+            def spreadsheets(self):
+                return _FakeSpreadsheets()
+
+        wb = writeback_highlight_to_sheet(
+            _FakeSheetsService(),
+            "sheet_123",
+            video_url="https://www.youtube.com/watch?v=HL_BACKFILL",
+            source_video_ids=["BH_M_mE5vsA"],
+        )
+        self.assertEqual(wb, {"sheet_name": "baseball_pa_batch_queue", "row_index": 2, "job_id": "G071"})
+        self.assertEqual(len(updated_calls), 2)
+        self.assertEqual(updated_calls[0]["range"], "baseball_pa_batch_queue!Q1:R1")
+        self.assertEqual(updated_calls[0]["body"]["values"], [["yt_highlight_url", "merge_status"]])
+        self.assertEqual(updated_calls[1]["range"], "baseball_pa_batch_queue!Q2:R2")
+        self.assertEqual(updated_calls[1]["body"]["values"], [["https://www.youtube.com/watch?v=HL_BACKFILL", "MERGED_UPLOADED"]])
 
 
 if __name__ == "__main__":

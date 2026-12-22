@@ -9,6 +9,10 @@
  * 命名隔離設計：所有頂層常數與內部函式皆以 `SYNC_HL_` / `syncHl` 為前綴，
  *              可直接併入既有 `baseball_pa_batch_queue` 的 `Code.gs` 同專案部署而不衝突，
  *              亦支援獨立建立 Apps Script 專案運作。
+ * 同專案部署提醒：若併入 `Code.gs` 專案，須於 `appsscript.json` 的 `oauthScopes` 補上
+ *                `https://www.googleapis.com/auth/drive.readonly` 與
+ *                `https://www.googleapis.com/auth/script.external_request`，並保持指令碼屬性
+ *                `SPREADSHEET_ID` 留空以走 `getActiveSpreadsheet()`（相容 `spreadsheets.currentonly`）。
  */
 
 const SYNC_HL_GITHUB_OWNER = "chinlinkao";
@@ -573,7 +577,7 @@ function syncHlSendAlertEmail_(subject, body) {
       return;
     }
 
-    MailApp.sendEmail(recipient, subject, body);
+    GmailApp.sendEmail(recipient, subject, body);
     Logger.log(`已寄送通知信至 ${recipient}：${subject}`);
   } catch (mailErr) {
     const msg = mailErr && mailErr.message ? mailErr.message : String(mailErr);
