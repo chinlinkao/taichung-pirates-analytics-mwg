@@ -25,9 +25,13 @@ try:
 except ImportError:  # pragma: no cover
     load_dotenv = None
 
-DRIVE_SCOPES = ["https://www.googleapis.com/auth/drive"]
+DRIVE_SCOPES = [
+    "https://www.googleapis.com/auth/drive",
+    "https://www.googleapis.com/auth/spreadsheets",
+]
 YOUTUBE_SCOPES = ["https://www.googleapis.com/auth/youtube"]
 SCOPES = DRIVE_SCOPES + YOUTUBE_SCOPES
+DEFAULT_BATCH_QUEUE_SHEET_ID = "1SGOy0rV15FI-I3CM9ooWjvGkgyzXvIY3Va4sw-rOY8M"
 
 
 def _find_drive_highlights_folder_id(drive_service) -> Optional[str]:
@@ -57,6 +61,27 @@ def _find_drive_highlights_folder_id(drive_service) -> Optional[str]:
             subs = sub_resp.get("files", [])
             if subs:
                 return str(subs[0]["id"])
+    except Exception:
+        return None
+    return None
+
+
+def _find_batch_queue_sheet_id(drive_service) -> Optional[str]:
+    """嘗試自動查詢 My Drive 中的 baseball_pa_batch_queue 試算表 ID。"""
+    try:
+        resp = (
+            drive_service.files()
+            .list(
+                q="name = 'baseball_pa_batch_queue' and mimeType = 'application/vnd.google-apps.spreadsheet' and trashed = false",
+                spaces="drive",
+                fields="files(id, name)",
+                pageSize=10,
+            )
+            .execute()
+        )
+        files = resp.get("files", [])
+        if files:
+            return str(files[0]["id"])
     except Exception:
         return None
     return None
@@ -115,7 +140,7 @@ def main() -> None:
         "--mode",
         choices=["all", "drive", "youtube"],
         default="all",
-        help="授權模式：all=Drive+YouTube合併、drive=僅Drive、youtube=僅YouTube(品牌帳戶必選)",
+        help="授權模式：all=Drive+Sheets+YouTube合併、drive=Drive+Sheets、youtube=僅YouTube(品牌帳戶必選)",
     )
     parser.add_argument(
         "--expected-handle",
@@ -126,6 +151,7 @@ def main() -> None:
     parser.add_argument("--client-id", type=str, help="OAuth Client ID")
     parser.add_argument("--client-secret", type=str, help="OAuth Client Secret")
     parser.add_argument("--folder-id", type=str, help="選填：指定 GDRIVE_HIGHLIGHTS_FOLDER_ID")
+    parser.add_argument("--sheet-id", type=str, help="選填：指定 GDRIVE_BATCH_QUEUE_SHEET_ID（預設批次佇列試算表 ID）")
     parser.add_argument("--playlist-id", type=str, help="選填：指定 YOUTUBE_HIGHLIGHTS_PLAYLIST_ID")
     parser.add_argument("--write-env", action="store_true", help="自動將憑證寫入或更新至 .env")
     parser.add_argument("--env-path", type=str, default=".env", help="目標 .env 檔案路徑 (預設: .env)")
@@ -166,9 +192,15 @@ def main() -> None:
     if args.mode == "youtube":
         print("\n[1/3] 即將開啟瀏覽器進行【純 YouTube】授權（支援品牌帳戶），請務必選取目標 YouTube 頻道...")
     elif args.mode == "drive":
-        print("\n[1/3] 即將開啟瀏覽器進行【純 Google Drive】授權，請選擇雲端硬碟所屬帳號...")
+        print(
+            "\n[1/3] 即將開啟瀏覽器進行【Google Drive + Sheets】授權，請選擇雲端硬碟所屬帳號..."
+            "\n  [TIP] 請先確認已在 Google Cloud Console 啟用 Google Drive API 與 Google Sheets API。"
+        )
     else:
-        print("\n[1/3] 即將開啟瀏覽器進行 Google 帳號授權，請務必選擇目標 YouTube 頻道所屬帳號...")
+        print(
+            "\n[1/3] 即將開啟瀏覽器進行 Google 帳號授權，請務必選擇目標 YouTube 頻道所屬帳號..."
+            "\n  [TIP] 請先確認已在 Google Cloud Console 啟用 Google Drive API、Google Sheets API 與 YouTube Data API v3。"
+        )
 
     creds = flow.run_local_server(
         port=0,
@@ -219,6 +251,17 @@ def main() -> None:
             env_values["GDRIVE_HIGHLIGHTS_FOLDER_ID"] = detected_folder_id
         else:
             print("  - 尚未自動偵測到 pirates_baseball/highlights 資料夾，請從 Drive 網址列手動複製資料夾 ID。")
+
+        detected_sheet_id = args.sheet_id or _find_batch_queue_sheet_id(drive)
+        if detected_sheet_id:
+            print(f"  - 偵測到批次佇列 Google Sheet ID：{detected_sheet_id}")
+            env_values["GDRIVE_BATCH_QUEUE_SHEET_ID"] = detected_sheet_id
+        else:
+            print(
+                "  - 尚未自動偵測到 baseball_pa_batch_queue 試算表，請於 .env 與 GitHub Secrets 手動設定："
+                f" GDRIVE_BATCH_QUEUE_SHEET_ID={DEFAULT_BATCH_QUEUE_SHEET_ID}"
+            )
+
         if args.mode == "drive":
             env_values["GOOGLE_REFRESH_TOKEN"] = creds.refresh_token
 
