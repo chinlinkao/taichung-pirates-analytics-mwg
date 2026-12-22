@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "updated_at": "2026-12-22T19:04:44Z",
+  "updated_at": "2026-12-22T19:34:46Z",
   "videos": {
     "ChHOF5wt_6A": {
       "video_id": "ChHOF5wt_6A",
@@ -939,6 +939,20 @@
       "match_date_hint": "2026-05-31",
       "part_label": null,
       "uploaded_at": "2026-12-22T19:04:44Z"
+    },
+    "0TCCz3JWbbs": {
+      "video_id": "0TCCz3JWbbs",
+      "drive_file_id": "12ntr8wM6IvMeoRiuZvhM5K5J2BNmg4z5",
+      "drive_file_name": "20260530_8696_A1xvc0aLQUo_【臺中U15】G20_健行小牛_vs_台中海盜.mp4",
+      "parent_folder_name": "20260530_8696_A1xvc0aLQUo_【臺中U15】G20_健行小牛_vs_台中海盜",
+      "channel_id": "UCO1r585Go1bAsMtptACjEbw",
+      "title": "【2026春季 U15】健行小牛 vs 台中海盜 賽事精華",
+      "url": "https://www.youtube.com/watch?v=0TCCz3JWbbs",
+      "privacy_status": "unlisted",
+      "duration_sec": null,
+      "match_date_hint": "2026-05-30",
+      "part_label": null,
+      "uploaded_at": "2026-12-22T19:34:46Z"
     }
   }
 }
