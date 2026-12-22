@@ -1,20 +1,36 @@
 # 🏴‍☠️ 台中小海盜棒球數據庫 (Taichung Pirates Baseball Analytics)
 
-本專案針對「台中就是棒社區棒球聯賽 (2024–2026)」的台中小海盜隊（U8 / U10 / U12 / U15），建立完整的數據爬取、清洗解析、SQLite 入庫、靜態 JSON 匯出，以及零冷啟動的現代化靜態響應式戰情看板。
+本專案針對「台中就是棒社區棒球聯賽 (2024–2026)」的台中小海盜隊（U8 / U10 / U12 / U15），建立端到端的賽事數據爬取、YouTube 比賽影片與精華自動上傳、球員影片片段多軌定位、GameDay 單場複盤網頁產出，以及零冷啟動的現代化靜態響應式戰情看板。
+
+> **配套文件**  
+> - 系統架構、資料流程與 SQLite ER 圖：[ARCHITECTURE.md](ARCHITECTURE.md)  
+> - 完整專案程式碼與檔案清單：[PROJECT_FILES.md](PROJECT_FILES.md)  
+> - 開發規範、棒球數據鐵則與驗證閘道：[AGENTS.md](AGENTS.md)  
+> - Google OAuth 雙 Token 與精華自動上傳設定手冊：[docs/HIGHLIGHTS_AUTO_UPLOAD_SETUP.md](docs/HIGHLIGHTS_AUTO_UPLOAD_SETUP.md)
 
 ---
 
 ## 🌟 功能特點
 
-1. **數據爬取與快取 (`src/fetch.py`)**：安全合規爬取 myscore.games 賽事紀錄，落實本地 HTML 快取保護與 `>= 1.5` 秒請求間隔。
-2. **清洗、入庫與驗算 (`src/parse.py`, `src/db.py`, `src/verify.py`)**：
-   - 投球局數精確轉換為整數出局數（`outs = round(float(ip) * 3)`）儲存。
-   - 嚴格以 `player_uid` 跨屆歸戶，精準區分同名同姓球員（例如 `蔡〇宇_2015-11` 與 `蔡〇宇_2017-06`）。
-   - 保留 0 局責失紀錄並於合併計算時累加，杜絕漏計失分。
-3. **靜態 JSON 匯出 (`src/export_json.py`)**：
-   - 從唯讀 SQLite 資料庫匯出結構化靜態檔案至 `web/public/data/pirates.json`（含預先判定海盜內戰視角的 `pirate_side` 與 SQLite Views 校驗基準）。
-4. **MWG 現代靜態前端戰情看板 (`web/`)**：
-   - 採用 **Vite + Vanilla TypeScript + Modern Web Guidance (MWG 1.0)** 實作，支援亮／暗色主題自動切換、手機原生抽屜篩選、可排序響應式數據表、IME 安全球員搜尋選單、Chart.js 歷屆成長趨勢圖與 URL Query 分享連結（如 `?tab=player&uid=蔡〇宇_2015-11&era=7`）。
+1. **禮貌爬蟲與本地快取 (`src/fetch.py`)**：
+   - 安全合規爬取 `myscore.games` 賽事紀錄，嚴格落實單線程循序、`>= 1.5` 秒請求間隔與本地 `data/raw_html/` 快取保護。
+2. **清洗、入庫與強制驗算閘道 (`src/parse.py`, `src/db.py`, `src/verify.py`)**：
+   - SQLite（16 張資料表 ＋ 2 張生涯統計 Views，強制開啟 `PRAGMA foreign_keys = ON`）。
+   - 嚴格以 `player_uid` 跨屆歸戶，精準隔離同名同姓選手（例如 `蔡〇宇_2015-11` 與 `蔡〇宇_2017-06`）。
+   - 投球局數一律轉換為整數出局數（`outs = round(float(ip) * 3)`），並完整保留 0 局責失紀錄；精準判定海盜內戰勝負視角並排除教練拋打（`coach_pitch_888`）。
+3. **YouTube 比賽影片與賽事精華自動上傳／同步 (`src/youtube_*.py`, `src/highlights_*.py`)**：
+   - 自動同步兩頻道「海盜」比賽影片並進行多維度賽程配對（內建抗 Bot 多層備援與人工覆寫表）。
+   - 支援 Google Drive API v3 與本機掛載目錄雙來源，自動上傳剪輯精華至 YouTube（OAuth 雙 Token 支援品牌帳戶、單次上限 `--max-uploads 5`、配額中止保護），並經三層離線配對寫入獨立資料表。
+   - 增量同步雲端 `pa_clips_manifest.json` 並經白名單去敏後保存至 `data/gemini_manifests/`，避免主播口播未遮罩真名進入版控。
+4. **球員影片片段多軌定位與 GameDay 靜態複盤頁 (`src/clips_*.py`, `src/audit_match_clips.py`, `src/export_pbp_review.py`)**：
+   - **Track M 免三軌快速通道優先**（`src/clips_manifest.py`，純標準庫、零 GPU，可直接於 GitHub Actions 執行）。
+   - **傳統 A/B/C 三軌 GPU 備援**：軌道 A（Scorebug OCR 狀態機）→ 軌道 B（`faster-whisper` ASR 語音半局與 DP 精修）→ 軌道 C（Gemini VLM 3×3 九宮格 ＋ OpenCV ±2s 微調，受五道寫回防呆閘門與保護錨點約束）。
+   - 產出全場時間軸審核報告（`data/review_pages/`）與 190 場 MWG 靜態 GameDay 逐打席複盤網頁（`web/public/gameday/`，檔名主鍵防海盜內戰覆寫）。
+5. **靜態 JSON 匯出 (`src/export_json.py`, `src/export_clips_json.py`)**：
+   - 從唯讀 SQLite 資料庫分別匯出 `web/public/data/pirates.json`（含預判 `pirate_side` 與 SQLite Views 基準值）與 `web/public/data/player-clips.json`。
+6. **MWG 1.0 現代靜態前端戰情看板 (`web/`)**：
+   - 採用 **Vite + Vanilla TypeScript + Modern Web Guidance (MWG 1.0)** 實作（無重型框架），提供**五大頁籤**：分隊戰情總覽、投打排行榜、球員跨屆成長檔案、賽程戰果與對手分析（含 Gameday／原片／賽事精華連結）、球員影片集合。
+   - 支援亮／暗色主題切換、行動版原生 `<dialog>` 抽屜篩選器、可排序並拖曳自訂欄位順序的數據表、IME 安全球員搜尋選單、Chart.js 歷屆趨勢圖、URL Query 分享連結（如 `?tab=player&uid=蔡〇宇_2015-11&era=7`）與開發模式限定本機一鍵更新視窗。
 
 ---
 
@@ -27,14 +43,29 @@
 python -m venv .venv
 .venv\Scripts\Activate.ps1
 
-# 安裝後端爬蟲與管線依賴
+# 安裝核心爬蟲與管線依賴
 pip install -r requirements-crawler.txt
+
+# （選裝）賽事精華自動上傳與去敏 Manifest 同步依賴
+pip install -r requirements-highlights.txt
+
+# （選裝）球員影片 A/B/C 三軌本機 GPU/OCR/ASR 辨識依賴
+pip install -r requirements-clips.txt
 
 # 離線重構入庫、驗算並匯出前端靜態 JSON（不發出網路請求）
 .venv\Scripts\python.exe run_pipeline.py --parse-only
+# Windows 亦可直接雙擊：run_pipeline_parse_only.bat
 
-# 日常更新當季賽事並推送 GitHub 觸發自動部署（Windows 可直接雙擊，作為本機備援）
+# 免 GPU Track M 球員影片片段直建與 GameDay 網頁產出
+.venv\Scripts\python.exe src/clips_pipeline.py --manifest-mode only
+.venv\Scripts\python.exe src/export_pbp_review.py --all
+.venv\Scripts\python.exe src/export_clips_json.py
+
+# 日常更新當季賽事並推送 GitHub（Windows 可直接雙擊，作為本機備援）
 update_all.bat
+
+# 全面探索全新賽事組別並推送 GitHub（新賽季開打時使用）
+update_full_discovery.bat
 ```
 
 ### 2. 啟動新版 MWG 前端看板 (`web/`)
@@ -49,69 +80,82 @@ npm install
 npm run dev
 ```
 
-### 3. 前端驗證閘道（開發與測試）
+### 3. 強制驗證閘道（開發與測試）
 
 ```powershell
+# Python 核心數據驗算與靜態 JSON 匯出
+.venv\Scripts\python.exe src/verify.py
+.venv\Scripts\python.exe src/export_json.py
+
+# Python 離線單元測試（影片多軌 / Track M / 精華同步）
+.venv\Scripts\python.exe -m pytest tests/test_asr_half_anchor.py tests/test_clips_p1.py tests/test_vlm_fallback.py tests/test_youtube_match.py tests/test_clips_manifest.py tests/test_highlights_match.py tests/test_highlights_sync.py
+
+# 前端型別檢查、Vitest 測試、正式建置與 MWG 合規掃描
 cd web
-npm run typecheck   # tsc --noEmit 型別檢查
-npm test            # Vitest 棒球算式與 SQLite Views 基準對齊測試
-npm run build       # Vite 正式環境靜態打包 (輸出至 web/dist)
+npm run typecheck
+npm test
+npm run build
+cd ..
+npx modern-web-guidance@latest legacy-scan ./web/src
 ```
 
 ---
 
 ## 📂 專案結構說明
 
+完整 2026-12-22 檔案清單、行數統計與各模組職責請見 [PROJECT_FILES.md](PROJECT_FILES.md)。
+
 ```text
-├── .github/
-│   └── workflows/
-│       ├── deploy-web.yml         # GitHub Actions 自動建置 web/ 並部署 GitHub Pages
-│       └── update-data.yml        # 每日 09:41 自動同步賽事數據並串接 Pages 部署
-├── .gitignore                     # 忽略 .venv、data/raw_html、web/node_modules 等
-├── AGENTS.md                      # 專案規範、棒球數據模型鐵則與驗證閘道
-├── IMPLEMENTATION_PLAN_MWG.md     # MWG 現代前端遷移實行計畫
-├── requirements-crawler.txt       # Python 爬蟲與管線依賴清單
-├── run_pipeline.py                # 數據管線總入口 (爬蟲 → 解析 → verify → export_json)
-├── run_web_dev.bat                # Windows 一鍵啟動新版 MWG 前端預覽腳本
-├── update_all.bat                 # 一鍵更新最新賽果、匯出 JSON 並推送 GitHub
-├── OLD/                           # 封存之舊版腳本與歷史文件
-├── src/
-│   ├── db.py                      # SQLite Schema 與生涯統計 Views
-│   ├── discovery.py               # 自動探索新賽事與增量更新種子 CSV
-│   ├── fetch.py                   # 禮貌網頁爬蟲與本地快取
-│   ├── parse.py                   # 比賽攻守與球員數據解析
-│   ├── seed_loader.py             # 種子 CSV 清單讀取模組
-│   ├── verify.py                  # 數據邏輯與邊界驗算腳本
-│   └── export_json.py             # 靜態 JSON 匯出器 (產出 web/public/data/pirates.json)
-├── data/
-│   ├── pirates.db                 # SQLite 資料庫
-│   └── 海盜隊網頁標題.csv         # 聯賽種子清單
-└── web/                           # 新版 MWG 現代靜態前端 (Vite + Vanilla TypeScript)
-    ├── index.html
-    ├── package.json
-    ├── vite.config.ts
-    ├── public/data/pirates.json   # 靜態數據（由 export_json.py 自動產生並納入版控）
-    └── src/
-        ├── core/                  # 棒球計算引擎、篩選聚合、CSV 匯出、URL Query 狀態同步
-        ├── components/            # Header、FilterBar(<dialog>)、Tabs、DataTable、Combobox、Charts
-        ├── views/                 # 四大戰情視圖 (總覽 / 排行榜 / 球員成長 / 對手分析)
-        ├── styles/                # tokens / reset / layout / components CSS
-        └── tests/stats.test.ts    # Vitest 單元與 SQLite Views 一致性測試
+├── .github/workflows/                 # 4 支自動化工作流程
+│   ├── update-data.yml                #   每日 09:41 同步賽果、Track M 與 GameDay
+│   ├── sync-highlights.yml            #   手動精華上傳、Manifest 同步與看板更新
+│   ├── trigger-modal-clips.yml        #   手動觸發 Modal Serverless GPU 雲端管線
+│   └── deploy-web.yml                 #   建置 web/ 並部署 GitHub Pages
+├── docs/                              # 操作設定手冊（OAuth 雙 Token 與精華上傳）
+├── notebooks/                         # Google Colab GPU 與全雲端自動同步 Notebook
+├── scripts/                           # Modal 排程、Colab 編排、批次下載、GAS 觸發腳本
+│   └── gas/                           #   Google Apps Script 定時觸發 GitHub Actions
+├── src/                               # Python 後端模組（22 檔）
+│   ├── seed_loader.py / discovery.py / fetch.py / parse.py / db.py / verify.py / export_json.py
+│   ├── youtube_sync.py / youtube_match.py
+│   ├── highlights_sync.py / highlights_match.py
+│   ├── match_events.py / clips_manifest.py / clips_scorebug.py / clips_asr.py
+│   └── clips_vlm_fallback.py / clips_pipeline.py / import_gemini_manifest.py / audit_match_clips.py / export_pbp_review.py / export_clips_json.py
+├── tests/                             # Python 離線單元與整合測試（21 檔）
+├── data/                              # pirates.db、種子 CSV、覆寫表、Manifest 與審核報表
+├── web/                               # MWG 1.0 現代靜態前端（Vite + Vanilla TypeScript）
+│   ├── vite.config.ts                 #   base: "./" 相容 GitHub Pages 子路徑部署
+│   ├── vite-plugin-local-clips.ts     #   本機 DEV 模式專屬一鍵更新影片 API 外掛
+│   ├── public/data/                   #   pirates.json 與 player-clips.json
+│   ├── public/gameday/                #   190 場 MWG 靜態單場複盤 HTML
+│   └── src/                           #   core / components / views (5 大頁籤) / styles / tests
+├── ARCHITECTURE.md                    # 系統架構、資料流與 SQLite ER 圖總覽
+├── PROJECT_FILES.md                   # 完整專案程式碼及檔案清單
+├── AGENTS.md                          # 專案開發規範、爬蟲紅線與數據鐵則
+├── run_pipeline.py                    # 核心數據管線總入口
+├── run_pipeline_parse_only.bat        # Windows 離線解析重構批次腳本
+├── run_web_dev.bat                    # Windows 一鍵啟動前端開發預覽
+├── update_all.bat                     # Windows 一鍵更新當季戰績並推送 main
+└── update_full_discovery.bat          # Windows 全面探索全新賽事並推送 main
 ```
 
 ---
 
-## ☁️ 雲端每日自動更新與部署（GitHub Actions & Pages）
+## ☁️ 雲端自動化更新、Serverless GPU 與部署
 
-本儲存庫已內建自動化雙工作流程：
-1. **每日自動排程（[.github/workflows/update-data.yml](.github/workflows/update-data.yml)）**：
-   - 每天 **台灣時間 09:41（UTC 01:41）** 自動啟動管線，依當前時間自動推算當季年度與賽季（`--auto-current`），並透過 `actions/cache` 保存歷史 `data/raw_html/` 快取。
-   - **僅在賽事／統計／名單有實質異動時**才會提交 `data/pirates.db`、`data/海盜隊網頁標題.csv` 與 `web/public/data/pirates.json` 至 `main`，並自動呼叫 [.github/workflows/deploy-web.yml](.github/workflows/deploy-web.yml) 重建與發布 GitHub Pages。
-   - 亦支援 **Run workflow** 手動觸發，可指定 `refresh_year`、`refresh_season`，或勾選 `discover`（探索新賽事網址，等同雲端版 `update_full_discovery.bat`）與 `force`（全量重抓快取）。
-2. **本地端限定手動更新入口**：
-   - 本機以 `run_web_dev.bat`（或 `npm run dev`）開啟看板時，Header 右側會顯示「**手動更新**」捷徑，點擊可快速開啟 GitHub Actions 手動觸發頁面；正式建置部署至 GitHub Pages 時會自動移除該按鈕，保持線上看板精簡純粹。
-3. **本機開發同步提醒**：
-   - 因雲端每日排程會自動推送最新 `data/pirates.db` 與 `web/public/data/pirates.json` 回 `main`，在本機修改程式碼或執行 `update_all.bat` 前，建議先執行 `git pull` 以避免合併衝突。
-4. **GitHub Pages 設定**：
-   - 前往 GitHub Repository 的 **Settings → Pages**，在 **Build and deployment → Source** 選擇 **GitHub Actions**。
+本儲存庫整合四條雲端工作流程與多種執行通道：
+
+1. **每日自動賽果同步（[.github/workflows/update-data.yml](.github/workflows/update-data.yml)）**：
+   - 每天 **台灣時間 09:41（UTC 01:41）** 自動啟動（亦透過 [scripts/gas/trigger_update_data.gs](scripts/gas/trigger_update_data.gs) 補強排程延遲）：條件式增量同步去敏 Manifest → `run_pipeline.py --auto-current` → 免 GPU Track M 片段直建、`export_pbp_review.py --all` 與 `verify.py` → **僅於有實質異動時**提交 `[skip ci]` 並透過 `workflow_call` 呼叫 `deploy-web.yml`。
+   - 支援手動 **Run workflow** 指定 `refresh_year`、`refresh_season`、`discover` 或 `force`。
+2. **賽事精華與 Manifest 同步（[.github/workflows/sync-highlights.yml](.github/workflows/sync-highlights.yml)）**：
+   - 手動 `workflow_dispatch` 觸發（支援 `dry_run`、`max_uploads`、`subfolder`、`match_only`、`manifests_only`、`run_track_m_clips` 等選項），完成 Google Drive 精華上傳 YouTube、離線三層配對、Track M 與 Gameday 精華膠囊同步後按異動提交並部署。
+3. **Modal Serverless GPU 與 Google Colab 雲端辨識**：
+   - [scripts/modal_clips_scheduler.py](scripts/modal_clips_scheduler.py) 採用兩階段極致省費架構：每日 09:50 先以 CPU 守門零流量檢查是否有新影片需啟動 GPU（可走 Track M 或無新片則近乎零成本），需要時才喚起 L4 GPU Worker；亦可透過 [.github/workflows/trigger-modal-clips.yml](.github/workflows/trigger-modal-clips.yml) 手動觸發或使用 `notebooks/colab_clips_auto_sync.ipynb` 於 Google Colab 執行。
+4. **開發模式限定本機更新入口**：
+   - 本機以 `run_web_dev.bat`（或 `npm run dev`）開啟看板時，會動態載入 `local-clips-updater.ts` 與 `vite-plugin-local-clips.ts`（僅限 `127.0.0.1` / `::1`），並顯示 GitHub Actions 手動更新捷徑；正式建置部署至 GitHub Pages 時會自動 Tree-Shake 移除。
+5. **本機開發同步提醒**：
+   - 雲端排程會自動推送最新 `data/pirates.db`、`web/public/data/*.json` 與 `web/public/gameday/*.html` 回 `main`；本機修改或執行批次檔前請先執行 `git pull` 以避免衝突。
+6. **GitHub Pages 線上部署（[.github/workflows/deploy-web.yml](.github/workflows/deploy-web.yml)）**：
+   - **Settings → Pages → Build and deployment → Source** 選擇 **GitHub Actions**。
    - **線上網址**：https://chinlinkao.github.io/taichung-pirates-analytics-mwg/

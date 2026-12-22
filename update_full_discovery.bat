@@ -30,8 +30,22 @@ git add .
 git diff-index --quiet HEAD
 if errorlevel 1 (
     git commit -m "update: 全面探索並同步最新賽事數據"
+    if errorlevel 1 (
+        echo.
+        echo [!] Git 提交失敗，取消推送。
+        echo.
+        pause
+        exit /b 1
+    )
 )
 git pull --rebase origin main
+if errorlevel 1 (
+    echo.
+    echo [!] Git 拉取合併失敗，請確認是否有衝突。
+    echo.
+    pause
+    exit /b 1
+)
 git push origin main
 
 if errorlevel 1 (
@@ -45,8 +59,8 @@ if errorlevel 1 (
 echo.
 echo ==========================================================
 echo [3/3] 全流程完成！
-echo 數據已成功推送到 GitHub，Streamlit Cloud 正在自動更新線上看板！
-echo 線上網址: https://taichung-pirates-analytics-8daxykwaebdotzf79m37ya.streamlit.app/
+echo 數據與靜態 JSON 已推送至 GitHub，將自動觸發線上看板更新！
+echo [新版看板] https://chinlinkao.github.io/taichung-pirates-analytics-mwg/
 echo ==========================================================
 echo.
 pause
