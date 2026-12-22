@@ -401,6 +401,50 @@ class TestHighlightsSync(unittest.TestCase):
         self.assertEqual(drv2["creds"]["scopes"], SCOPES)
         self.assertEqual(yt2["creds"]["token"], "drv_tok")
 
+        # 3. 單 Token 且僅需 Drive 時（如 update-data.yml --manifests-only），僅請求 DRIVE_SCOPES
+        captured_cred_calls.clear()
+        with (
+            patch.dict(
+                os.environ,
+                {
+                    "GOOGLE_CLIENT_ID": "cid",
+                    "GOOGLE_CLIENT_SECRET": "csec",
+                    "GOOGLE_REFRESH_TOKEN": "drv_tok",
+                    "YOUTUBE_REFRESH_TOKEN": "",
+                },
+                clear=False,
+            ),
+            patch("src.highlights_sync.build_google_credentials", side_effect=_fake_build_creds),
+            patch("src.highlights_sync.build_google_services", side_effect=_fake_build_services),
+        ):
+            drv_only, yt_none = build_drive_and_youtube_services(need_drive=True, need_youtube=False)
+
+        self.assertEqual(len(captured_cred_calls), 1)
+        self.assertEqual(drv_only["creds"], {"token": "drv_tok", "scopes": DRIVE_SCOPES, "env_name": "GOOGLE_REFRESH_TOKEN"})
+        self.assertIsNone(yt_none)
+
+        # 4. 單 Token 且僅需 YouTube 時，僅請求 YOUTUBE_SCOPES
+        captured_cred_calls.clear()
+        with (
+            patch.dict(
+                os.environ,
+                {
+                    "GOOGLE_CLIENT_ID": "cid",
+                    "GOOGLE_CLIENT_SECRET": "csec",
+                    "GOOGLE_REFRESH_TOKEN": "drv_tok",
+                    "YOUTUBE_REFRESH_TOKEN": "",
+                },
+                clear=False,
+            ),
+            patch("src.highlights_sync.build_google_credentials", side_effect=_fake_build_creds),
+            patch("src.highlights_sync.build_google_services", side_effect=_fake_build_services),
+        ):
+            drv_none, yt_only = build_drive_and_youtube_services(need_drive=False, need_youtube=True)
+
+        self.assertEqual(len(captured_cred_calls), 1)
+        self.assertIsNone(drv_none)
+        self.assertEqual(yt_only["creds"], {"token": "drv_tok", "scopes": YOUTUBE_SCOPES, "env_name": "GOOGLE_REFRESH_TOKEN"})
+
     def test_upsert_env_preserves_existing_keys_when_adding_youtube_token(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             env_path = Path(tmp) / ".env"

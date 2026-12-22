@@ -201,7 +201,13 @@ def build_drive_and_youtube_services(
             _, youtube_service = build_google_services(yt_creds, need_drive=False, need_youtube=True)
         return drive_service, youtube_service
 
-    creds = build_google_credentials(scopes=SCOPES, token_env_name="GOOGLE_REFRESH_TOKEN")
+    if need_drive and not need_youtube:
+        single_scopes = DRIVE_SCOPES
+    elif need_youtube and not need_drive:
+        single_scopes = YOUTUBE_SCOPES
+    else:
+        single_scopes = SCOPES
+    creds = build_google_credentials(scopes=single_scopes, token_env_name="GOOGLE_REFRESH_TOKEN")
     return build_google_services(creds, need_drive=need_drive, need_youtube=need_youtube)
 
 
