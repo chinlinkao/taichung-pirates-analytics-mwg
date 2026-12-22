@@ -25,6 +25,7 @@ from src.highlights_sync import (
     list_local_manifest_files,
     sync_gemini_manifests,
     sync_highlights,
+    writeback_highlight_to_sheet,
 )
 from tests.test_highlights_match import _seed_test_db
 
@@ -789,6 +790,139 @@ class TestHighlightsSync(unittest.TestCase):
             self.assertEqual(res_with_db["synced"], 1)
             self.assertEqual(res_with_db["invalid"], 0)
             self.assertTrue((cache_dir / "_PqyNudo1P4.json").exists())
+
+    def test_p0_segment_and_temp_files_blocked_in_drive_and_local_listing(self) -> None:
+        sub_name = "20260405_8096_BH_M_mE5vsA_G15"
+        tree = {
+            "root_hl": [
+                {"id": "sub_b", "name": sub_name, "mimeType": FOLDER_MIME},
+                {"id": "drv_part2_main", "name": "20260704_8943_AgV3yQK3dHY_G11_part_2.mp4", "mimeType": "video/mp4", "size": "999"},
+                {"id": "drv_tmp", "name": ".20260405_8096.merging.tmp.mp4", "mimeType": "video/mp4", "size": "111"},
+            ],
+            "sub_b": [
+                {"id": "seg_1", "name": f"{sub_name}_part01_PA01a.mp4", "mimeType": "video/mp4", "size": "100"},
+                {"id": "seg_2", "name": f"{sub_name}_part02_PA02.mp4", "mimeType": "video/mp4", "size": "100"},
+                {"id": "seg_3", "name": f"{sub_name}_part03_PA03-PA05.mp4", "mimeType": "video/mp4", "size": "100"},
+                {"id": "seg_4", "name": f"{sub_name}_seg001.mp4", "mimeType": "video/mp4", "size": "100"},
+                {"id": "drv_real_main", "name": f"{sub_name}.mp4", "mimeType": "video/mp4", "size": "5000"},
+                {"id": "drv_sub_tmp", "name": f".{sub_name}.merging.tmp.mp4", "mimeType": "video/mp4", "size": "50"},
+            ],
+        }
+        drive = _FakeDriveService(tree, {})
+        drive_items = list_drive_highlight_files(drive, "root_hl")
+        self.assertEqual(
+            [i["drive_file_id"] for i in drive_items],
+            ["drv_part2_main", "drv_real_main"],
+        )
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "highlights"
+            sub = root / sub_name
+            sub.mkdir(parents=True)
+            (sub / f"{sub_name}_part01_PA01a.mp4").write_bytes(b"s1")
+            (sub / f"{sub_name}_part02_PA02-PA04.mp4").write_bytes(b"s2")
+            (sub / f"{sub_name}_seg002.mp4").write_bytes(b"s3")
+            (sub / f".{sub_name}.merging.tmp.mp4").write_bytes(b"tmp")
+            (sub / f"{sub_name}.mp4").write_bytes(b"main")
+            (root / "20260704_8943_AgV3yQK3dHY_G11_part_2.mp4").write_bytes(b"part2")
+
+            local_items = list_local_highlight_files(root, scan_subfolders=True)
+            self.assertEqual(
+                [i["file_name"] for i in local_items],
+                ["20260704_8943_AgV3yQK3dHY_G11_part_2.mp4", f"{sub_name}.mp4"],
+            )
+
+    def test_sync_highlights_auto_merge_and_dual_sheet_writeback(self) -> None:
+        header = [
+            "job_id", "game_date", "game_name", "youtube_url", "yt_video_id",
+            "official_pbp_url", "official_game_id", "pure_visual", "status",
+            "attempts", "pa_count", "needs_review_count", "drive_folder_url",
+            "error_note", "updated_at", "youtube_url_2", "yt_highlight_url", "merge_status",
+        ]
+        sheet_data = {
+            "new_games_queue!A1:R": [
+                header,
+                ["N001", "20261220", "G26", "https://www.youtube.com/watch?v=XegkC7ILcrs", "XegkC7ILcrs", "", "468", "FALSE", "DONE", "1", "30", "0", "", "", "", "", "", ""],
+            ],
+            "baseball_pa_batch_queue!A1:R": [
+                header,
+                ["G071", "20260405", "G15", "https://www.youtube.com/watch?v=BH_M_mE5vsA", "BH_M_mE5vsA", "", "8096", "FALSE", "DONE", "1", "46", "0", "", "", "", "https://youtu.be/SECOND12345", "", ""],
+            ],
+        }
+        updated_calls: list[dict] = []
+
+        class _FakeValues:
+            def get(self, spreadsheetId: str, range: str):
+                return _FakeExecute({"values": sheet_data.get(range, [])})
+
+            def update(self, spreadsheetId: str, range: str, valueInputOption: str, body: dict):
+                updated_calls.append({"range": range, "body": body, "opt": valueInputOption})
+                return _FakeExecute({})
+
+        class _FakeSpreadsheets:
+            def values(self):
+                return _FakeValues()
+
+        class _FakeSheetsService:
+            def spreadsheets(self):
+                return _FakeSpreadsheets()
+
+        sheets = _FakeSheetsService()
+        # 1. 優先命中 new_games_queue
+        wb1 = writeback_highlight_to_sheet(
+            sheets,
+            "sheet_123",
+            video_url="https://www.youtube.com/watch?v=HL_NEW_1",
+            source_video_ids=["XegkC7ILcrs"],
+        )
+        self.assertEqual(wb1, {"sheet_name": "new_games_queue", "row_index": 2, "job_id": "N001"})
+        self.assertEqual(updated_calls[-1]["range"], "new_games_queue!Q2:R2")
+        self.assertEqual(updated_calls[-1]["body"]["values"], [["https://www.youtube.com/watch?v=HL_NEW_1", "MERGED_UPLOADED"]])
+
+        # 2. 命中 baseball_pa_batch_queue 的 youtube_url_2
+        wb2 = writeback_highlight_to_sheet(
+            sheets,
+            "sheet_123",
+            video_url="https://www.youtube.com/watch?v=HL_OLD_2",
+            source_video_ids=["SECOND12345"],
+        )
+        self.assertEqual(wb2, {"sheet_name": "baseball_pa_batch_queue", "row_index": 2, "job_id": "G071"})
+        self.assertEqual(updated_calls[-1]["range"], "baseball_pa_batch_queue!Q2:R2")
+
+        # 3. auto_merge=True 在掃描前先呼叫 merge_highlights；writeback 異常不中斷主流程
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_dir = Path(tmp)
+            db_path = tmp_dir / "pirates.db"
+            conn = _seed_test_db(db_path)
+            conn.close()
+            sub_dir = tmp_dir / "20261026_468_XegkC7ILcrs_臺中U12小聯盟_G16_台中小海盜黑_vs_台中仁美M"
+            sub_dir.mkdir()
+            (sub_dir / "20261026_468_XegkC7ILcrs_臺中U12小聯盟_G16_台中小海盜黑_vs_台中仁美M.mp4").write_bytes(b"mp4")
+            cache_path = tmp_dir / "highlight_videos.json"
+            youtube = _FakeYoutubeService(
+                [{"id": "YT_AUTO_1", "snippet": {"channelId": "UC1"}, "status": {"privacyStatus": "unlisted"}}]
+            )
+            with (
+                patch("src.highlights_merge.merge_highlights", return_value={"merged": 1, "failed": 0}) as mock_merge,
+                patch("src.highlights_sync.MediaFileUpload", side_effect=lambda *a, **k: object()),
+                patch("src.highlights_sync.writeback_highlight_to_sheet", side_effect=RuntimeError("boom")),
+            ):
+                summary = sync_highlights(
+                    local_dir=sub_dir,
+                    dry_run=False,
+                    run_match=False,
+                    sync_manifests=False,
+                    auto_merge=True,
+                    writeback_sheet=True,
+                    sheet_id="sheet_123",
+                    sheets_service=sheets,
+                    db_path=db_path,
+                    cache_path=cache_path,
+                    youtube_service=youtube,
+                )
+            mock_merge.assert_called_once()
+            self.assertEqual(summary["uploaded"], 1)
+            self.assertEqual(summary["merge"], {"merged": 1, "failed": 0})
 
 
 if __name__ == "__main__":

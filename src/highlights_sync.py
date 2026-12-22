@@ -46,6 +46,7 @@ from src.highlights_match import (
     resolve_highlight_event,
     save_highlights_cache,
 )
+from src.highlights_merge import is_segment_video_filename, is_temp_merge_filename
 from src.youtube_match import load_match_events
 
 try:
@@ -69,7 +70,10 @@ except ImportError:  # pragma: no cover
 
 DRIVE_SCOPES = ["https://www.googleapis.com/auth/drive"]
 YOUTUBE_SCOPES = ["https://www.googleapis.com/auth/youtube"]
+SHEETS_SCOPES = ["https://www.googleapis.com/auth/spreadsheets"]
 SCOPES = DRIVE_SCOPES + YOUTUBE_SCOPES
+DEFAULT_QUEUE_SHEETS: tuple[str, ...] = ("new_games_queue", "baseball_pa_batch_queue")
+_YOUTUBE_ID_IN_URL_RE = re.compile(r"(?:[?&]v=|youtu\.be/|/live/|/shorts/|/embed/)([A-Za-z0-9_-]{11})")
 FOLDER_MIME = "application/vnd.google-apps.folder"
 CHUNK_SIZE_BYTES = 16 * 1024 * 1024  # 16 MB
 DEFAULT_MAX_UPLOADS = 5
@@ -96,6 +100,18 @@ def _escape_drive_q(value: str) -> str:
 
 def _is_video_filename(name: str) -> bool:
     return Path(name).suffix.lower() in KNOWN_VIDEO_EXTENSIONS
+
+
+def _is_uploadable_video_filename(name: str, label: str = "") -> bool:
+    """判定是否為可上傳之主精華影片；嚴格阻擋分段碎段與合併暫存檔。"""
+    if not _is_video_filename(name):
+        return False
+    if is_temp_merge_filename(name):
+        return False
+    if is_segment_video_filename(name):
+        print(f"  [WARN] 略過疑似分段碎段影片：{label or name}", flush=True)
+        return False
+    return True
 
 
 def build_google_credentials(
@@ -257,13 +273,14 @@ def list_drive_highlight_files(
         for item in sub_children:
             if item.get("mimeType") == FOLDER_MIME:
                 continue
-            if not _is_video_filename(item.get("name", "")):
+            item_name = item.get("name", "")
+            if not _is_uploadable_video_filename(item_name, f"{target_sub['name']}/{item_name}"):
                 continue
             results.append(
                 {
                     "source_type": "drive",
                     "drive_file_id": item["id"],
-                    "file_name": item["name"],
+                    "file_name": item_name,
                     "parent_folder_id": target_sub["id"],
                     "parent_folder_name": target_sub["name"],
                     "size_bytes": int(item["size"]) if item.get("size") else None,
@@ -280,19 +297,20 @@ def list_drive_highlight_files(
                 for sub_item in sub_children:
                     if sub_item.get("mimeType") == FOLDER_MIME:
                         continue
-                    if not _is_video_filename(sub_item.get("name", "")):
+                    sub_name = sub_item.get("name", "")
+                    if not _is_uploadable_video_filename(sub_name, f"{name}/{sub_name}"):
                         continue
                     results.append(
                         {
                             "source_type": "drive",
                             "drive_file_id": sub_item["id"],
-                            "file_name": sub_item["name"],
+                            "file_name": sub_name,
                             "parent_folder_id": item["id"],
                             "parent_folder_name": name,
                             "size_bytes": int(sub_item["size"]) if sub_item.get("size") else None,
                         }
                     )
-            elif _is_video_filename(name):
+            elif _is_uploadable_video_filename(name, name):
                 results.append(
                     {
                         "source_type": "drive",
@@ -320,7 +338,7 @@ def list_local_highlight_files(
     results: list[dict[str, Any]] = []
     for entry in sorted(root.iterdir(), key=lambda p: p.name):
         if entry.is_file():
-            if not _is_video_filename(entry.name):
+            if not _is_uploadable_video_filename(entry.name, f"{root.name}/{entry.name}"):
                 continue
             parent_hint = root.name if root.name.lower() != "highlights" else None
             results.append(
@@ -338,7 +356,9 @@ def list_local_highlight_files(
             if entry.name.strip().lower() in IGNORED_SUBFOLDER_NAMES:
                 continue
             for sub_entry in sorted(entry.iterdir(), key=lambda p: p.name):
-                if sub_entry.is_file() and _is_video_filename(sub_entry.name):
+                if sub_entry.is_file() and _is_uploadable_video_filename(
+                    sub_entry.name, f"{entry.name}/{sub_entry.name}"
+                ):
                     results.append(
                         {
                             "source_type": "local",
@@ -987,6 +1007,126 @@ def _is_already_registered(
     return False
 
 
+def _col_index_to_a1(index: int) -> str:
+    """將 0-based 欄索引轉為 Excel/Sheets 欄字母（0 -> A, 16 -> Q, 17 -> R）。"""
+    result = ""
+    num = index + 1
+    while num > 0:
+        num, rem = divmod(num - 1, 26)
+        result = chr(65 + rem) + result
+    return result
+
+
+def _extract_all_yt_ids_from_cell(raw_value: str) -> set[str]:
+    """從儲存格內容萃取所有 11 碼 YouTube video_id（支援逗號分隔與 youtube_url_2）。"""
+    ids: set[str] = set()
+    text = (raw_value or "").strip()
+    if not text:
+        return ids
+    for token in re.split(r"[\s,;]+", text):
+        vid = extract_youtube_video_id(token)
+        if vid:
+            ids.add(vid)
+    for m in _YOUTUBE_ID_IN_URL_RE.finditer(text):
+        ids.add(m.group(1))
+    return ids
+
+
+def build_sheets_service(creds: Any = None) -> Any:
+    """建置 Google Sheets API v4 服務客戶端（需含 spreadsheets scope）。"""
+    if build is None:
+        raise RuntimeError(
+            "尚未安裝 google-api-python-client，請執行: pip install -r requirements-highlights.txt"
+        )
+    resolved_creds = creds or build_google_credentials(
+        scopes=SHEETS_SCOPES,
+        token_env_name="GOOGLE_REFRESH_TOKEN",
+    )
+    return build("sheets", "v4", credentials=resolved_creds, cache_discovery=False)
+
+
+def writeback_highlight_to_sheet(
+    sheets_service: Any,
+    spreadsheet_id: str,
+    *,
+    video_url: str,
+    source_video_ids: Iterable[str] = (),
+    official_game_id: Optional[str] = None,
+    merge_status: str = "MERGED_UPLOADED",
+    sheet_names: tuple[str, ...] = DEFAULT_QUEUE_SHEETS,
+) -> Optional[dict[str, Any]]:
+    """雙分頁聯掃回寫 Google Sheet Q/R 欄（優先 new_games_queue，次掃 baseball_pa_batch_queue）。"""
+    target_yt_ids = {
+        vid for raw in source_video_ids if (vid := extract_youtube_video_id(str(raw or "")))
+    }
+    target_game_id = str(official_game_id or "").strip()
+    if not target_yt_ids and not target_game_id:
+        return None
+
+    for sheet_name in sheet_names:
+        try:
+            resp = (
+                sheets_service.spreadsheets()
+                .values()
+                .get(spreadsheetId=spreadsheet_id, range=f"{sheet_name}!A1:R")
+                .execute()
+            )
+        except Exception as err:
+            print(f"  [WARN] 讀取工作表 {sheet_name} 失敗，跳過：{err}", flush=True)
+            continue
+
+        values = resp.get("values") or []
+        if not values:
+            continue
+        header = [str(h or "").strip() for h in values[0]]
+        col_index = {name: idx for idx, name in enumerate(header) if name}
+        url_col = col_index.get("yt_highlight_url", 16)  # 預設 Q 欄
+        status_col = col_index.get("merge_status", 17)  # 預設 R 欄
+
+        for row_offset, row in enumerate(values[1:], start=2):
+            row_yt_ids: set[str] = set()
+            for col_name in ("yt_video_id", "youtube_url", "youtube_url_2"):
+                c_idx = col_index.get(col_name)
+                if c_idx is not None and c_idx < len(row):
+                    row_yt_ids.update(_extract_all_yt_ids_from_cell(str(row[c_idx])))
+
+            gid_idx = col_index.get("official_game_id")
+            row_game_id = (
+                str(row[gid_idx]).strip() if gid_idx is not None and gid_idx < len(row) else ""
+            )
+
+            matched = (bool(target_yt_ids) and bool(target_yt_ids & row_yt_ids)) or (
+                bool(target_game_id) and row_game_id == target_game_id
+            )
+            if not matched:
+                continue
+
+            url_a1 = f"{sheet_name}!{_col_index_to_a1(url_col)}{row_offset}"
+            status_a1 = f"{sheet_name}!{_col_index_to_a1(status_col)}{row_offset}"
+            if status_col == url_col + 1:
+                write_range = f"{url_a1}:{_col_index_to_a1(status_col)}{row_offset}"
+                sheets_service.spreadsheets().values().update(
+                    spreadsheetId=spreadsheet_id,
+                    range=write_range,
+                    valueInputOption="USER_ENTERED",
+                    body={"values": [[video_url, merge_status]]},
+                ).execute()
+            else:
+                for target_range, cell_val in ((url_a1, video_url), (status_a1, merge_status)):
+                    sheets_service.spreadsheets().values().update(
+                        spreadsheetId=spreadsheet_id,
+                        range=target_range,
+                        valueInputOption="USER_ENTERED",
+                        body={"values": [[cell_val]]},
+                    ).execute()
+
+            job_id_idx = col_index.get("job_id", 0)
+            job_id = str(row[job_id_idx]).strip() if job_id_idx < len(row) else ""
+            return {"sheet_name": sheet_name, "row_index": row_offset, "job_id": job_id}
+
+    return None
+
+
 def sync_highlights(
     folder_id: Optional[str] = None,
     subfolder: Optional[str] = None,
@@ -1005,6 +1145,10 @@ def sync_highlights(
     manifests_only: bool = False,
     manifest_cache_dir: Path | str = DEFAULT_MANIFEST_CACHE_DIR,
     import_manifests: bool = False,
+    auto_merge: bool = False,
+    writeback_sheet: bool = False,
+    sheet_id: Optional[str] = None,
+    sheets_service: Any = None,
 ) -> dict[str, Any]:
     """執行賽事精華影片偵測、標題組裝、上傳 YouTube、原子寫入註冊表與移入 uploaded/。"""
     _load_env_if_available()
@@ -1013,6 +1157,7 @@ def sync_highlights(
     resolved_playlist_id = (
         playlist_id or os.environ.get("YOUTUBE_HIGHLIGHTS_PLAYLIST_ID") or ""
     ).strip() or None
+    resolved_sheet_id = (sheet_id or os.environ.get("GDRIVE_BATCH_QUEUE_SHEET_ID") or "").strip() or None
 
     use_local = local_dir is not None
     if not use_local and not resolved_folder_id:
@@ -1061,6 +1206,21 @@ def sync_highlights(
             summary["manifest_import"] = _run_manifest_import_step(manifest_cache_dir, db_path)
         return summary
 
+    # 1.5 選配：列舉待上傳影片前先自動補位合併未合併的多段精華
+    merge_summary: Optional[dict[str, Any]] = None
+    if auto_merge:
+        from src.highlights_merge import merge_highlights
+
+        print("\n>>> 執行自動補位無損合併 (highlights_merge.py)...", flush=True)
+        merge_summary = merge_highlights(
+            local_dir=local_dir,
+            scan_subfolders=scan_subfolders,
+            folder_id=resolved_folder_id if not use_local else None,
+            subfolder=subfolder,
+            drive_service=drive_service if not use_local else None,
+            dry_run=dry_run,
+        )
+
     if not dry_run and youtube_service is not None:
         _log_target_youtube_channel(youtube_service)
 
@@ -1099,6 +1259,7 @@ def sync_highlights(
             "dry_run": dry_run,
             "results": [],
             "manifests": manifest_summary,
+            "merge": merge_summary,
         }
 
         print(f"[INFO] 掃描完成：共發現 {len(candidates)} 支待檢查精華影片（上限 {max_uploads} 支）")
@@ -1232,6 +1393,34 @@ def sync_highlights(
                     flush=True,
                 )
 
+            # 6. 選配回寫 Google Sheet 雙分頁 Q/R 欄（失敗僅告警，不影響上傳主紀錄）
+            sheet_writeback_info: Optional[dict[str, Any]] = None
+            if writeback_sheet and resolved_sheet_id:
+                try:
+                    if sheets_service is None:
+                        sheets_service = build_sheets_service()
+                    sheet_writeback_info = writeback_highlight_to_sheet(
+                        sheets_service,
+                        resolved_sheet_id,
+                        video_url=f"https://www.youtube.com/watch?v={video_id}",
+                        source_video_ids=parsed.get("source_video_ids") or [],
+                        official_game_id=parsed.get("site_match_id"),
+                        merge_status="MERGED_UPLOADED",
+                    )
+                    if sheet_writeback_info:
+                        print(
+                            f"    已回寫 Google Sheet：{sheet_writeback_info['sheet_name']} "
+                            f"第 {sheet_writeback_info['row_index']} 列 (job_id={sheet_writeback_info['job_id']})",
+                            flush=True,
+                        )
+                    else:
+                        print("    [INFO] Google Sheet 雙分頁未命中對應列，略過回寫。", flush=True)
+                except Exception as wb_err:
+                    print(
+                        f"    [WARN] 回寫 Google Sheet 失敗（不影響 YouTube 上傳與註冊表）：{wb_err}",
+                        flush=True,
+                    )
+
             summary["uploaded"] += 1
             summary["results"].append(
                 {
@@ -1241,6 +1430,7 @@ def sync_highlights(
                     "url": f"https://www.youtube.com/watch?v={video_id}",
                     "privacy_status": actual_privacy,
                     "title": yt_title,
+                    "sheet_writeback": sheet_writeback_info,
                 }
             )
     finally:
@@ -1315,6 +1505,21 @@ def main() -> None:
         action="store_true",
         help="非 dry-run 同步完成後連帶執行 import_gemini_manifest.py --apply 校準",
     )
+    parser.add_argument(
+        "--auto-merge",
+        action="store_true",
+        help="掃描待上傳精華影片前，先呼叫 highlights_merge.py 自動補位合併未合併場次",
+    )
+    parser.add_argument(
+        "--writeback-sheet",
+        action="store_true",
+        help="上傳成功後雙分頁聯掃回寫 Google Sheet Q/R 欄（yt_highlight_url / merge_status）",
+    )
+    parser.add_argument(
+        "--sheet-id",
+        type=str,
+        help="選填：指定批次佇列 Google Sheet ID（預設讀取環境變數 GDRIVE_BATCH_QUEUE_SHEET_ID）",
+    )
     args = parser.parse_args()
 
     sync_highlights(
@@ -1333,6 +1538,9 @@ def main() -> None:
         manifests_only=args.manifests_only,
         manifest_cache_dir=args.manifest_cache_dir,
         import_manifests=args.import_manifests,
+        auto_merge=args.auto_merge,
+        writeback_sheet=args.writeback_sheet,
+        sheet_id=args.sheet_id,
     )
 
 
