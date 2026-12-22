@@ -685,6 +685,111 @@ class TestHighlightsSync(unittest.TestCase):
         multi_folder = "20261026_468_XegkC7ILcrs_akXKpIQUDTM_G16"
         self.assertIsNone(_resolve_manifest_video_id({"clips": []}, multi_folder))
 
+    def test_resolve_manifest_video_id_underscore_payload_and_known_fallback(self) -> None:
+        from src.highlights_sync import _resolve_manifest_video_id
+
+        # 1. payload.source 為本機暫存路徑時，從含底線之標準場次資料夾名解析 11 碼 ID
+        local_source_payload = {"source": "/tmp/baseball_pa_G067/raw_hq.mp4", "clips": []}
+        underscore_folders = [
+            ("20260502_8360__PqyNudo1P4_【臺中U12_大聯盟】G19_德芙蘭黑熊_vs_台中小海盜", "_PqyNudo1P4"),
+            ("20260503_8365_34VfvsLY_Vo_【臺中U10_小聯盟】G14_台中小海盜(白)B_vs_台中戰狼", "34VfvsLY_Vo"),
+            ("20260531_8699_eRYHGLT_ssM_【臺中U8】G16_台中小洋基_vs_台中小海盜(白)", "eRYHGLT_ssM"),
+            ("20260621_8886_FChV_H1s3pc_【臺中U10_小聯盟】G22_台中擊速王牌_vs_台中小海盜(白)B", "FChV_H1s3pc"),
+        ]
+        for folder_name, expected_vid in underscore_folders:
+            with self.subTest(folder=folder_name):
+                self.assertEqual(
+                    _resolve_manifest_video_id(local_source_payload, folder_name),
+                    expected_vid,
+                )
+
+        # 2. payload.video_id 直接提供合法 11 碼 ID 時可直接解析
+        self.assertEqual(
+            _resolve_manifest_video_id(
+                {"source": "/tmp/raw.mp4", "video_id": "_PqyNudo1P4", "clips": []},
+                None,
+            ),
+            "_PqyNudo1P4",
+        )
+
+        # 3. 含底線之多段影片資料夾缺 source 時仍拒絕猜測（即使提供 known_video_ids 也不得覆蓋）
+        multi_us_folder = "20261026_468__PqyNudo1P4_34VfvsLY_Vo_G16"
+        self.assertIsNone(
+            _resolve_manifest_video_id(
+                local_source_payload,
+                multi_us_folder,
+                known_video_ids={"_PqyNudo1P4"},
+            )
+        )
+
+        # 4. 非標準無日期前綴資料夾可透過 known_video_ids / db_path 後備解析並寫入快取
+        non_std_folder = "G19__PqyNudo1P4_德芙蘭黑熊"
+        self.assertIsNone(_resolve_manifest_video_id(local_source_payload, non_std_folder))
+        self.assertEqual(
+            _resolve_manifest_video_id(
+                local_source_payload,
+                non_std_folder,
+                known_video_ids={"_PqyNudo1P4", "34VfvsLY_Vo"},
+            ),
+            "_PqyNudo1P4",
+        )
+        # 命中多筆已知 ID 時拒絕猜測
+        self.assertIsNone(
+            _resolve_manifest_video_id(
+                local_source_payload,
+                "G19__PqyNudo1P4_34VfvsLY_Vo_雙段",
+                known_video_ids={"_PqyNudo1P4", "34VfvsLY_Vo"},
+            )
+        )
+
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_dir = Path(tmp)
+            db_path = tmp_dir / "pirates.db"
+            conn = _seed_test_db(db_path)
+            with conn:
+                conn.execute(
+                    """
+                    INSERT INTO youtube_videos (
+                        video_id, channel_id, channel_handle, title, url, is_match_video
+                    )
+                    VALUES (
+                        '_PqyNudo1P4', 'UC1', '@justbestgames6021',
+                        '【臺中U12 大聯盟】G19 德芙蘭黑熊 vs 台中小海盜',
+                        'https://www.youtube.com/watch?v=_PqyNudo1P4', 1
+                    );
+                    """
+                )
+            conn.close()
+
+            root = tmp_dir / "highlights"
+            sub = root / non_std_folder
+            sub.mkdir(parents=True)
+            (sub / "pa_clips_manifest.json").write_text(
+                json.dumps({"source": "/tmp/raw.mp4", "clips": [{"pa_id": "PA_01"}]}),
+                encoding="utf-8",
+            )
+            cache_dir = tmp_dir / "gemini_manifests"
+
+            # 未提供 db_path 時無法解析非標準資料夾
+            res_no_db = sync_gemini_manifests(
+                local_dir=root,
+                scan_subfolders=True,
+                manifest_cache_dir=cache_dir,
+            )
+            self.assertEqual(res_no_db["synced"], 0)
+            self.assertEqual(res_no_db["invalid"], 1)
+
+            # 提供 db_path 時應透過 youtube_videos 後備解析成功
+            res_with_db = sync_gemini_manifests(
+                local_dir=root,
+                scan_subfolders=True,
+                manifest_cache_dir=cache_dir,
+                db_path=db_path,
+            )
+            self.assertEqual(res_with_db["synced"], 1)
+            self.assertEqual(res_with_db["invalid"], 0)
+            self.assertTrue((cache_dir / "_PqyNudo1P4.json").exists())
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -124,6 +124,48 @@ class TestHighlightsMatch(unittest.TestCase):
         self.assertEqual(fallback_parsed["team_a"], "台中戰狼")
         self.assertEqual(fallback_parsed["team_b"], "台中小海盜黑")
 
+    def test_parse_structured_underscore_video_ids_and_negative_cases(self) -> None:
+        cases = [
+            (
+                "20260502_8360__PqyNudo1P4_【臺中U12_大聯盟】G19_德芙蘭黑熊_vs_台中小海盜",
+                ["_PqyNudo1P4"],
+            ),
+            (
+                "20260503_8365_34VfvsLY_Vo_【臺中U10_小聯盟】G14_台中小海盜(白)B_vs_台中戰狼",
+                ["34VfvsLY_Vo"],
+            ),
+            (
+                "20260531_8699_eRYHGLT_ssM_【臺中U8】G16_台中小洋基_vs_台中小海盜(白)",
+                ["eRYHGLT_ssM"],
+            ),
+            (
+                "20260621_8886_FChV_H1s3pc_【臺中U10_小聯盟】G22_台中擊速王牌_vs_台中小海盜(白)B",
+                ["FChV_H1s3pc"],
+            ),
+            ("20261018_9999__L0x_dlWv1o_多底線測試", ["_L0x_dlWv1o"]),
+            ("20261018_9999_abcd123456__結尾底線測試", ["abcd123456_"]),
+            ("20261018_2_l3YjUJ2gU_海盜內戰", ["2_l3YjUJ2gU"]),
+            ("20261018_123_abcDEF0_海盜內戰", ["123_abcDEF0"]),
+            (
+                "20261026_468__PqyNudo1P4_34VfvsLY_Vo_G16",
+                ["_PqyNudo1P4", "34VfvsLY_Vo"],
+            ),
+        ]
+        for name, expected in cases:
+            with self.subTest(name=name):
+                parsed = parse_highlight_filename(name)
+                self.assertEqual(parsed["source_video_ids"], expected)
+
+        # 負面防誤判：日期與層級/組別中繼詞不得被誤判為 YouTube video_id
+        for non_vid_name in (
+            "2026-10-26_0930_U12_台中小海盜黑_vs_台中仁美M.mp4",
+            "20261026_468_U12_Major_1_台中小海盜",
+            "20261026_468_Part1_720p3_台中小海盜",
+        ):
+            with self.subTest(name=non_vid_name):
+                parsed = parse_highlight_filename(non_vid_name)
+                self.assertEqual(parsed["source_video_ids"], [])
+
     def test_tier1_and_tier2_resolution_including_doubleheader_and_civil_war(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             db_path = Path(tmp) / "pirates.db"

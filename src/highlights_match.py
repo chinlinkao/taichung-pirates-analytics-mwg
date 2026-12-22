@@ -117,6 +117,69 @@ def _is_plausible_yt_id(token: str) -> bool:
     return True
 
 
+_STRUCTURED_DATE_WITH_ID_PREFIX_RE = re.compile(
+    r"^(?:20\d{2}[-./]?\d{2}[-./]?\d{2})_(?:(?:id|match|m)[_-]?\d{1,6}|\d{3,6})_",
+    re.IGNORECASE,
+)
+_STRUCTURED_DATE_ONLY_PREFIX_RE = re.compile(
+    r"^(?:20\d{2}[-./]?\d{2}[-./]?\d{2})_"
+)
+_STRUCTURED_VID_SEG_RE = re.compile(
+    r"^([A-Za-z0-9_-]{11})(?=$|[\s_\[\]()【】.])"
+)
+_METADATA_SUBTOKEN_RE = re.compile(
+    r"^(?:u(?:8|10|12|15)|part\d*|pt\d*|major|minor|highlights?|\d{3,4}p\d*)$",
+    re.IGNORECASE,
+)
+
+
+def _is_plausible_structured_yt_id(token: str) -> bool:
+    """檢查結構化前綴位置之 11 碼候選字串是否為合法 YouTube video_id。
+
+    除沿用 `_is_plausible_yt_id()` 規則外，當候選含底線 `_` 時，
+    額外排除含有常見中繼詞子片段（如 `U12_Major_1`、`Part1_720p3`）的組合。
+    """
+    if not _is_plausible_yt_id(token):
+        return False
+    if "_" in token:
+        for part in token.split("_"):
+            if part and _METADATA_SUBTOKEN_RE.match(part):
+                return False
+    return True
+
+
+def _extract_structured_prefix_video_ids(norm: str) -> list[str]:
+    """從標準場次命名（`日期_[編號_]video_id_...`）依固定位置萃取 11 碼 video_id。
+
+    支援開頭底線、中段底線、多底線、結尾底線與多段影片連續拼接之 11 碼 ID。
+    """
+    for prefix_re in (_STRUCTURED_DATE_WITH_ID_PREFIX_RE, _STRUCTURED_DATE_ONLY_PREFIX_RE):
+        m_pre = prefix_re.match(norm)
+        if not m_pre:
+            continue
+        pos = m_pre.end()
+        extracted: list[str] = []
+        seen: set[str] = set()
+        while pos < len(norm):
+            m_seg = _STRUCTURED_VID_SEG_RE.match(norm[pos:])
+            if not m_seg:
+                break
+            cand = m_seg.group(1)
+            if not _is_plausible_structured_yt_id(cand):
+                break
+            if cand not in seen:
+                seen.add(cand)
+                extracted.append(cand)
+            pos += 11
+            if pos < len(norm) and norm[pos] == "_":
+                pos += 1
+            else:
+                break
+        if extracted:
+            return extracted
+    return []
+
+
 def _parse_single_name(raw_name: str, is_filename: bool = True) -> dict[str, Any]:
     """從單一檔名或資料夾名稱解析所有配對線索。"""
     base = _strip_video_extension(raw_name) if is_filename else raw_name
@@ -149,6 +212,8 @@ def _parse_single_name(raw_name: str, is_filename: bool = True) -> dict[str, Any
         _add_vid(m_yt.group(1))
     for m_br in re.finditer(r"[\[\(]([A-Za-z0-9_-]{11})[\]\)]", norm):
         _add_vid(m_br.group(1))
+    for svid in _extract_structured_prefix_video_ids(norm):
+        _add_vid(svid)
     for tok in re.split(r"[\s_\[\]()【】]+", norm):
         if _is_plausible_yt_id(tok):
             _add_vid(tok)

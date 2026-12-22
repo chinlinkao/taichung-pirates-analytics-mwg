@@ -17,13 +17,15 @@ import hashlib
 import json
 import os
 import random
+import re
 import shutil
+import sqlite3
 import sys
 import tempfile
 import time
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any, Iterable, Optional
 
 # 支援直接執行腳本時能匯入根目錄模組
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
@@ -519,26 +521,86 @@ def _is_manifest_unchanged(
     )
 
 
+def _load_known_youtube_video_ids(db_path: Optional[Path | str]) -> set[str]:
+    """唯讀載入 SQLite `youtube_videos` 中的合法 11 碼 video_id 集合，絕不建立空資料庫。"""
+    if not db_path:
+        return set()
+    path = Path(db_path)
+    if not path.exists() or not path.is_file():
+        return set()
+    try:
+        conn = sqlite3.connect(f"{path.resolve().as_uri()}?mode=ro", uri=True)
+    except (sqlite3.Error, OSError):
+        return set()
+    try:
+        has_table = conn.execute(
+            "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='youtube_videos';"
+        ).fetchone()[0]
+        if not has_table:
+            return set()
+        rows = conn.execute("SELECT video_id FROM youtube_videos;").fetchall()
+    except sqlite3.Error:
+        return set()
+    finally:
+        conn.close()
+
+    known: set[str] = set()
+    for row in rows:
+        vid = extract_youtube_video_id(str(row[0] or ""))
+        if vid:
+            known.add(vid)
+    return known
+
+
 def _resolve_manifest_video_id(
     payload: dict[str, Any],
     parent_folder_name: Optional[str],
+    known_video_ids: Optional[Iterable[str]] = None,
 ) -> Optional[str]:
-    """依 manifest 內容與上層資料夾名稱解析 11 碼 YouTube video_id。"""
-    vid = extract_youtube_video_id(str(payload.get("source") or ""))
-    if vid:
-        return vid
-    if parent_folder_name:
-        parsed = parse_highlight_filename(parent_folder_name)
-        src_vids = parsed.get("source_video_ids") or []
-        if len(src_vids) == 1:
-            return str(src_vids[0])
-        if len(src_vids) > 1:
+    """依 manifest 內容、上層資料夾結構與已知 YouTube ID 後備比對解析 11 碼 video_id。"""
+    for field in ("source", "video_id"):
+        vid = extract_youtube_video_id(str(payload.get(field) or ""))
+        if vid:
+            return vid
+
+    if not parent_folder_name:
+        return None
+
+    parsed = parse_highlight_filename(parent_folder_name)
+    src_vids = parsed.get("source_video_ids") or []
+    if len(src_vids) == 1:
+        return str(src_vids[0])
+    if len(src_vids) > 1:
+        print(
+            f"  [WARN] 資料夾 {parent_folder_name!r} 對應多段影片 {src_vids} 且 manifest 缺少 source，"
+            "拒絕猜測 video_id 以防張冠李戴",
+            flush=True,
+        )
+        return None
+
+    # 後備：僅在結構化解析完全無命中且有提供已知 ID 集合時，進行精準邊界掃描
+    if known_video_ids is not None:
+        search_text = str(parsed.get("raw_norm") or parent_folder_name)
+        matched_known: list[str] = []
+        seen_known: set[str] = set()
+        for raw_kvid in known_video_ids:
+            kvid = extract_youtube_video_id(str(raw_kvid or ""))
+            if not kvid or kvid in seen_known:
+                continue
+            seen_known.add(kvid)
+            if re.search(rf"(?<![A-Za-z0-9-]){re.escape(kvid)}(?![A-Za-z0-9-])", search_text):
+                matched_known.append(kvid)
+        if len(matched_known) == 1:
+            return matched_known[0]
+        if len(matched_known) > 1:
+            matched_known.sort()
             print(
-                f"  [WARN] 資料夾 {parent_folder_name!r} 對應多段影片 {src_vids} 且 manifest 缺少 source，"
+                f"  [WARN] 資料夾 {parent_folder_name!r} 命中多筆已知影片 {matched_known} 且 manifest 缺少 source，"
                 "拒絕猜測 video_id 以防張冠李戴",
                 flush=True,
             )
             return None
+
     return None
 
 
@@ -550,10 +612,20 @@ def sync_gemini_manifests(
     scan_subfolders: bool = False,
     manifest_cache_dir: Path | str = DEFAULT_MANIFEST_CACHE_DIR,
     dry_run: bool = False,
+    db_path: Optional[Path | str] = None,
+    known_video_ids: Optional[Iterable[str]] = None,
 ) -> dict[str, Any]:
     """增量同步 Google Drive 或本機目錄之 `pa_clips_manifest.json` 至本地快取。"""
     cache_dir = Path(manifest_cache_dir)
     index_path = cache_dir / MANIFEST_INDEX_FILENAME
+
+    resolved_known_vids: Optional[set[str]] = None
+    if known_video_ids is not None:
+        resolved_known_vids = {
+            vid for raw in known_video_ids if (vid := extract_youtube_video_id(str(raw or "")))
+        }
+    elif db_path is not None:
+        resolved_known_vids = _load_known_youtube_video_ids(db_path)
 
     if local_dir is not None:
         candidates = list_local_manifest_files(local_dir, scan_subfolders=scan_subfolders)
@@ -623,7 +695,11 @@ def sync_gemini_manifests(
             print(f"  [WARN] manifest 結構不合法（缺少 clips 清單），已略過：{label}")
             continue
 
-        video_id = _resolve_manifest_video_id(payload, parent_name)
+        video_id = _resolve_manifest_video_id(
+            payload,
+            parent_name,
+            known_video_ids=resolved_known_vids,
+        )
         if not video_id:
             summary["invalid"] += 1
             print(f"  [WARN] 無法解析 11 碼 YouTube video_id，已略過：{label}")
@@ -968,6 +1044,7 @@ def sync_highlights(
             scan_subfolders=scan_subfolders,
             manifest_cache_dir=manifest_cache_dir,
             dry_run=dry_run,
+            db_path=db_path,
         )
 
     if manifests_only:
