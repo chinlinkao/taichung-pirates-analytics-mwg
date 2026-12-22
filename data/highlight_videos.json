@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "updated_at": "2026-12-22T20:34:40Z",
+  "updated_at": "2026-12-22T21:04:44Z",
   "videos": {
     "ChHOF5wt_6A": {
       "video_id": "ChHOF5wt_6A",
@@ -981,6 +981,20 @@
       "match_date_hint": "2026-05-24",
       "part_label": null,
       "uploaded_at": "2026-12-22T20:34:40Z"
+    },
+    "NyyI-HnoaEs": {
+      "video_id": "NyyI-HnoaEs",
+      "drive_file_id": "1KTC5uW0ZFSFzWep0003miLT3afxoMHzi",
+      "drive_file_name": "20260524_8610_-Y3U72Vd9Rs_【臺中U10_小聯盟】G20_台中小海盜(白)B_vs_台中擊速王牌.mp4",
+      "parent_folder_name": "20260524_8610_-Y3U72Vd9Rs_【臺中U10_小聯盟】G20_台中小海盜(白)B_vs_台中擊速王牌",
+      "channel_id": "UCO1r585Go1bAsMtptACjEbw",
+      "title": "【2026春季 U10】台中小海盜(白)B vs 台中擊速王牌 賽事精華",
+      "url": "https://www.youtube.com/watch?v=NyyI-HnoaEs",
+      "privacy_status": "unlisted",
+      "duration_sec": null,
+      "match_date_hint": "2026-05-24",
+      "part_label": null,
+      "uploaded_at": "2026-12-22T21:04:44Z"
     }
   }
 }
