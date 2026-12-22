@@ -15,7 +15,7 @@ on:
         description: "單次最多上傳支數"
         required: false
         type: string
-        default: "5"
+        default: "25"
       privacy_status:
         description: "YouTube 影片隱私設定"
         required: false
@@ -139,7 +139,7 @@ jobs:
           INPUT_SUBFOLDER: ${{ inputs.subfolder }}
           INPUT_MANIFESTS_ONLY: ${{ inputs.manifests_only }}
         run: |
-          args=(--max-uploads "${INPUT_MAX_UPLOADS:-5}" --privacy "${INPUT_PRIVACY:-unlisted}")
+          args=(--max-uploads "${INPUT_MAX_UPLOADS:-25}" --privacy "${INPUT_PRIVACY:-unlisted}")
           if [ "$INPUT_DRY_RUN" = "true" ]; then
             args+=(--dry-run)
           fi

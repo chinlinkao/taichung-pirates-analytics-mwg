@@ -76,7 +76,7 @@ DEFAULT_QUEUE_SHEETS: tuple[str, ...] = ("new_games_queue", "baseball_pa_batch_q
 _YOUTUBE_ID_IN_URL_RE = re.compile(r"(?:[?&]v=|youtu\.be/|/live/|/shorts/|/embed/)([A-Za-z0-9_-]{11})")
 FOLDER_MIME = "application/vnd.google-apps.folder"
 CHUNK_SIZE_BYTES = 16 * 1024 * 1024  # 16 MB
-DEFAULT_MAX_UPLOADS = 5
+DEFAULT_MAX_UPLOADS = 25
 MAX_RETRIES = 5
 RETRIABLE_STATUS_CODES = {429, 500, 502, 503, 504}
 IGNORED_SUBFOLDER_NAMES = {"uploaded", "mp4_segments", "segments", "tmp", "temp", ".git"}
