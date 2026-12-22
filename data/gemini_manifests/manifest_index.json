@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "updated_at": "2026-12-21T15:17:56Z",
+  "updated_at": "2026-12-22T01:41:09Z",
   "files": {
     "1lLeU9v4Tv3PsG_AUMwXeEGQkLtufmCnT": {
       "drive_file_id": "1lLeU9v4Tv3PsG_AUMwXeEGQkLtufmCnT",
@@ -496,6 +496,60 @@
       "modified_time": "2026-12-21T08:44:47.094Z",
       "md5_checksum": "d08632f54a331e2de24d7d0e131cba14",
       "synced_at": "2026-12-21T13:20:25Z"
+    },
+    "1pHaC95xLHkXvYzqs1JR9TRPWD05Wr0FC": {
+      "drive_file_id": "1pHaC95xLHkXvYzqs1JR9TRPWD05Wr0FC",
+      "video_id": "Ik1ybtsrEiE",
+      "parent_folder_name": "20260502_8362_Ik1ybtsrEiE_【臺中U12_小聯盟】G15_種子棒球學校_vs_台中小海盜(黑)",
+      "size_bytes": 88991,
+      "modified_time": "2026-12-22T00:17:31.126Z",
+      "md5_checksum": "98036f73ce67d313b94d27dbab40d1f6",
+      "synced_at": "2026-12-22T01:41:06Z"
+    },
+    "1duMmR5vJcnPkZv1IhIN4KP9vfrr55K8P": {
+      "drive_file_id": "1duMmR5vJcnPkZv1IhIN4KP9vfrr55K8P",
+      "video_id": "uQ0znXwIe2I",
+      "parent_folder_name": "20260502_8363_uQ0znXwIe2I_【臺中U12_小聯盟】G16_台中小海盜(黑)_vs_台中戰狼",
+      "size_bytes": 79082,
+      "modified_time": "2026-12-21T23:11:02.556Z",
+      "md5_checksum": "a268e838de3b5853f389ba80928a8cbc",
+      "synced_at": "2026-12-22T01:41:07Z"
+    },
+    "1G8bJbmpmALUpa8otdkEkycB0pUZ7AYAT": {
+      "drive_file_id": "1G8bJbmpmALUpa8otdkEkycB0pUZ7AYAT",
+      "video_id": "hrqPDoiITgA",
+      "parent_folder_name": "20260503_8364_hrqPDoiITgA_【臺中U10_小聯盟】G13_台中戰狼_vs_台中小海盜(白)B",
+      "size_bytes": 98999,
+      "modified_time": "2026-12-21T22:38:18.942Z",
+      "md5_checksum": "7f522ee1e56e24e2980ee5b64fe28b34",
+      "synced_at": "2026-12-22T01:41:07Z"
+    },
+    "1sl2xRaf6wOrdy2bpcbNA7MQvuZcUma2c": {
+      "drive_file_id": "1sl2xRaf6wOrdy2bpcbNA7MQvuZcUma2c",
+      "video_id": "XSf2tRlmfM0",
+      "parent_folder_name": "20260503_8367_XSf2tRlmfM0_【臺中U12_小聯盟】G18_台中小海盜(白)_vs_台中戰狼",
+      "size_bytes": 68597,
+      "modified_time": "2026-12-21T19:43:59.358Z",
+      "md5_checksum": "60c10260c1c25cd1c73ee00067005a8d",
+      "synced_at": "2026-12-22T01:41:08Z"
+    },
+    "1s8nkFtdNxKRJwmMw2ngNmhqo7o6Xk6vK": {
+      "drive_file_id": "1s8nkFtdNxKRJwmMw2ngNmhqo7o6Xk6vK",
+      "video_id": "Ic3t4CCLgyQ",
+      "parent_folder_name": "20260516_8529_Ic3t4CCLgyQ_【臺中U8】G15_健行小牛_vs_台中小海盜(黑)",
+      "size_bytes": 120195,
+      "modified_time": "2026-12-21T17:41:15.716Z",
+      "md5_checksum": "823c639fecd4f6b5776db1a3d4dcd30e",
+      "synced_at": "2026-12-22T01:41:08Z"
+    },
+    "1Z7OPlJ9oRTguVDZGE_QMI2ASkiGXFMwG": {
+      "drive_file_id": "1Z7OPlJ9oRTguVDZGE_QMI2ASkiGXFMwG",
+      "video_id": "LH8aBCzyv7M",
+      "parent_folder_name": "20260523_8604_LH8aBCzyv7M_【臺中U15】G15_台中海盜_vs_台中戰狼",
+      "size_bytes": 141055,
+      "modified_time": "2026-12-21T16:43:57.152Z",
+      "md5_checksum": "5d7116095776f05bdb2402c72f069806",
+      "synced_at": "2026-12-22T01:41:09Z"
     }
   }
 }
