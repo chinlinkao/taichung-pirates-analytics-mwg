@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "updated_at": "2026-12-22T22:04:50Z",
+  "updated_at": "2026-12-22T22:34:47Z",
   "videos": {
     "ChHOF5wt_6A": {
       "video_id": "ChHOF5wt_6A",
@@ -1023,6 +1023,20 @@
       "match_date_hint": "2026-05-16",
       "part_label": null,
       "uploaded_at": "2026-12-22T22:04:50Z"
+    },
+    "_RxB8Vz1L6s": {
+      "video_id": "_RxB8Vz1L6s",
+      "drive_file_id": "1nyTAimnxkXam3G47q79tzxHoMluiztx8",
+      "drive_file_name": "20260503_8367_XSf2tRlmfM0_【臺中U12_小聯盟】G18_台中小海盜(白)_vs_台中戰狼.mp4",
+      "parent_folder_name": "20260503_8367_XSf2tRlmfM0_【臺中U12_小聯盟】G18_台中小海盜(白)_vs_台中戰狼",
+      "channel_id": "UCO1r585Go1bAsMtptACjEbw",
+      "title": "【2026春季 U12】台中小海盜(白) vs 台中戰狼 賽事精華",
+      "url": "https://www.youtube.com/watch?v=_RxB8Vz1L6s",
+      "privacy_status": "unlisted",
+      "duration_sec": null,
+      "match_date_hint": "2026-05-03",
+      "part_label": null,
+      "uploaded_at": "2026-12-22T22:34:47Z"
     }
   }
 }
