@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "updated_at": "2026-12-22T07:56:30Z",
+  "updated_at": "2026-12-22T14:50:19Z",
   "files": {
     "1lLeU9v4Tv3PsG_AUMwXeEGQkLtufmCnT": {
       "drive_file_id": "1lLeU9v4Tv3PsG_AUMwXeEGQkLtufmCnT",
@@ -622,6 +622,51 @@
       "modified_time": "2026-12-20T17:38:26.539Z",
       "md5_checksum": "2b6f9b2034dd3602db9a935e78f0dd11",
       "synced_at": "2026-12-22T07:56:30Z"
+    },
+    "1cASuJGESJvllYdr6QA3ESBBObDiLDWxr": {
+      "drive_file_id": "1cASuJGESJvllYdr6QA3ESBBObDiLDWxr",
+      "video_id": "MqgSO5PJa_Y",
+      "parent_folder_name": "20260329_8076_MqgSO5PJa_Y_【臺中U10_小聯盟】G3_台中仁美M_vs_台中小海盜(白)B",
+      "size_bytes": 128620,
+      "modified_time": "2026-12-22T13:19:44.817Z",
+      "md5_checksum": "0cae95e613ec597951c55ff0720086ac",
+      "synced_at": "2026-12-22T14:50:18Z"
+    },
+    "1-C1hIL2IuY50oJTMRqOW_dDiNI4-ARUK": {
+      "drive_file_id": "1-C1hIL2IuY50oJTMRqOW_dDiNI4-ARUK",
+      "video_id": "feVeUky3zyY",
+      "parent_folder_name": "20260403_8083_feVeUky3zyY_【臺中U15】G9_台中道奇_vs_台中海盜",
+      "size_bytes": 116180,
+      "modified_time": "2026-12-22T12:36:05.250Z",
+      "md5_checksum": "594f99f601054d475bf7f4450ca78186",
+      "synced_at": "2026-12-22T14:50:18Z"
+    },
+    "1HLiMELH2rJ4Mc5eMAhYLIIGI-UpuME8B": {
+      "drive_file_id": "1HLiMELH2rJ4Mc5eMAhYLIIGI-UpuME8B",
+      "video_id": "vZNC8_ihUro",
+      "parent_folder_name": "20260403_8084_vZNC8_ihUro_【臺中U12_小聯盟】G5_台中道奇_vs_台中小海盜(黑)",
+      "size_bytes": 144199,
+      "modified_time": "2026-12-22T11:36:46.535Z",
+      "md5_checksum": "cf86a64d6009098bf6ed3db06060cb13",
+      "synced_at": "2026-12-22T14:50:19Z"
+    },
+    "1bauKNaK3KAYk4BFgOomW1fqsnf7y2BlY": {
+      "drive_file_id": "1bauKNaK3KAYk4BFgOomW1fqsnf7y2BlY",
+      "video_id": "z0n-yvaiEqY",
+      "parent_folder_name": "20260403_8085_z0n-yvaiEqY_【臺中U12_小聯盟】G6_台中小海盜(黑)_vs_台中小海盜(白)",
+      "size_bytes": 72501,
+      "modified_time": "2026-12-22T10:11:04.239Z",
+      "md5_checksum": "22b292ecbfcbc77ecc278b19715dccbc",
+      "synced_at": "2026-12-22T14:50:19Z"
+    },
+    "16_oM_FaClJC18BaKoTQOPlRvxJ6mpOr-": {
+      "drive_file_id": "16_oM_FaClJC18BaKoTQOPlRvxJ6mpOr-",
+      "video_id": "mDbhMXLXHvA",
+      "parent_folder_name": "20260403_8087_mDbhMXLXHvA_【臺中U12_小聯盟】G8_台中小海盜(白)_vs_台中擊速王牌",
+      "size_bytes": 86240,
+      "modified_time": "2026-12-22T09:19:23.476Z",
+      "md5_checksum": "463cfa37f00c1e10d17617546c14d22b",
+      "synced_at": "2026-12-22T14:50:19Z"
     }
   }
 }
