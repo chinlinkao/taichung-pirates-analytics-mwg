@@ -10,7 +10,7 @@
     "total_events": 86,
     "total_clips": 40,
     "linked_events": 38,
-    "error": 2,
+    "error": 0,
     "warning": 0,
     "info": 1,
     "missing_clips": 0
@@ -26,34 +26,6 @@
       "title": "官網未載明守備員，無法歸戶片段",
       "detail": "3局下 #04（壘上跑者柯〇瀚在二壘遭到觸殺(牽制)出局）未寫明實際守備位置，依保守原則不猜測歸戶。",
       "pipeline_hint": "此類紀錄僅為官網文字未指名守備員（如跑者失誤或牽制），屬正常資訊標註。"
-    },
-    {
-      "rule_id": "TIME_REVERSAL",
-      "severity": "error",
-      "inning": 4,
-      "half_side": "BOT",
-      "event_index": 1,
-      "clip_ids": [
-        32084,
-        32105,
-        32107
-      ],
-      "title": "時間軸倒置異常",
-      "detail": "4局下 #01 (1:04:50) 早於較前事件 4局上 #08 (1:12:38) 達 468s。",
-      "pipeline_hint": "檢查 _sanitize_match_clips_monotonicity 與軌道 B/C 誤鎖相鄰相似姓名或幻覺句。"
-    },
-    {
-      "rule_id": "TIME_REVERSAL",
-      "severity": "error",
-      "inning": 5,
-      "half_side": "BOT",
-      "event_index": 1,
-      "clip_ids": [
-        32106
-      ],
-      "title": "時間軸倒置異常",
-      "detail": "5局下 #01 (1:18:13) 早於較前事件 5局上 #08 (1:24:10) 達 357s。",
-      "pipeline_hint": "檢查 _sanitize_match_clips_monotonicity 與軌道 B/C 誤鎖相鄰相似姓名或幻覺句。"
     }
   ],
   "missing_clip_keys": [],
