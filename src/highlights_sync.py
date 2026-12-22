@@ -1152,6 +1152,7 @@ def sync_highlights(
     manifest_cache_dir: Path | str = DEFAULT_MANIFEST_CACHE_DIR,
     import_manifests: bool = False,
     auto_merge: bool = False,
+    merge_min_stable_sec: float = 0.0,
     writeback_sheet: bool = False,
     sheet_id: Optional[str] = None,
     sheets_service: Any = None,
@@ -1224,6 +1225,7 @@ def sync_highlights(
             folder_id=resolved_folder_id if not use_local else None,
             subfolder=subfolder,
             drive_service=drive_service if not use_local else None,
+            min_stable_sec=merge_min_stable_sec,
             dry_run=dry_run,
         )
 
@@ -1517,6 +1519,12 @@ def main() -> None:
         help="掃描待上傳精華影片前，先呼叫 highlights_merge.py 自動補位合併未合併場次",
     )
     parser.add_argument(
+        "--merge-min-stable-sec",
+        type=float,
+        default=0.0,
+        help="搭配 --auto-merge 時的防競態穩定性閘門秒數（預設 0 停用）",
+    )
+    parser.add_argument(
         "--writeback-sheet",
         action="store_true",
         help="上傳成功後雙分頁聯掃回寫 Google Sheet Q/R 欄（yt_highlight_url / merge_status）",
@@ -1545,6 +1553,7 @@ def main() -> None:
         manifest_cache_dir=args.manifest_cache_dir,
         import_manifests=args.import_manifests,
         auto_merge=args.auto_merge,
+        merge_min_stable_sec=args.merge_min_stable_sec,
         writeback_sheet=args.writeback_sheet,
         sheet_id=args.sheet_id,
     )

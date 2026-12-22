@@ -122,3 +122,35 @@
     6. `match_date_iso` 不早於 `--since` 參數（預設 `2026-12-01`）。
 - **GitHub Actions `update-data.yml` 出現警告但未失敗**：
   - 該步驟採「失敗僅輸出 `::warning::`」設計，避免 Sheets API 暫時異常或 Secrets 尚未補齊時阻斷每日賽果更新與戰情看板部署。
+
+---
+
+## 七、Phase 3：雲端自動合併排程、GAS 事件觸發與全閉環驗收清單
+
+### 1. `.github/workflows/sync-highlights.yml` 新增參數與排程
+
+`sync-highlights.yml` 現已啟用每 3 小時定時排程（`cron: "17 */3 * * *"`，與 `update-data.yml` 共用 `concurrency: data-pipeline` 防重疊），並提供以下 `workflow_dispatch` 輸入：
+
+| 參數名稱 | 預設值 | 用途說明 |
+| :--- | :---: | :--- |
+| `auto_merge_segments` | `true` | 上傳前先安裝 `ffmpeg` 並呼叫 `src/highlights_merge.py` 無損合併未合併場次（全域掃描時自動啟用 `--merge-min-stable-sec 180` 防競態） |
+| `merge_only` | `false` | 僅透過 Drive API 雲端無損合併與型態 B 零流量收攏並存回 Drive（**不上傳 YouTube、不消耗每日配額**，亦不觸發 commit 與部署） |
+| `writeback_sheet` | `false` | 上傳成功後啟用 `--writeback-sheet` 雙分頁聯掃回寫 Google Sheet `Q`/`R` 欄（`yt_highlight_url` / `merge_status`；定時排程在有 `GDRIVE_BATCH_QUEUE_SHEET_ID` 時自動開啟） |
+
+### 2. 選配事件驅動橋接（`scripts/gas/trigger_sync_highlights.gs`）
+
+- 完整部署步驟請參閱 [scripts/gas/README.md](../scripts/gas/README.md) 第二章。
+- 該腳本每 30 分鐘優先掃描 `new_games_queue`、次掃 `baseball_pa_batch_queue` 的 `DONE` / `NEEDS_REVIEW` 列：
+  - 若 Google Drive `uploaded/` 已有主精華影片，直接回寫 `merge_status = ALREADY_UPLOADED`；
+  - 否則呼叫 GitHub REST API 觸發 `sync-highlights.yml`（帶入精準 `subfolder`、`auto_merge_segments: true`、`merge_only: false`、`writeback_sheet: true`），並先標記 `merge_status = TRIGGERED`。
+
+### 3. 端到端全閉環實機驗收 SOP
+
+1. **推送程式碼並驗證 `merge_only`（零配額消耗）**：
+   - 於 GitHub Actions 手動觸發 `sync-highlights.yml`，勾選 `merge_only: true`、`dry_run: true`（或指定單一未合併 `subfolder`），確認 `ffmpeg` 正常安裝、合併引擎偵測正確且未觸發 `deploy-pages`。
+2. **歷史大量累積場次清倉**：
+   - 若有多場未合併分段，可先使用 `sync-highlights.yml`（`merge_only: true`）或通道 B `notebooks/colab_highlights_merge.ipynb`（免費 CPU Runtime ＋ `--stage-local-dir`）純合併回存 Drive，再交由每 3 小時排程依 `max_uploads=25` 分批上傳 YouTube。
+3. **部署 GAS 觸發器並執行唯讀預覽**：
+   - 貼上 `scripts/gas/trigger_sync_highlights.gs`、設定 `GITHUB_PAT`，先執行 `previewSyncHighlightsCandidates` 驗證候選列與 `subfolder` 精準度，再執行 `setupSyncHighlightsTrigger`。
+4. **真實新比賽閉環驗收**：
+   - 確認依序跑通：`myscore.games` 出文字紀錄 → `update-data.yml` 自動寫入 `new_games_queue`（`PENDING`, `N001+`）→ `Code.gs` 優先插隊寄信 `[BASEBALL_PA_NEW]` → Gemini App 常駐 Gmail Monitor 執行剪輯並回寫 `new_games_queue` `DONE` → `trigger_sync_highlights.gs`（或定時排程）觸發 `sync-highlights.yml` → 自動無損合併、上傳 YouTube、回寫 `Q`/`R` 欄 `MERGED_UPLOADED`、同步 Track M 與部署 GitHub Pages。

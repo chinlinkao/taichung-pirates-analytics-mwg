@@ -1,9 +1,9 @@
 name: 自動上傳賽事精華影片至 YouTube 並同步看板
 
 on:
-  # 目前僅採用手動觸發；若日後需恢復自動排程，可取消以下註解（每 3 小時執行一次）
-  # schedule:
-  #   - cron: "17 */3 * * *"
+  # 每 3 小時自動排程執行一次（與 GAS 事件觸發互補，concurrency 防重疊）
+  schedule:
+    - cron: "17 */3 * * *"
   workflow_dispatch:
     inputs:
       dry_run:
@@ -52,6 +52,21 @@ on:
         default: false
       run_manifest_import:
         description: "是否於配對後執行舊版 import_gemini_manifest.py（Track M 上線後預設關閉）"
+        required: false
+        type: boolean
+        default: false
+      auto_merge_segments:
+        description: "上傳前自動透過 Drive API 無損合併未合併之多段精華影片"
+        required: false
+        type: boolean
+        default: true
+      merge_only:
+        description: "僅執行 Drive API 雲端無損合併與型態 B 收攏並回存 Drive（不上傳 YouTube、不消耗上傳配額）"
+        required: false
+        type: boolean
+        default: false
+      writeback_sheet:
+        description: "上傳成功後雙分頁聯掃回寫 Google Sheet Q/R 欄（yt_highlight_url / merge_status）"
         required: false
         type: boolean
         default: false
@@ -124,20 +139,52 @@ jobs:
           fi
           echo "run_sync=true" >> "$GITHUB_OUTPUT"
 
-      - name: 執行 Google Drive 精華同步與 YouTube 上傳
-        if: steps.secrets_check.outputs.run_sync == 'true'
+      - name: 安裝 ffmpeg（多段精華無損合併與驗收）
+        if: >-
+          steps.secrets_check.outputs.run_sync == 'true' &&
+          (inputs.merge_only == true ||
+           (inputs.manifests_only != true && (github.event_name == 'schedule' || inputs.auto_merge_segments != false)))
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg
+
+      - name: 僅執行 Google Drive 多段精華雲端無損合併（merge_only）
+        if: steps.secrets_check.outputs.run_sync == 'true' && inputs.merge_only == true
         env:
+          GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+          GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+          GOOGLE_REFRESH_TOKEN: ${{ secrets.GOOGLE_REFRESH_TOKEN }}
+          GDRIVE_HIGHLIGHTS_FOLDER_ID: ${{ secrets.GDRIVE_HIGHLIGHTS_FOLDER_ID }}
+          INPUT_DRY_RUN: ${{ inputs.dry_run }}
+          INPUT_SUBFOLDER: ${{ inputs.subfolder }}
+        run: |
+          args=()
+          if [ "$INPUT_DRY_RUN" = "true" ]; then
+            args+=(--dry-run)
+          fi
+          if [ -n "$INPUT_SUBFOLDER" ]; then
+            args+=(--subfolder "$INPUT_SUBFOLDER")
+          else
+            args+=(--min-stable-sec 180)
+          fi
+          python -u src/highlights_merge.py "${args[@]}"
+
+      - name: 執行 Google Drive 精華同步與 YouTube 上傳
+        if: steps.secrets_check.outputs.run_sync == 'true' && inputs.merge_only != true
+        env:
+          EVENT_NAME: ${{ github.event_name }}
           GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
           GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
           GOOGLE_REFRESH_TOKEN: ${{ secrets.GOOGLE_REFRESH_TOKEN }}
           YOUTUBE_REFRESH_TOKEN: ${{ secrets.YOUTUBE_REFRESH_TOKEN }}
           GDRIVE_HIGHLIGHTS_FOLDER_ID: ${{ secrets.GDRIVE_HIGHLIGHTS_FOLDER_ID }}
+          GDRIVE_BATCH_QUEUE_SHEET_ID: ${{ secrets.GDRIVE_BATCH_QUEUE_SHEET_ID }}
           YOUTUBE_HIGHLIGHTS_PLAYLIST_ID: ${{ secrets.YOUTUBE_HIGHLIGHTS_PLAYLIST_ID }}
           INPUT_DRY_RUN: ${{ inputs.dry_run }}
           INPUT_MAX_UPLOADS: ${{ inputs.max_uploads }}
           INPUT_PRIVACY: ${{ inputs.privacy_status }}
           INPUT_SUBFOLDER: ${{ inputs.subfolder }}
           INPUT_MANIFESTS_ONLY: ${{ inputs.manifests_only }}
+          INPUT_AUTO_MERGE: ${{ inputs.auto_merge_segments }}
+          INPUT_WRITEBACK_SHEET: ${{ inputs.writeback_sheet }}
         run: |
           args=(--max-uploads "${INPUT_MAX_UPLOADS:-25}" --privacy "${INPUT_PRIVACY:-unlisted}")
           if [ "$INPUT_DRY_RUN" = "true" ]; then
@@ -148,11 +195,23 @@ jobs:
           fi
           if [ "$INPUT_MANIFESTS_ONLY" = "true" ]; then
             args+=(--manifests-only)
+          else
+            if [ "$EVENT_NAME" = "schedule" ] || [ "${INPUT_AUTO_MERGE:-true}" = "true" ]; then
+              args+=(--auto-merge)
+              if [ -z "$INPUT_SUBFOLDER" ]; then
+                args+=(--merge-min-stable-sec 180)
+              fi
+            fi
+            if [ -n "$GDRIVE_BATCH_QUEUE_SHEET_ID" ] && { [ "$EVENT_NAME" = "schedule" ] || [ "$INPUT_WRITEBACK_SHEET" = "true" ]; }; then
+              args+=(--writeback-sheet)
+            elif [ "$INPUT_WRITEBACK_SHEET" = "true" ] && [ -z "$GDRIVE_BATCH_QUEUE_SHEET_ID" ]; then
+              echo "::warning::已勾選 writeback_sheet，但尚未設定 GDRIVE_BATCH_QUEUE_SHEET_ID Secret，略過 Google Sheet Q/R 欄回寫。"
+            fi
           fi
           python -u src/highlights_sync.py "${args[@]}"
 
       - name: 執行離線配對、Track M 片段直建、驗算與靜態 JSON 匯出
-        if: inputs.dry_run != true
+        if: inputs.dry_run != true && inputs.merge_only != true
         env:
           INPUT_SYNC_YOUTUBE_SOURCES: ${{ inputs.sync_youtube_sources }}
           INPUT_RUN_TRACK_M_CLIPS: ${{ inputs.run_track_m_clips }}
@@ -179,6 +238,7 @@ jobs:
 
       - name: 檢查精華註冊表與靜態 JSON 是否有實質異動
         id: detect
+        if: inputs.merge_only != true
         run: |
           python - << 'EOF'
           import json

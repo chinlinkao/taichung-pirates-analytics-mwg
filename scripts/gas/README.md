@@ -75,3 +75,30 @@
 | **HTTP 404** | Repo 名稱、Workflow 檔名（`update-data.yml`）或分支（`main`）對不上 → 檢查腳本頂部常數或 PAT 是否選對 Repository |
 | **HTTP 429 / 5xx** | GitHub API 暫時限流或服務異常 → 腳本會自動間隔 15 秒重試最多 2 次，若仍失敗會寄送告警信 |
 | **想暫停 GAS 排程** | 在 GAS 編輯器選擇執行 **`removeDailyTrigger`**，或直接至左側 **觸發條件** 刪除觸發器即可 |
+
+---
+
+## 二、事件驅動精華合併與上傳觸發器（`trigger_sync_highlights.gs`）
+
+[trigger_sync_highlights.gs](./trigger_sync_highlights.gs) 負責定期跨雙分頁聯掃（優先 `new_games_queue`、次掃 `baseball_pa_batch_queue`），當發現 `status` 為 `DONE` 或 `NEEDS_REVIEW` 且尚未完成合併上傳的列時，主動呼叫 GitHub Actions [sync-highlights.yml](../../.github/workflows/sync-highlights.yml) 執行 Drive API 無損合併、YouTube 上傳、回寫 `Q`/`R` 欄與戰情看板同步。
+
+### 部署方式（支援兩種模式）
+
+1. **獨立 GAS 專案（推薦）**：於 [script.google.com](https://script.google.com) 建立新專案，貼上 [trigger_sync_highlights.gs](./trigger_sync_highlights.gs)。
+2. **併入既有 `baseball_pa_batch_queue` 試算表 Apps Script 專案**：所有頂層常數與函式皆加上 `SYNC_HL_` / `syncHl` 前綴，可直接在同專案新增一個 `.gs` 檔案貼上，不與既有 `Code.gs` 發生命名衝突。
+
+### 指令碼屬性（Script Properties）
+
+| 屬性名稱 | 必填 | 說明與預設值 |
+| :--- | :--- | :--- |
+| `GITHUB_PAT` | **必填** | 最小權限 Fine-grained PAT（僅 `chinlinkao/taichung-pirates-analytics-mwg`，需開 `Actions: Read and write`） |
+| `SPREADSHEET_ID` | 選填 | 預設 `1SGOy0rV15FI-I3CM9ooWjvGkgyzXvIY3Va4sw-rOY8M`（獨立專案或綁定試算表皆相容） |
+| `MAX_DISPATCHES_PER_RUN` | 選填 | 單次巡檢最多觸發幾場（預設 `1`，避免同時塞爆 GitHub Actions 佇列） |
+| `PAT_EXPIRES_AT` | 選填 | PAT 到期日（`YYYY-MM-DD`），到期前 7 天自動寄信提醒 |
+| `NOTIFY_EMAIL` | 選填 | 告警與提醒收件信箱，未設定時預設寄給腳本擁有者 |
+
+### 建議啟用順序與防浪費機制
+
+1. 先於編輯器手動執行 **`previewSyncHighlightsCandidates`**（純唯讀，不寫入、不呼叫 GitHub API），確認雙分頁候選列與 `subfolder` 解析無誤。
+2. 腳本會自動透過 `drive_folder_url` 檢查 Google Drive 該場 `uploaded/` 子資料夾：若已有合法主精華影片，會直接於命中分頁將 `merge_status` 標記為 `ALREADY_UPLOADED`（不浪費 GitHub Actions 配額，安全消化歷史 `G001`–`G070` 列）。
+3. 確認無誤後執行 **`setupSyncHighlightsTrigger`** 建立每 30 分鐘執行一次的時間驅動觸發器；若某筆長期卡在 `TRIGGERED`（例如 GitHub Actions 手動取消），可執行 **`resetStuckTriggeredRows`** 清空以便下次重試。

@@ -23,6 +23,7 @@ import subprocess
 import sys
 import tempfile
 import time
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Optional
 
@@ -158,6 +159,39 @@ def check_local_stability(
         raise MergeIntegrityError(
             f"檔案尚未穩定（{newest_name} 距今僅 {newest_age:.1f}s < {min_stable_sec:.1f}s），"
             "疑似雲端硬碟仍在同步中，已中止合併。"
+        )
+
+
+def check_drive_stability(
+    items: list[dict[str, Any]],
+    min_stable_sec: float,
+    now: Optional[float] = None,
+) -> None:
+    """檢查 Google Drive 項目最新 `modifiedTime`（RFC3339）是否已穩定超過指定秒數。"""
+    if min_stable_sec <= 0 or not items:
+        return
+    current = time.time() if now is None else now
+    newest_age: Optional[float] = None
+    newest_name = ""
+    for item in items:
+        raw_ts = str(item.get("modifiedTime") or "").strip()
+        if not raw_ts:
+            continue
+        try:
+            normalized = raw_ts[:-1] + "+00:00" if raw_ts.endswith("Z") else raw_ts
+            dt_val = datetime.fromisoformat(normalized)
+            if dt_val.tzinfo is None:
+                dt_val = dt_val.replace(tzinfo=timezone.utc)
+            age = current - dt_val.timestamp()
+        except ValueError:
+            continue
+        if newest_age is None or age < newest_age:
+            newest_age = age
+            newest_name = str(item.get("name") or item.get("id") or "")
+    if newest_age is not None and newest_age < min_stable_sec:
+        raise MergeIntegrityError(
+            f"Google Drive 檔案尚未穩定（{newest_name} 距今僅 {newest_age:.1f}s < {min_stable_sec:.1f}s），"
+            "疑似仍在雲端上傳分段中，已略過合併以防競態。"
         )
 
 
@@ -902,6 +936,7 @@ def _merge_single_drive_folder(
     dry_run: bool = False,
     force: bool = False,
     allow_reencode_fallback: bool = True,
+    min_stable_sec: float = 0.0,
 ) -> dict[str, Any]:
     from src.highlights_sync import _list_drive_children, download_drive_file
 
@@ -933,6 +968,7 @@ def _merge_single_drive_folder(
     seg_items_map: dict[str, dict[str, Any]] = {}
     seg_manifest_item: Optional[dict[str, Any]] = None
     concat_item: Optional[dict[str, Any]] = None
+    stability_items: list[dict[str, Any]] = list(root_files)
     pa_manifest_item = next(
         (c for c in root_files if _is_plain_text_drive_file(c, PA_CLIPS_MANIFEST_NAME)),
         None,
@@ -941,6 +977,7 @@ def _merge_single_drive_folder(
     # 型態 A 優先檢查
     if SEGMENT_SUBFOLDER_NAME in subfolders:
         seg_children = _list_drive_children(drive_service, str(subfolders[SEGMENT_SUBFOLDER_NAME]["id"]))
+        stability_items.extend(c for c in seg_children if c.get("mimeType") != FOLDER_MIME)
         seg_vids = {
             str(c["name"]): c
             for c in seg_children
@@ -985,6 +1022,10 @@ def _merge_single_drive_folder(
 
     if layout_type is None:
         return {"folder_name": folder_name, "status": "skipped", "reason": "無待合併分段影片", "layout_type": None}
+
+    # 防競態穩定閘門：兩份 Manifest 尚未同時齊全時，才檢查最新修改時間是否已穩定
+    if min_stable_sec > 0 and not (seg_manifest_item is not None and pa_manifest_item is not None):
+        check_drive_stability(stability_items, min_stable_sec)
 
     available_files = {
         name: int(item["size"]) if item.get("size") is not None else 1
@@ -1211,6 +1252,7 @@ def merge_highlights(
                     dry_run=dry_run,
                     force=force,
                     allow_reencode_fallback=allow_reencode_fallback,
+                    min_stable_sec=min_stable_sec,
                 )
             except MergeError as err:
                 summary["pending"] += 1
@@ -1263,7 +1305,7 @@ def main() -> None:
         "--min-stable-sec",
         type=float,
         default=0.0,
-        help="本機模式穩定性閘門：檔案最後修改時間須距今至少幾秒（預設 0 停用）",
+        help="穩定性閘門（適用本機與 Drive API 模式）：檔案最後修改時間須距今至少幾秒（預設 0 停用）",
     )
     parser.add_argument("--force", action="store_true", help="即使已存在主精華影片仍強制重新合併")
     parser.add_argument(

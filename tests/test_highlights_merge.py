@@ -473,6 +473,95 @@ class TestHighlightsMergeRules(unittest.TestCase):
             moved_ids = {m["fileId"] for m in drive.files().moved_files}
             self.assertEqual(moved_ids, {"f_seg1", "f_seg2", "f_sm"})
 
+    def test_drive_stability_gate_blocks_recent_without_both_manifests(self) -> None:
+        from datetime import datetime, timedelta, timezone
+
+        from src.highlights_merge import check_drive_stability
+
+        now_dt = datetime(2026, 12, 23, 0, 0, 0, tzinfo=timezone.utc)
+        now_ts = now_dt.timestamp()
+        recent_iso = (now_dt - timedelta(seconds=30)).isoformat().replace("+00:00", "Z")
+        old_iso = (now_dt - timedelta(seconds=600)).isoformat().replace("+00:00", "Z")
+
+        # 1. check_drive_stability 單測：近期修改阻擋、穩定後放行
+        with self.assertRaises(MergeIntegrityError):
+            check_drive_stability(
+                [{"name": "seg1.mp4", "modifiedTime": recent_iso}],
+                min_stable_sec=180.0,
+                now=now_ts,
+            )
+        check_drive_stability(
+            [{"name": "seg1.mp4", "modifiedTime": old_iso}],
+            min_stable_sec=180.0,
+            now=now_ts,
+        )
+
+        # 2. 無雙 manifest 且剛修改時，Drive dry-run 應被攔截（failed=1）
+        folder_name = "20261223_9999_ABC12345678_RaceCheck"
+        seg1_name = f"{folder_name}_part01_PA01.mp4"
+        now_recent_iso = (datetime.now(timezone.utc) - timedelta(seconds=15)).isoformat().replace("+00:00", "Z")
+        tree_recent = {
+            "root_hl": [{"id": "folder_r", "name": folder_name, "mimeType": FOLDER_MIME}],
+            "folder_r": [
+                {"id": "seg_r1", "name": seg1_name, "mimeType": "video/mp4", "size": "1024", "modifiedTime": now_recent_iso},
+            ],
+        }
+        res_blocked = merge_highlights(
+            folder_id="root_hl",
+            subfolder=folder_name,
+            drive_service=_FakeDriveService(tree_recent, {}),
+            min_stable_sec=180.0,
+            dry_run=True,
+        )
+        self.assertEqual(res_blocked["failed"], 1)
+        self.assertIn("尚未穩定", res_blocked["results"][0]["error"])
+
+        # 3. 雙 manifest 齊全時，即使修改時間很新也不應空等
+        pa_bytes = json.dumps({"clips": [{"pa": 1}]}).encode("utf-8")
+        sm_bytes = json.dumps({"total_segments": 1, "segments": [{"part": 1, "filename": seg1_name}]}).encode("utf-8")
+        tree_ready = {
+            "root_hl": [{"id": "folder_r", "name": folder_name, "mimeType": FOLDER_MIME}],
+            "folder_r": [
+                {"id": "seg_r1", "name": seg1_name, "mimeType": "video/mp4", "size": "1024", "modifiedTime": now_recent_iso},
+                {"id": "pa_r", "name": "pa_clips_manifest.json", "mimeType": "application/json", "size": str(len(pa_bytes)), "modifiedTime": now_recent_iso},
+                {"id": "sm_r", "name": "segments_manifest.json", "mimeType": "application/json", "size": str(len(sm_bytes)), "modifiedTime": now_recent_iso},
+            ],
+        }
+        contents_ready = {"pa_r": pa_bytes, "sm_r": sm_bytes}
+
+        def _fake_dl(drv, fid: str, dest: Path) -> Path:
+            dest.write_bytes(drv.files().contents[fid])
+            return dest
+
+        with patch("src.highlights_sync.download_drive_file", side_effect=_fake_dl):
+            res_ready = merge_highlights(
+                folder_id="root_hl",
+                subfolder=folder_name,
+                drive_service=_FakeDriveService(tree_ready, contents_ready),
+                min_stable_sec=180.0,
+                dry_run=True,
+            )
+        self.assertEqual(res_ready["failed"], 0)
+        self.assertEqual(res_ready["pending"], 1)
+
+        # 4. 無 manifest 但已超過穩定時間 → 放行 dry-run
+        old_enough_iso = (datetime.now(timezone.utc) - timedelta(seconds=600)).isoformat().replace("+00:00", "Z")
+        tree_old = {
+            "root_hl": [{"id": "folder_r", "name": folder_name, "mimeType": FOLDER_MIME}],
+            "folder_r": [
+                {"id": "seg_r1", "name": seg1_name, "mimeType": "video/mp4", "size": "1024", "modifiedTime": old_enough_iso},
+            ],
+        }
+        res_old = merge_highlights(
+            folder_id="root_hl",
+            subfolder=folder_name,
+            drive_service=_FakeDriveService(tree_old, {}),
+            min_stable_sec=180.0,
+            dry_run=True,
+        )
+        self.assertEqual(res_old["failed"], 0)
+        self.assertEqual(res_old["pending"], 1)
+
 
 if __name__ == "__main__":
     unittest.main()

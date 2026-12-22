@@ -957,6 +957,7 @@ class TestHighlightsSync(unittest.TestCase):
                     run_match=False,
                     sync_manifests=False,
                     auto_merge=True,
+                    merge_min_stable_sec=180.0,
                     writeback_sheet=True,
                     sheet_id="sheet_123",
                     sheets_service=sheets,
@@ -965,6 +966,7 @@ class TestHighlightsSync(unittest.TestCase):
                     youtube_service=youtube,
                 )
             mock_merge.assert_called_once()
+            self.assertEqual(mock_merge.call_args.kwargs.get("min_stable_sec"), 180.0)
             self.assertEqual(summary["uploaded"], 1)
             self.assertEqual(summary["merge"], {"merged": 1, "failed": 0})
 

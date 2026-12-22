@@ -1,0 +1,142 @@
+"""Phase 3 雲端自動合併觸發與 GAS 雙分頁橋接契約測試 (tests/test_phase3_automation.py)。"""
+
+from __future__ import annotations
+
+import re
+import subprocess
+from pathlib import Path
+
+import yaml
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+SYNC_WORKFLOW_PATH = REPO_ROOT / ".github" / "workflows" / "sync-highlights.yml"
+GAS_HIGHLIGHTS_PATH = REPO_ROOT / "scripts" / "gas" / "trigger_sync_highlights.gs"
+GAS_UPDATE_DATA_PATH = REPO_ROOT / "scripts" / "gas" / "trigger_update_data.gs"
+
+
+def _extract_top_level_identifiers(js_text: str) -> set[str]:
+    """萃取 GAS 檔案內所有頂層 `const` / `let` / `var` / `function` 識別字。"""
+    names: set[str] = set()
+    for match in re.finditer(r"^(?:const|let|var)\s+([A-Za-z_$][A-Za-z0-9_$]*)\b", js_text, re.MULTILINE):
+        names.add(match.group(1))
+    for match in re.finditer(r"^function\s+([A-Za-z_$][A-Za-z0-9_$]*)\s*\(", js_text, re.MULTILINE):
+        names.add(match.group(1))
+    return names
+
+
+def test_sync_highlights_workflow_phase3_contract() -> None:
+    wf = yaml.safe_load(SYNC_WORKFLOW_PATH.read_text(encoding="utf-8"))
+    on_block = wf.get("on") or wf.get(True)
+    assert isinstance(on_block, dict), "sync-highlights.yml 缺少 on 區塊"
+
+    # 1. 已開啟每 3 小時自動排程，並維持既有 concurrency 防重疊
+    schedule = on_block.get("schedule")
+    assert isinstance(schedule, list) and schedule
+    assert schedule[0]["cron"] == "17 */3 * * *"
+    assert wf["concurrency"]["group"] == "data-pipeline"
+    assert wf["concurrency"]["cancel-in-progress"] is False
+
+    # 2. workflow_dispatch inputs 數量 <= 25，且具備 3 個 Phase 3 新輸入與正確預設值
+    inputs = on_block["workflow_dispatch"]["inputs"]
+    assert len(inputs) <= 25
+    assert inputs["auto_merge_segments"]["type"] == "boolean"
+    assert inputs["auto_merge_segments"]["default"] is True
+    assert inputs["merge_only"]["type"] == "boolean"
+    assert inputs["merge_only"]["default"] is False
+    assert inputs["writeback_sheet"]["type"] == "boolean"
+    assert inputs["writeback_sheet"]["default"] is False
+
+    # 3. 檢查關鍵步驟條件與參數
+    steps = wf["jobs"]["sync-highlights"]["steps"]
+    by_name = {s.get("name"): s for s in steps}
+
+    ffmpeg_step = by_name["安裝 ffmpeg（多段精華無損合併與驗收）"]
+    assert "apt-get install -y ffmpeg" in ffmpeg_step["run"]
+    assert "inputs.merge_only == true" in ffmpeg_step["if"]
+    assert "inputs.auto_merge_segments != false" in ffmpeg_step["if"]
+
+    merge_only_step = by_name["僅執行 Google Drive 多段精華雲端無損合併（merge_only）"]
+    assert "inputs.merge_only == true" in merge_only_step["if"]
+    assert "src/highlights_merge.py" in merge_only_step["run"]
+    assert "--min-stable-sec 180" in merge_only_step["run"]
+
+    sync_step = by_name["執行 Google Drive 精華同步與 YouTube 上傳"]
+    assert "inputs.merge_only != true" in sync_step["if"]
+    assert sync_step["env"]["GDRIVE_BATCH_QUEUE_SHEET_ID"] == "${{ secrets.GDRIVE_BATCH_QUEUE_SHEET_ID }}"
+    assert "--auto-merge" in sync_step["run"]
+    assert "--merge-min-stable-sec 180" in sync_step["run"]
+    assert "--writeback-sheet" in sync_step["run"]
+
+    offline_step = by_name["執行離線配對、Track M 片段直建、驗算與靜態 JSON 匯出"]
+    assert "inputs.merge_only != true" in offline_step["if"]
+
+    detect_step = by_name["檢查精華註冊表與靜態 JSON 是否有實質異動"]
+    assert "inputs.merge_only != true" in detect_step["if"]
+
+
+def test_gas_trigger_sync_highlights_syntax_and_contracts() -> None:
+    assert GAS_HIGHLIGHTS_PATH.is_file()
+    gs_text = GAS_HIGHLIGHTS_PATH.read_text(encoding="utf-8")
+    update_gs_text = GAS_UPDATE_DATA_PATH.read_text(encoding="utf-8")
+
+    # 1. Node 語法檢查（Node v26 不直接支援 .gs 副檔名，改以 vm.Script 驗證語法）
+    res = subprocess.run(
+        [
+            "node",
+            "-e",
+            "const fs = require('fs'), vm = require('vm'); new vm.Script(fs.readFileSync(process.argv[1], 'utf8'), { filename: process.argv[1] });",
+            str(GAS_HIGHLIGHTS_PATH),
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert res.returncode == 0, f"GAS 語法檢查失敗：{res.stderr}"
+
+    # 2. 與 trigger_update_data.gs 零頂層命名衝突（確保可同專案並存）
+    hl_ids = _extract_top_level_identifiers(gs_text)
+    ud_ids = _extract_top_level_identifiers(update_gs_text)
+    overlap = hl_ids & ud_ids
+    assert not overlap, f"GAS 頂層識別字衝突：{sorted(overlap)}"
+
+    # 3. 必備關鍵契約
+    for required in (
+        "LockService.getScriptLock()",
+        "new_games_queue",
+        "baseball_pa_batch_queue",
+        "PRIORITY_QUEUE_SHEET",
+        "auto_merge_segments: true",
+        "merge_only: false",
+        "writeback_sheet: true",
+        "ALREADY_UPLOADED",
+        "TRIGGERED",
+        "function triggerSyncHighlights()",
+        "function previewSyncHighlightsCandidates()",
+        "function setupSyncHighlightsTrigger()",
+        "function removeSyncHighlightsTrigger()",
+        "function resetStuckTriggeredRows()",
+    ):
+        assert required in gs_text, f"trigger_sync_highlights.gs 缺少契約內容：{required}"
+
+    # 4. 確認 _SEGMENT_VIDEO_RE 行為與 Python 端一致：不誤判雙段主精華 _part_2.mp4
+    js_probe = (
+        "const m = fs.readFileSync(process.argv[1], 'utf8')"
+        ".match(/const SYNC_HL_SEGMENT_VIDEO_RE =\\s*([\\s\\S]*?);/);"
+        "const re = eval(m[1]);"
+        "const cases = ["
+        "['20260704_8943_AgV3yQK3dHY_G11_part_2.mp4', false],"
+        "['20260405_8096_BH_M_mE5vsA_part01_PA01a.mp4', true],"
+        "['20260405_8096_BH_M_mE5vsA_part03_PA02-PA04.mp4', true],"
+        "['20260405_8096_BH_M_mE5vsA_seg001.mp4', true]"
+        "];"
+        "for (const [name, exp] of cases) {"
+        "  if (re.test(name) !== exp) { console.error(name, re.test(name), exp); process.exit(1); }"
+        "}"
+    )
+    js_res = subprocess.run(
+        ["node", "-e", f"const fs = require('fs'); {js_probe}", str(GAS_HIGHLIGHTS_PATH)],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert js_res.returncode == 0, f"GAS 碎段正則檢查失敗：{js_res.stderr}"
