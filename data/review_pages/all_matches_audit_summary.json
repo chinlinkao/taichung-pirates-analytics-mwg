@@ -1,17 +1,17 @@
 {
-  "generated_at": "2026-12-23T16:37:21Z",
+  "generated_at": "2026-12-23T17:35:33Z",
   "totals": {
     "total_matches_in_db": 194,
     "generated_matches": 191,
     "skipped_matches": 3,
     "total_events": 15454,
     "total_clips": 7597,
-    "total_error": 215,
+    "total_error": 214,
     "total_warning": 159,
     "total_info": 393,
     "total_missing_clips": 68,
-    "matches_with_error": 91,
-    "matches_clean": 72
+    "matches_with_error": 90,
+    "matches_clean": 73
   },
   "skipped_matches": [
     {
@@ -1890,29 +1890,6 @@
       "gameday_url": "./gameday/416_8874_3458.html"
     },
     {
-      "match_id": 31,
-      "league_id": 412,
-      "site_match_id": "8750",
-      "team_id": 3427,
-      "team_name": "台中小海盜",
-      "match_date_iso": "2026-06-13",
-      "away_team": "台中小海盜",
-      "home_team": "東海河馬",
-      "away_score": 3,
-      "home_score": 7,
-      "pirate_side": "away",
-      "video_ids": "3y0asveaRCQ",
-      "total_events": 61,
-      "total_clips": 26,
-      "linked_events": 24,
-      "error": 1,
-      "warning": 0,
-      "info": 2,
-      "missing_clips": 0,
-      "html_file": "412_8750_3427.html",
-      "gameday_url": "./gameday/412_8750_3427.html"
-    },
-    {
       "match_id": 80,
       "league_id": 416,
       "site_match_id": "8721",
@@ -3705,6 +3682,29 @@
       "missing_clips": 0,
       "html_file": "414_8879_3439.html",
       "gameday_url": "./gameday/414_8879_3439.html"
+    },
+    {
+      "match_id": 31,
+      "league_id": 412,
+      "site_match_id": "8750",
+      "team_id": 3427,
+      "team_name": "台中小海盜",
+      "match_date_iso": "2026-06-13",
+      "away_team": "台中小海盜",
+      "home_team": "東海河馬",
+      "away_score": 3,
+      "home_score": 7,
+      "pirate_side": "away",
+      "video_ids": "3y0asveaRCQ",
+      "total_events": 61,
+      "total_clips": 26,
+      "linked_events": 24,
+      "error": 0,
+      "warning": 0,
+      "info": 2,
+      "missing_clips": 0,
+      "html_file": "412_8750_3427.html",
+      "gameday_url": "./gameday/412_8750_3427.html"
     },
     {
       "match_id": 30,
