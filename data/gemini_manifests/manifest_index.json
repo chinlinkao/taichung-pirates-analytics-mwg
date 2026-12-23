@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "updated_at": "2026-12-23T06:34:31Z",
+  "updated_at": "2026-12-23T07:34:31Z",
   "files": {
     "1lLeU9v4Tv3PsG_AUMwXeEGQkLtufmCnT": {
       "drive_file_id": "1lLeU9v4Tv3PsG_AUMwXeEGQkLtufmCnT",
@@ -775,6 +775,15 @@
       "modified_time": "2026-12-23T06:19:39.169Z",
       "md5_checksum": "d235392712a39a3bced2c29e7e3b9a2e",
       "synced_at": "2026-12-23T06:34:31Z"
+    },
+    "1h_ll315qfXG7TXsERXeqNBwCD5KBiROR": {
+      "drive_file_id": "1h_ll315qfXG7TXsERXeqNBwCD5KBiROR",
+      "video_id": "doRSexKmZPw",
+      "parent_folder_name": "20260110_7598_doRSexKmZPw_【臺中U15_小聯盟】四強賽G5_台中戰狼_vs_台中海盜",
+      "size_bytes": 92871,
+      "modified_time": "2026-12-23T07:20:27.213Z",
+      "md5_checksum": "a323122098779684b8d6df2cc6061cf9",
+      "synced_at": "2026-12-23T07:34:31Z"
     }
   }
 }
