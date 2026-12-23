@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "updated_at": "2026-12-23T01:04:30Z",
+  "updated_at": "2026-12-23T02:04:45Z",
   "files": {
     "1lLeU9v4Tv3PsG_AUMwXeEGQkLtufmCnT": {
       "drive_file_id": "1lLeU9v4Tv3PsG_AUMwXeEGQkLtufmCnT",
@@ -730,6 +730,15 @@
       "modified_time": "2026-12-23T00:46:02.397Z",
       "md5_checksum": "8a907f805f2c2f6589ba58c1e4d42773",
       "synced_at": "2026-12-23T01:04:30Z"
+    },
+    "1rGbWZSWhOOsPORL2kC3396xeHvtk23Ra": {
+      "drive_file_id": "1rGbWZSWhOOsPORL2kC3396xeHvtk23Ra",
+      "video_id": "lgK2LOZtvtM",
+      "parent_folder_name": "20260111_7605_lgK2LOZtvtM_【臺中U12_小聯盟】季軍戰G6_台中小海盜(白)_vs_台中小海盜(黑)",
+      "size_bytes": 104539,
+      "modified_time": "2026-12-23T01:50:10.860Z",
+      "md5_checksum": "e5cc7728d4e5b8022d0a7037c6700718",
+      "synced_at": "2026-12-23T02:04:45Z"
     }
   }
 }
