@@ -562,6 +562,142 @@ def parse_top10_sb(
     return sb_dict
 
 
+def upsert_team_matches(conn: sqlite3.Connection, matches_list: List[Dict[str, Any]]) -> None:
+    """寫入單一球隊賽程，並以同 (team_id, league_id, boxscore_url) 偵測官網改期與去重。
+
+    防呆原則：
+    - 嚴格限定同 team_id 與 league_id，確保海盜內戰雙隊視角互不干擾。
+    - 若同一場次改期（match_date / match_time / 對戰資訊變更）且自然鍵尚未存在，
+      優先原地 UPDATE 既有列以保留 matches.id 與既有影片／事件關聯。
+    - 若新舊兩列並存，自動刪除未出現在本批清單內的改期殘留列（觸發外鍵級聯清理）。
+    """
+    incoming_keys = {
+        (m["team_id"], m["match_date"], m["match_time"], m["away_team"], m["home_team"])
+        for m in matches_list
+    }
+
+    for m in matches_list:
+        boxscore_url = (m.get("boxscore_url") or "").strip()
+        if boxscore_url:
+            exact_id: Optional[int] = None
+            if m["match_date"] is not None and m["match_time"] is not None:
+                exact_row = conn.execute(
+                    """
+                    SELECT id
+                    FROM matches
+                    WHERE team_id = ?
+                      AND match_date = ?
+                      AND match_time = ?
+                      AND away_team = ?
+                      AND home_team = ?
+                    LIMIT 1;
+                    """,
+                    (
+                        m["team_id"],
+                        m["match_date"],
+                        m["match_time"],
+                        m["away_team"],
+                        m["home_team"],
+                    ),
+                ).fetchone()
+                exact_id = exact_row[0] if exact_row else None
+
+            same_url_rows = conn.execute(
+                """
+                SELECT id, match_date, match_time, away_team, home_team
+                FROM matches
+                WHERE team_id = ?
+                  AND league_id = ?
+                  AND boxscore_url = ?
+                ORDER BY id ASC;
+                """,
+                (m["team_id"], m["league_id"], boxscore_url),
+            ).fetchall()
+
+            stale_ids = [
+                row[0]
+                for row in same_url_rows
+                if row[0] != exact_id
+                and (m["team_id"], row[1], row[2], row[3], row[4]) not in incoming_keys
+            ]
+
+            if exact_id is not None:
+                # 情況 A：新自然鍵已存在，清除其餘改期殘留列後走標準 UPSERT
+                for stale_id in stale_ids:
+                    conn.execute("DELETE FROM matches WHERE id = ?;", (stale_id,))
+            elif stale_ids:
+                # 情況 B：新自然鍵尚不存在，保留最早的既有列原地更新以維持關聯
+                keeper_id = stale_ids[0]
+                for stale_id in stale_ids[1:]:
+                    conn.execute("DELETE FROM matches WHERE id = ?;", (stale_id,))
+                conn.execute(
+                    """
+                    UPDATE matches
+                    SET match_date = ?,
+                        match_date_iso = ?,
+                        match_time = ?,
+                        away_team = ?,
+                        home_team = ?,
+                        away_score = ?,
+                        home_score = ?,
+                        venue = ?,
+                        boxscore_url = ?,
+                        pbp_url = ?,
+                        summary_url = ?
+                    WHERE id = ?;
+                    """,
+                    (
+                        m["match_date"],
+                        m["match_date_iso"],
+                        m["match_time"],
+                        m["away_team"],
+                        m["home_team"],
+                        m["away_score"],
+                        m["home_score"],
+                        m["venue"],
+                        m["boxscore_url"],
+                        m["pbp_url"],
+                        m["summary_url"],
+                        keeper_id,
+                    ),
+                )
+                continue
+
+        conn.execute(
+            """
+            INSERT INTO matches (
+                team_id, league_id, match_date, match_date_iso, match_time,
+                away_team, home_team, away_score, home_score, venue,
+                boxscore_url, pbp_url, summary_url
+            )
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(team_id, match_date, match_time, away_team, home_team) DO UPDATE SET
+                match_date_iso=excluded.match_date_iso,
+                away_score=excluded.away_score,
+                home_score=excluded.home_score,
+                venue=excluded.venue,
+                boxscore_url=excluded.boxscore_url,
+                pbp_url=excluded.pbp_url,
+                summary_url=excluded.summary_url;
+            """,
+            (
+                m["team_id"],
+                m["league_id"],
+                m["match_date"],
+                m["match_date_iso"],
+                m["match_time"],
+                m["away_team"],
+                m["home_team"],
+                m["away_score"],
+                m["home_score"],
+                m["venue"],
+                m["boxscore_url"],
+                m["pbp_url"],
+                m["summary_url"],
+            ),
+        )
+
+
 def parse_and_store_team(
     seed: Dict[str, Any],
     conn: sqlite3.Connection,
@@ -715,40 +851,8 @@ def parse_and_store_team(
                 (seed["team_id"], r["player_uid"], r["jersey_number"], r["position"]),
             )
 
-        # E. matches 表寫入
-        for m in matches_list:
-            conn.execute(
-                """
-                INSERT INTO matches (
-                    team_id, league_id, match_date, match_date_iso, match_time,
-                    away_team, home_team, away_score, home_score, venue,
-                    boxscore_url, pbp_url, summary_url
-                )
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                ON CONFLICT(team_id, match_date, match_time, away_team, home_team) DO UPDATE SET
-                    away_score=excluded.away_score,
-                    home_score=excluded.home_score,
-                    venue=excluded.venue,
-                    boxscore_url=excluded.boxscore_url,
-                    pbp_url=excluded.pbp_url,
-                    summary_url=excluded.summary_url;
-                """,
-                (
-                    m["team_id"],
-                    m["league_id"],
-                    m["match_date"],
-                    m["match_date_iso"],
-                    m["match_time"],
-                    m["away_team"],
-                    m["home_team"],
-                    m["away_score"],
-                    m["home_score"],
-                    m["venue"],
-                    m["boxscore_url"],
-                    m["pbp_url"],
-                    m["summary_url"],
-                ),
-            )
+        # E. matches 表寫入（含同 boxscore_url 官網改期防呆）
+        upsert_team_matches(conn, matches_list)
 
         # F. team_batting_stats 表寫入
         for b in batting_list:
