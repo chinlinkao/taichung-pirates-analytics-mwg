@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "updated_at": "2026-12-23T08:35:03Z",
+  "updated_at": "2026-12-23T09:34:28Z",
   "files": {
     "1lLeU9v4Tv3PsG_AUMwXeEGQkLtufmCnT": {
       "drive_file_id": "1lLeU9v4Tv3PsG_AUMwXeEGQkLtufmCnT",
@@ -793,6 +793,15 @@
       "modified_time": "2026-12-23T08:08:29.849Z",
       "md5_checksum": "118faea4f8208f2246fbdd64006ad177",
       "synced_at": "2026-12-23T08:35:03Z"
+    },
+    "1eQ8_tQK1YSjaVjSauWtXy31jmd5QO_2W": {
+      "drive_file_id": "1eQ8_tQK1YSjaVjSauWtXy31jmd5QO_2W",
+      "video_id": "IflKbPiZ5NI",
+      "parent_folder_name": "20261219_10234_IflKbPiZ5NI_【臺中U12_小聯盟】G29_台中小海盜（黑）_vs_台中擊速王牌",
+      "size_bytes": 111393,
+      "modified_time": "2026-12-23T09:27:14.175Z",
+      "md5_checksum": "08454d510a5ee9eb55972cf4116d1842",
+      "synced_at": "2026-12-23T09:34:28Z"
     }
   }
 }
