@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "updated_at": "2026-12-23T13:50:46Z",
+  "updated_at": "2026-12-23T15:04:39Z",
   "files": {
     "1lLeU9v4Tv3PsG_AUMwXeEGQkLtufmCnT": {
       "drive_file_id": "1lLeU9v4Tv3PsG_AUMwXeEGQkLtufmCnT",
@@ -829,6 +829,15 @@
       "modified_time": "2026-12-23T11:48:34.356Z",
       "md5_checksum": "a3341759b91c59bed6d6b270a2053052",
       "synced_at": "2026-12-23T13:50:46Z"
+    },
+    "1cqAUeICfX5epFZNuaGrrskpffknZkjUA": {
+      "drive_file_id": "1cqAUeICfX5epFZNuaGrrskpffknZkjUA",
+      "video_id": "VtYI_aM-0hU",
+      "parent_folder_name": "20260704_8942_VtYI_aM-0hU_【台灣大賽_U12】G7_台中小海盜_vs_KEEP棒球學院(藍)_part_1",
+      "size_bytes": 80709,
+      "modified_time": "2026-12-23T14:33:16.336Z",
+      "md5_checksum": "eacfd0c9693af61f615fc5a2a082bc05",
+      "synced_at": "2026-12-23T15:04:39Z"
     }
   }
 }
