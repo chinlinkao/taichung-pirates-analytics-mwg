@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "updated_at": "2026-12-23T17:35:12Z",
+  "updated_at": "2026-12-23T18:35:20Z",
   "videos": {
     "ChHOF5wt_6A": {
       "video_id": "ChHOF5wt_6A",
@@ -1401,6 +1401,20 @@
       "match_date_hint": "2026-06-13",
       "part_label": null,
       "uploaded_at": "2026-12-23T17:35:12Z"
+    },
+    "aSJbbfVRUj0": {
+      "video_id": "aSJbbfVRUj0",
+      "drive_file_id": "12z8kGPVu_Kydnt4jjHk1CFiFAMKZppFI",
+      "drive_file_name": "20251214_7468_KXN4WuhnTJM_【臺中U8】G15_台中小海盜(黑)_vs_台中小道奇.mp4",
+      "parent_folder_name": "20251214_7468_KXN4WuhnTJM_【臺中U8】G15_台中小海盜(黑)_vs_台中小道奇",
+      "channel_id": "UCO1r585Go1bAsMtptACjEbw",
+      "title": "【2025秋季 U8】台中小海盜(黑) vs 台中小道奇 賽事精華",
+      "url": "https://www.youtube.com/watch?v=aSJbbfVRUj0",
+      "privacy_status": "unlisted",
+      "duration_sec": null,
+      "match_date_hint": "2025-12-14",
+      "part_label": null,
+      "uploaded_at": "2026-12-23T18:35:20Z"
     }
   }
 }
