@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "updated_at": "2026-12-23T09:35:11Z",
+  "updated_at": "2026-12-23T11:05:45Z",
   "videos": {
     "ChHOF5wt_6A": {
       "video_id": "ChHOF5wt_6A",
@@ -1317,6 +1317,20 @@
       "match_date_hint": "2026-12-19",
       "part_label": null,
       "uploaded_at": "2026-12-23T09:35:11Z"
+    },
+    "cCh4n_pWu1s": {
+      "video_id": "cCh4n_pWu1s",
+      "drive_file_id": "1jC3Nizn3fP9NZqmn21mewgz7XnCUwehw",
+      "drive_file_name": "20251228_7552_zAih2Ic2RSg_【臺中U10_大聯盟】冠軍戰G4_台中道奇_vs_台中小海盜(白).mp4",
+      "parent_folder_name": "20251228_7552_zAih2Ic2RSg_【臺中U10_大聯盟】冠軍戰G4_台中道奇_vs_台中小海盜(白)",
+      "channel_id": "UCO1r585Go1bAsMtptACjEbw",
+      "title": "【2025秋季 U10】台中道奇 vs 台中小海盜(白) 賽事精華",
+      "url": "https://www.youtube.com/watch?v=cCh4n_pWu1s",
+      "privacy_status": "unlisted",
+      "duration_sec": null,
+      "match_date_hint": "2025-12-28",
+      "part_label": null,
+      "uploaded_at": "2026-12-23T11:05:45Z"
     }
   }
 }

@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "updated_at": "2026-12-23T09:34:28Z",
+  "updated_at": "2026-12-23T11:04:33Z",
   "files": {
     "1lLeU9v4Tv3PsG_AUMwXeEGQkLtufmCnT": {
       "drive_file_id": "1lLeU9v4Tv3PsG_AUMwXeEGQkLtufmCnT",
@@ -802,6 +802,15 @@
       "modified_time": "2026-12-23T09:27:14.175Z",
       "md5_checksum": "08454d510a5ee9eb55972cf4116d1842",
       "synced_at": "2026-12-23T09:34:28Z"
+    },
+    "1eKSY1qX7my6HE_YzXoX_S-D1aclOMfMf": {
+      "drive_file_id": "1eKSY1qX7my6HE_YzXoX_S-D1aclOMfMf",
+      "video_id": "zAih2Ic2RSg",
+      "parent_folder_name": "20251228_7552_zAih2Ic2RSg_【臺中U10_大聯盟】冠軍戰G4_台中道奇_vs_台中小海盜(白)",
+      "size_bytes": 115218,
+      "modified_time": "2026-12-23T10:52:29.996Z",
+      "md5_checksum": "d9830514da1926e39ff6129e9d1bc255",
+      "synced_at": "2026-12-23T11:04:33Z"
     }
   }
 }
