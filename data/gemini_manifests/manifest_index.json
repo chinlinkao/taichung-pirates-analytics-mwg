@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "updated_at": "2026-12-23T11:04:33Z",
+  "updated_at": "2026-12-23T13:04:44Z",
   "files": {
     "1lLeU9v4Tv3PsG_AUMwXeEGQkLtufmCnT": {
       "drive_file_id": "1lLeU9v4Tv3PsG_AUMwXeEGQkLtufmCnT",
@@ -811,6 +811,15 @@
       "modified_time": "2026-12-23T10:52:29.996Z",
       "md5_checksum": "d9830514da1926e39ff6129e9d1bc255",
       "synced_at": "2026-12-23T11:04:33Z"
+    },
+    "1hbQBe8GlQi-ABHUP60hwhgefu4nbypyh": {
+      "drive_file_id": "1hbQBe8GlQi-ABHUP60hwhgefu4nbypyh",
+      "video_id": "FumpEw0sZac",
+      "parent_folder_name": "20251214_7497_FumpEw0sZac_【臺中U8_大聯盟】四強賽G4_台中小海盜(黑)_vs_台中小洋基",
+      "size_bytes": 123486,
+      "modified_time": "2026-12-23T12:38:15.184Z",
+      "md5_checksum": "28184d28f1265b7abf8a043855ee9bff",
+      "synced_at": "2026-12-23T13:04:44Z"
     }
   }
 }
