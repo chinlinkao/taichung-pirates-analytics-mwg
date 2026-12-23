@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "updated_at": "2026-12-23T13:04:44Z",
+  "updated_at": "2026-12-23T13:50:46Z",
   "files": {
     "1lLeU9v4Tv3PsG_AUMwXeEGQkLtufmCnT": {
       "drive_file_id": "1lLeU9v4Tv3PsG_AUMwXeEGQkLtufmCnT",
@@ -820,6 +820,15 @@
       "modified_time": "2026-12-23T12:38:15.184Z",
       "md5_checksum": "28184d28f1265b7abf8a043855ee9bff",
       "synced_at": "2026-12-23T13:04:44Z"
+    },
+    "1CYdn6_uEjKtcMFtoMlrEY4AkZjoiObAm": {
+      "drive_file_id": "1CYdn6_uEjKtcMFtoMlrEY4AkZjoiObAm",
+      "video_id": "Z6A7atrmj30",
+      "parent_folder_name": "20251228_7550_Z6A7atrmj30_【臺中U10_大聯盟】四強賽G1_台中小海盜(白)_vs_東海河馬",
+      "size_bytes": 75340,
+      "modified_time": "2026-12-23T11:48:34.356Z",
+      "md5_checksum": "a3341759b91c59bed6d6b270a2053052",
+      "synced_at": "2026-12-23T13:50:46Z"
     }
   }
 }
