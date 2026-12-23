@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "updated_at": "2026-12-23T07:34:31Z",
+  "updated_at": "2026-12-23T08:35:03Z",
   "files": {
     "1lLeU9v4Tv3PsG_AUMwXeEGQkLtufmCnT": {
       "drive_file_id": "1lLeU9v4Tv3PsG_AUMwXeEGQkLtufmCnT",
@@ -784,6 +784,15 @@
       "modified_time": "2026-12-23T07:20:27.213Z",
       "md5_checksum": "a323122098779684b8d6df2cc6061cf9",
       "synced_at": "2026-12-23T07:34:31Z"
+    },
+    "1hSz9MU-mfohRnuja_3SYuPmC3dspseVk": {
+      "drive_file_id": "1hSz9MU-mfohRnuja_3SYuPmC3dspseVk",
+      "video_id": "zOYGcQUuul4",
+      "parent_folder_name": "20251228_7554_zOYGcQUuul4_【臺中U10_小聯盟】冠軍戰G5_台中小海盜(黑)_vs_健行小牛",
+      "size_bytes": 90298,
+      "modified_time": "2026-12-23T08:08:29.849Z",
+      "md5_checksum": "118faea4f8208f2246fbdd64006ad177",
+      "synced_at": "2026-12-23T08:35:03Z"
     }
   }
 }

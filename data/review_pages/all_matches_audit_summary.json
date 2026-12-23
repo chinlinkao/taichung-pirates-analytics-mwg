@@ -1,15 +1,15 @@
 {
-  "generated_at": "2026-12-23T07:35:48Z",
+  "generated_at": "2026-12-23T08:36:23Z",
   "totals": {
     "total_matches_in_db": 194,
-    "generated_matches": 190,
-    "skipped_matches": 4,
-    "total_events": 15365,
+    "generated_matches": 191,
+    "skipped_matches": 3,
+    "total_events": 15454,
     "total_clips": 7550,
     "total_error": 226,
-    "total_warning": 161,
-    "total_info": 387,
-    "total_missing_clips": 66,
+    "total_warning": 197,
+    "total_info": 393,
+    "total_missing_clips": 104,
     "matches_with_error": 94,
     "matches_clean": 70
   },
@@ -45,17 +45,6 @@
       "match_date_iso": "2026-12-19",
       "away_team": "台中小道奇(白)",
       "home_team": "台中小海盜(白)",
-      "reason": "no_match_events"
-    },
-    {
-      "match_id": 9412,
-      "league_id": 468,
-      "site_match_id": "10234",
-      "team_id": 4019,
-      "team_name": "台中小海盜(黑)",
-      "match_date_iso": "2026-12-19",
-      "away_team": "台中小海盜(黑)",
-      "home_team": "台中擊速王牌",
       "reason": "no_match_events"
     }
   ],
@@ -2221,6 +2210,29 @@
       "missing_clips": 0,
       "html_file": "327_6397_2555.html",
       "gameday_url": "./gameday/327_6397_2555.html"
+    },
+    {
+      "match_id": 9412,
+      "league_id": 468,
+      "site_match_id": "10234",
+      "team_id": 4019,
+      "team_name": "台中小海盜(黑)",
+      "match_date_iso": "2026-12-19",
+      "away_team": "台中小海盜(黑)",
+      "home_team": "台中擊速王牌",
+      "away_score": 6,
+      "home_score": 8,
+      "pirate_side": "away",
+      "video_ids": "",
+      "total_events": 89,
+      "total_clips": 0,
+      "linked_events": 0,
+      "error": 0,
+      "warning": 36,
+      "info": 6,
+      "missing_clips": 38,
+      "html_file": "468_10234_4019.html",
+      "gameday_url": "./gameday/468_10234_4019.html"
     },
     {
       "match_id": 133,
