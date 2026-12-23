@@ -1,9 +1,9 @@
 {
-  "generated_at": "2026-12-23T05:05:43Z",
+  "generated_at": "2026-12-23T06:03:28Z",
   "totals": {
-    "total_matches_in_db": 195,
+    "total_matches_in_db": 194,
     "generated_matches": 190,
-    "skipped_matches": 5,
+    "skipped_matches": 4,
     "total_events": 15365,
     "total_clips": 7550,
     "total_error": 229,
@@ -45,17 +45,6 @@
       "match_date_iso": "2026-12-19",
       "away_team": "台中小道奇(白)",
       "home_team": "台中小海盜(白)",
-      "reason": "no_match_events"
-    },
-    {
-      "match_id": 9164,
-      "league_id": 468,
-      "site_match_id": "10234",
-      "team_id": 4019,
-      "team_name": "台中小海盜(黑)",
-      "match_date_iso": "2026-12-20",
-      "away_team": "台中小海盜(黑)",
-      "home_team": "台中擊速王牌",
       "reason": "no_match_events"
     },
     {
