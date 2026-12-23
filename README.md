@@ -6,7 +6,8 @@
 > - 系統架構、資料流程與 SQLite ER 圖：[ARCHITECTURE.md](ARCHITECTURE.md)  
 > - 完整專案程式碼與檔案清單：[PROJECT_FILES.md](PROJECT_FILES.md)  
 > - 開發規範、棒球數據鐵則與驗證閘道：[AGENTS.md](AGENTS.md)  
-> - Google OAuth 雙 Token 與精華自動上傳設定手冊：[docs/HIGHLIGHTS_AUTO_UPLOAD_SETUP.md](docs/HIGHLIGHTS_AUTO_UPLOAD_SETUP.md)
+> - Google OAuth 雙 Token 與精華自動上傳設定手冊：[docs/HIGHLIGHTS_AUTO_UPLOAD_SETUP.md](docs/HIGHLIGHTS_AUTO_UPLOAD_SETUP.md)  
+> - 新賽事自動入列 Google Sheet 與 Gemini 精華自動化設定指南：[docs/GEMINI_HIGHLIGHTS_AUTOMATION_SETUP.md](docs/GEMINI_HIGHLIGHTS_AUTOMATION_SETUP.md)
 
 ---
 
@@ -18,10 +19,10 @@
    - SQLite（16 張資料表 ＋ 2 張生涯統計 Views，強制開啟 `PRAGMA foreign_keys = ON`）。
    - 嚴格以 `player_uid` 跨屆歸戶，精準隔離同名同姓選手（例如 `蔡〇宇_2015-11` 與 `蔡〇宇_2017-06`）。
    - 投球局數一律轉換為整數出局數（`outs = round(float(ip) * 3)`），並完整保留 0 局責失紀錄；精準判定海盜內戰勝負視角並排除教練拋打（`coach_pitch_888`）。
-3. **YouTube 比賽影片與賽事精華自動上傳／同步 (`src/youtube_*.py`, `src/highlights_*.py`)**：
-   - 自動同步兩頻道「海盜」比賽影片並進行多維度賽程配對（內建抗 Bot 多層備援與人工覆寫表）。
-   - 支援 Google Drive API v3 與本機掛載目錄雙來源，自動上傳剪輯精華至 YouTube（OAuth 雙 Token 支援品牌帳戶、單次上限 `--max-uploads 5`、配額中止保護），並經三層離線配對寫入獨立資料表。
-   - 增量同步雲端 `pa_clips_manifest.json` 並經白名單去敏後保存至 `data/gemini_manifests/`，避免主播口播未遮罩真名進入版控。
+3. **YouTube 比賽影片、新賽事自動入列、多段精華無損合併與上傳 (`src/youtube_*.py`, `src/batch_queue_enqueue.py`, `src/highlights_*.py`)**：
+   - 自動同步兩頻道「海盜」比賽影片並進行多維度賽程配對（內建抗 Bot 多層備援與人工覆寫表），並於 `parse.py` 支援同 `boxscore_url` 官網改期去重原地更新。
+   - 每日偵測新完賽且具實質逐打席文字紀錄（`match_events > 0`）的場次，經跨雙分頁聯集去重後自動入列線上 Google Sheet 優先分頁 **`new_games_queue`（`N001+`）**，交由跨專案 `Code.gs` 與 Gemini App Gmail Monitor 優先派工剪輯（零付費 Gemini API）。
+   - 透過三通道（GitHub Actions `sync-highlights.yml`、Colab 免費 CPU `colab_highlights_merge.ipynb`、本機 CLI）共用 `src/highlights_merge.py` 無損合併多段精華並自動收攏型態 B 碎段；`src/highlights_sync.py` 內建 P0 碎段防誤傳過濾，支援 OAuth 雙 Token 上傳至品牌帳戶（預設上限 `25` 支/輪）、雙分頁聯掃回寫 `Q`/`R` 欄，並增量同步白名單去敏之 `pa_clips_manifest.json` 至 `data/gemini_manifests/`。
 4. **球員影片片段多軌定位與 GameDay 靜態複盤頁 (`src/clips_*.py`, `src/audit_match_clips.py`, `src/export_pbp_review.py`)**：
    - **Track M 免三軌快速通道優先**（`src/clips_manifest.py`，純標準庫、零 GPU，可直接於 GitHub Actions 執行）。
    - **傳統 A/B/C 三軌 GPU 備援**：軌道 A（Scorebug OCR 狀態機）→ 軌道 B（`faster-whisper` ASR 語音半局與 DP 精修）→ 軌道 C（Gemini VLM 3×3 九宮格 ＋ OpenCV ±2s 微調，受五道寫回防呆閘門與保護錨點約束）。
@@ -87,8 +88,8 @@ npm run dev
 .venv\Scripts\python.exe src/verify.py
 .venv\Scripts\python.exe src/export_json.py
 
-# Python 離線單元測試（影片多軌 / Track M / 精華同步）
-.venv\Scripts\python.exe -m pytest tests/test_asr_half_anchor.py tests/test_clips_p1.py tests/test_vlm_fallback.py tests/test_youtube_match.py tests/test_clips_manifest.py tests/test_highlights_match.py tests/test_highlights_sync.py
+# Python 離線單元測試（影片多軌 / Track M / 精華合併與自動化 / 改期去重）
+.venv\Scripts\python.exe -m pytest tests/test_asr_half_anchor.py tests/test_clips_p1.py tests/test_vlm_fallback.py tests/test_youtube_match.py tests/test_clips_manifest.py tests/test_highlights_match.py tests/test_highlights_merge.py tests/test_highlights_sync.py tests/test_batch_queue_enqueue.py tests/test_phase3_automation.py tests/test_parse_matches.py
 
 # 前端型別檢查、Vitest 測試、正式建置與 MWG 合規掃描
 cd web
@@ -107,21 +108,21 @@ npx modern-web-guidance@latest legacy-scan ./web/src
 
 ```text
 ├── .github/workflows/                 # 4 支自動化工作流程
-│   ├── update-data.yml                #   每日 09:41 同步賽果、Track M 與 GameDay
-│   ├── sync-highlights.yml            #   手動精華上傳、Manifest 同步與看板更新
+│   ├── update-data.yml                #   每日 09:41 同步賽果、Track M、GameDay 與新場次入列 Sheet
+│   ├── sync-highlights.yml            #   每 3 小時排程＋手動精華無損合併、上傳與看板更新
 │   ├── trigger-modal-clips.yml        #   手動觸發 Modal Serverless GPU 雲端管線
 │   └── deploy-web.yml                 #   建置 web/ 並部署 GitHub Pages
-├── docs/                              # 操作設定手冊（OAuth 雙 Token 與精華上傳）
-├── notebooks/                         # Google Colab GPU 與全雲端自動同步 Notebook
-├── scripts/                           # Modal 排程、Colab 編排、批次下載、GAS 觸發腳本
-│   └── gas/                           #   Google Apps Script 定時觸發 GitHub Actions
-├── src/                               # Python 後端模組（22 檔）
+├── docs/                              # 操作設定手冊（OAuth 雙 Token、精華上傳與 Sheets 自動化）
+├── notebooks/                         # Colab GPU 辨識、全雲端自動同步與免費 CPU 批次合併 (3 檔)
+├── scripts/                           # Modal 排程、Colab 編排、批次下載、GAS 觸發腳本 (14 檔)
+│   └── gas/                           #   雙 GAS 觸發器（trigger_update_data / trigger_sync_highlights）
+├── src/                               # Python 後端模組（24 檔）
 │   ├── seed_loader.py / discovery.py / fetch.py / parse.py / db.py / verify.py / export_json.py
 │   ├── youtube_sync.py / youtube_match.py
-│   ├── highlights_sync.py / highlights_match.py
+│   ├── batch_queue_enqueue.py / highlights_merge.py / highlights_sync.py / highlights_match.py
 │   ├── match_events.py / clips_manifest.py / clips_scorebug.py / clips_asr.py
 │   └── clips_vlm_fallback.py / clips_pipeline.py / import_gemini_manifest.py / audit_match_clips.py / export_pbp_review.py / export_clips_json.py
-├── tests/                             # Python 離線單元與整合測試（21 檔）
+├── tests/                             # Python 離線單元與整合測試（25 檔）
 ├── data/                              # pirates.db、種子 CSV、覆寫表、Manifest 與審核報表
 ├── web/                               # MWG 1.0 現代靜態前端（Vite + Vanilla TypeScript）
 │   ├── vite.config.ts                 #   base: "./" 相容 GitHub Pages 子路徑部署
@@ -145,11 +146,11 @@ npx modern-web-guidance@latest legacy-scan ./web/src
 
 本儲存庫整合四條雲端工作流程與多種執行通道：
 
-1. **每日自動賽果同步（[.github/workflows/update-data.yml](.github/workflows/update-data.yml)）**：
-   - 每天 **台灣時間 09:41（UTC 01:41）** 自動啟動（亦透過 [scripts/gas/trigger_update_data.gs](scripts/gas/trigger_update_data.gs) 補強排程延遲）：條件式增量同步去敏 Manifest → `run_pipeline.py --auto-current` → 免 GPU Track M 片段直建、`export_pbp_review.py --all` 與 `verify.py` → **僅於有實質異動時**提交 `[skip ci]` 並透過 `workflow_call` 呼叫 `deploy-web.yml`。
+1. **每日自動賽果同步與新場次入列（[.github/workflows/update-data.yml](.github/workflows/update-data.yml)）**：
+   - 每天 **台灣時間 09:41（UTC 01:41）** 自動啟動（亦透過 [scripts/gas/trigger_update_data.gs](scripts/gas/trigger_update_data.gs) 補強排程延遲）：條件式增量同步去敏 Manifest → `run_pipeline.py --auto-current` → 免 GPU Track M 片段直建、`export_pbp_review.py --all` 與 `verify.py` → 條件式執行 `src/batch_queue_enqueue.py` 將新完賽文字紀錄自動入列 `new_games_queue` → **僅於有實質異動時**提交 `[skip ci]` 並透過 `workflow_call` 呼叫 `deploy-web.yml`。
    - 支援手動 **Run workflow** 指定 `refresh_year`、`refresh_season`、`discover` 或 `force`。
-2. **賽事精華與 Manifest 同步（[.github/workflows/sync-highlights.yml](.github/workflows/sync-highlights.yml)）**：
-   - 手動 `workflow_dispatch` 觸發（支援 `dry_run`、`max_uploads`、`subfolder`、`match_only`、`manifests_only`、`run_track_m_clips` 等選項），完成 Google Drive 精華上傳 YouTube、離線三層配對、Track M 與 Gameday 精華膠囊同步後按異動提交並部署。
+2. **賽事精華無損合併、上傳與 Manifest 同步（[.github/workflows/sync-highlights.yml](.github/workflows/sync-highlights.yml)）**：
+   - 已啟用**每 3 小時自動排程（`17 */3 * * *`）**，並搭配 [scripts/gas/trigger_sync_highlights.gs](scripts/gas/trigger_sync_highlights.gs) 雙分頁聯掃事件觸發與手動 `workflow_dispatch`（支援 `auto_merge_segments`、`merge_only`、`writeback_sheet`、`max_uploads=25`、`dry_run`、`subfolder`、`match_only`、`manifests_only`、`run_track_m_clips` 等選項），完成 Google Drive 無損合併、碎段防誤傳過濾、上傳 YouTube、回寫 Sheet `Q`/`R` 欄、三層配對、Track M 與 Gameday 精華膠囊同步後按異動提交並部署。
 3. **Modal Serverless GPU 與 Google Colab 雲端辨識**：
    - [scripts/modal_clips_scheduler.py](scripts/modal_clips_scheduler.py) 採用兩階段極致省費架構：每日 09:50 先以 CPU 守門零流量檢查是否有新影片需啟動 GPU（可走 Track M 或無新片則近乎零成本），需要時才喚起 L4 GPU Worker；亦可透過 [.github/workflows/trigger-modal-clips.yml](.github/workflows/trigger-modal-clips.yml) 手動觸發或使用 `notebooks/colab_clips_auto_sync.ipynb` 於 Google Colab 執行。
 4. **開發模式限定本機更新入口**：
