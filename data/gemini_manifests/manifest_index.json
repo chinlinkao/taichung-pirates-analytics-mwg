@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "updated_at": "2026-12-23T05:04:30Z",
+  "updated_at": "2026-12-23T06:34:31Z",
   "files": {
     "1lLeU9v4Tv3PsG_AUMwXeEGQkLtufmCnT": {
       "drive_file_id": "1lLeU9v4Tv3PsG_AUMwXeEGQkLtufmCnT",
@@ -766,6 +766,15 @@
       "modified_time": "2026-12-23T04:59:42.996Z",
       "md5_checksum": "c9527a9cc2b748908b2b4a4ff580749b",
       "synced_at": "2026-12-23T05:04:30Z"
+    },
+    "14PO5Eo-D1I6v38ZH-hUH31Ba7d7bj7Re": {
+      "drive_file_id": "14PO5Eo-D1I6v38ZH-hUH31Ba7d7bj7Re",
+      "video_id": "IYExz6Po5-0",
+      "parent_folder_name": "20260110_7602_IYExz6Po5-0_【臺中U15_小聯盟】冠軍戰G8_東海河馬_vs_台中海盜",
+      "size_bytes": 136201,
+      "modified_time": "2026-12-23T06:19:39.169Z",
+      "md5_checksum": "d235392712a39a3bced2c29e7e3b9a2e",
+      "synced_at": "2026-12-23T06:34:31Z"
     }
   }
 }
