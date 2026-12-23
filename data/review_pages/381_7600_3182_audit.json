@@ -10,8 +10,8 @@
     "total_events": 90,
     "total_clips": 55,
     "linked_events": 51,
-    "error": 1,
-    "warning": 4,
+    "error": 0,
+    "warning": 3,
     "info": 3,
     "missing_clips": 2
   },
@@ -40,20 +40,6 @@
     },
     {
       "rule_id": "HALF_SWITCH_TOO_SHORT",
-      "severity": "error",
-      "inning": 2,
-      "half_side": "BOT",
-      "event_index": 1,
-      "clip_ids": [
-        31823,
-        31833
-      ],
-      "title": "跨半局換場間隔過短",
-      "detail": "2局上 #13 (24:15) 到 2局下 #01 (24:52) 僅相隔 37s。",
-      "pipeline_hint": "軌道 A scorebug_half_start 常見於三出局當下計分板提前切換；若為 VLM/ASR，須加上跨半局攻守交換 >= 50s 約束。"
-    },
-    {
-      "rule_id": "HALF_SWITCH_TOO_SHORT",
       "severity": "warning",
       "inning": 3,
       "half_side": "TOP",
@@ -62,7 +48,7 @@
         31816
       ],
       "title": "跨半局換場間隔偏緊",
-      "detail": "2局下 #14 (33:40) 到 3局上 #01 (34:29) 相隔 49s（低於 70s）。",
+      "detail": "2局下 #14 (32:39) 到 3局上 #01 (33:45) 相隔 66s（低於 70s）。",
       "pipeline_hint": "建議點擊確認是否包含完整攻守交換與半局開打首球。"
     },
     {
@@ -97,19 +83,6 @@
       "title": "官網未載明守備員，無法歸戶片段",
       "detail": "3局下 #11（壘上跑者簡〇言因守備失誤上到二壘）未寫明實際守備位置，依保守原則不猜測歸戶。",
       "pipeline_hint": "此類紀錄僅為官網文字未指名守備員（如跑者失誤或牽制），屬正常資訊標註。"
-    },
-    {
-      "rule_id": "HALF_SWITCH_TOO_SHORT",
-      "severity": "warning",
-      "inning": 4,
-      "half_side": "TOP",
-      "event_index": 1,
-      "clip_ids": [
-        31817
-      ],
-      "title": "跨半局換場間隔偏緊",
-      "detail": "3局下 #13 (47:56) 到 4局上 #01 (48:53) 相隔 57s（低於 70s）。",
-      "pipeline_hint": "建議點擊確認是否包含完整攻守交換與半局開打首球。"
     }
   ],
   "missing_clip_keys": [
