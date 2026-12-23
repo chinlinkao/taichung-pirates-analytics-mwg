@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "updated_at": "2026-12-23T00:05:08Z",
+  "updated_at": "2026-12-23T01:05:53Z",
   "videos": {
     "ChHOF5wt_6A": {
       "video_id": "ChHOF5wt_6A",
@@ -1191,6 +1191,20 @@
       "match_date_hint": "2026-03-21",
       "part_label": null,
       "uploaded_at": "2026-12-23T00:05:08Z"
+    },
+    "t_Wj8dvhOO0": {
+      "video_id": "t_Wj8dvhOO0",
+      "drive_file_id": "1OxJx5wFpWD88LoYkq20NyGxmjCt_6joA",
+      "drive_file_name": "20260321_7980_j-wyijybt7w_【臺中U15】G5_台中海盜_vs_種子棒球學校.mp4",
+      "parent_folder_name": "20260321_7980_j-wyijybt7w_【臺中U15】G5_台中海盜_vs_種子棒球學校",
+      "channel_id": "UCO1r585Go1bAsMtptACjEbw",
+      "title": "【2026春季 U15】台中海盜 vs 種子棒球學校 賽事精華",
+      "url": "https://www.youtube.com/watch?v=t_Wj8dvhOO0",
+      "privacy_status": "unlisted",
+      "duration_sec": null,
+      "match_date_hint": "2026-03-21",
+      "part_label": null,
+      "uploaded_at": "2026-12-23T01:05:53Z"
     }
   }
 }
