@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "updated_at": "2026-12-23T03:04:35Z",
+  "updated_at": "2026-12-23T04:34:36Z",
   "files": {
     "1lLeU9v4Tv3PsG_AUMwXeEGQkLtufmCnT": {
       "drive_file_id": "1lLeU9v4Tv3PsG_AUMwXeEGQkLtufmCnT",
@@ -748,6 +748,15 @@
       "modified_time": "2026-12-23T02:47:01.302Z",
       "md5_checksum": "773b394239fdcf95e422685d959e2cda",
       "synced_at": "2026-12-23T03:04:35Z"
+    },
+    "1Kubdy3AYWrfO3HrnZ8gsMTtdgseZvDkQ": {
+      "drive_file_id": "1Kubdy3AYWrfO3HrnZ8gsMTtdgseZvDkQ",
+      "video_id": "WnL4nVVRpeY",
+      "parent_folder_name": "20260111_7603_WnL4nVVRpeY_【臺中U12_小聯盟】四強賽G4_台中小海盜(黑)_vs_北勢雷爵",
+      "size_bytes": 53001,
+      "modified_time": "2026-12-23T04:03:08.364Z",
+      "md5_checksum": "11eaf1f7bf9b1c0e11ef5d5ffaa71403",
+      "synced_at": "2026-12-23T04:34:36Z"
     }
   }
 }
