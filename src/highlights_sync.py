@@ -384,7 +384,8 @@ def list_local_highlight_files(
 
 
 def _is_manifest_filename(name: str) -> bool:
-    return (name or "").strip().lower() in MANIFEST_FILE_NAMES
+    low = (name or "").strip().lower()
+    return low in MANIFEST_FILE_NAMES or low.endswith("_pa_clips_manifest.json")
 
 
 def _atomic_write_json(path: Path, payload: dict[str, Any]) -> None:

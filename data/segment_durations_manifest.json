@@ -4752,6 +4752,656 @@
       "timing_confidence": "exact",
       "uploaded_total_duration_s": 736.398
     },
+    "120": {
+      "segment_order": [
+        "20251108_7234_wa8nNeslJWs_【臺中U10】G19_台中小海盜(黑)_vs_台中小海盜(白)_part01_PA01a.mp4",
+        "20251108_7234_wa8nNeslJWs_【臺中U10】G19_台中小海盜(黑)_vs_台中小海盜(白)_part02_PA01b.mp4",
+        "20251108_7234_wa8nNeslJWs_【臺中U10】G19_台中小海盜(黑)_vs_台中小海盜(白)_part03_PA02.mp4",
+        "20251108_7234_wa8nNeslJWs_【臺中U10】G19_台中小海盜(黑)_vs_台中小海盜(白)_part04_PA03a.mp4",
+        "20251108_7234_wa8nNeslJWs_【臺中U10】G19_台中小海盜(黑)_vs_台中小海盜(白)_part05_PA03b.mp4",
+        "20251108_7234_wa8nNeslJWs_【臺中U10】G19_台中小海盜(黑)_vs_台中小海盜(白)_part06_PA04.mp4",
+        "20251108_7234_wa8nNeslJWs_【臺中U10】G19_台中小海盜(黑)_vs_台中小海盜(白)_part07_PA05.mp4",
+        "20251108_7234_wa8nNeslJWs_【臺中U10】G19_台中小海盜(黑)_vs_台中小海盜(白)_part08_PA06.mp4",
+        "20251108_7234_wa8nNeslJWs_【臺中U10】G19_台中小海盜(黑)_vs_台中小海盜(白)_part09_PA07.mp4",
+        "20251108_7234_wa8nNeslJWs_【臺中U10】G19_台中小海盜(黑)_vs_台中小海盜(白)_part10_PA08.mp4",
+        "20251108_7234_wa8nNeslJWs_【臺中U10】G19_台中小海盜(黑)_vs_台中小海盜(白)_part11_PA09.mp4",
+        "20251108_7234_wa8nNeslJWs_【臺中U10】G19_台中小海盜(黑)_vs_台中小海盜(白)_part12_PA10.mp4",
+        "20251108_7234_wa8nNeslJWs_【臺中U10】G19_台中小海盜(黑)_vs_台中小海盜(白)_part13_PA11.mp4",
+        "20251108_7234_wa8nNeslJWs_【臺中U10】G19_台中小海盜(黑)_vs_台中小海盜(白)_part14_PA12.mp4",
+        "20251108_7234_wa8nNeslJWs_【臺中U10】G19_台中小海盜(黑)_vs_台中小海盜(白)_part15_PA13a.mp4",
+        "20251108_7234_wa8nNeslJWs_【臺中U10】G19_台中小海盜(黑)_vs_台中小海盜(白)_part16_PA13b.mp4",
+        "20251108_7234_wa8nNeslJWs_【臺中U10】G19_台中小海盜(黑)_vs_台中小海盜(白)_part17_PA14.mp4",
+        "20251108_7234_wa8nNeslJWs_【臺中U10】G19_台中小海盜(黑)_vs_台中小海盜(白)_part18_PA15.mp4",
+        "20251108_7234_wa8nNeslJWs_【臺中U10】G19_台中小海盜(黑)_vs_台中小海盜(白)_part19_PA16.mp4",
+        "20251108_7234_wa8nNeslJWs_【臺中U10】G19_台中小海盜(黑)_vs_台中小海盜(白)_part20_PA17.mp4",
+        "20251108_7234_wa8nNeslJWs_【臺中U10】G19_台中小海盜(黑)_vs_台中小海盜(白)_part21_PA18.mp4",
+        "20251108_7234_wa8nNeslJWs_【臺中U10】G19_台中小海盜(黑)_vs_台中小海盜(白)_part22_PA19.mp4",
+        "20251108_7234_wa8nNeslJWs_【臺中U10】G19_台中小海盜(黑)_vs_台中小海盜(白)_part23_PA20.mp4",
+        "20251108_7234_wa8nNeslJWs_【臺中U10】G19_台中小海盜(黑)_vs_台中小海盜(白)_part24_PA21-PA22.mp4",
+        "20251108_7234_wa8nNeslJWs_【臺中U10】G19_台中小海盜(黑)_vs_台中小海盜(白)_part25_PA23-PA24.mp4",
+        "20251108_7234_wa8nNeslJWs_【臺中U10】G19_台中小海盜(黑)_vs_台中小海盜(白)_part26_PA25.mp4",
+        "20251108_7234_wa8nNeslJWs_【臺中U10】G19_台中小海盜(黑)_vs_台中小海盜(白)_part27_PA26.mp4",
+        "20251108_7234_wa8nNeslJWs_【臺中U10】G19_台中小海盜(黑)_vs_台中小海盜(白)_part28_PA27.mp4",
+        "20251108_7234_wa8nNeslJWs_【臺中U10】G19_台中小海盜(黑)_vs_台中小海盜(白)_part29_PA28.mp4",
+        "20251108_7234_wa8nNeslJWs_【臺中U10】G19_台中小海盜(黑)_vs_台中小海盜(白)_part30_PA29.mp4",
+        "20251108_7234_wa8nNeslJWs_【臺中U10】G19_台中小海盜(黑)_vs_台中小海盜(白)_part31_PA30.mp4",
+        "20251108_7234_wa8nNeslJWs_【臺中U10】G19_台中小海盜(黑)_vs_台中小海盜(白)_part32_PA31-PA32.mp4",
+        "20251108_7234_wa8nNeslJWs_【臺中U10】G19_台中小海盜(黑)_vs_台中小海盜(白)_part33_PA33-PA34.mp4",
+        "20251108_7234_wa8nNeslJWs_【臺中U10】G19_台中小海盜(黑)_vs_台中小海盜(白)_part34_PA35.mp4",
+        "20251108_7234_wa8nNeslJWs_【臺中U10】G19_台中小海盜(黑)_vs_台中小海盜(白)_part35_PA36.mp4",
+        "20251108_7234_wa8nNeslJWs_【臺中U10】G19_台中小海盜(黑)_vs_台中小海盜(白)_part36_PA37-PA38.mp4",
+        "20251108_7234_wa8nNeslJWs_【臺中U10】G19_台中小海盜(黑)_vs_台中小海盜(白)_part37_PA39.mp4",
+        "20251108_7234_wa8nNeslJWs_【臺中U10】G19_台中小海盜(黑)_vs_台中小海盜(白)_part38_PA40.mp4"
+      ],
+      "segments": {
+        "20251108_7234_wa8nNeslJWs_【臺中U10】G19_台中小海盜(黑)_vs_台中小海盜(白)_part01_PA01a.mp4": {
+          "duration_s": 12.067,
+          "pa_ids": [
+            "PA_01"
+          ],
+          "size_bytes": 4000423,
+          "split_subpart": true
+        },
+        "20251108_7234_wa8nNeslJWs_【臺中U10】G19_台中小海盜(黑)_vs_台中小海盜(白)_part02_PA01b.mp4": {
+          "duration_s": 11.5,
+          "pa_ids": [
+            "PA_01"
+          ],
+          "size_bytes": 4098863,
+          "split_subpart": true
+        },
+        "20251108_7234_wa8nNeslJWs_【臺中U10】G19_台中小海盜(黑)_vs_台中小海盜(白)_part03_PA02.mp4": {
+          "duration_s": 19.5,
+          "pa_ids": [
+            "PA_02"
+          ],
+          "size_bytes": 6116980
+        },
+        "20251108_7234_wa8nNeslJWs_【臺中U10】G19_台中小海盜(黑)_vs_台中小海盜(白)_part04_PA03a.mp4": {
+          "duration_s": 12.067,
+          "pa_ids": [
+            "PA_03"
+          ],
+          "size_bytes": 3825416,
+          "split_subpart": true
+        },
+        "20251108_7234_wa8nNeslJWs_【臺中U10】G19_台中小海盜(黑)_vs_台中小海盜(白)_part05_PA03b.mp4": {
+          "duration_s": 8.5,
+          "pa_ids": [
+            "PA_03"
+          ],
+          "size_bytes": 2878740,
+          "split_subpart": true
+        },
+        "20251108_7234_wa8nNeslJWs_【臺中U10】G19_台中小海盜(黑)_vs_台中小海盜(白)_part06_PA04.mp4": {
+          "duration_s": 16.5,
+          "pa_ids": [
+            "PA_04"
+          ],
+          "size_bytes": 5378886
+        },
+        "20251108_7234_wa8nNeslJWs_【臺中U10】G19_台中小海盜(黑)_vs_台中小海盜(白)_part07_PA05.mp4": {
+          "duration_s": 16.5,
+          "pa_ids": [
+            "PA_05"
+          ],
+          "size_bytes": 5169173
+        },
+        "20251108_7234_wa8nNeslJWs_【臺中U10】G19_台中小海盜(黑)_vs_台中小海盜(白)_part08_PA06.mp4": {
+          "duration_s": 13.0,
+          "pa_ids": [
+            "PA_06"
+          ],
+          "size_bytes": 4203730
+        },
+        "20251108_7234_wa8nNeslJWs_【臺中U10】G19_台中小海盜(黑)_vs_台中小海盜(白)_part09_PA07.mp4": {
+          "duration_s": 16.5,
+          "pa_ids": [
+            "PA_07"
+          ],
+          "size_bytes": 5200334
+        },
+        "20251108_7234_wa8nNeslJWs_【臺中U10】G19_台中小海盜(黑)_vs_台中小海盜(白)_part10_PA08.mp4": {
+          "duration_s": 11.5,
+          "pa_ids": [
+            "PA_08"
+          ],
+          "size_bytes": 3542340
+        },
+        "20251108_7234_wa8nNeslJWs_【臺中U10】G19_台中小海盜(黑)_vs_台中小海盜(白)_part11_PA09.mp4": {
+          "duration_s": 9.5,
+          "pa_ids": [
+            "PA_09"
+          ],
+          "size_bytes": 3271802
+        },
+        "20251108_7234_wa8nNeslJWs_【臺中U10】G19_台中小海盜(黑)_vs_台中小海盜(白)_part12_PA10.mp4": {
+          "duration_s": 13.5,
+          "pa_ids": [
+            "PA_10"
+          ],
+          "size_bytes": 4351838
+        },
+        "20251108_7234_wa8nNeslJWs_【臺中U10】G19_台中小海盜(黑)_vs_台中小海盜(白)_part13_PA11.mp4": {
+          "duration_s": 15.5,
+          "pa_ids": [
+            "PA_11"
+          ],
+          "size_bytes": 5187196
+        },
+        "20251108_7234_wa8nNeslJWs_【臺中U10】G19_台中小海盜(黑)_vs_台中小海盜(白)_part14_PA12.mp4": {
+          "duration_s": 13.5,
+          "pa_ids": [
+            "PA_12"
+          ],
+          "size_bytes": 4771803
+        },
+        "20251108_7234_wa8nNeslJWs_【臺中U10】G19_台中小海盜(黑)_vs_台中小海盜(白)_part15_PA13a.mp4": {
+          "duration_s": 12.067,
+          "pa_ids": [
+            "PA_13"
+          ],
+          "size_bytes": 4181481,
+          "split_subpart": true
+        },
+        "20251108_7234_wa8nNeslJWs_【臺中U10】G19_台中小海盜(黑)_vs_台中小海盜(白)_part16_PA13b.mp4": {
+          "duration_s": 9.5,
+          "pa_ids": [
+            "PA_13"
+          ],
+          "size_bytes": 3409076,
+          "split_subpart": true
+        },
+        "20251108_7234_wa8nNeslJWs_【臺中U10】G19_台中小海盜(黑)_vs_台中小海盜(白)_part17_PA14.mp4": {
+          "duration_s": 11.5,
+          "pa_ids": [
+            "PA_14"
+          ],
+          "size_bytes": 3524064
+        },
+        "20251108_7234_wa8nNeslJWs_【臺中U10】G19_台中小海盜(黑)_vs_台中小海盜(白)_part18_PA15.mp4": {
+          "duration_s": 11.5,
+          "pa_ids": [
+            "PA_15"
+          ],
+          "size_bytes": 3496925
+        },
+        "20251108_7234_wa8nNeslJWs_【臺中U10】G19_台中小海盜(黑)_vs_台中小海盜(白)_part19_PA16.mp4": {
+          "duration_s": 11.5,
+          "pa_ids": [
+            "PA_16"
+          ],
+          "size_bytes": 3501681
+        },
+        "20251108_7234_wa8nNeslJWs_【臺中U10】G19_台中小海盜(黑)_vs_台中小海盜(白)_part20_PA17.mp4": {
+          "duration_s": 13.5,
+          "pa_ids": [
+            "PA_17"
+          ],
+          "size_bytes": 4253272
+        },
+        "20251108_7234_wa8nNeslJWs_【臺中U10】G19_台中小海盜(黑)_vs_台中小海盜(白)_part21_PA18.mp4": {
+          "duration_s": 10.5,
+          "pa_ids": [
+            "PA_18"
+          ],
+          "size_bytes": 3364628
+        },
+        "20251108_7234_wa8nNeslJWs_【臺中U10】G19_台中小海盜(黑)_vs_台中小海盜(白)_part22_PA19.mp4": {
+          "duration_s": 9.5,
+          "pa_ids": [
+            "PA_19"
+          ],
+          "size_bytes": 3170759
+        },
+        "20251108_7234_wa8nNeslJWs_【臺中U10】G19_台中小海盜(黑)_vs_台中小海盜(白)_part23_PA20.mp4": {
+          "duration_s": 14.5,
+          "pa_ids": [
+            "PA_20"
+          ],
+          "size_bytes": 5086831
+        },
+        "20251108_7234_wa8nNeslJWs_【臺中U10】G19_台中小海盜(黑)_vs_台中小海盜(白)_part24_PA21-PA22.mp4": {
+          "duration_s": 19.024,
+          "pa_ids": [
+            "PA_21",
+            "PA_22"
+          ],
+          "size_bytes": 5809916
+        },
+        "20251108_7234_wa8nNeslJWs_【臺中U10】G19_台中小海盜(黑)_vs_台中小海盜(白)_part25_PA23-PA24.mp4": {
+          "duration_s": 21.024,
+          "pa_ids": [
+            "PA_23",
+            "PA_24"
+          ],
+          "size_bytes": 6055116
+        },
+        "20251108_7234_wa8nNeslJWs_【臺中U10】G19_台中小海盜(黑)_vs_台中小海盜(白)_part26_PA25.mp4": {
+          "duration_s": 11.5,
+          "pa_ids": [
+            "PA_25"
+          ],
+          "size_bytes": 3310888
+        },
+        "20251108_7234_wa8nNeslJWs_【臺中U10】G19_台中小海盜(黑)_vs_台中小海盜(白)_part27_PA26.mp4": {
+          "duration_s": 11.5,
+          "pa_ids": [
+            "PA_26"
+          ],
+          "size_bytes": 3789717
+        },
+        "20251108_7234_wa8nNeslJWs_【臺中U10】G19_台中小海盜(黑)_vs_台中小海盜(白)_part28_PA27.mp4": {
+          "duration_s": 19.5,
+          "pa_ids": [
+            "PA_27"
+          ],
+          "size_bytes": 6050251
+        },
+        "20251108_7234_wa8nNeslJWs_【臺中U10】G19_台中小海盜(黑)_vs_台中小海盜(白)_part29_PA28.mp4": {
+          "duration_s": 10.5,
+          "pa_ids": [
+            "PA_28"
+          ],
+          "size_bytes": 3354244
+        },
+        "20251108_7234_wa8nNeslJWs_【臺中U10】G19_台中小海盜(黑)_vs_台中小海盜(白)_part30_PA29.mp4": {
+          "duration_s": 19.5,
+          "pa_ids": [
+            "PA_29"
+          ],
+          "size_bytes": 6446943
+        },
+        "20251108_7234_wa8nNeslJWs_【臺中U10】G19_台中小海盜(黑)_vs_台中小海盜(白)_part31_PA30.mp4": {
+          "duration_s": 16.5,
+          "pa_ids": [
+            "PA_30"
+          ],
+          "size_bytes": 5629518
+        },
+        "20251108_7234_wa8nNeslJWs_【臺中U10】G19_台中小海盜(黑)_vs_台中小海盜(白)_part32_PA31-PA32.mp4": {
+          "duration_s": 19.024,
+          "pa_ids": [
+            "PA_31",
+            "PA_32"
+          ],
+          "size_bytes": 5588485
+        },
+        "20251108_7234_wa8nNeslJWs_【臺中U10】G19_台中小海盜(黑)_vs_台中小海盜(白)_part33_PA33-PA34.mp4": {
+          "duration_s": 20.024,
+          "pa_ids": [
+            "PA_33",
+            "PA_34"
+          ],
+          "size_bytes": 5573777
+        },
+        "20251108_7234_wa8nNeslJWs_【臺中U10】G19_台中小海盜(黑)_vs_台中小海盜(白)_part34_PA35.mp4": {
+          "duration_s": 10.5,
+          "pa_ids": [
+            "PA_35"
+          ],
+          "size_bytes": 3164485
+        },
+        "20251108_7234_wa8nNeslJWs_【臺中U10】G19_台中小海盜(黑)_vs_台中小海盜(白)_part35_PA36.mp4": {
+          "duration_s": 12.5,
+          "pa_ids": [
+            "PA_36"
+          ],
+          "size_bytes": 4348849
+        },
+        "20251108_7234_wa8nNeslJWs_【臺中U10】G19_台中小海盜(黑)_vs_台中小海盜(白)_part36_PA37-PA38.mp4": {
+          "duration_s": 19.024,
+          "pa_ids": [
+            "PA_37",
+            "PA_38"
+          ],
+          "size_bytes": 6075075
+        },
+        "20251108_7234_wa8nNeslJWs_【臺中U10】G19_台中小海盜(黑)_vs_台中小海盜(白)_part37_PA39.mp4": {
+          "duration_s": 10.5,
+          "pa_ids": [
+            "PA_39"
+          ],
+          "size_bytes": 3437076
+        },
+        "20251108_7234_wa8nNeslJWs_【臺中U10】G19_台中小海盜(黑)_vs_台中小海盜(白)_part38_PA40.mp4": {
+          "duration_s": 12.5,
+          "pa_ids": [
+            "PA_40"
+          ],
+          "size_bytes": 3784178
+        }
+      },
+      "timing_confidence": "exact",
+      "uploaded_total_duration_s": 526.686
+    },
+    "121": {
+      "segment_order": [
+        "20251108_7236_f0vFuS9N2os_【臺中U10】G21_台中小海盜(黑)_vs_東海河馬_part01_PA01.mp4",
+        "20251108_7236_f0vFuS9N2os_【臺中U10】G21_台中小海盜(黑)_vs_東海河馬_part02_PA02.mp4",
+        "20251108_7236_f0vFuS9N2os_【臺中U10】G21_台中小海盜(黑)_vs_東海河馬_part03_PA03.mp4",
+        "20251108_7236_f0vFuS9N2os_【臺中U10】G21_台中小海盜(黑)_vs_東海河馬_part04_PA04.mp4",
+        "20251108_7236_f0vFuS9N2os_【臺中U10】G21_台中小海盜(黑)_vs_東海河馬_part05_PA05.mp4",
+        "20251108_7236_f0vFuS9N2os_【臺中U10】G21_台中小海盜(黑)_vs_東海河馬_part06_PA06.mp4",
+        "20251108_7236_f0vFuS9N2os_【臺中U10】G21_台中小海盜(黑)_vs_東海河馬_part07_PA07.mp4",
+        "20251108_7236_f0vFuS9N2os_【臺中U10】G21_台中小海盜(黑)_vs_東海河馬_part08_PA08.mp4",
+        "20251108_7236_f0vFuS9N2os_【臺中U10】G21_台中小海盜(黑)_vs_東海河馬_part09_PA09.mp4",
+        "20251108_7236_f0vFuS9N2os_【臺中U10】G21_台中小海盜(黑)_vs_東海河馬_part10_PA10.mp4",
+        "20251108_7236_f0vFuS9N2os_【臺中U10】G21_台中小海盜(黑)_vs_東海河馬_part11_PA11.mp4",
+        "20251108_7236_f0vFuS9N2os_【臺中U10】G21_台中小海盜(黑)_vs_東海河馬_part12_PA12.mp4",
+        "20251108_7236_f0vFuS9N2os_【臺中U10】G21_台中小海盜(黑)_vs_東海河馬_part13_PA13.mp4",
+        "20251108_7236_f0vFuS9N2os_【臺中U10】G21_台中小海盜(黑)_vs_東海河馬_part14_PA14.mp4",
+        "20251108_7236_f0vFuS9N2os_【臺中U10】G21_台中小海盜(黑)_vs_東海河馬_part15_PA15.mp4",
+        "20251108_7236_f0vFuS9N2os_【臺中U10】G21_台中小海盜(黑)_vs_東海河馬_part16_PA16.mp4",
+        "20251108_7236_f0vFuS9N2os_【臺中U10】G21_台中小海盜(黑)_vs_東海河馬_part17_PA17a.mp4",
+        "20251108_7236_f0vFuS9N2os_【臺中U10】G21_台中小海盜(黑)_vs_東海河馬_part18_PA17b.mp4",
+        "20251108_7236_f0vFuS9N2os_【臺中U10】G21_台中小海盜(黑)_vs_東海河馬_part19_PA18.mp4",
+        "20251108_7236_f0vFuS9N2os_【臺中U10】G21_台中小海盜(黑)_vs_東海河馬_part20_PA19-PA20.mp4",
+        "20251108_7236_f0vFuS9N2os_【臺中U10】G21_台中小海盜(黑)_vs_東海河馬_part21_PA21-PA22.mp4",
+        "20251108_7236_f0vFuS9N2os_【臺中U10】G21_台中小海盜(黑)_vs_東海河馬_part22_PA23.mp4",
+        "20251108_7236_f0vFuS9N2os_【臺中U10】G21_台中小海盜(黑)_vs_東海河馬_part23_PA24.mp4",
+        "20251108_7236_f0vFuS9N2os_【臺中U10】G21_台中小海盜(黑)_vs_東海河馬_part24_PA25.mp4",
+        "20251108_7236_f0vFuS9N2os_【臺中U10】G21_台中小海盜(黑)_vs_東海河馬_part25_PA26.mp4",
+        "20251108_7236_f0vFuS9N2os_【臺中U10】G21_台中小海盜(黑)_vs_東海河馬_part26_PA27.mp4",
+        "20251108_7236_f0vFuS9N2os_【臺中U10】G21_台中小海盜(黑)_vs_東海河馬_part27_PA28.mp4",
+        "20251108_7236_f0vFuS9N2os_【臺中U10】G21_台中小海盜(黑)_vs_東海河馬_part28_PA29.mp4",
+        "20251108_7236_f0vFuS9N2os_【臺中U10】G21_台中小海盜(黑)_vs_東海河馬_part29_PA30.mp4",
+        "20251108_7236_f0vFuS9N2os_【臺中U10】G21_台中小海盜(黑)_vs_東海河馬_part30_PA31.mp4",
+        "20251108_7236_f0vFuS9N2os_【臺中U10】G21_台中小海盜(黑)_vs_東海河馬_part31_PA32.mp4",
+        "20251108_7236_f0vFuS9N2os_【臺中U10】G21_台中小海盜(黑)_vs_東海河馬_part32_PA33.mp4",
+        "20251108_7236_f0vFuS9N2os_【臺中U10】G21_台中小海盜(黑)_vs_東海河馬_part33_PA34.mp4",
+        "20251108_7236_f0vFuS9N2os_【臺中U10】G21_台中小海盜(黑)_vs_東海河馬_part34_PA35-PA36.mp4",
+        "20251108_7236_f0vFuS9N2os_【臺中U10】G21_台中小海盜(黑)_vs_東海河馬_part35_PA37-PA38.mp4",
+        "20251108_7236_f0vFuS9N2os_【臺中U10】G21_台中小海盜(黑)_vs_東海河馬_part36_PA39.mp4",
+        "20251108_7236_f0vFuS9N2os_【臺中U10】G21_台中小海盜(黑)_vs_東海河馬_part37_PA40.mp4",
+        "20251108_7236_f0vFuS9N2os_【臺中U10】G21_台中小海盜(黑)_vs_東海河馬_part38_PA41-PA42.mp4",
+        "20251108_7236_f0vFuS9N2os_【臺中U10】G21_台中小海盜(黑)_vs_東海河馬_part39_PA43.mp4"
+      ],
+      "segments": {
+        "20251108_7236_f0vFuS9N2os_【臺中U10】G21_台中小海盜(黑)_vs_東海河馬_part01_PA01.mp4": {
+          "duration_s": 11.5,
+          "pa_ids": [
+            "PA_01"
+          ],
+          "size_bytes": 3614424
+        },
+        "20251108_7236_f0vFuS9N2os_【臺中U10】G21_台中小海盜(黑)_vs_東海河馬_part02_PA02.mp4": {
+          "duration_s": 9.5,
+          "pa_ids": [
+            "PA_02"
+          ],
+          "size_bytes": 3391400
+        },
+        "20251108_7236_f0vFuS9N2os_【臺中U10】G21_台中小海盜(黑)_vs_東海河馬_part03_PA03.mp4": {
+          "duration_s": 10.5,
+          "pa_ids": [
+            "PA_03"
+          ],
+          "size_bytes": 3602123
+        },
+        "20251108_7236_f0vFuS9N2os_【臺中U10】G21_台中小海盜(黑)_vs_東海河馬_part04_PA04.mp4": {
+          "duration_s": 10.5,
+          "pa_ids": [
+            "PA_04"
+          ],
+          "size_bytes": 3673892
+        },
+        "20251108_7236_f0vFuS9N2os_【臺中U10】G21_台中小海盜(黑)_vs_東海河馬_part05_PA05.mp4": {
+          "duration_s": 14.5,
+          "pa_ids": [
+            "PA_05"
+          ],
+          "size_bytes": 4656077
+        },
+        "20251108_7236_f0vFuS9N2os_【臺中U10】G21_台中小海盜(黑)_vs_東海河馬_part06_PA06.mp4": {
+          "duration_s": 11.5,
+          "pa_ids": [
+            "PA_06"
+          ],
+          "size_bytes": 3479651
+        },
+        "20251108_7236_f0vFuS9N2os_【臺中U10】G21_台中小海盜(黑)_vs_東海河馬_part07_PA07.mp4": {
+          "duration_s": 11.5,
+          "pa_ids": [
+            "PA_07"
+          ],
+          "size_bytes": 3580557
+        },
+        "20251108_7236_f0vFuS9N2os_【臺中U10】G21_台中小海盜(黑)_vs_東海河馬_part08_PA08.mp4": {
+          "duration_s": 17.5,
+          "pa_ids": [
+            "PA_08"
+          ],
+          "size_bytes": 5649625
+        },
+        "20251108_7236_f0vFuS9N2os_【臺中U10】G21_台中小海盜(黑)_vs_東海河馬_part09_PA09.mp4": {
+          "duration_s": 11.5,
+          "pa_ids": [
+            "PA_09"
+          ],
+          "size_bytes": 3934299
+        },
+        "20251108_7236_f0vFuS9N2os_【臺中U10】G21_台中小海盜(黑)_vs_東海河馬_part10_PA10.mp4": {
+          "duration_s": 15.5,
+          "pa_ids": [
+            "PA_10"
+          ],
+          "size_bytes": 4349778
+        },
+        "20251108_7236_f0vFuS9N2os_【臺中U10】G21_台中小海盜(黑)_vs_東海河馬_part11_PA11.mp4": {
+          "duration_s": 16.5,
+          "pa_ids": [
+            "PA_11"
+          ],
+          "size_bytes": 4588261
+        },
+        "20251108_7236_f0vFuS9N2os_【臺中U10】G21_台中小海盜(黑)_vs_東海河馬_part12_PA12.mp4": {
+          "duration_s": 14.5,
+          "pa_ids": [
+            "PA_12"
+          ],
+          "size_bytes": 4343670
+        },
+        "20251108_7236_f0vFuS9N2os_【臺中U10】G21_台中小海盜(黑)_vs_東海河馬_part13_PA13.mp4": {
+          "duration_s": 14.5,
+          "pa_ids": [
+            "PA_13"
+          ],
+          "size_bytes": 4097530
+        },
+        "20251108_7236_f0vFuS9N2os_【臺中U10】G21_台中小海盜(黑)_vs_東海河馬_part14_PA14.mp4": {
+          "duration_s": 14.5,
+          "pa_ids": [
+            "PA_14"
+          ],
+          "size_bytes": 3974063
+        },
+        "20251108_7236_f0vFuS9N2os_【臺中U10】G21_台中小海盜(黑)_vs_東海河馬_part15_PA15.mp4": {
+          "duration_s": 11.5,
+          "pa_ids": [
+            "PA_15"
+          ],
+          "size_bytes": 3084775
+        },
+        "20251108_7236_f0vFuS9N2os_【臺中U10】G21_台中小海盜(黑)_vs_東海河馬_part16_PA16.mp4": {
+          "duration_s": 12.5,
+          "pa_ids": [
+            "PA_16"
+          ],
+          "size_bytes": 3676595
+        },
+        "20251108_7236_f0vFuS9N2os_【臺中U10】G21_台中小海盜(黑)_vs_東海河馬_part17_PA17a.mp4": {
+          "duration_s": 10.067,
+          "pa_ids": [
+            "PA_17"
+          ],
+          "size_bytes": 3067079,
+          "split_subpart": true
+        },
+        "20251108_7236_f0vFuS9N2os_【臺中U10】G21_台中小海盜(黑)_vs_東海河馬_part18_PA17b.mp4": {
+          "duration_s": 8.5,
+          "pa_ids": [
+            "PA_17"
+          ],
+          "size_bytes": 3468088,
+          "split_subpart": true
+        },
+        "20251108_7236_f0vFuS9N2os_【臺中U10】G21_台中小海盜(黑)_vs_東海河馬_part19_PA18.mp4": {
+          "duration_s": 13.5,
+          "pa_ids": [
+            "PA_18"
+          ],
+          "size_bytes": 4327384
+        },
+        "20251108_7236_f0vFuS9N2os_【臺中U10】G21_台中小海盜(黑)_vs_東海河馬_part20_PA19-PA20.mp4": {
+          "duration_s": 24.024,
+          "pa_ids": [
+            "PA_19",
+            "PA_20"
+          ],
+          "size_bytes": 6150994
+        },
+        "20251108_7236_f0vFuS9N2os_【臺中U10】G21_台中小海盜(黑)_vs_東海河馬_part21_PA21-PA22.mp4": {
+          "duration_s": 22.024,
+          "pa_ids": [
+            "PA_21",
+            "PA_22"
+          ],
+          "size_bytes": 6046746
+        },
+        "20251108_7236_f0vFuS9N2os_【臺中U10】G21_台中小海盜(黑)_vs_東海河馬_part22_PA23.mp4": {
+          "duration_s": 16.5,
+          "pa_ids": [
+            "PA_23"
+          ],
+          "size_bytes": 4629846
+        },
+        "20251108_7236_f0vFuS9N2os_【臺中U10】G21_台中小海盜(黑)_vs_東海河馬_part23_PA24.mp4": {
+          "duration_s": 13.5,
+          "pa_ids": [
+            "PA_24"
+          ],
+          "size_bytes": 4018243
+        },
+        "20251108_7236_f0vFuS9N2os_【臺中U10】G21_台中小海盜(黑)_vs_東海河馬_part24_PA25.mp4": {
+          "duration_s": 13.5,
+          "pa_ids": [
+            "PA_25"
+          ],
+          "size_bytes": 4095132
+        },
+        "20251108_7236_f0vFuS9N2os_【臺中U10】G21_台中小海盜(黑)_vs_東海河馬_part25_PA26.mp4": {
+          "duration_s": 13.5,
+          "pa_ids": [
+            "PA_26"
+          ],
+          "size_bytes": 4510419
+        },
+        "20251108_7236_f0vFuS9N2os_【臺中U10】G21_台中小海盜(黑)_vs_東海河馬_part26_PA27.mp4": {
+          "duration_s": 13.5,
+          "pa_ids": [
+            "PA_27"
+          ],
+          "size_bytes": 4629590
+        },
+        "20251108_7236_f0vFuS9N2os_【臺中U10】G21_台中小海盜(黑)_vs_東海河馬_part27_PA28.mp4": {
+          "duration_s": 11.5,
+          "pa_ids": [
+            "PA_28"
+          ],
+          "size_bytes": 3576904
+        },
+        "20251108_7236_f0vFuS9N2os_【臺中U10】G21_台中小海盜(黑)_vs_東海河馬_part28_PA29.mp4": {
+          "duration_s": 15.5,
+          "pa_ids": [
+            "PA_29"
+          ],
+          "size_bytes": 4747832
+        },
+        "20251108_7236_f0vFuS9N2os_【臺中U10】G21_台中小海盜(黑)_vs_東海河馬_part29_PA30.mp4": {
+          "duration_s": 12.5,
+          "pa_ids": [
+            "PA_30"
+          ],
+          "size_bytes": 3966610
+        },
+        "20251108_7236_f0vFuS9N2os_【臺中U10】G21_台中小海盜(黑)_vs_東海河馬_part30_PA31.mp4": {
+          "duration_s": 19.5,
+          "pa_ids": [
+            "PA_31"
+          ],
+          "size_bytes": 5385105
+        },
+        "20251108_7236_f0vFuS9N2os_【臺中U10】G21_台中小海盜(黑)_vs_東海河馬_part31_PA32.mp4": {
+          "duration_s": 17.5,
+          "pa_ids": [
+            "PA_32"
+          ],
+          "size_bytes": 4772159
+        },
+        "20251108_7236_f0vFuS9N2os_【臺中U10】G21_台中小海盜(黑)_vs_東海河馬_part32_PA33.mp4": {
+          "duration_s": 21.5,
+          "pa_ids": [
+            "PA_33"
+          ],
+          "size_bytes": 6174039
+        },
+        "20251108_7236_f0vFuS9N2os_【臺中U10】G21_台中小海盜(黑)_vs_東海河馬_part33_PA34.mp4": {
+          "duration_s": 15.5,
+          "pa_ids": [
+            "PA_34"
+          ],
+          "size_bytes": 4411216
+        },
+        "20251108_7236_f0vFuS9N2os_【臺中U10】G21_台中小海盜(黑)_vs_東海河馬_part34_PA35-PA36.mp4": {
+          "duration_s": 23.024,
+          "pa_ids": [
+            "PA_35",
+            "PA_36"
+          ],
+          "size_bytes": 6326687
+        },
+        "20251108_7236_f0vFuS9N2os_【臺中U10】G21_台中小海盜(黑)_vs_東海河馬_part35_PA37-PA38.mp4": {
+          "duration_s": 24.024,
+          "pa_ids": [
+            "PA_37",
+            "PA_38"
+          ],
+          "size_bytes": 6271595
+        },
+        "20251108_7236_f0vFuS9N2os_【臺中U10】G21_台中小海盜(黑)_vs_東海河馬_part36_PA39.mp4": {
+          "duration_s": 12.5,
+          "pa_ids": [
+            "PA_39"
+          ],
+          "size_bytes": 3521023
+        },
+        "20251108_7236_f0vFuS9N2os_【臺中U10】G21_台中小海盜(黑)_vs_東海河馬_part37_PA40.mp4": {
+          "duration_s": 21.5,
+          "pa_ids": [
+            "PA_40"
+          ],
+          "size_bytes": 6357855
+        },
+        "20251108_7236_f0vFuS9N2os_【臺中U10】G21_台中小海盜(黑)_vs_東海河馬_part38_PA41-PA42.mp4": {
+          "duration_s": 22.024,
+          "pa_ids": [
+            "PA_41",
+            "PA_42"
+          ],
+          "size_bytes": 5488205
+        },
+        "20251108_7236_f0vFuS9N2os_【臺中U10】G21_台中小海盜(黑)_vs_東海河馬_part39_PA43.mp4": {
+          "duration_s": 13.5,
+          "pa_ids": [
+            "PA_43"
+          ],
+          "size_bytes": 3703704
+        }
+      },
+      "timing_confidence": "exact",
+      "uploaded_total_duration_s": 586.663
+    },
     "122": {
       "segment_order": [
         "20251115_7290_ihw5vktVM8k_【臺中U10】G25_台中道奇_vs_台中小海盜(黑)_part01_PA01-PA02.mp4",
@@ -35109,6 +35759,1159 @@
       "timing_confidence": "exact",
       "uploaded_total_duration_s": 913.994
     },
+    "53": {
+      "segment_order": [
+        "20251026_7161_0i9He-oJs9Y_【臺中U10】G16_台中小海盜(白)_vs_台中道奇_part01_PA01.mp4",
+        "20251026_7161_0i9He-oJs9Y_【臺中U10】G16_台中小海盜(白)_vs_台中道奇_part02_PA02.mp4",
+        "20251026_7161_0i9He-oJs9Y_【臺中U10】G16_台中小海盜(白)_vs_台中道奇_part03_PA03.mp4",
+        "20251026_7161_0i9He-oJs9Y_【臺中U10】G16_台中小海盜(白)_vs_台中道奇_part04_PA04a.mp4",
+        "20251026_7161_0i9He-oJs9Y_【臺中U10】G16_台中小海盜(白)_vs_台中道奇_part05_PA04b.mp4",
+        "20251026_7161_0i9He-oJs9Y_【臺中U10】G16_台中小海盜(白)_vs_台中道奇_part06_PA05.mp4",
+        "20251026_7161_0i9He-oJs9Y_【臺中U10】G16_台中小海盜(白)_vs_台中道奇_part07_PA06.mp4",
+        "20251026_7161_0i9He-oJs9Y_【臺中U10】G16_台中小海盜(白)_vs_台中道奇_part08_PA07.mp4",
+        "20251026_7161_0i9He-oJs9Y_【臺中U10】G16_台中小海盜(白)_vs_台中道奇_part09_PA08.mp4",
+        "20251026_7161_0i9He-oJs9Y_【臺中U10】G16_台中小海盜(白)_vs_台中道奇_part10_PA09.mp4",
+        "20251026_7161_0i9He-oJs9Y_【臺中U10】G16_台中小海盜(白)_vs_台中道奇_part11_PA10.mp4",
+        "20251026_7161_0i9He-oJs9Y_【臺中U10】G16_台中小海盜(白)_vs_台中道奇_part12_PA11.mp4",
+        "20251026_7161_0i9He-oJs9Y_【臺中U10】G16_台中小海盜(白)_vs_台中道奇_part13_PA12.mp4",
+        "20251026_7161_0i9He-oJs9Y_【臺中U10】G16_台中小海盜(白)_vs_台中道奇_part14_PA13.mp4",
+        "20251026_7161_0i9He-oJs9Y_【臺中U10】G16_台中小海盜(白)_vs_台中道奇_part15_PA14.mp4",
+        "20251026_7161_0i9He-oJs9Y_【臺中U10】G16_台中小海盜(白)_vs_台中道奇_part16_PA15.mp4",
+        "20251026_7161_0i9He-oJs9Y_【臺中U10】G16_台中小海盜(白)_vs_台中道奇_part17_PA16.mp4",
+        "20251026_7161_0i9He-oJs9Y_【臺中U10】G16_台中小海盜(白)_vs_台中道奇_part18_PA17.mp4",
+        "20251026_7161_0i9He-oJs9Y_【臺中U10】G16_台中小海盜(白)_vs_台中道奇_part19_PA18.mp4",
+        "20251026_7161_0i9He-oJs9Y_【臺中U10】G16_台中小海盜(白)_vs_台中道奇_part20_PA19a.mp4",
+        "20251026_7161_0i9He-oJs9Y_【臺中U10】G16_台中小海盜(白)_vs_台中道奇_part21_PA19b.mp4",
+        "20251026_7161_0i9He-oJs9Y_【臺中U10】G16_台中小海盜(白)_vs_台中道奇_part22_PA20.mp4",
+        "20251026_7161_0i9He-oJs9Y_【臺中U10】G16_台中小海盜(白)_vs_台中道奇_part23_PA21.mp4",
+        "20251026_7161_0i9He-oJs9Y_【臺中U10】G16_台中小海盜(白)_vs_台中道奇_part24_PA22.mp4",
+        "20251026_7161_0i9He-oJs9Y_【臺中U10】G16_台中小海盜(白)_vs_台中道奇_part25_PA23.mp4",
+        "20251026_7161_0i9He-oJs9Y_【臺中U10】G16_台中小海盜(白)_vs_台中道奇_part26_PA24.mp4",
+        "20251026_7161_0i9He-oJs9Y_【臺中U10】G16_台中小海盜(白)_vs_台中道奇_part27_PA25.mp4",
+        "20251026_7161_0i9He-oJs9Y_【臺中U10】G16_台中小海盜(白)_vs_台中道奇_part28_PA26.mp4",
+        "20251026_7161_0i9He-oJs9Y_【臺中U10】G16_台中小海盜(白)_vs_台中道奇_part29_PA27.mp4",
+        "20251026_7161_0i9He-oJs9Y_【臺中U10】G16_台中小海盜(白)_vs_台中道奇_part30_PA28.mp4",
+        "20251026_7161_0i9He-oJs9Y_【臺中U10】G16_台中小海盜(白)_vs_台中道奇_part31_PA29.mp4",
+        "20251026_7161_0i9He-oJs9Y_【臺中U10】G16_台中小海盜(白)_vs_台中道奇_part32_PA30.mp4",
+        "20251026_7161_0i9He-oJs9Y_【臺中U10】G16_台中小海盜(白)_vs_台中道奇_part33_PA31.mp4",
+        "20251026_7161_0i9He-oJs9Y_【臺中U10】G16_台中小海盜(白)_vs_台中道奇_part34_PA32.mp4",
+        "20251026_7161_0i9He-oJs9Y_【臺中U10】G16_台中小海盜(白)_vs_台中道奇_part35_PA33.mp4",
+        "20251026_7161_0i9He-oJs9Y_【臺中U10】G16_台中小海盜(白)_vs_台中道奇_part36_PA34.mp4",
+        "20251026_7161_0i9He-oJs9Y_【臺中U10】G16_台中小海盜(白)_vs_台中道奇_part37_PA35.mp4",
+        "20251026_7161_0i9He-oJs9Y_【臺中U10】G16_台中小海盜(白)_vs_台中道奇_part38_PA36.mp4",
+        "20251026_7161_0i9He-oJs9Y_【臺中U10】G16_台中小海盜(白)_vs_台中道奇_part39_PA37.mp4",
+        "20251026_7161_0i9He-oJs9Y_【臺中U10】G16_台中小海盜(白)_vs_台中道奇_part40_PA38.mp4",
+        "20251026_7161_0i9He-oJs9Y_【臺中U10】G16_台中小海盜(白)_vs_台中道奇_part41_PA39.mp4",
+        "20251026_7161_0i9He-oJs9Y_【臺中U10】G16_台中小海盜(白)_vs_台中道奇_part42_PA40.mp4",
+        "20251026_7161_0i9He-oJs9Y_【臺中U10】G16_台中小海盜(白)_vs_台中道奇_part43_PA41a.mp4",
+        "20251026_7161_0i9He-oJs9Y_【臺中U10】G16_台中小海盜(白)_vs_台中道奇_part44_PA41b.mp4"
+      ],
+      "segments": {
+        "20251026_7161_0i9He-oJs9Y_【臺中U10】G16_台中小海盜(白)_vs_台中道奇_part01_PA01.mp4": {
+          "duration_s": 11.5,
+          "pa_ids": [
+            "PA_01"
+          ],
+          "size_bytes": 3494939
+        },
+        "20251026_7161_0i9He-oJs9Y_【臺中U10】G16_台中小海盜(白)_vs_台中道奇_part02_PA02.mp4": {
+          "duration_s": 12.0,
+          "pa_ids": [
+            "PA_02"
+          ],
+          "size_bytes": 4234841
+        },
+        "20251026_7161_0i9He-oJs9Y_【臺中U10】G16_台中小海盜(白)_vs_台中道奇_part03_PA03.mp4": {
+          "duration_s": 7.0,
+          "pa_ids": [
+            "PA_03"
+          ],
+          "size_bytes": 2463802
+        },
+        "20251026_7161_0i9He-oJs9Y_【臺中U10】G16_台中小海盜(白)_vs_台中道奇_part04_PA04a.mp4": {
+          "duration_s": 12.067,
+          "pa_ids": [
+            "PA_04"
+          ],
+          "size_bytes": 3979101,
+          "split_subpart": true
+        },
+        "20251026_7161_0i9He-oJs9Y_【臺中U10】G16_台中小海盜(白)_vs_台中道奇_part05_PA04b.mp4": {
+          "duration_s": 9.5,
+          "pa_ids": [
+            "PA_04"
+          ],
+          "size_bytes": 3580579,
+          "split_subpart": true
+        },
+        "20251026_7161_0i9He-oJs9Y_【臺中U10】G16_台中小海盜(白)_vs_台中道奇_part06_PA05.mp4": {
+          "duration_s": 11.5,
+          "pa_ids": [
+            "PA_05"
+          ],
+          "size_bytes": 4264232
+        },
+        "20251026_7161_0i9He-oJs9Y_【臺中U10】G16_台中小海盜(白)_vs_台中道奇_part07_PA06.mp4": {
+          "duration_s": 15.5,
+          "pa_ids": [
+            "PA_06"
+          ],
+          "size_bytes": 5157117
+        },
+        "20251026_7161_0i9He-oJs9Y_【臺中U10】G16_台中小海盜(白)_vs_台中道奇_part08_PA07.mp4": {
+          "duration_s": 12.5,
+          "pa_ids": [
+            "PA_07"
+          ],
+          "size_bytes": 4037295
+        },
+        "20251026_7161_0i9He-oJs9Y_【臺中U10】G16_台中小海盜(白)_vs_台中道奇_part09_PA08.mp4": {
+          "duration_s": 14.5,
+          "pa_ids": [
+            "PA_08"
+          ],
+          "size_bytes": 5009661
+        },
+        "20251026_7161_0i9He-oJs9Y_【臺中U10】G16_台中小海盜(白)_vs_台中道奇_part10_PA09.mp4": {
+          "duration_s": 12.0,
+          "pa_ids": [
+            "PA_09"
+          ],
+          "size_bytes": 3994386
+        },
+        "20251026_7161_0i9He-oJs9Y_【臺中U10】G16_台中小海盜(白)_vs_台中道奇_part11_PA10.mp4": {
+          "duration_s": 12.5,
+          "pa_ids": [
+            "PA_10"
+          ],
+          "size_bytes": 4059101
+        },
+        "20251026_7161_0i9He-oJs9Y_【臺中U10】G16_台中小海盜(白)_vs_台中道奇_part12_PA11.mp4": {
+          "duration_s": 15.5,
+          "pa_ids": [
+            "PA_11"
+          ],
+          "size_bytes": 5349644
+        },
+        "20251026_7161_0i9He-oJs9Y_【臺中U10】G16_台中小海盜(白)_vs_台中道奇_part13_PA12.mp4": {
+          "duration_s": 16.5,
+          "pa_ids": [
+            "PA_12"
+          ],
+          "size_bytes": 5844957
+        },
+        "20251026_7161_0i9He-oJs9Y_【臺中U10】G16_台中小海盜(白)_vs_台中道奇_part14_PA13.mp4": {
+          "duration_s": 14.5,
+          "pa_ids": [
+            "PA_13"
+          ],
+          "size_bytes": 5646483
+        },
+        "20251026_7161_0i9He-oJs9Y_【臺中U10】G16_台中小海盜(白)_vs_台中道奇_part15_PA14.mp4": {
+          "duration_s": 13.5,
+          "pa_ids": [
+            "PA_14"
+          ],
+          "size_bytes": 4884398
+        },
+        "20251026_7161_0i9He-oJs9Y_【臺中U10】G16_台中小海盜(白)_vs_台中道奇_part16_PA15.mp4": {
+          "duration_s": 12.5,
+          "pa_ids": [
+            "PA_15"
+          ],
+          "size_bytes": 4383206
+        },
+        "20251026_7161_0i9He-oJs9Y_【臺中U10】G16_台中小海盜(白)_vs_台中道奇_part17_PA16.mp4": {
+          "duration_s": 13.5,
+          "pa_ids": [
+            "PA_16"
+          ],
+          "size_bytes": 4370589
+        },
+        "20251026_7161_0i9He-oJs9Y_【臺中U10】G16_台中小海盜(白)_vs_台中道奇_part18_PA17.mp4": {
+          "duration_s": 12.5,
+          "pa_ids": [
+            "PA_17"
+          ],
+          "size_bytes": 4284421
+        },
+        "20251026_7161_0i9He-oJs9Y_【臺中U10】G16_台中小海盜(白)_vs_台中道奇_part19_PA18.mp4": {
+          "duration_s": 13.5,
+          "pa_ids": [
+            "PA_18"
+          ],
+          "size_bytes": 5173032
+        },
+        "20251026_7161_0i9He-oJs9Y_【臺中U10】G16_台中小海盜(白)_vs_台中道奇_part20_PA19a.mp4": {
+          "duration_s": 10.067,
+          "pa_ids": [
+            "PA_19"
+          ],
+          "size_bytes": 3613481,
+          "split_subpart": true
+        },
+        "20251026_7161_0i9He-oJs9Y_【臺中U10】G16_台中小海盜(白)_vs_台中道奇_part21_PA19b.mp4": {
+          "duration_s": 9.5,
+          "pa_ids": [
+            "PA_19"
+          ],
+          "size_bytes": 3791964,
+          "split_subpart": true
+        },
+        "20251026_7161_0i9He-oJs9Y_【臺中U10】G16_台中小海盜(白)_vs_台中道奇_part22_PA20.mp4": {
+          "duration_s": 12.5,
+          "pa_ids": [
+            "PA_20"
+          ],
+          "size_bytes": 4965974
+        },
+        "20251026_7161_0i9He-oJs9Y_【臺中U10】G16_台中小海盜(白)_vs_台中道奇_part23_PA21.mp4": {
+          "duration_s": 13.5,
+          "pa_ids": [
+            "PA_21"
+          ],
+          "size_bytes": 5182084
+        },
+        "20251026_7161_0i9He-oJs9Y_【臺中U10】G16_台中小海盜(白)_vs_台中道奇_part24_PA22.mp4": {
+          "duration_s": 16.0,
+          "pa_ids": [
+            "PA_22"
+          ],
+          "size_bytes": 5289974
+        },
+        "20251026_7161_0i9He-oJs9Y_【臺中U10】G16_台中小海盜(白)_vs_台中道奇_part25_PA23.mp4": {
+          "duration_s": 11.5,
+          "pa_ids": [
+            "PA_23"
+          ],
+          "size_bytes": 3759800
+        },
+        "20251026_7161_0i9He-oJs9Y_【臺中U10】G16_台中小海盜(白)_vs_台中道奇_part26_PA24.mp4": {
+          "duration_s": 11.5,
+          "pa_ids": [
+            "PA_24"
+          ],
+          "size_bytes": 3953251
+        },
+        "20251026_7161_0i9He-oJs9Y_【臺中U10】G16_台中小海盜(白)_vs_台中道奇_part27_PA25.mp4": {
+          "duration_s": 10.5,
+          "pa_ids": [
+            "PA_25"
+          ],
+          "size_bytes": 3442121
+        },
+        "20251026_7161_0i9He-oJs9Y_【臺中U10】G16_台中小海盜(白)_vs_台中道奇_part28_PA26.mp4": {
+          "duration_s": 15.5,
+          "pa_ids": [
+            "PA_26"
+          ],
+          "size_bytes": 5549053
+        },
+        "20251026_7161_0i9He-oJs9Y_【臺中U10】G16_台中小海盜(白)_vs_台中道奇_part29_PA27.mp4": {
+          "duration_s": 10.5,
+          "pa_ids": [
+            "PA_27"
+          ],
+          "size_bytes": 3813544
+        },
+        "20251026_7161_0i9He-oJs9Y_【臺中U10】G16_台中小海盜(白)_vs_台中道奇_part30_PA28.mp4": {
+          "duration_s": 9.5,
+          "pa_ids": [
+            "PA_28"
+          ],
+          "size_bytes": 3479093
+        },
+        "20251026_7161_0i9He-oJs9Y_【臺中U10】G16_台中小海盜(白)_vs_台中道奇_part31_PA29.mp4": {
+          "duration_s": 12.5,
+          "pa_ids": [
+            "PA_29"
+          ],
+          "size_bytes": 4732513
+        },
+        "20251026_7161_0i9He-oJs9Y_【臺中U10】G16_台中小海盜(白)_vs_台中道奇_part32_PA30.mp4": {
+          "duration_s": 11.5,
+          "pa_ids": [
+            "PA_30"
+          ],
+          "size_bytes": 4306051
+        },
+        "20251026_7161_0i9He-oJs9Y_【臺中U10】G16_台中小海盜(白)_vs_台中道奇_part33_PA31.mp4": {
+          "duration_s": 12.5,
+          "pa_ids": [
+            "PA_31"
+          ],
+          "size_bytes": 4994085
+        },
+        "20251026_7161_0i9He-oJs9Y_【臺中U10】G16_台中小海盜(白)_vs_台中道奇_part34_PA32.mp4": {
+          "duration_s": 9.5,
+          "pa_ids": [
+            "PA_32"
+          ],
+          "size_bytes": 3239491
+        },
+        "20251026_7161_0i9He-oJs9Y_【臺中U10】G16_台中小海盜(白)_vs_台中道奇_part35_PA33.mp4": {
+          "duration_s": 15.5,
+          "pa_ids": [
+            "PA_33"
+          ],
+          "size_bytes": 5455238
+        },
+        "20251026_7161_0i9He-oJs9Y_【臺中U10】G16_台中小海盜(白)_vs_台中道奇_part36_PA34.mp4": {
+          "duration_s": 13.5,
+          "pa_ids": [
+            "PA_34"
+          ],
+          "size_bytes": 4813471
+        },
+        "20251026_7161_0i9He-oJs9Y_【臺中U10】G16_台中小海盜(白)_vs_台中道奇_part37_PA35.mp4": {
+          "duration_s": 14.5,
+          "pa_ids": [
+            "PA_35"
+          ],
+          "size_bytes": 6218873
+        },
+        "20251026_7161_0i9He-oJs9Y_【臺中U10】G16_台中小海盜(白)_vs_台中道奇_part38_PA36.mp4": {
+          "duration_s": 11.5,
+          "pa_ids": [
+            "PA_36"
+          ],
+          "size_bytes": 4515017
+        },
+        "20251026_7161_0i9He-oJs9Y_【臺中U10】G16_台中小海盜(白)_vs_台中道奇_part39_PA37.mp4": {
+          "duration_s": 11.5,
+          "pa_ids": [
+            "PA_37"
+          ],
+          "size_bytes": 4371413
+        },
+        "20251026_7161_0i9He-oJs9Y_【臺中U10】G16_台中小海盜(白)_vs_台中道奇_part40_PA38.mp4": {
+          "duration_s": 12.5,
+          "pa_ids": [
+            "PA_38"
+          ],
+          "size_bytes": 4755262
+        },
+        "20251026_7161_0i9He-oJs9Y_【臺中U10】G16_台中小海盜(白)_vs_台中道奇_part41_PA39.mp4": {
+          "duration_s": 9.0,
+          "pa_ids": [
+            "PA_39"
+          ],
+          "size_bytes": 3497669
+        },
+        "20251026_7161_0i9He-oJs9Y_【臺中U10】G16_台中小海盜(白)_vs_台中道奇_part42_PA40.mp4": {
+          "duration_s": 11.5,
+          "pa_ids": [
+            "PA_40"
+          ],
+          "size_bytes": 3814270
+        },
+        "20251026_7161_0i9He-oJs9Y_【臺中U10】G16_台中小海盜(白)_vs_台中道奇_part43_PA41a.mp4": {
+          "duration_s": 10.067,
+          "pa_ids": [
+            "PA_41"
+          ],
+          "size_bytes": 3838195,
+          "split_subpart": true
+        },
+        "20251026_7161_0i9He-oJs9Y_【臺中U10】G16_台中小海盜(白)_vs_台中道奇_part44_PA41b.mp4": {
+          "duration_s": 9.0,
+          "pa_ids": [
+            "PA_41"
+          ],
+          "size_bytes": 3501266,
+          "split_subpart": true
+        }
+      },
+      "timing_confidence": "exact",
+      "uploaded_total_duration_s": 537.593
+    },
+    "54": {
+      "segment_order": [
+        "20251026_7162_ts3kZkQra7w_【臺中U10】G17_台中仁美_vs_台中小海盜(白)_part01_PA01.mp4",
+        "20251026_7162_ts3kZkQra7w_【臺中U10】G17_台中仁美_vs_台中小海盜(白)_part02_PA02a.mp4",
+        "20251026_7162_ts3kZkQra7w_【臺中U10】G17_台中仁美_vs_台中小海盜(白)_part03_PA02b.mp4",
+        "20251026_7162_ts3kZkQra7w_【臺中U10】G17_台中仁美_vs_台中小海盜(白)_part04_PA03.mp4",
+        "20251026_7162_ts3kZkQra7w_【臺中U10】G17_台中仁美_vs_台中小海盜(白)_part05_PA04a.mp4",
+        "20251026_7162_ts3kZkQra7w_【臺中U10】G17_台中仁美_vs_台中小海盜(白)_part06_PA04b.mp4",
+        "20251026_7162_ts3kZkQra7w_【臺中U10】G17_台中仁美_vs_台中小海盜(白)_part07_PA05a.mp4",
+        "20251026_7162_ts3kZkQra7w_【臺中U10】G17_台中仁美_vs_台中小海盜(白)_part08_PA05b.mp4",
+        "20251026_7162_ts3kZkQra7w_【臺中U10】G17_台中仁美_vs_台中小海盜(白)_part09_PA06a.mp4",
+        "20251026_7162_ts3kZkQra7w_【臺中U10】G17_台中仁美_vs_台中小海盜(白)_part10_PA06b.mp4",
+        "20251026_7162_ts3kZkQra7w_【臺中U10】G17_台中仁美_vs_台中小海盜(白)_part11_PA07.mp4",
+        "20251026_7162_ts3kZkQra7w_【臺中U10】G17_台中仁美_vs_台中小海盜(白)_part12_PA08.mp4",
+        "20251026_7162_ts3kZkQra7w_【臺中U10】G17_台中仁美_vs_台中小海盜(白)_part13_PA09.mp4",
+        "20251026_7162_ts3kZkQra7w_【臺中U10】G17_台中仁美_vs_台中小海盜(白)_part14_PA10.mp4",
+        "20251026_7162_ts3kZkQra7w_【臺中U10】G17_台中仁美_vs_台中小海盜(白)_part15_PA11a.mp4",
+        "20251026_7162_ts3kZkQra7w_【臺中U10】G17_台中仁美_vs_台中小海盜(白)_part16_PA11b.mp4",
+        "20251026_7162_ts3kZkQra7w_【臺中U10】G17_台中仁美_vs_台中小海盜(白)_part17_PA12.mp4",
+        "20251026_7162_ts3kZkQra7w_【臺中U10】G17_台中仁美_vs_台中小海盜(白)_part18_PA13.mp4",
+        "20251026_7162_ts3kZkQra7w_【臺中U10】G17_台中仁美_vs_台中小海盜(白)_part19_PA14.mp4",
+        "20251026_7162_ts3kZkQra7w_【臺中U10】G17_台中仁美_vs_台中小海盜(白)_part20_PA15a.mp4",
+        "20251026_7162_ts3kZkQra7w_【臺中U10】G17_台中仁美_vs_台中小海盜(白)_part21_PA15b.mp4",
+        "20251026_7162_ts3kZkQra7w_【臺中U10】G17_台中仁美_vs_台中小海盜(白)_part22_PA16.mp4",
+        "20251026_7162_ts3kZkQra7w_【臺中U10】G17_台中仁美_vs_台中小海盜(白)_part23_PA17.mp4",
+        "20251026_7162_ts3kZkQra7w_【臺中U10】G17_台中仁美_vs_台中小海盜(白)_part24_PA18a.mp4",
+        "20251026_7162_ts3kZkQra7w_【臺中U10】G17_台中仁美_vs_台中小海盜(白)_part25_PA18b.mp4",
+        "20251026_7162_ts3kZkQra7w_【臺中U10】G17_台中仁美_vs_台中小海盜(白)_part26_PA19a.mp4",
+        "20251026_7162_ts3kZkQra7w_【臺中U10】G17_台中仁美_vs_台中小海盜(白)_part27_PA19b.mp4",
+        "20251026_7162_ts3kZkQra7w_【臺中U10】G17_台中仁美_vs_台中小海盜(白)_part28_PA20a.mp4",
+        "20251026_7162_ts3kZkQra7w_【臺中U10】G17_台中仁美_vs_台中小海盜(白)_part29_PA20b.mp4",
+        "20251026_7162_ts3kZkQra7w_【臺中U10】G17_台中仁美_vs_台中小海盜(白)_part30_PA21.mp4",
+        "20251026_7162_ts3kZkQra7w_【臺中U10】G17_台中仁美_vs_台中小海盜(白)_part31_PA22a.mp4",
+        "20251026_7162_ts3kZkQra7w_【臺中U10】G17_台中仁美_vs_台中小海盜(白)_part32_PA22b.mp4",
+        "20251026_7162_ts3kZkQra7w_【臺中U10】G17_台中仁美_vs_台中小海盜(白)_part33_PA23a.mp4",
+        "20251026_7162_ts3kZkQra7w_【臺中U10】G17_台中仁美_vs_台中小海盜(白)_part34_PA23b.mp4",
+        "20251026_7162_ts3kZkQra7w_【臺中U10】G17_台中仁美_vs_台中小海盜(白)_part35_PA24.mp4",
+        "20251026_7162_ts3kZkQra7w_【臺中U10】G17_台中仁美_vs_台中小海盜(白)_part36_PA25.mp4",
+        "20251026_7162_ts3kZkQra7w_【臺中U10】G17_台中仁美_vs_台中小海盜(白)_part37_PA26a.mp4",
+        "20251026_7162_ts3kZkQra7w_【臺中U10】G17_台中仁美_vs_台中小海盜(白)_part38_PA26b.mp4",
+        "20251026_7162_ts3kZkQra7w_【臺中U10】G17_台中仁美_vs_台中小海盜(白)_part39_PA27.mp4",
+        "20251026_7162_ts3kZkQra7w_【臺中U10】G17_台中仁美_vs_台中小海盜(白)_part40_PA28.mp4",
+        "20251026_7162_ts3kZkQra7w_【臺中U10】G17_台中仁美_vs_台中小海盜(白)_part41_PA29a.mp4",
+        "20251026_7162_ts3kZkQra7w_【臺中U10】G17_台中仁美_vs_台中小海盜(白)_part42_PA29b.mp4",
+        "20251026_7162_ts3kZkQra7w_【臺中U10】G17_台中仁美_vs_台中小海盜(白)_part43_PA30.mp4",
+        "20251026_7162_ts3kZkQra7w_【臺中U10】G17_台中仁美_vs_台中小海盜(白)_part44_PA31a.mp4",
+        "20251026_7162_ts3kZkQra7w_【臺中U10】G17_台中仁美_vs_台中小海盜(白)_part45_PA31b.mp4",
+        "20251026_7162_ts3kZkQra7w_【臺中U10】G17_台中仁美_vs_台中小海盜(白)_part46_PA32.mp4",
+        "20251026_7162_ts3kZkQra7w_【臺中U10】G17_台中仁美_vs_台中小海盜(白)_part47_PA33.mp4",
+        "20251026_7162_ts3kZkQra7w_【臺中U10】G17_台中仁美_vs_台中小海盜(白)_part48_PA34a.mp4",
+        "20251026_7162_ts3kZkQra7w_【臺中U10】G17_台中仁美_vs_台中小海盜(白)_part49_PA34b.mp4",
+        "20251026_7162_ts3kZkQra7w_【臺中U10】G17_台中仁美_vs_台中小海盜(白)_part50_PA35.mp4",
+        "20251026_7162_ts3kZkQra7w_【臺中U10】G17_台中仁美_vs_台中小海盜(白)_part51_PA36.mp4",
+        "20251026_7162_ts3kZkQra7w_【臺中U10】G17_台中仁美_vs_台中小海盜(白)_part52_PA37a.mp4",
+        "20251026_7162_ts3kZkQra7w_【臺中U10】G17_台中仁美_vs_台中小海盜(白)_part53_PA37b.mp4"
+      ],
+      "segments": {
+        "20251026_7162_ts3kZkQra7w_【臺中U10】G17_台中仁美_vs_台中小海盜(白)_part01_PA01.mp4": {
+          "duration_s": 11.5,
+          "pa_ids": [
+            "PA_01"
+          ],
+          "size_bytes": 4855862
+        },
+        "20251026_7162_ts3kZkQra7w_【臺中U10】G17_台中仁美_vs_台中小海盜(白)_part02_PA02a.mp4": {
+          "duration_s": 10.067,
+          "pa_ids": [
+            "PA_02"
+          ],
+          "size_bytes": 4861998,
+          "split_subpart": true
+        },
+        "20251026_7162_ts3kZkQra7w_【臺中U10】G17_台中仁美_vs_台中小海盜(白)_part03_PA02b.mp4": {
+          "duration_s": 7.5,
+          "pa_ids": [
+            "PA_02"
+          ],
+          "size_bytes": 3451279,
+          "split_subpart": true
+        },
+        "20251026_7162_ts3kZkQra7w_【臺中U10】G17_台中仁美_vs_台中小海盜(白)_part04_PA03.mp4": {
+          "duration_s": 9.5,
+          "pa_ids": [
+            "PA_03"
+          ],
+          "size_bytes": 4193459
+        },
+        "20251026_7162_ts3kZkQra7w_【臺中U10】G17_台中仁美_vs_台中小海盜(白)_part05_PA04a.mp4": {
+          "duration_s": 10.067,
+          "pa_ids": [
+            "PA_04"
+          ],
+          "size_bytes": 4660345,
+          "split_subpart": true
+        },
+        "20251026_7162_ts3kZkQra7w_【臺中U10】G17_台中仁美_vs_台中小海盜(白)_part06_PA04b.mp4": {
+          "duration_s": 8.5,
+          "pa_ids": [
+            "PA_04"
+          ],
+          "size_bytes": 4158451,
+          "split_subpart": true
+        },
+        "20251026_7162_ts3kZkQra7w_【臺中U10】G17_台中仁美_vs_台中小海盜(白)_part07_PA05a.mp4": {
+          "duration_s": 8.067,
+          "pa_ids": [
+            "PA_05"
+          ],
+          "size_bytes": 3768976,
+          "split_subpart": true
+        },
+        "20251026_7162_ts3kZkQra7w_【臺中U10】G17_台中仁美_vs_台中小海盜(白)_part08_PA05b.mp4": {
+          "duration_s": 7.5,
+          "pa_ids": [
+            "PA_05"
+          ],
+          "size_bytes": 3914253,
+          "split_subpart": true
+        },
+        "20251026_7162_ts3kZkQra7w_【臺中U10】G17_台中仁美_vs_台中小海盜(白)_part09_PA06a.mp4": {
+          "duration_s": 10.067,
+          "pa_ids": [
+            "PA_06"
+          ],
+          "size_bytes": 4472758,
+          "split_subpart": true
+        },
+        "20251026_7162_ts3kZkQra7w_【臺中U10】G17_台中仁美_vs_台中小海盜(白)_part10_PA06b.mp4": {
+          "duration_s": 6.5,
+          "pa_ids": [
+            "PA_06"
+          ],
+          "size_bytes": 2996157,
+          "split_subpart": true
+        },
+        "20251026_7162_ts3kZkQra7w_【臺中U10】G17_台中仁美_vs_台中小海盜(白)_part11_PA07.mp4": {
+          "duration_s": 12.5,
+          "pa_ids": [
+            "PA_07"
+          ],
+          "size_bytes": 6472890
+        },
+        "20251026_7162_ts3kZkQra7w_【臺中U10】G17_台中仁美_vs_台中小海盜(白)_part12_PA08.mp4": {
+          "duration_s": 10.5,
+          "pa_ids": [
+            "PA_08"
+          ],
+          "size_bytes": 5277945
+        },
+        "20251026_7162_ts3kZkQra7w_【臺中U10】G17_台中仁美_vs_台中小海盜(白)_part13_PA09.mp4": {
+          "duration_s": 11.0,
+          "pa_ids": [
+            "PA_09"
+          ],
+          "size_bytes": 4509372
+        },
+        "20251026_7162_ts3kZkQra7w_【臺中U10】G17_台中仁美_vs_台中小海盜(白)_part14_PA10.mp4": {
+          "duration_s": 12.5,
+          "pa_ids": [
+            "PA_10"
+          ],
+          "size_bytes": 4821489
+        },
+        "20251026_7162_ts3kZkQra7w_【臺中U10】G17_台中仁美_vs_台中小海盜(白)_part15_PA11a.mp4": {
+          "duration_s": 8.067,
+          "pa_ids": [
+            "PA_11"
+          ],
+          "size_bytes": 3822523,
+          "split_subpart": true
+        },
+        "20251026_7162_ts3kZkQra7w_【臺中U10】G17_台中仁美_vs_台中小海盜(白)_part16_PA11b.mp4": {
+          "duration_s": 7.5,
+          "pa_ids": [
+            "PA_11"
+          ],
+          "size_bytes": 3652586,
+          "split_subpart": true
+        },
+        "20251026_7162_ts3kZkQra7w_【臺中U10】G17_台中仁美_vs_台中小海盜(白)_part17_PA12.mp4": {
+          "duration_s": 13.5,
+          "pa_ids": [
+            "PA_12"
+          ],
+          "size_bytes": 5548569
+        },
+        "20251026_7162_ts3kZkQra7w_【臺中U10】G17_台中仁美_vs_台中小海盜(白)_part18_PA13.mp4": {
+          "duration_s": 12.5,
+          "pa_ids": [
+            "PA_13"
+          ],
+          "size_bytes": 5387033
+        },
+        "20251026_7162_ts3kZkQra7w_【臺中U10】G17_台中仁美_vs_台中小海盜(白)_part19_PA14.mp4": {
+          "duration_s": 14.5,
+          "pa_ids": [
+            "PA_14"
+          ],
+          "size_bytes": 6105165
+        },
+        "20251026_7162_ts3kZkQra7w_【臺中U10】G17_台中仁美_vs_台中小海盜(白)_part20_PA15a.mp4": {
+          "duration_s": 14.067,
+          "pa_ids": [
+            "PA_15"
+          ],
+          "size_bytes": 5645236,
+          "split_subpart": true
+        },
+        "20251026_7162_ts3kZkQra7w_【臺中U10】G17_台中仁美_vs_台中小海盜(白)_part21_PA15b.mp4": {
+          "duration_s": 11.5,
+          "pa_ids": [
+            "PA_15"
+          ],
+          "size_bytes": 5226568,
+          "split_subpart": true
+        },
+        "20251026_7162_ts3kZkQra7w_【臺中U10】G17_台中仁美_vs_台中小海盜(白)_part22_PA16.mp4": {
+          "duration_s": 13.5,
+          "pa_ids": [
+            "PA_16"
+          ],
+          "size_bytes": 6167140
+        },
+        "20251026_7162_ts3kZkQra7w_【臺中U10】G17_台中仁美_vs_台中小海盜(白)_part23_PA17.mp4": {
+          "duration_s": 10.5,
+          "pa_ids": [
+            "PA_17"
+          ],
+          "size_bytes": 4297505
+        },
+        "20251026_7162_ts3kZkQra7w_【臺中U10】G17_台中仁美_vs_台中小海盜(白)_part24_PA18a.mp4": {
+          "duration_s": 10.067,
+          "pa_ids": [
+            "PA_18"
+          ],
+          "size_bytes": 4228506,
+          "split_subpart": true
+        },
+        "20251026_7162_ts3kZkQra7w_【臺中U10】G17_台中仁美_vs_台中小海盜(白)_part25_PA18b.mp4": {
+          "duration_s": 9.5,
+          "pa_ids": [
+            "PA_18"
+          ],
+          "size_bytes": 4374707,
+          "split_subpart": true
+        },
+        "20251026_7162_ts3kZkQra7w_【臺中U10】G17_台中仁美_vs_台中小海盜(白)_part26_PA19a.mp4": {
+          "duration_s": 8.067,
+          "pa_ids": [
+            "PA_19"
+          ],
+          "size_bytes": 3623715,
+          "split_subpart": true
+        },
+        "20251026_7162_ts3kZkQra7w_【臺中U10】G17_台中仁美_vs_台中小海盜(白)_part27_PA19b.mp4": {
+          "duration_s": 6.5,
+          "pa_ids": [
+            "PA_19"
+          ],
+          "size_bytes": 3116544,
+          "split_subpart": true
+        },
+        "20251026_7162_ts3kZkQra7w_【臺中U10】G17_台中仁美_vs_台中小海盜(白)_part28_PA20a.mp4": {
+          "duration_s": 12.067,
+          "pa_ids": [
+            "PA_20"
+          ],
+          "size_bytes": 5326668,
+          "split_subpart": true
+        },
+        "20251026_7162_ts3kZkQra7w_【臺中U10】G17_台中仁美_vs_台中小海盜(白)_part29_PA20b.mp4": {
+          "duration_s": 9.5,
+          "pa_ids": [
+            "PA_20"
+          ],
+          "size_bytes": 4559389,
+          "split_subpart": true
+        },
+        "20251026_7162_ts3kZkQra7w_【臺中U10】G17_台中仁美_vs_台中小海盜(白)_part30_PA21.mp4": {
+          "duration_s": 13.5,
+          "pa_ids": [
+            "PA_21"
+          ],
+          "size_bytes": 6139958
+        },
+        "20251026_7162_ts3kZkQra7w_【臺中U10】G17_台中仁美_vs_台中小海盜(白)_part31_PA22a.mp4": {
+          "duration_s": 10.067,
+          "pa_ids": [
+            "PA_22"
+          ],
+          "size_bytes": 4414600,
+          "split_subpart": true
+        },
+        "20251026_7162_ts3kZkQra7w_【臺中U10】G17_台中仁美_vs_台中小海盜(白)_part32_PA22b.mp4": {
+          "duration_s": 6.5,
+          "pa_ids": [
+            "PA_22"
+          ],
+          "size_bytes": 3076156,
+          "split_subpart": true
+        },
+        "20251026_7162_ts3kZkQra7w_【臺中U10】G17_台中仁美_vs_台中小海盜(白)_part33_PA23a.mp4": {
+          "duration_s": 8.067,
+          "pa_ids": [
+            "PA_23"
+          ],
+          "size_bytes": 4147802,
+          "split_subpart": true
+        },
+        "20251026_7162_ts3kZkQra7w_【臺中U10】G17_台中仁美_vs_台中小海盜(白)_part34_PA23b.mp4": {
+          "duration_s": 4.5,
+          "pa_ids": [
+            "PA_23"
+          ],
+          "size_bytes": 2405725,
+          "split_subpart": true
+        },
+        "20251026_7162_ts3kZkQra7w_【臺中U10】G17_台中仁美_vs_台中小海盜(白)_part35_PA24.mp4": {
+          "duration_s": 12.5,
+          "pa_ids": [
+            "PA_24"
+          ],
+          "size_bytes": 5857261
+        },
+        "20251026_7162_ts3kZkQra7w_【臺中U10】G17_台中仁美_vs_台中小海盜(白)_part36_PA25.mp4": {
+          "duration_s": 11.5,
+          "pa_ids": [
+            "PA_25"
+          ],
+          "size_bytes": 5336239
+        },
+        "20251026_7162_ts3kZkQra7w_【臺中U10】G17_台中仁美_vs_台中小海盜(白)_part37_PA26a.mp4": {
+          "duration_s": 10.067,
+          "pa_ids": [
+            "PA_26"
+          ],
+          "size_bytes": 4939239,
+          "split_subpart": true
+        },
+        "20251026_7162_ts3kZkQra7w_【臺中U10】G17_台中仁美_vs_台中小海盜(白)_part38_PA26b.mp4": {
+          "duration_s": 7.5,
+          "pa_ids": [
+            "PA_26"
+          ],
+          "size_bytes": 3653113,
+          "split_subpart": true
+        },
+        "20251026_7162_ts3kZkQra7w_【臺中U10】G17_台中仁美_vs_台中小海盜(白)_part39_PA27.mp4": {
+          "duration_s": 10.5,
+          "pa_ids": [
+            "PA_27"
+          ],
+          "size_bytes": 5062405
+        },
+        "20251026_7162_ts3kZkQra7w_【臺中U10】G17_台中仁美_vs_台中小海盜(白)_part40_PA28.mp4": {
+          "duration_s": 12.5,
+          "pa_ids": [
+            "PA_28"
+          ],
+          "size_bytes": 5827761
+        },
+        "20251026_7162_ts3kZkQra7w_【臺中U10】G17_台中仁美_vs_台中小海盜(白)_part41_PA29a.mp4": {
+          "duration_s": 10.067,
+          "pa_ids": [
+            "PA_29"
+          ],
+          "size_bytes": 4504619,
+          "split_subpart": true
+        },
+        "20251026_7162_ts3kZkQra7w_【臺中U10】G17_台中仁美_vs_台中小海盜(白)_part42_PA29b.mp4": {
+          "duration_s": 9.5,
+          "pa_ids": [
+            "PA_29"
+          ],
+          "size_bytes": 4347119,
+          "split_subpart": true
+        },
+        "20251026_7162_ts3kZkQra7w_【臺中U10】G17_台中仁美_vs_台中小海盜(白)_part43_PA30.mp4": {
+          "duration_s": 13.5,
+          "pa_ids": [
+            "PA_30"
+          ],
+          "size_bytes": 5920544
+        },
+        "20251026_7162_ts3kZkQra7w_【臺中U10】G17_台中仁美_vs_台中小海盜(白)_part44_PA31a.mp4": {
+          "duration_s": 8.067,
+          "pa_ids": [
+            "PA_31"
+          ],
+          "size_bytes": 3816165,
+          "split_subpart": true
+        },
+        "20251026_7162_ts3kZkQra7w_【臺中U10】G17_台中仁美_vs_台中小海盜(白)_part45_PA31b.mp4": {
+          "duration_s": 5.5,
+          "pa_ids": [
+            "PA_31"
+          ],
+          "size_bytes": 2798715,
+          "split_subpart": true
+        },
+        "20251026_7162_ts3kZkQra7w_【臺中U10】G17_台中仁美_vs_台中小海盜(白)_part46_PA32.mp4": {
+          "duration_s": 12.5,
+          "pa_ids": [
+            "PA_32"
+          ],
+          "size_bytes": 5670067
+        },
+        "20251026_7162_ts3kZkQra7w_【臺中U10】G17_台中仁美_vs_台中小海盜(白)_part47_PA33.mp4": {
+          "duration_s": 13.5,
+          "pa_ids": [
+            "PA_33"
+          ],
+          "size_bytes": 6368827
+        },
+        "20251026_7162_ts3kZkQra7w_【臺中U10】G17_台中仁美_vs_台中小海盜(白)_part48_PA34a.mp4": {
+          "duration_s": 10.067,
+          "pa_ids": [
+            "PA_34"
+          ],
+          "size_bytes": 5027351,
+          "split_subpart": true
+        },
+        "20251026_7162_ts3kZkQra7w_【臺中U10】G17_台中仁美_vs_台中小海盜(白)_part49_PA34b.mp4": {
+          "duration_s": 8.5,
+          "pa_ids": [
+            "PA_34"
+          ],
+          "size_bytes": 4511756,
+          "split_subpart": true
+        },
+        "20251026_7162_ts3kZkQra7w_【臺中U10】G17_台中仁美_vs_台中小海盜(白)_part50_PA35.mp4": {
+          "duration_s": 12.5,
+          "pa_ids": [
+            "PA_35"
+          ],
+          "size_bytes": 5884970
+        },
+        "20251026_7162_ts3kZkQra7w_【臺中U10】G17_台中仁美_vs_台中小海盜(白)_part51_PA36.mp4": {
+          "duration_s": 10.5,
+          "pa_ids": [
+            "PA_36"
+          ],
+          "size_bytes": 5374808
+        },
+        "20251026_7162_ts3kZkQra7w_【臺中U10】G17_台中仁美_vs_台中小海盜(白)_part52_PA37a.mp4": {
+          "duration_s": 8.067,
+          "pa_ids": [
+            "PA_37"
+          ],
+          "size_bytes": 3828948,
+          "split_subpart": true
+        },
+        "20251026_7162_ts3kZkQra7w_【臺中U10】G17_台中仁美_vs_台中小海盜(白)_part53_PA37b.mp4": {
+          "duration_s": 4.5,
+          "pa_ids": [
+            "PA_37"
+          ],
+          "size_bytes": 2724615,
+          "split_subpart": true
+        }
+      },
+      "timing_confidence": "exact",
+      "uploaded_total_duration_s": 530.392
+    },
+    "55": {
+      "segment_order": [
+        "20251108_7234_wa8nNeslJWs_【臺中U10】G19_台中小海盜(黑)_vs_台中小海盜(白)_part01_PA01a.mp4",
+        "20251108_7234_wa8nNeslJWs_【臺中U10】G19_台中小海盜(黑)_vs_台中小海盜(白)_part02_PA01b.mp4",
+        "20251108_7234_wa8nNeslJWs_【臺中U10】G19_台中小海盜(黑)_vs_台中小海盜(白)_part03_PA02.mp4",
+        "20251108_7234_wa8nNeslJWs_【臺中U10】G19_台中小海盜(黑)_vs_台中小海盜(白)_part04_PA03a.mp4",
+        "20251108_7234_wa8nNeslJWs_【臺中U10】G19_台中小海盜(黑)_vs_台中小海盜(白)_part05_PA03b.mp4",
+        "20251108_7234_wa8nNeslJWs_【臺中U10】G19_台中小海盜(黑)_vs_台中小海盜(白)_part06_PA04.mp4",
+        "20251108_7234_wa8nNeslJWs_【臺中U10】G19_台中小海盜(黑)_vs_台中小海盜(白)_part07_PA05.mp4",
+        "20251108_7234_wa8nNeslJWs_【臺中U10】G19_台中小海盜(黑)_vs_台中小海盜(白)_part08_PA06.mp4",
+        "20251108_7234_wa8nNeslJWs_【臺中U10】G19_台中小海盜(黑)_vs_台中小海盜(白)_part09_PA07.mp4",
+        "20251108_7234_wa8nNeslJWs_【臺中U10】G19_台中小海盜(黑)_vs_台中小海盜(白)_part10_PA08.mp4",
+        "20251108_7234_wa8nNeslJWs_【臺中U10】G19_台中小海盜(黑)_vs_台中小海盜(白)_part11_PA09.mp4",
+        "20251108_7234_wa8nNeslJWs_【臺中U10】G19_台中小海盜(黑)_vs_台中小海盜(白)_part12_PA10.mp4",
+        "20251108_7234_wa8nNeslJWs_【臺中U10】G19_台中小海盜(黑)_vs_台中小海盜(白)_part13_PA11.mp4",
+        "20251108_7234_wa8nNeslJWs_【臺中U10】G19_台中小海盜(黑)_vs_台中小海盜(白)_part14_PA12.mp4",
+        "20251108_7234_wa8nNeslJWs_【臺中U10】G19_台中小海盜(黑)_vs_台中小海盜(白)_part15_PA13a.mp4",
+        "20251108_7234_wa8nNeslJWs_【臺中U10】G19_台中小海盜(黑)_vs_台中小海盜(白)_part16_PA13b.mp4",
+        "20251108_7234_wa8nNeslJWs_【臺中U10】G19_台中小海盜(黑)_vs_台中小海盜(白)_part17_PA14.mp4",
+        "20251108_7234_wa8nNeslJWs_【臺中U10】G19_台中小海盜(黑)_vs_台中小海盜(白)_part18_PA15.mp4",
+        "20251108_7234_wa8nNeslJWs_【臺中U10】G19_台中小海盜(黑)_vs_台中小海盜(白)_part19_PA16.mp4",
+        "20251108_7234_wa8nNeslJWs_【臺中U10】G19_台中小海盜(黑)_vs_台中小海盜(白)_part20_PA17.mp4",
+        "20251108_7234_wa8nNeslJWs_【臺中U10】G19_台中小海盜(黑)_vs_台中小海盜(白)_part21_PA18.mp4",
+        "20251108_7234_wa8nNeslJWs_【臺中U10】G19_台中小海盜(黑)_vs_台中小海盜(白)_part22_PA19.mp4",
+        "20251108_7234_wa8nNeslJWs_【臺中U10】G19_台中小海盜(黑)_vs_台中小海盜(白)_part23_PA20.mp4",
+        "20251108_7234_wa8nNeslJWs_【臺中U10】G19_台中小海盜(黑)_vs_台中小海盜(白)_part24_PA21-PA22.mp4",
+        "20251108_7234_wa8nNeslJWs_【臺中U10】G19_台中小海盜(黑)_vs_台中小海盜(白)_part25_PA23-PA24.mp4",
+        "20251108_7234_wa8nNeslJWs_【臺中U10】G19_台中小海盜(黑)_vs_台中小海盜(白)_part26_PA25.mp4",
+        "20251108_7234_wa8nNeslJWs_【臺中U10】G19_台中小海盜(黑)_vs_台中小海盜(白)_part27_PA26.mp4",
+        "20251108_7234_wa8nNeslJWs_【臺中U10】G19_台中小海盜(黑)_vs_台中小海盜(白)_part28_PA27.mp4",
+        "20251108_7234_wa8nNeslJWs_【臺中U10】G19_台中小海盜(黑)_vs_台中小海盜(白)_part29_PA28.mp4",
+        "20251108_7234_wa8nNeslJWs_【臺中U10】G19_台中小海盜(黑)_vs_台中小海盜(白)_part30_PA29.mp4",
+        "20251108_7234_wa8nNeslJWs_【臺中U10】G19_台中小海盜(黑)_vs_台中小海盜(白)_part31_PA30.mp4",
+        "20251108_7234_wa8nNeslJWs_【臺中U10】G19_台中小海盜(黑)_vs_台中小海盜(白)_part32_PA31-PA32.mp4",
+        "20251108_7234_wa8nNeslJWs_【臺中U10】G19_台中小海盜(黑)_vs_台中小海盜(白)_part33_PA33-PA34.mp4",
+        "20251108_7234_wa8nNeslJWs_【臺中U10】G19_台中小海盜(黑)_vs_台中小海盜(白)_part34_PA35.mp4",
+        "20251108_7234_wa8nNeslJWs_【臺中U10】G19_台中小海盜(黑)_vs_台中小海盜(白)_part35_PA36.mp4",
+        "20251108_7234_wa8nNeslJWs_【臺中U10】G19_台中小海盜(黑)_vs_台中小海盜(白)_part36_PA37-PA38.mp4",
+        "20251108_7234_wa8nNeslJWs_【臺中U10】G19_台中小海盜(黑)_vs_台中小海盜(白)_part37_PA39.mp4",
+        "20251108_7234_wa8nNeslJWs_【臺中U10】G19_台中小海盜(黑)_vs_台中小海盜(白)_part38_PA40.mp4"
+      ],
+      "segments": {
+        "20251108_7234_wa8nNeslJWs_【臺中U10】G19_台中小海盜(黑)_vs_台中小海盜(白)_part01_PA01a.mp4": {
+          "duration_s": 12.067,
+          "pa_ids": [
+            "PA_01"
+          ],
+          "size_bytes": 4000423,
+          "split_subpart": true
+        },
+        "20251108_7234_wa8nNeslJWs_【臺中U10】G19_台中小海盜(黑)_vs_台中小海盜(白)_part02_PA01b.mp4": {
+          "duration_s": 11.5,
+          "pa_ids": [
+            "PA_01"
+          ],
+          "size_bytes": 4098863,
+          "split_subpart": true
+        },
+        "20251108_7234_wa8nNeslJWs_【臺中U10】G19_台中小海盜(黑)_vs_台中小海盜(白)_part03_PA02.mp4": {
+          "duration_s": 19.5,
+          "pa_ids": [
+            "PA_02"
+          ],
+          "size_bytes": 6116980
+        },
+        "20251108_7234_wa8nNeslJWs_【臺中U10】G19_台中小海盜(黑)_vs_台中小海盜(白)_part04_PA03a.mp4": {
+          "duration_s": 12.067,
+          "pa_ids": [
+            "PA_03"
+          ],
+          "size_bytes": 3825416,
+          "split_subpart": true
+        },
+        "20251108_7234_wa8nNeslJWs_【臺中U10】G19_台中小海盜(黑)_vs_台中小海盜(白)_part05_PA03b.mp4": {
+          "duration_s": 8.5,
+          "pa_ids": [
+            "PA_03"
+          ],
+          "size_bytes": 2878740,
+          "split_subpart": true
+        },
+        "20251108_7234_wa8nNeslJWs_【臺中U10】G19_台中小海盜(黑)_vs_台中小海盜(白)_part06_PA04.mp4": {
+          "duration_s": 16.5,
+          "pa_ids": [
+            "PA_04"
+          ],
+          "size_bytes": 5378886
+        },
+        "20251108_7234_wa8nNeslJWs_【臺中U10】G19_台中小海盜(黑)_vs_台中小海盜(白)_part07_PA05.mp4": {
+          "duration_s": 16.5,
+          "pa_ids": [
+            "PA_05"
+          ],
+          "size_bytes": 5169173
+        },
+        "20251108_7234_wa8nNeslJWs_【臺中U10】G19_台中小海盜(黑)_vs_台中小海盜(白)_part08_PA06.mp4": {
+          "duration_s": 13.0,
+          "pa_ids": [
+            "PA_06"
+          ],
+          "size_bytes": 4203730
+        },
+        "20251108_7234_wa8nNeslJWs_【臺中U10】G19_台中小海盜(黑)_vs_台中小海盜(白)_part09_PA07.mp4": {
+          "duration_s": 16.5,
+          "pa_ids": [
+            "PA_07"
+          ],
+          "size_bytes": 5200334
+        },
+        "20251108_7234_wa8nNeslJWs_【臺中U10】G19_台中小海盜(黑)_vs_台中小海盜(白)_part10_PA08.mp4": {
+          "duration_s": 11.5,
+          "pa_ids": [
+            "PA_08"
+          ],
+          "size_bytes": 3542340
+        },
+        "20251108_7234_wa8nNeslJWs_【臺中U10】G19_台中小海盜(黑)_vs_台中小海盜(白)_part11_PA09.mp4": {
+          "duration_s": 9.5,
+          "pa_ids": [
+            "PA_09"
+          ],
+          "size_bytes": 3271802
+        },
+        "20251108_7234_wa8nNeslJWs_【臺中U10】G19_台中小海盜(黑)_vs_台中小海盜(白)_part12_PA10.mp4": {
+          "duration_s": 13.5,
+          "pa_ids": [
+            "PA_10"
+          ],
+          "size_bytes": 4351838
+        },
+        "20251108_7234_wa8nNeslJWs_【臺中U10】G19_台中小海盜(黑)_vs_台中小海盜(白)_part13_PA11.mp4": {
+          "duration_s": 15.5,
+          "pa_ids": [
+            "PA_11"
+          ],
+          "size_bytes": 5187196
+        },
+        "20251108_7234_wa8nNeslJWs_【臺中U10】G19_台中小海盜(黑)_vs_台中小海盜(白)_part14_PA12.mp4": {
+          "duration_s": 13.5,
+          "pa_ids": [
+            "PA_12"
+          ],
+          "size_bytes": 4771803
+        },
+        "20251108_7234_wa8nNeslJWs_【臺中U10】G19_台中小海盜(黑)_vs_台中小海盜(白)_part15_PA13a.mp4": {
+          "duration_s": 12.067,
+          "pa_ids": [
+            "PA_13"
+          ],
+          "size_bytes": 4181481,
+          "split_subpart": true
+        },
+        "20251108_7234_wa8nNeslJWs_【臺中U10】G19_台中小海盜(黑)_vs_台中小海盜(白)_part16_PA13b.mp4": {
+          "duration_s": 9.5,
+          "pa_ids": [
+            "PA_13"
+          ],
+          "size_bytes": 3409076,
+          "split_subpart": true
+        },
+        "20251108_7234_wa8nNeslJWs_【臺中U10】G19_台中小海盜(黑)_vs_台中小海盜(白)_part17_PA14.mp4": {
+          "duration_s": 11.5,
+          "pa_ids": [
+            "PA_14"
+          ],
+          "size_bytes": 3524064
+        },
+        "20251108_7234_wa8nNeslJWs_【臺中U10】G19_台中小海盜(黑)_vs_台中小海盜(白)_part18_PA15.mp4": {
+          "duration_s": 11.5,
+          "pa_ids": [
+            "PA_15"
+          ],
+          "size_bytes": 3496925
+        },
+        "20251108_7234_wa8nNeslJWs_【臺中U10】G19_台中小海盜(黑)_vs_台中小海盜(白)_part19_PA16.mp4": {
+          "duration_s": 11.5,
+          "pa_ids": [
+            "PA_16"
+          ],
+          "size_bytes": 3501681
+        },
+        "20251108_7234_wa8nNeslJWs_【臺中U10】G19_台中小海盜(黑)_vs_台中小海盜(白)_part20_PA17.mp4": {
+          "duration_s": 13.5,
+          "pa_ids": [
+            "PA_17"
+          ],
+          "size_bytes": 4253272
+        },
+        "20251108_7234_wa8nNeslJWs_【臺中U10】G19_台中小海盜(黑)_vs_台中小海盜(白)_part21_PA18.mp4": {
+          "duration_s": 10.5,
+          "pa_ids": [
+            "PA_18"
+          ],
+          "size_bytes": 3364628
+        },
+        "20251108_7234_wa8nNeslJWs_【臺中U10】G19_台中小海盜(黑)_vs_台中小海盜(白)_part22_PA19.mp4": {
+          "duration_s": 9.5,
+          "pa_ids": [
+            "PA_19"
+          ],
+          "size_bytes": 3170759
+        },
+        "20251108_7234_wa8nNeslJWs_【臺中U10】G19_台中小海盜(黑)_vs_台中小海盜(白)_part23_PA20.mp4": {
+          "duration_s": 14.5,
+          "pa_ids": [
+            "PA_20"
+          ],
+          "size_bytes": 5086831
+        },
+        "20251108_7234_wa8nNeslJWs_【臺中U10】G19_台中小海盜(黑)_vs_台中小海盜(白)_part24_PA21-PA22.mp4": {
+          "duration_s": 19.024,
+          "pa_ids": [
+            "PA_21",
+            "PA_22"
+          ],
+          "size_bytes": 5809916
+        },
+        "20251108_7234_wa8nNeslJWs_【臺中U10】G19_台中小海盜(黑)_vs_台中小海盜(白)_part25_PA23-PA24.mp4": {
+          "duration_s": 21.024,
+          "pa_ids": [
+            "PA_23",
+            "PA_24"
+          ],
+          "size_bytes": 6055116
+        },
+        "20251108_7234_wa8nNeslJWs_【臺中U10】G19_台中小海盜(黑)_vs_台中小海盜(白)_part26_PA25.mp4": {
+          "duration_s": 11.5,
+          "pa_ids": [
+            "PA_25"
+          ],
+          "size_bytes": 3310888
+        },
+        "20251108_7234_wa8nNeslJWs_【臺中U10】G19_台中小海盜(黑)_vs_台中小海盜(白)_part27_PA26.mp4": {
+          "duration_s": 11.5,
+          "pa_ids": [
+            "PA_26"
+          ],
+          "size_bytes": 3789717
+        },
+        "20251108_7234_wa8nNeslJWs_【臺中U10】G19_台中小海盜(黑)_vs_台中小海盜(白)_part28_PA27.mp4": {
+          "duration_s": 19.5,
+          "pa_ids": [
+            "PA_27"
+          ],
+          "size_bytes": 6050251
+        },
+        "20251108_7234_wa8nNeslJWs_【臺中U10】G19_台中小海盜(黑)_vs_台中小海盜(白)_part29_PA28.mp4": {
+          "duration_s": 10.5,
+          "pa_ids": [
+            "PA_28"
+          ],
+          "size_bytes": 3354244
+        },
+        "20251108_7234_wa8nNeslJWs_【臺中U10】G19_台中小海盜(黑)_vs_台中小海盜(白)_part30_PA29.mp4": {
+          "duration_s": 19.5,
+          "pa_ids": [
+            "PA_29"
+          ],
+          "size_bytes": 6446943
+        },
+        "20251108_7234_wa8nNeslJWs_【臺中U10】G19_台中小海盜(黑)_vs_台中小海盜(白)_part31_PA30.mp4": {
+          "duration_s": 16.5,
+          "pa_ids": [
+            "PA_30"
+          ],
+          "size_bytes": 5629518
+        },
+        "20251108_7234_wa8nNeslJWs_【臺中U10】G19_台中小海盜(黑)_vs_台中小海盜(白)_part32_PA31-PA32.mp4": {
+          "duration_s": 19.024,
+          "pa_ids": [
+            "PA_31",
+            "PA_32"
+          ],
+          "size_bytes": 5588485
+        },
+        "20251108_7234_wa8nNeslJWs_【臺中U10】G19_台中小海盜(黑)_vs_台中小海盜(白)_part33_PA33-PA34.mp4": {
+          "duration_s": 20.024,
+          "pa_ids": [
+            "PA_33",
+            "PA_34"
+          ],
+          "size_bytes": 5573777
+        },
+        "20251108_7234_wa8nNeslJWs_【臺中U10】G19_台中小海盜(黑)_vs_台中小海盜(白)_part34_PA35.mp4": {
+          "duration_s": 10.5,
+          "pa_ids": [
+            "PA_35"
+          ],
+          "size_bytes": 3164485
+        },
+        "20251108_7234_wa8nNeslJWs_【臺中U10】G19_台中小海盜(黑)_vs_台中小海盜(白)_part35_PA36.mp4": {
+          "duration_s": 12.5,
+          "pa_ids": [
+            "PA_36"
+          ],
+          "size_bytes": 4348849
+        },
+        "20251108_7234_wa8nNeslJWs_【臺中U10】G19_台中小海盜(黑)_vs_台中小海盜(白)_part36_PA37-PA38.mp4": {
+          "duration_s": 19.024,
+          "pa_ids": [
+            "PA_37",
+            "PA_38"
+          ],
+          "size_bytes": 6075075
+        },
+        "20251108_7234_wa8nNeslJWs_【臺中U10】G19_台中小海盜(黑)_vs_台中小海盜(白)_part37_PA39.mp4": {
+          "duration_s": 10.5,
+          "pa_ids": [
+            "PA_39"
+          ],
+          "size_bytes": 3437076
+        },
+        "20251108_7234_wa8nNeslJWs_【臺中U10】G19_台中小海盜(黑)_vs_台中小海盜(白)_part38_PA40.mp4": {
+          "duration_s": 12.5,
+          "pa_ids": [
+            "PA_40"
+          ],
+          "size_bytes": 3784178
+        }
+      },
+      "timing_confidence": "exact",
+      "uploaded_total_duration_s": 526.686
+    },
     "57": {
       "segment_order": [
         "20251123_7345_BbwMiCUTbIQ_【臺中U10】G29_台中小海盜(白)_vs_健行小牛_part01_PA01.mp4",
@@ -54660,5 +56463,5 @@
     }
   },
   "schema_version": "1.0",
-  "updated_at": "2026-12-24T08:58:05Z"
+  "updated_at": "2026-12-24T13:18:29Z"
 }
