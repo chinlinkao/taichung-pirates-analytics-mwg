@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "updated_at": "2026-12-24T14:05:27Z",
+  "updated_at": "2026-12-24T16:05:32Z",
   "videos": {
     "ChHOF5wt_6A": {
       "video_id": "ChHOF5wt_6A",
@@ -1597,6 +1597,20 @@
       "match_date_hint": "2025-11-23",
       "part_label": null,
       "uploaded_at": "2026-12-24T14:05:27Z"
+    },
+    "-QAFr9fJXb4": {
+      "video_id": "-QAFr9fJXb4",
+      "drive_file_id": "19OlnUn7GKzoS9GqKEwDBuHaCC0DP0yTX",
+      "drive_file_name": "20260516_8527_EXtM_8MTjyA_【臺中U8】G13_台中小海盜(黑)_vs_東海河馬.mp4",
+      "parent_folder_name": "20260516_8527_EXtM_8MTjyA_【臺中U8】G13_台中小海盜(黑)_vs_東海河馬",
+      "channel_id": "UCO1r585Go1bAsMtptACjEbw",
+      "title": "【2026春季 U8】台中小海盜(黑) vs 東海河馬 賽事精華",
+      "url": "https://www.youtube.com/watch?v=-QAFr9fJXb4",
+      "privacy_status": "unlisted",
+      "duration_sec": null,
+      "match_date_hint": "2026-05-16",
+      "part_label": null,
+      "uploaded_at": "2026-12-24T16:05:32Z"
     }
   }
 }
