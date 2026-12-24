@@ -8,7 +8,8 @@
 > - 開發規範、棒球數據鐵則與驗證閘道：[AGENTS.md](AGENTS.md)  
 > - Google OAuth 雙 Token 與精華自動上傳設定手冊：[docs/HIGHLIGHTS_AUTO_UPLOAD_SETUP.md](docs/HIGHLIGHTS_AUTO_UPLOAD_SETUP.md)  
 > - 新賽事自動入列 Google Sheet 與 Gemini 精華自動化設定指南：[docs/GEMINI_HIGHLIGHTS_AUTOMATION_SETUP.md](docs/GEMINI_HIGHLIGHTS_AUTOMATION_SETUP.md)  
-> - Player Reel（Phase 5 / Phase 3）跨場個人精華與章節同步實作計畫：[IMPLEMENTATION_PLAN_PLAYER_REEL.md](IMPLEMENTATION_PLAN_PLAYER_REEL.md)
+> - Player Reel（Phase 5 / Phase 3）跨場個人精華與章節同步實作計畫：[IMPLEMENTATION_PLAN_PLAYER_REEL.md](IMPLEMENTATION_PLAN_PLAYER_REEL.md)  
+> - 雲端剪輯上傳 YT 並自動登記個人精華實行計畫：[IMPLEMENTATION_PLAN_CLOUD_REEL_PUBLISH.md](IMPLEMENTATION_PLAN_CLOUD_REEL_PUBLISH.md)
 
 ---
 
@@ -30,12 +31,13 @@
    - 產出全場時間軸審核報告（`data/review_pages/`）與 190 場 MWG 靜態 GameDay 逐打席複盤網頁（`web/public/gameday/`，檔名主鍵防海盜內戰覆寫）。
 5. **靜態 JSON 匯出 (`src/export_json.py`, `src/export_clips_json.py`, `scripts/build_highlights_index.py`)**：
    - 從唯讀 SQLite 資料庫分別匯出 `web/public/data/pirates.json`（含預判 `pirate_side` 與 SQLite Views 基準值）、`web/public/data/player-clips.json`，以及雙層體積閘道保護之 `web/public/data/highlights_index.json`（搭配 `data/segment_durations_manifest.json` 確保 CI 離線重建 100% 位元一致）。
-6. **跨場個人精華 Player Reel（Phase 5 / Phase 3）與 YouTube 章節同步 (`tools/player_reel/`, `scripts/{build_player_reel,check_privacy_hygiene,sync_yt_chapters}.py`)**：
-   - 支援不可變 `clip_id` 契約（含 `_defense_F{1..9}` 無碰撞守位）、`ReelRecipe v1.1`（`player` / `mixed` scope）、Fast / Showcase 雙軌合成（`1080p30/60`、2-pass `loudnorm`、Pillow 轉播級圖卡、HDR→SDR、BGM 混音）、Phase 3 `--hwaccel` 硬體加速自動回退 `libx264`、`GDriveAPIBackend`、球季分片索引與 `--prune-cache` LRU 清理。
+6. **跨場個人精華 Player Reel（Phase 5 / Phase 3）、雲端發布 YT 雙通道與 YouTube 章節同步 (`tools/player_reel/`, `scripts/{build_player_reel,publish_player_reel,check_privacy_hygiene,sync_yt_chapters}.py`)**：
+   - 支援不可變 `clip_id` 契約（含 `_defense_F{1..9}` 無碰撞守位）、`ReelRecipe v1.1`（`player` / `mixed` scope）、Fast / Showcase 雙軌合成（`1080p30/60`、2-pass `loudnorm`、Pillow 轉播級圖卡、HDR→SDR、BGM 混音）、Phase 3 `--hwaccel` 硬體加速自動回退 `libx264`、`GDriveAPIBackend`（含型態 B 與 `uploaded/` 雙回退）、球季分片索引與 `--prune-cache` LRU 清理。
+   - 提供三棲發布引擎 `scripts/publish_player_reel.py` 支援 **GitHub Actions（`build-player-reel.yml`）** 與 **Google Colab（`colab_player_reel_publish.ipynb`）** 雙雲端通道：剪輯成片、上傳 YouTube（預設 `unlisted`＋自動查找／建立 `"Pirates Player Reels"` 播放清單）、經真名遮罩淨化登記至 `config/player_reels.yaml`、重建公開索引並通過隱私稽核部署網站。
    - 提供配額安全之 YouTube 逐打席章節批次同步（10 秒合併防呆、`<>` 清洗、手動時間戳防撞、`quotaExceeded` 即停），並以 `scripts/check_privacy_hygiene.py` 強制守護未成年球員隱私。
 7. **MWG 1.0 現代靜態前端戰情看板 (`web/`)**：
    - 採用 **Vite + Vanilla TypeScript + Modern Web Guidance (MWG 1.0)** 實作（無重型框架），提供**六大頁籤**：賽程戰果與對手分析（含 Gameday／原片／精華連結）、球員影片集合、**精華影音剪輯（獨立分頁，含攻守投雙層篩選）**、球員跨屆成長檔案、投打排行榜、分隊戰情總覽。
-   - 內建原生 `<dialog>` 跨場連播抽屜、YouTube IFrame FSM 播放器、版本化 `localStorage` 挑片車（匯出 `ReelRecipe v1.1`）、亮暗主題切換、可拖曳欄序數據表、IME 安全球員搜尋選單、URL Query 分享連結與 DEV 本機一鍵更新視窗。
+   - 內建原生 `<dialog>` 跨場連播抽屜、YouTube IFrame FSM 播放器、版本化 `localStorage` 挑片車（匯出 `ReelRecipe v1.1`；本機 DEV 模式限定顯示「☁️ 雲端剪輯上傳 YT」內嵌面板）、亮暗主題切換、可拖曳欄序數據表、IME 安全球員搜尋選單、URL Query 分享連結與 DEV 本機一鍵更新視窗。
 
 ---
 
@@ -102,8 +104,8 @@ npm run dev
 .venv\Scripts\python.exe src/verify.py
 .venv\Scripts\python.exe src/export_json.py
 
-# Python 離線單元測試（影片多軌 / Track M / 精華合併與自動化 / Player Reel / 改期去重）
-.venv\Scripts\python.exe -m pytest tests/test_asr_half_anchor.py tests/test_clips_p1.py tests/test_vlm_fallback.py tests/test_youtube_match.py tests/test_clips_manifest.py tests/test_highlights_match.py tests/test_highlights_merge.py tests/test_highlights_sync.py tests/test_batch_queue_enqueue.py tests/test_phase3_automation.py tests/test_parse_matches.py tests/test_roster_and_catalog.py tests/test_player_reel_e2e.py tests/test_chapters_validator.py tests/test_phase3_scale.py
+# Python 離線單元測試（影片多軌 / Track M / 精華合併與自動化 / Player Reel 雲端發布 / 改期去重）
+.venv\Scripts\python.exe -m pytest tests/test_asr_half_anchor.py tests/test_clips_p1.py tests/test_vlm_fallback.py tests/test_youtube_match.py tests/test_clips_manifest.py tests/test_highlights_match.py tests/test_highlights_merge.py tests/test_highlights_sync.py tests/test_batch_queue_enqueue.py tests/test_phase3_automation.py tests/test_parse_matches.py tests/test_roster_and_catalog.py tests/test_player_reel_e2e.py tests/test_chapters_validator.py tests/test_phase3_scale.py tests/test_player_reel_publish.py
 .venv\Scripts\python.exe scripts/check_privacy_hygiene.py
 
 # 前端型別檢查、Vitest 測試、正式建置與 MWG 合規掃描
@@ -122,24 +124,25 @@ npx modern-web-guidance@latest legacy-scan ./web/src
 完整 2026-12-22 檔案清單、行數統計與各模組職責請見 [PROJECT_FILES.md](PROJECT_FILES.md)。
 
 ```text
-├── .github/workflows/                 # 4 支自動化工作流程
+├── .github/workflows/                 # 5 支自動化工作流程
 │   ├── update-data.yml                #   每日 09:41 同步賽果、Track M、GameDay 與新場次入列 Sheet
 │   ├── sync-highlights.yml            #   每 3 小時排程＋手動精華無損合併、上傳與看板更新
+│   ├── build-player-reel.yml          #   手動雲端剪輯個人精華、上傳 YT 並自動登記清單
 │   ├── trigger-modal-clips.yml        #   手動觸發 Modal Serverless GPU 雲端管線
 │   └── deploy-web.yml                 #   建置 web/ 並部署 GitHub Pages
 ├── config/                            # Player Reel 設定與公開遮罩名冊（3 檔）
 ├── docs/                              # 操作設定手冊與 Phase 5 盤點筆記（3 檔）
-├── notebooks/                         # Colab GPU 辨識、全雲端自動同步與免費 CPU 批次合併 (3 檔)
-├── scripts/                           # 雙索引、個人精華 CLI、隱私稽核、章節同步、Modal、GAS (18 檔)
+├── notebooks/                         # Colab GPU 辨識、全雲端同步、免費 CPU 合併與個人精華發布 (4 檔)
+├── scripts/                           # 雙索引、個人精華/發布 CLI、隱私稽核、章節同步、Modal、GAS (19 檔)
 │   └── gas/                           #   雙 GAS 觸發器（trigger_update_data / trigger_sync_highlights）
-├── tools/player_reel/                 # Phase 5 / Phase 3 個人精華產生器核心套件（11 檔）
+├── tools/player_reel/                 # Phase 5 / Phase 3 個人精華產生器與登記核心套件（12 檔）
 ├── src/                               # Python 後端模組（24 檔）
 │   ├── seed_loader.py / discovery.py / fetch.py / parse.py / db.py / verify.py / export_json.py
 │   ├── youtube_sync.py / youtube_match.py
 │   ├── batch_queue_enqueue.py / highlights_merge.py / highlights_sync.py / highlights_match.py
 │   ├── match_events.py / clips_manifest.py / clips_scorebug.py / clips_asr.py
 │   └── clips_vlm_fallback.py / clips_pipeline.py / import_gemini_manifest.py / audit_match_clips.py / export_pbp_review.py / export_clips_json.py
-├── tests/                             # Python 離線單元與整合測試（28 檔）
+├── tests/                             # Python 離線單元與整合測試（29 檔）
 ├── data/                              # pirates.db、時長側車、章節狀態、種子 CSV、Manifest 與審核報表
 ├── web/                               # MWG 1.0 現代靜態前端（Vite + Vanilla TypeScript）
 │   ├── vite.config.ts                 #   base: "./" 相容 GitHub Pages 子路徑部署
@@ -168,12 +171,14 @@ npx modern-web-guidance@latest legacy-scan ./web/src
    - 支援手動 **Run workflow** 指定 `refresh_year`、`refresh_season`、`discover` 或 `force`。
 2. **賽事精華無損合併、上傳、雙索引與隱私稽核（[.github/workflows/sync-highlights.yml](.github/workflows/sync-highlights.yml)）**：
    - 已啟用**每 3 小時自動排程（`17 */3 * * *`）**，並搭配 [scripts/gas/trigger_sync_highlights.gs](scripts/gas/trigger_sync_highlights.gs) 雙分頁聯掃事件觸發與手動 `workflow_dispatch`（支援 `auto_merge_segments`、`merge_only`、`writeback_sheet`、`max_uploads=25`、`dry_run`、`subfolder`、`match_only`、`manifests_only`、`run_track_m_clips` 等選項），完成 Google Drive 無損合併、碎段防誤傳過濾、上傳 YouTube、回寫 Sheet `Q`/`R` 欄、三層配對、Track M、GameDay 精華膠囊同步、**離線重建 `highlights_index.json`（含球季分片支援）與 `check_privacy_hygiene.py` 強制隱私稽核**後按異動提交並部署。
-3. **Modal Serverless GPU 與 Google Colab 雲端辨識**：
+3. **雲端個人精華剪輯與自動登記（[.github/workflows/build-player-reel.yml](.github/workflows/build-player-reel.yml) & `notebooks/colab_player_reel_publish.ipynb`）**：
+   - 本機開發模式開啟看板時，在剪輯車點擊「☁️ 雲端剪輯上傳 YT」可複製精簡 `recipe_json`，貼至 GitHub Actions `build-player-reel.yml`（免設額外密鑰）或 Google Colab（支援 T4/L4 GPU 與 Drive 備份），自動完成剪輯、上傳 YT（預設 `unlisted`＋`"Pirates Player Reels"` 播放清單）、真名遮罩淨化登記 `config/player_reels.yaml`、隱私稽核並部署 GitHub Pages。
+4. **Modal Serverless GPU 與 Google Colab 雲端辨識**：
    - [scripts/modal_clips_scheduler.py](scripts/modal_clips_scheduler.py) 採用兩階段極致省費架構：每日 09:50 先以 CPU 守門零流量檢查是否有新影片需啟動 GPU（可走 Track M 或無新片則近乎零成本），需要時才喚起 L4 GPU Worker；亦可透過 [.github/workflows/trigger-modal-clips.yml](.github/workflows/trigger-modal-clips.yml) 手動觸發或使用 `notebooks/colab_clips_auto_sync.ipynb` 於 Google Colab 執行。
-4. **開發模式限定本機更新入口**：
-   - 本機以 `run_web_dev.bat`（或 `npm run dev`）開啟看板時，會動態載入 `local-clips-updater.ts` 與 `vite-plugin-local-clips.ts`（僅限 `127.0.0.1` / `::1`），並顯示 GitHub Actions 手動更新捷徑；正式建置部署至 GitHub Pages 時會自動 Tree-Shake 移除。
-5. **本機開發同步提醒**：
+5. **開發模式限定本機更新入口**：
+   - 本機以 `run_web_dev.bat`（或 `npm run dev`）開啟看板時，會動態載入 `local-clips-updater.ts` 與 `vite-plugin-local-clips.ts`（僅限 `127.0.0.1` / `::1`），顯示 GitHub Actions 手動更新捷徑，並於挑片車啟用「☁️ 雲端剪輯上傳 YT」面板；正式建置部署至 GitHub Pages 時會自動隱藏／Tree-Shake 移除。
+6. **本機開發同步提醒**：
    - 雲端排程會自動推送最新 `data/pirates.db`、`web/public/data/*.json` 與 `web/public/gameday/*.html` 回 `main`；本機修改或執行批次檔前請先執行 `git pull` 以避免衝突。
-6. **GitHub Pages 線上部署（[.github/workflows/deploy-web.yml](.github/workflows/deploy-web.yml)）**：
+7. **GitHub Pages 線上部署（[.github/workflows/deploy-web.yml](.github/workflows/deploy-web.yml)）**：
    - **Settings → Pages → Build and deployment → Source** 選擇 **GitHub Actions**。
    - **線上網址**：https://chinlinkao.github.io/taichung-pirates-analytics-mwg/
