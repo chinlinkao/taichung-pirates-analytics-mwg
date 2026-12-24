@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "updated_at": "2026-12-24T03:35:56Z",
+  "updated_at": "2026-12-24T04:05:27Z",
   "videos": {
     "ChHOF5wt_6A": {
       "video_id": "ChHOF5wt_6A",
@@ -1457,6 +1457,20 @@
       "match_date_hint": "2025-11-23",
       "part_label": null,
       "uploaded_at": "2026-12-24T03:35:56Z"
+    },
+    "GwTiULaLE6Q": {
+      "video_id": "GwTiULaLE6Q",
+      "drive_file_id": "1vEx8DvaGjC-mwXCWvD0A-EOtO4wE9J2g",
+      "drive_file_name": "20251122_7339_Zbhr8go7tQA_【臺中U15】G28_台中海盜_vs_台中向上A.mp4",
+      "parent_folder_name": "20251122_7339_Zbhr8go7tQA_【臺中U15】G28_台中海盜_vs_台中向上A",
+      "channel_id": "UCO1r585Go1bAsMtptACjEbw",
+      "title": "【2025秋季 U15】台中海盜 vs 台中向上A 賽事精華",
+      "url": "https://www.youtube.com/watch?v=GwTiULaLE6Q",
+      "privacy_status": "unlisted",
+      "duration_sec": null,
+      "match_date_hint": "2025-11-22",
+      "part_label": null,
+      "uploaded_at": "2026-12-24T04:05:27Z"
     }
   }
 }
