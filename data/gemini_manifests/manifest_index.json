@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "updated_at": "2026-12-24T13:04:43Z",
+  "updated_at": "2026-12-24T14:04:30Z",
   "files": {
     "1lLeU9v4Tv3PsG_AUMwXeEGQkLtufmCnT": {
       "drive_file_id": "1lLeU9v4Tv3PsG_AUMwXeEGQkLtufmCnT",
@@ -1000,6 +1000,15 @@
       "modified_time": "1797489202565000000",
       "md5_checksum": "45763619781ccb009c6086ee302554c0",
       "synced_at": "2026-12-24T12:47:51Z"
+    },
+    "1BFH72DlVmRkOtoPaWOqnuwkL97UtniCR": {
+      "drive_file_id": "1BFH72DlVmRkOtoPaWOqnuwkL97UtniCR",
+      "video_id": "vZQ0u7TQ9S4",
+      "parent_folder_name": "20251123_7343_vZQ0u7TQ9S4_【臺中U8】G13_台中小洋基_vs_台中小海盜(白)",
+      "size_bytes": 141645,
+      "modified_time": "2026-12-24T13:48:03.297Z",
+      "md5_checksum": "35664a79ef9d13333c728ef30d73555a",
+      "synced_at": "2026-12-24T14:04:30Z"
     }
   }
 }
