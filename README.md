@@ -7,7 +7,8 @@
 > - 完整專案程式碼與檔案清單：[PROJECT_FILES.md](PROJECT_FILES.md)  
 > - 開發規範、棒球數據鐵則與驗證閘道：[AGENTS.md](AGENTS.md)  
 > - Google OAuth 雙 Token 與精華自動上傳設定手冊：[docs/HIGHLIGHTS_AUTO_UPLOAD_SETUP.md](docs/HIGHLIGHTS_AUTO_UPLOAD_SETUP.md)  
-> - 新賽事自動入列 Google Sheet 與 Gemini 精華自動化設定指南：[docs/GEMINI_HIGHLIGHTS_AUTOMATION_SETUP.md](docs/GEMINI_HIGHLIGHTS_AUTOMATION_SETUP.md)
+> - 新賽事自動入列 Google Sheet 與 Gemini 精華自動化設定指南：[docs/GEMINI_HIGHLIGHTS_AUTOMATION_SETUP.md](docs/GEMINI_HIGHLIGHTS_AUTOMATION_SETUP.md)  
+> - Player Reel（Phase 5 / Phase 3）跨場個人精華與章節同步實作計畫：[IMPLEMENTATION_PLAN_PLAYER_REEL.md](IMPLEMENTATION_PLAN_PLAYER_REEL.md)
 
 ---
 
@@ -27,11 +28,14 @@
    - **Track M 免三軌快速通道優先**（`src/clips_manifest.py`，純標準庫、零 GPU，可直接於 GitHub Actions 執行）。
    - **傳統 A/B/C 三軌 GPU 備援**：軌道 A（Scorebug OCR 狀態機）→ 軌道 B（`faster-whisper` ASR 語音半局與 DP 精修）→ 軌道 C（Gemini VLM 3×3 九宮格 ＋ OpenCV ±2s 微調，受五道寫回防呆閘門與保護錨點約束）。
    - 產出全場時間軸審核報告（`data/review_pages/`）與 190 場 MWG 靜態 GameDay 逐打席複盤網頁（`web/public/gameday/`，檔名主鍵防海盜內戰覆寫）。
-5. **靜態 JSON 匯出 (`src/export_json.py`, `src/export_clips_json.py`)**：
-   - 從唯讀 SQLite 資料庫分別匯出 `web/public/data/pirates.json`（含預判 `pirate_side` 與 SQLite Views 基準值）與 `web/public/data/player-clips.json`。
-6. **MWG 1.0 現代靜態前端戰情看板 (`web/`)**：
-   - 採用 **Vite + Vanilla TypeScript + Modern Web Guidance (MWG 1.0)** 實作（無重型框架），提供**五大頁籤**：分隊戰情總覽、投打排行榜、球員跨屆成長檔案、賽程戰果與對手分析（含 Gameday／原片／賽事精華連結）、球員影片集合。
-   - 支援亮／暗色主題切換、行動版原生 `<dialog>` 抽屜篩選器、可排序並拖曳自訂欄位順序的數據表、IME 安全球員搜尋選單、Chart.js 歷屆趨勢圖、URL Query 分享連結（如 `?tab=player&uid=蔡〇宇_2015-11&era=7`）與開發模式限定本機一鍵更新視窗。
+5. **靜態 JSON 匯出 (`src/export_json.py`, `src/export_clips_json.py`, `scripts/build_highlights_index.py`)**：
+   - 從唯讀 SQLite 資料庫分別匯出 `web/public/data/pirates.json`（含預判 `pirate_side` 與 SQLite Views 基準值）、`web/public/data/player-clips.json`，以及雙層體積閘道保護之 `web/public/data/highlights_index.json`（搭配 `data/segment_durations_manifest.json` 確保 CI 離線重建 100% 位元一致）。
+6. **跨場個人精華 Player Reel（Phase 5 / Phase 3）與 YouTube 章節同步 (`tools/player_reel/`, `scripts/{build_player_reel,check_privacy_hygiene,sync_yt_chapters}.py`)**：
+   - 支援不可變 `clip_id` 契約（含 `_defense_F{1..9}` 無碰撞守位）、`ReelRecipe v1.1`（`player` / `mixed` scope）、Fast / Showcase 雙軌合成（`1080p30/60`、2-pass `loudnorm`、Pillow 轉播級圖卡、HDR→SDR、BGM 混音）、Phase 3 `--hwaccel` 硬體加速自動回退 `libx264`、`GDriveAPIBackend`、球季分片索引與 `--prune-cache` LRU 清理。
+   - 提供配額安全之 YouTube 逐打席章節批次同步（10 秒合併防呆、`<>` 清洗、手動時間戳防撞、`quotaExceeded` 即停），並以 `scripts/check_privacy_hygiene.py` 強制守護未成年球員隱私。
+7. **MWG 1.0 現代靜態前端戰情看板 (`web/`)**：
+   - 採用 **Vite + Vanilla TypeScript + Modern Web Guidance (MWG 1.0)** 實作（無重型框架），提供**六大頁籤**：賽程戰果與對手分析（含 Gameday／原片／精華連結）、球員影片集合、**精華影音剪輯（獨立分頁，含攻守投雙層篩選）**、球員跨屆成長檔案、投打排行榜、分隊戰情總覽。
+   - 內建原生 `<dialog>` 跨場連播抽屜、YouTube IFrame FSM 播放器、版本化 `localStorage` 挑片車（匯出 `ReelRecipe v1.1`）、亮暗主題切換、可拖曳欄序數據表、IME 安全球員搜尋選單、URL Query 分享連結與 DEV 本機一鍵更新視窗。
 
 ---
 
@@ -62,6 +66,16 @@ pip install -r requirements-clips.txt
 .venv\Scripts\python.exe src/export_pbp_review.py --all
 .venv\Scripts\python.exe src/export_clips_json.py
 
+# 離線重建 Player Reel 公開雙索引並執行隱私強制稽核
+.venv\Scripts\python.exe scripts/build_highlights_index.py --offline-public-only
+.venv\Scripts\python.exe scripts/check_privacy_hygiene.py
+
+# 依挑片車匯出之配方檔合成個人精華（或 --prune-cache 清理快取）
+.venv\Scripts\python.exe scripts/build_player_reel.py --recipe reel_recipe.json --mode showcase
+
+# 預覽／同步 YouTube 逐打席章節
+.venv\Scripts\python.exe scripts/sync_yt_chapters.py --dry-run
+
 # 日常更新當季賽事並推送 GitHub（Windows 可直接雙擊，作為本機備援）
 update_all.bat
 
@@ -88,8 +102,9 @@ npm run dev
 .venv\Scripts\python.exe src/verify.py
 .venv\Scripts\python.exe src/export_json.py
 
-# Python 離線單元測試（影片多軌 / Track M / 精華合併與自動化 / 改期去重）
-.venv\Scripts\python.exe -m pytest tests/test_asr_half_anchor.py tests/test_clips_p1.py tests/test_vlm_fallback.py tests/test_youtube_match.py tests/test_clips_manifest.py tests/test_highlights_match.py tests/test_highlights_merge.py tests/test_highlights_sync.py tests/test_batch_queue_enqueue.py tests/test_phase3_automation.py tests/test_parse_matches.py
+# Python 離線單元測試（影片多軌 / Track M / 精華合併與自動化 / Player Reel / 改期去重）
+.venv\Scripts\python.exe -m pytest tests/test_asr_half_anchor.py tests/test_clips_p1.py tests/test_vlm_fallback.py tests/test_youtube_match.py tests/test_clips_manifest.py tests/test_highlights_match.py tests/test_highlights_merge.py tests/test_highlights_sync.py tests/test_batch_queue_enqueue.py tests/test_phase3_automation.py tests/test_parse_matches.py tests/test_roster_and_catalog.py tests/test_player_reel_e2e.py tests/test_chapters_validator.py tests/test_phase3_scale.py
+.venv\Scripts\python.exe scripts/check_privacy_hygiene.py
 
 # 前端型別檢查、Vitest 測試、正式建置與 MWG 合規掃描
 cd web
@@ -112,24 +127,26 @@ npx modern-web-guidance@latest legacy-scan ./web/src
 │   ├── sync-highlights.yml            #   每 3 小時排程＋手動精華無損合併、上傳與看板更新
 │   ├── trigger-modal-clips.yml        #   手動觸發 Modal Serverless GPU 雲端管線
 │   └── deploy-web.yml                 #   建置 web/ 並部署 GitHub Pages
-├── docs/                              # 操作設定手冊（OAuth 雙 Token、精華上傳與 Sheets 自動化）
+├── config/                            # Player Reel 設定與公開遮罩名冊（3 檔）
+├── docs/                              # 操作設定手冊與 Phase 5 盤點筆記（3 檔）
 ├── notebooks/                         # Colab GPU 辨識、全雲端自動同步與免費 CPU 批次合併 (3 檔)
-├── scripts/                           # Modal 排程、Colab 編排、批次下載、GAS 觸發腳本 (14 檔)
+├── scripts/                           # 雙索引、個人精華 CLI、隱私稽核、章節同步、Modal、GAS (18 檔)
 │   └── gas/                           #   雙 GAS 觸發器（trigger_update_data / trigger_sync_highlights）
+├── tools/player_reel/                 # Phase 5 / Phase 3 個人精華產生器核心套件（11 檔）
 ├── src/                               # Python 後端模組（24 檔）
 │   ├── seed_loader.py / discovery.py / fetch.py / parse.py / db.py / verify.py / export_json.py
 │   ├── youtube_sync.py / youtube_match.py
 │   ├── batch_queue_enqueue.py / highlights_merge.py / highlights_sync.py / highlights_match.py
 │   ├── match_events.py / clips_manifest.py / clips_scorebug.py / clips_asr.py
 │   └── clips_vlm_fallback.py / clips_pipeline.py / import_gemini_manifest.py / audit_match_clips.py / export_pbp_review.py / export_clips_json.py
-├── tests/                             # Python 離線單元與整合測試（25 檔）
-├── data/                              # pirates.db、種子 CSV、覆寫表、Manifest 與審核報表
+├── tests/                             # Python 離線單元與整合測試（28 檔）
+├── data/                              # pirates.db、時長側車、章節狀態、種子 CSV、Manifest 與審核報表
 ├── web/                               # MWG 1.0 現代靜態前端（Vite + Vanilla TypeScript）
 │   ├── vite.config.ts                 #   base: "./" 相容 GitHub Pages 子路徑部署
 │   ├── vite-plugin-local-clips.ts     #   本機 DEV 模式專屬一鍵更新影片 API 外掛
-│   ├── public/data/                   #   pirates.json 與 player-clips.json
-│   ├── public/gameday/                #   190 場 MWG 靜態單場複盤 HTML
-│   └── src/                           #   core / components / views (5 大頁籤) / styles / tests
+│   ├── public/data/                   #   pirates.json、player-clips.json 與 highlights_index.json
+│   ├── public/gameday/                #   191 場 MWG 靜態單場複盤 HTML
+│   └── src/                           #   core / components (抽屜・FSM・挑片車) / views (6 大頁籤) / styles / tests
 ├── ARCHITECTURE.md                    # 系統架構、資料流與 SQLite ER 圖總覽
 ├── PROJECT_FILES.md                   # 完整專案程式碼及檔案清單
 ├── AGENTS.md                          # 專案開發規範、爬蟲紅線與數據鐵則
@@ -149,8 +166,8 @@ npx modern-web-guidance@latest legacy-scan ./web/src
 1. **每日自動賽果同步與新場次入列（[.github/workflows/update-data.yml](.github/workflows/update-data.yml)）**：
    - 每天 **台灣時間 09:41（UTC 01:41）** 自動啟動（亦透過 [scripts/gas/trigger_update_data.gs](scripts/gas/trigger_update_data.gs) 補強排程延遲）：條件式增量同步去敏 Manifest → `run_pipeline.py --auto-current` → 免 GPU Track M 片段直建、`export_pbp_review.py --all` 與 `verify.py` → 條件式執行 `src/batch_queue_enqueue.py` 將新完賽文字紀錄自動入列 `new_games_queue` → **僅於有實質異動時**提交 `[skip ci]` 並透過 `workflow_call` 呼叫 `deploy-web.yml`。
    - 支援手動 **Run workflow** 指定 `refresh_year`、`refresh_season`、`discover` 或 `force`。
-2. **賽事精華無損合併、上傳與 Manifest 同步（[.github/workflows/sync-highlights.yml](.github/workflows/sync-highlights.yml)）**：
-   - 已啟用**每 3 小時自動排程（`17 */3 * * *`）**，並搭配 [scripts/gas/trigger_sync_highlights.gs](scripts/gas/trigger_sync_highlights.gs) 雙分頁聯掃事件觸發與手動 `workflow_dispatch`（支援 `auto_merge_segments`、`merge_only`、`writeback_sheet`、`max_uploads=25`、`dry_run`、`subfolder`、`match_only`、`manifests_only`、`run_track_m_clips` 等選項），完成 Google Drive 無損合併、碎段防誤傳過濾、上傳 YouTube、回寫 Sheet `Q`/`R` 欄、三層配對、Track M 與 Gameday 精華膠囊同步後按異動提交並部署。
+2. **賽事精華無損合併、上傳、雙索引與隱私稽核（[.github/workflows/sync-highlights.yml](.github/workflows/sync-highlights.yml)）**：
+   - 已啟用**每 3 小時自動排程（`17 */3 * * *`）**，並搭配 [scripts/gas/trigger_sync_highlights.gs](scripts/gas/trigger_sync_highlights.gs) 雙分頁聯掃事件觸發與手動 `workflow_dispatch`（支援 `auto_merge_segments`、`merge_only`、`writeback_sheet`、`max_uploads=25`、`dry_run`、`subfolder`、`match_only`、`manifests_only`、`run_track_m_clips` 等選項），完成 Google Drive 無損合併、碎段防誤傳過濾、上傳 YouTube、回寫 Sheet `Q`/`R` 欄、三層配對、Track M、GameDay 精華膠囊同步、**離線重建 `highlights_index.json`（含球季分片支援）與 `check_privacy_hygiene.py` 強制隱私稽核**後按異動提交並部署。
 3. **Modal Serverless GPU 與 Google Colab 雲端辨識**：
    - [scripts/modal_clips_scheduler.py](scripts/modal_clips_scheduler.py) 採用兩階段極致省費架構：每日 09:50 先以 CPU 守門零流量檢查是否有新影片需啟動 GPU（可走 Track M 或無新片則近乎零成本），需要時才喚起 L4 GPU Worker；亦可透過 [.github/workflows/trigger-modal-clips.yml](.github/workflows/trigger-modal-clips.yml) 手動觸發或使用 `notebooks/colab_clips_auto_sync.ipynb` 於 Google Colab 執行。
 4. **開發模式限定本機更新入口**：

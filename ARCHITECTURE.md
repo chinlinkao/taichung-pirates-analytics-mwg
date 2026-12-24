@@ -1,30 +1,31 @@
 # 台中小海盜棒球數據庫 — 系統架構與資料流程總覽 (ARCHITECTURE.md)
 
-> **更新日期**：2026-12-23  
+> **更新日期**：2026-12-24  
 > **專案根目錄**：`c:\Users\chinl\OneDrive\文件\就是棒MWG`  
-> **配套文件**：完整檔案清單與行數統計請參閱 [PROJECT_FILES.md](PROJECT_FILES.md)；開發規範與強制驗證閘道請參閱 [AGENTS.md](AGENTS.md)；精華自動上傳設定請參閱 [docs/HIGHLIGHTS_AUTO_UPLOAD_SETUP.md](docs/HIGHLIGHTS_AUTO_UPLOAD_SETUP.md)；新賽事自動入列 Google Sheet 與 Gemini 精華自動化設定請參閱 [docs/GEMINI_HIGHLIGHTS_AUTOMATION_SETUP.md](docs/GEMINI_HIGHLIGHTS_AUTOMATION_SETUP.md) 與 [IMPLEMENTATION_PLAN_GEMINI_HIGHLIGHTS_AUTOMATION.md](IMPLEMENTATION_PLAN_GEMINI_HIGHLIGHTS_AUTOMATION.md)。
+> **配套文件**：完整檔案清單與行數統計請參閱 [PROJECT_FILES.md](PROJECT_FILES.md)；開發規範與強制驗證閘道請參閱 [AGENTS.md](AGENTS.md)；精華自動上傳設定請參閱 [docs/HIGHLIGHTS_AUTO_UPLOAD_SETUP.md](docs/HIGHLIGHTS_AUTO_UPLOAD_SETUP.md)；新賽事自動入列 Google Sheet 與 Gemini 精華自動化設定請參閱 [docs/GEMINI_HIGHLIGHTS_AUTOMATION_SETUP.md](docs/GEMINI_HIGHLIGHTS_AUTOMATION_SETUP.md) 與 [IMPLEMENTATION_PLAN_GEMINI_HIGHLIGHTS_AUTOMATION.md](IMPLEMENTATION_PLAN_GEMINI_HIGHLIGHTS_AUTOMATION.md)；Player Reel（Phase 5 / Phase 3）實作計畫與規格請參閱 [IMPLEMENTATION_PLAN_PLAYER_REEL.md](IMPLEMENTATION_PLAN_PLAYER_REEL.md) 與 [phase_5_v3_1_statcast_player_reel_spec.md](phase_5_v3_1_statcast_player_reel_spec.md)。
 
-本文件以系統架構與端到端資料流視角，完整記錄「台中小海盜棒球數據庫」的五大子系統、跨專案 Google Sheet 三頁雙佇列自動派工閉環、三通道多段精華無損合併與防誤傳機制、多軌影片定位演算法、雲端自動化與 Serverless GPU 排程、MWG 1.0 靜態前端分層，以及 SQLite 資料庫 Schema（16 資料表 ＋ 2 生涯統計 Views）。
+本文件以系統架構與端到端資料流視角，完整記錄「台中小海盜棒球數據庫」的**六大子系統**、跨專案 Google Sheet 三頁雙佇列自動派工閉環、三通道多段精華無損合併與防誤傳機制、多軌影片定位演算法、Player Reel 跨場個人精華與 YouTube 章節同步架構（Phase 5 / Phase 3）、雲端自動化與 Serverless GPU 排程、MWG 1.0 六頁籤靜態前端分層，以及 SQLite 資料庫 Schema（16 資料表 ＋ 2 生涯統計 Views）。
 
 ---
 
 ## 一、系統高層總覽（End-to-End Architecture）
 
-專案針對「台中就是棒社區棒球聯賽 (2024–2026)」台中小海盜隊（U8 / U10 / U12 / U15）建構全自動化、零後端伺服器維運成本之數據與影片分析平台，並透過 **Google Sheets API v4 ＋ Google Apps Script ＋ Gemini App Gmail Monitor ＋ Google Drive** 與 `baseball-pa-highlight-clipper-gemini-vm` 剪輯專案串接成純雲端閉環，由五大子系統協同運作：
+專案針對「台中就是棒社區棒球聯賽 (2024–2026)」台中小海盜隊（U8 / U10 / U12 / U15）建構全自動化、零月費與純靜態承載之數據與影音分析平台，由**六大子系統**協同運作：
 
 | 子系統 | 主要入口／模組 | 執行環境 | 核心產出物 | 觸發方式 |
 | :--- | :--- | :--- | :--- | :--- |
 | **1. 核心賽事數據與賽程影片配對** | `run_pipeline.py`、`src/{discovery,fetch,parse,youtube_sync,youtube_match,verify,export_json}.py` | GitHub Actions / 本機 `.venv` | `data/pirates.db`、`data/youtube_videos.json`、`web/public/data/pirates.json` | 每日 09:41 排程 / GAS (`trigger_update_data.gs`) / 手動 / `update_all.bat` |
 | **2. 新賽事入列、三通道精華無損合併與上傳閉環** | `src/batch_queue_enqueue.py`、`src/highlights_merge.py`、`src/highlights_sync.py`、`src/highlights_match.py`、`notebooks/colab_highlights_merge.ipynb` | GitHub Actions / Colab 免費 CPU / GAS / 本機 `.venv` | 線上 Google Sheet `new_games_queue` (`N001+`)、`{folder_name}.mp4`、`data/highlight_videos.json`、`data/gemini_manifests/`、`match_highlights` 表 | `update-data.yml` 條件式入列 / `sync-highlights.yml` 每 3 小時排程 / GAS (`trigger_sync_highlights.gs`) / Colab 一鍵批次 |
-| **3. 球員影片片段多軌定位與 GameDay** | `src/match_events.py`、`src/clips_{manifest,scorebug,asr,vlm_fallback,pipeline}.py`、`src/{audit_match_clips,export_pbp_review,export_clips_json}.py` | Track M：輕量 CI；Track A/B/C：GPU / 本機 | `player_video_clips`、`data/review_pages/`、`web/public/gameday/*.html`、`web/public/data/player-clips.json` | CI Track M（預設 `only`） / Modal L4 GPU / Colab / 本機 Vite 外掛 |
-| **4. 雲端排程、Serverless GPU 與本機編排** | `.github/workflows/*.yml`、`scripts/{modal_clips_scheduler,cloud_clips_update}.py`、`scripts/gas/trigger_*.gs`、`notebooks/*.ipynb`、`web/vite-plugin-local-clips.ts` | GitHub Actions / Modal / Colab / GAS / 本機 DEV | 推送 `main` 分支、備份快取至 Google Drive、觸發 Pages 部署 | 排程 / `workflow_dispatch` / GAS 事件 / 本機瀏覽器視窗 |
-| **5. MWG 1.0 靜態前端戰情看板** | `web/src/{main,types,core,components,views,styles}` | 使用者瀏覽器（GitHub Pages 純靜態託管） | 五大戰情頁籤、URL Query 分享連結、CSV 匯出 | 每次 `main` 分支推送前端或數據異動自動建置部署 |
+| **3. 球員影片片段多軌定位與 GameDay** | `src/match_events.py`、`src/clips_{manifest,scorebug,asr,vlm_fallback,pipeline}.py`、`src/{audit_match_clips,export_pbp_review,export_clips_json}.py` | Track M：輕量 CI；Track A/B/C：GPU / 本機 | `player_video_clips`、`data/review_pages/`、`web/public/gameday/*.html` (191 場)、`web/public/data/player-clips.json` | CI Track M（預設 `only`） / Modal L4 GPU / Colab / 本機 Vite 外掛 |
+| **4. Player Reel 跨場個人精華與 YouTube 章節同步（Phase 5 / Phase 3）** | `config/*.yaml`、`tools/player_reel/*.py`、`scripts/{build_highlights_index,build_player_reel,check_privacy_hygiene,sync_yt_chapters}.py` | CI（離線索引＋隱私稽核）；本機（影片合成＋歷史章節回填） | `data/segment_durations_manifest.json`、`web/public/data/highlights_index.json`（與選配球季分片）、`data/private_clip_catalog.json`、`data/yt_chapter_backfill_state.json`、`outputs/reels/` | `sync-highlights.yml` 離線重建＋隱私稽核 / 本機 CLI 合成與章節回填 |
+| **5. 雲端排程、Serverless GPU 與本機編排** | `.github/workflows/*.yml`、`scripts/{modal_clips_scheduler,cloud_clips_update}.py`、`scripts/gas/trigger_*.gs`、`notebooks/*.ipynb`、`web/vite-plugin-local-clips.ts` | GitHub Actions / Modal / Colab / GAS / 本機 DEV | 推送 `main` 分支、備份快取至 Google Drive、觸發 Pages 部署 | 排程 / `workflow_dispatch` / GAS 事件 / 本機瀏覽器視窗 |
+| **6. MWG 1.0 六頁籤靜態前端戰情看板** | `web/src/{main,types,core,components,views,styles}` | 使用者瀏覽器（GitHub Pages 純靜態託管） | 六大戰情頁籤、跨場連播抽屜、挑片車、URL Query 分享連結、CSV 匯出 | 每次 `main` 分支推送前端或數據異動自動建置部署 |
 
 ```mermaid
 flowchart TB
     subgraph Sources["外部資料來源與跨專案剪輯層"]
         MS["myscore.games (賽程/攻守/文字紀錄)"]
-        YT["YouTube 兩頻道 (比賽原片/精華)"]
+        YT["YouTube 兩頻道 (比賽原片/精華/章節)"]
         SHEET["線上 Google Sheet 三頁雙佇列 (CONFIG / new_games_queue / baseball_pa_batch_queue)"]
         GEM["跨專案 Code.gs + Gemini Gmail Monitor + 剪輯 Skills"]
         GDRV["Google Drive (pirates_baseball/highlights 分段與 Manifest)"]
@@ -36,21 +37,26 @@ flowchart TB
         P2A["子系統二 A：新賽事入列偵測 (batch_queue_enqueue.py)"]
         P2B["子系統二 B：三通道無損合併 + 上傳 + 去敏同步 (highlights_merge/sync/match)"]
         P3["子系統三：多軌影片定位與 GameDay (clips_pipeline.py)"]
-        P4["子系統四：排程與 GPU 編排 (Actions / GAS / Modal / Colab / Vite)"]
+        P4["子系統四：Player Reel 雙索引、隱私稽核、個人精華與章節同步"]
+        P5["子系統五：排程與 GPU 編排 (Actions / GAS / Modal / Colab / Vite)"]
     end
 
     subgraph Storage["版控儲存與靜態產出層"]
         DB["data/pirates.db (16 資料表 + 2 Views)"]
         JSON1["web/public/data/pirates.json"]
         JSON2["web/public/data/player-clips.json"]
-        GD_HTML["web/public/gameday/*.html (190 場)"]
-        AUDIT["data/review_pages/ (審核 JSON/CSV)"]
-        MAN["data/gemini_manifests/ (86 份去敏 Manifest)"]
+        JSON3["web/public/data/highlights_index.json (+ 分片)"]
+        SIDECAR["data/segment_durations_manifest.json"]
+        CHAPSTATE["data/yt_chapter_backfill_state.json"]
+        GD_HTML["web/public/gameday/*.html (191 場)"]
+        AUDIT["data/review_pages/ (193 檔)"]
+        MAN["data/gemini_manifests/ (104 份去敏 Manifest)"]
+        PRIV["data/private_clip_catalog.json (.gitignore)"]
     end
 
     subgraph Frontend["前端呈現與部署層"]
         PAGES["GitHub Pages (MWG 1.0 靜態網站)"]
-        UI["五大戰情頁籤 + 單場 GameDay 複盤頁"]
+        UI["六大戰情頁籤 + 跨場連播抽屜 + 挑片車 + GameDay"]
     end
 
     MS --> P1
@@ -64,15 +70,24 @@ flowchart TB
     P2B -->|"上傳精華 unlisted (上限 25)"| YT
     P2B --> MAN
     P2B -.->|"回寫 Q/R 欄"| SHEET
-    GD_MUSE --> P4
+    GD_MUSE --> P5
     MAN --> P3
-    P4 --> P1
-    P4 --> P2B
-    P4 --> P3
+    P5 --> P1
+    P5 --> P2B
+    P5 --> P3
+    P5 --> P4
 
     P1 --> DB
     P2B --> DB
     P3 --> DB
+    DB --> P4
+    MAN --> P4
+    GDRV --> P4
+    P4 --> SIDECAR
+    P4 --> JSON3
+    P4 --> PRIV
+    P4 --> CHAPSTATE
+    P4 -->|"批次同步章節"| YT
     P1 --> JSON1
     P3 --> JSON2
     P3 --> GD_HTML
@@ -81,6 +96,7 @@ flowchart TB
     DB --> PAGES
     JSON1 --> PAGES
     JSON2 --> PAGES
+    JSON3 --> PAGES
     GD_HTML --> PAGES
     PAGES --> UI
 ```
@@ -163,10 +179,7 @@ stateDiagram-v2
     DASHBOARD_SYNCED --> [*]
 ```
 
-- **三頁雙佇列與 `CONFIG` 協調契約**：
-  - `batch_queue_enqueue.py` **僅透過 `values.append` 於目標分頁尾端追加**（預設寫入 `CONFIG!PRIORITY_QUEUE_SHEET` = `new_games_queue`，`N001+`；手動 `--target-sheet baseball_pa_batch_queue` 補派舊賽則採 `G171+`），絕不覆寫進行中列。
-  - 嚴禁覆蓋人工 `PAUSED` 或熔斷 `AUTO_PAUSED`；僅於指定 `--reactivate-completed` 且 `STATUS == COMPLETED` **與** `PRIORITY_BUCKET_SIZE == 0` 時，才自動喚醒為 `ACTIVE`。
-  - 舊比賽分頁達 `WAVE_END_JOB_ID` 時僅改標 `LEGACY_QUEUE_STATUS = WAVE_PAUSED`（搭配 `WAVE_NOTIFIED_LIMIT` 防重複寄信），不阻斷新比賽自動插隊。
+- **三頁雙佇列與 `CONFIG` 協調契約**：僅透過 `values.append` 於目標分頁尾端追加（預設 `new_games_queue` `N001+`；手動 `--target-sheet baseball_pa_batch_queue` 補派舊賽則採 `G171+`），絕不覆寫人工 `PAUSED`／熔斷 `AUTO_PAUSED`；舊賽達 `WAVE_END_JOB_ID` 時僅設 `LEGACY_QUEUE_STATUS = WAVE_PAUSED` 不阻斷新賽。
 
 ### 3.2 三通道多段精華無損合併（`src/highlights_merge.py`）與防誤傳加固（`src/highlights_sync.py`）
 
@@ -181,18 +194,17 @@ flowchart LR
     GDRV["Google Drive\npirates_baseball/highlights/{folder}/"] --> MergeChannels
     MergeChannels --> MRG["合併核心流程\n1. 完整性/穩定性閘門\n2. 三層權威排序\n3. ffmpeg -c copy (失敗回退重編碼)\n4. ffprobe 驗收 + 原子改名\n5. 型態 B 碎段收攏至 mp4_segments/"]
     MRG -->|"{folder_name}.mp4\n(保留原始分段)"| SYNC["src/highlights_sync.py\n碎段過濾防誤傳 +\n16 MB 分塊下載 +\nResumable Upload (預設上限 25)"]
-    SYNC -->|"遇 quotaExceeded 安全中止"| ATOM["原子寫入 data/highlight_videos.json\n並移至 uploaded/"]
+    SYNC -->|"遇 quotaExceeded 安全中止"| ATOM["原子寫入 data/highlight_videos.json\n並移至 uploaded/ + 同步新影片章節"]
     ATOM --> MATCH["src/highlights_match.py\n三層離線配對\n寫入 highlight_videos / match_highlights"]
     SYNC -.->|"--writeback-sheet 雙分頁聯掃"| SHEET_QR["回寫 Google Sheet Q/R 欄\n(yt_highlight_url / merge_status)"]
     GDRV -->|"pa_clips_manifest.json"| SAN["sanitize_manifest_payload()\n白名單欄位去敏"]
     SAN --> MAN_DIR["data/gemini_manifests/\n{video_id}.json + manifest_index.json"]
 ```
 
-- **兩種目錄型態與三種合法分段命名**：共用 `_SEGMENT_VIDEO_RE` 精準辨識 `_partXX_PAXX.mp4`（單打席）、`_partXX_PAXXa.mp4`（拆分）與 `_partXX_PA01-PA04.mp4`（多打席組合）及歷史 `_segXX`（刻意不誤判純 `_part_2.mp4` 雙段主精華）。**型態 A**（位於 `mp4_segments/`）原地保留；**型態 B**（散落場次根目錄）於驗收通過後自動收攏移入 `mp4_segments/`（永久保留不刪除）。
-- **三層權威排序**：依序採用 `segments_manifest.json` 數值 `part` → 純文字 `concat_list.txt`（忽略 `.gdoc` 捷徑並僅取 basename 規避 Linux `/tmp/...` 路徑）→ 自然數值檔名排序（避免 >99 段字典序錯亂）。
-- **Colab FUSE 防雷兩段式暫存**：`notebooks/colab_highlights_merge.ipynb`（免費標準 CPU Runtime）強制搭配 `--stage-local-dir /content/merge_stage`，先複製至本機 SSD 合併與 `ffprobe` 驗收，再原子寫回 Drive 並立即清空該場暫存，結束前執行 `os.sync()` ＋ `drive.flush_and_unmount()`。
-- **P0 碎段防誤傳與配額防護**：`src/highlights_sync.py` 匯入 `is_segment_video_filename()` 強制過濾碎段，搭配預設 `--max-uploads 25`（依最新 YouTube API 配額調升）與遇 HTTP 403 `quotaExceeded` 安全中止並保留進度。
-- **OAuth 雙 Token 最小權限**：`scripts/setup_google_oauth.py` 之 `--mode drive` 採最小 `DRIVE_SCOPES`（含 `drive` ＋ `spreadsheets`，避開單 Token 請求 YouTube 觸發 `invalid_scope`），上傳至品牌帳戶 YouTube 頻道則使用獨立 `--mode youtube` 取得之 `YOUTUBE_REFRESH_TOKEN`。
+- **兩種目錄型態與三種合法分段命名**：共用 `_SEGMENT_VIDEO_RE` 精準辨識單打席、拆分與多打席組合及歷史 `_segXX`（刻意不誤判純 `_part_2.mp4` 雙段主精華）；型態 B 散落碎段驗收後自動收攏移入 `mp4_segments/` 永久保留。
+- **三層權威排序**：`segments_manifest.json` 數值 `part` → 純文字 `concat_list.txt`（忽略 `.gdoc` 只取 basename）→ 自然數值檔名排序。
+- **Colab FUSE 防雷兩段式暫存**：`notebooks/colab_highlights_merge.ipynb` 強制搭配 `--stage-local-dir /content/merge_stage`，本機 SSD 合併驗收後原子寫回 Drive。
+- **OAuth 雙 Token 最小權限**：`scripts/setup_google_oauth.py` 之 `--mode drive` 採最小 `DRIVE_SCOPES`（含 `drive` ＋ `spreadsheets`），上傳至品牌帳戶使用獨立 `--mode youtube` 取得之 `YOUTUBE_REFRESH_TOKEN`。
 
 ---
 
@@ -215,21 +227,114 @@ flowchart TD
     TM --> POST["統一後處理\n1. 加權 LIS 全局單調性剔除 >30s 倒置\n2. 套用人工最高優先級 player_clip_overrides.csv\n3. 冪等寫入 player_video_clips"]
     TC --> POST
 
-    POST --> AUDIT["src/audit_match_clips.py\n全場時間軸審核\n輸出 data/review_pages/"]
-    POST --> GDAY["src/export_pbp_review.py\n複刻逐打席 MWG 網頁 + 精華膠囊\n輸出 web/public/gameday/*.html"]
+    POST --> AUDIT["src/audit_match_clips.py\n全場時間軸審核\n輸出 data/review_pages/ (193 檔)"]
+    POST --> GDAY["src/export_pbp_review.py\n複刻逐打席 MWG 網頁 + 精華膠囊\n輸出 web/public/gameday/*.html (191 場)"]
     POST --> JSON["src/export_clips_json.py\n輸出 web/public/data/player-clips.json"]
 ```
 
-### 關鍵防護與輔助工具
-- **保護錨點（`PROTECTED_ALIGN_METHODS`）**：`gemini_manifest`、`dual_track`、`dual_track_bracket`、`scorebug_anchor`、`scorebug_half_start`、`scorebug_reliever_entry`、`pre_broadcast`、`manual`、`manual_override` 皆不得被軌道 C（VLM）覆寫。
-- **VLM 模型鏈與五道寫回閘門**：預設使用 `gemini-3.8-flash`（可經 `GEMINI_VLM_MODEL` 覆寫），備援／升階鏈包含 `gemini-4-hydrogen` 與 `gemini-3.5-flash-lite`；寫回前檢查白名單半局、`matched_by_vlm`、Scorebug 邊界 ±25s、不落入他局與不與保護錨點倒置 `>15s`。
-- **歷史片段批次校準備援（`src/import_gemini_manifest.py`）**：保留供非 Track M 原生場次採「只修偏差、不退化」原則冪等寫入 `player_clip_overrides.csv` 與 DB（Track M 上線後在 `sync-highlights.yml` 預設關閉，避免重複覆寫）。
-- **海盜內戰防覆寫命名**：`export_pbp_review.py` 一律使用永久穩定檔名 `{league_id}_{site_match_id}_{team_id}.html`，確保內戰雙視角各自保留獨立複盤頁；並採 `_write_text_if_changed()` 忽略純產出時間戳差異。
+- **保護錨點與五道 VLM 閘門**：`PROTECTED_ALIGN_METHODS` 永不被軌道 C 覆寫；`export_pbp_review.py` 採用永久穩定檔名 `{league_id}_{site_match_id}_{team_id}.html` 防止海盜內戰覆寫。
 - **前後端型別同步契約**：後端新增／調整 `align_method` 時，須同步更新 `web/src/types/data.ts`（`ClipAlignMethod`）與 `web/src/views/player-clips.ts`。
 
 ---
 
-## 五、子系統四：雲端自動化排程、Serverless GPU 與本機開發更新
+## 五、子系統四：Player Reel 跨場個人精華與 YouTube 章節同步（Phase 5 / Phase 3）
+
+本子系統依 [IMPLEMENTATION_PLAN_PLAYER_REEL.md](IMPLEMENTATION_PLAN_PLAYER_REEL.md)（v3.2 ＋ Phase 3 規模化擴展）實作，打通「**影音雙索引 → 靜態看板跨場連播與挑片 → 本機轉播級個人精華產出 → YouTube 逐打席章節自動同步**」全閉環。
+
+### 5.1 M0–M4 模組依賴與資料流架構圖
+
+```mermaid
+flowchart TD
+    subgraph M0["M0：契約、名冊與隱私閘道"]
+        MOD["tools/player_reel/models.py\n不可變 clip_id + ReelRecipe v1.1"]
+        ROS["tools/player_reel/roster.py\n+ config/{roster_mapping,reel_presets,player_reels}.yaml"]
+        HYG["scripts/check_privacy_hygiene.py\ngit ls-files 黑名單 + 反向真名掃描"]
+    end
+
+    subgraph M1["M1：雙索引與時長側車 (Phase 3 支援分片)"]
+        IDX["scripts/build_highlights_index.py"]
+        DUR["data/segment_durations_manifest.json\n(純 basename + 數值時長，進 Git)"]
+        PUB["web/public/data/highlights_index.json\n(雙層體積閘道 / 零個資零路徑)\n+ 選配球季分片 highlights_YYYY.json"]
+        PRIV["data/private_clip_catalog.json\n(4 型態切片定位，.gitignore)"]
+    end
+
+    subgraph M2["M2：跨場個人精華產生器 (scripts/build_player_reel.py)"]
+        CAT["tools/player_reel/catalog.py\n查詢、標準化、RBI 解析與配方檔"]
+        STG["tools/player_reel/storage.py\nLocalMount / Rclone / GDriveAPI\n原子快取 + Frame-accurate 裁切 + --prune-cache"]
+        MED["probe.py + transcoder.py + graphics.py\n強化指紋 / Fast copy / Showcase 1080p\n--hwaccel 回退 libx264 / 2-pass loudnorm / Pillow 圖卡"]
+        ASM["assembler.py + logging_utils.py\n雙軌組裝 + ffprobe 驗收 + JSONL 紀錄"]
+    end
+
+    subgraph M4["M4：YouTube 逐打席章節同步"]
+        CH["tools/player_reel/chapters.py\n10s 合併 / <> 清洗 / >=1h / 手動時間戳防撞"]
+        SYNCCH["scripts/sync_yt_chapters.py\n(videos.list 50筆批次 + quotaExceeded 即停)"]
+        STATE["data/yt_chapter_backfill_state.json\n(單一寫入責任，進 Git)"]
+    end
+
+    M0 --> M1
+    IDX --> DUR
+    DUR -.->|"CI --offline-public-only 位元一致重用"| IDX
+    IDX --> HYG
+    HYG --> PUB
+    IDX --> PRIV
+
+    PRIV --> CAT
+    CAT --> STG
+    STG --> MED
+    MED --> ASM
+    PRIV --> SYNCCH
+    DUR --> SYNCCH
+    CH --> SYNCCH
+    SYNCCH --> STATE
+```
+
+### 5.2 核心契約、雙層體積閘道與隱私紅線
+- **不可變 `clip_id` 契約（`tools/player_reel/models.py`）**：
+  - 打擊主形態：`{match_id}_PA{pa_index:02d}`（同打席換代打預留 `_B{seq}`）。
+  - 投球：`{match_id}_PA{pa_index:02d}_pitching`。
+  - 守備（無碰撞純 ASCII 守位代碼）：`{match_id}_PA{pa_index:02d}_defense_F{1..9}`（`投→F1`～`右→F9`，避免同打席多野手撞鍵）。
+  - 非 PA 事件：`{match_id}_EV{inning}{T|B}_{event_index:02d}_{role}`。
+  - 全系統排除 `coach_pitch_888`，嚴禁使用流水號或中文姓名作為鍵值。
+- **時長側車與雙層體積閘道（`scripts/build_highlights_index.py`）**：
+  - `data/segment_durations_manifest.json` 僅存相對檔名與數值秒數，確保 CI `--offline-public-only` 與本機產出 100% 位元一致。
+  - 收錄打擊／投球／守備全角色並採欄位瘦身，設**雙層體積閘道**（黃燈警示 `> 1,024 KB` 或 gzip `> 180 KB`；紅燈硬上限 `<= 2,048 KB` 且 gzip `<= 300 KB`）；目前 `web/public/data/highlights_index.json` 為 **798.7 KB**（綠燈健康範圍）。
+  - Phase 3 已內建 `build_season_shards()`，未來超 200 場觸發黃燈時可按球季分片輸出 `highlights_meta.json` ＋ `highlights_YYYY.json`。
+- **未成年球員隱私紅線（`scripts/check_privacy_hygiene.py`）**：
+  - 公開產物一律使用遮罩姓名，本機私用真名覆寫檔 `config/roster_mapping.local.yaml`、`data/private_clip_catalog.json`、`.cache/player_reel/` 與 `outputs/reels/` 全數列入 `.gitignore`。
+  - 每次 `sync-highlights.yml` 皆會強制執行 `git ls-files` 黑名單檢查與公開產物反向真名掃描。
+- **儲存後端、硬體編碼與快取管理（Phase 3 規模化擴展）**：
+  - `storage.py` 抽離 `ClipStorageBackend` 抽象介面，提供 `LocalMountBackend`、`RcloneBackend` 與 `GDriveAPIBackend` 三種後端，並支援 `prune_cache()`（`--prune-cache` LRU 與 `.tmp` 清理）。
+  - `transcoder.py` 支援 `--hwaccel`（`auto` 偵測 NVENC / VideoToolbox，執行失敗自動無縫回退 `libx264`）。
+- **YouTube 章節同步與單一寫入責任（`scripts/sync_yt_chapters.py`）**：
+  - 僅針對我方頻道 `highlight_videos` 更新說明欄章節區塊（保留外部手動文字），歷史回填採「本機手動執行後立即 `git push`」、CI 僅由 `src/highlights_sync.py` 追加新上傳場次，避免併發衝突；`data/yt_chapter_backfill_state.json` 記錄狀態與內容雜湊以確保冪等性。
+
+### 5.3 YouTube IFrame 跨場連播有限狀態機（`web/src/components/youtube-player.ts`）
+
+```mermaid
+stateDiagram-v2
+    [*] --> IDLE
+    IDLE --> LOADING_API: "開啟抽屜並播放佇列"
+    LOADING_API --> LOADING_CLIP: "API Ready"
+    LOADING_API --> FALLBACK_LINK: "載入逾時(>8s) / 離線"
+
+    LOADING_CLIP --> PLAYING: "YT.PLAYING (啟動 250ms 守衛)"
+    LOADING_CLIP --> AUTOPLAY_BLOCKED: ">1.8s 停在 CUED/UNSTARTED (iOS Safari)"
+    LOADING_CLIP --> CLIP_ERROR: "YT onError (100/101/150)"
+
+    AUTOPLAY_BLOCKED --> PLAYING: "使用者點擊播放器 / 繼續播放"
+    PLAYING --> PLAYING: "同 yt_id 下一段 seekTo 無縫跳轉"
+    PLAYING --> LOADING_CLIP: "跨 yt_id 切換影片"
+    PLAYING --> PAUSED: "使用者暫停 / <dialog> close 同步暫停"
+    PAUSED --> PLAYING: "繼續播放"
+    CLIP_ERROR --> LOADING_CLIP: "自動跳下一段或重試"
+    PLAYING --> ENDED: "佇列播放完畢"
+    ENDED --> [*]
+    FALLBACK_LINK --> [*]
+```
+
+---
+
+## 六、子系統五：雲端自動化排程、Serverless GPU 與本機開發更新
 
 專案支援多種自動化／隨選執行通道，最終統一收斂至 `main` 分支，並由 GitHub Pages 完成靜態部署。
 
@@ -237,7 +342,7 @@ flowchart TD
 flowchart LR
     subgraph Triggers["自動化與隨選執行通道"]
         GAS1["GAS: trigger_update_data.gs\n(補強排程延遲)"] --> W1["GitHub Actions\nupdate-data.yml\n(每日 09:41 + 入列新賽)"]
-        GAS2["GAS: trigger_sync_highlights.gs\n(雙分頁聯掃 DONE/NEEDS_REVIEW)"] --> W2["GitHub Actions\nsync-highlights.yml\n(每 3 小時排程 + merge_only)"]
+        GAS2["GAS: trigger_sync_highlights.gs\n(雙分頁聯掃 DONE/NEEDS_REVIEW)"] --> W2["GitHub Actions\nsync-highlights.yml\n(每 3 小時排程 + merge_only\n+ 離線索引與隱私稽核)"]
         W3["GitHub Actions\ntrigger-modal-clips.yml\n(手動 dispatch)"] --> MODAL["Modal 兩階段排程\n1. CPU 守門 (每日 09:50)\n2. 按需 L4 GPU Worker"]
         COLAB_GPU["Colab GPU\ncolab_pipeline_runner.ipynb /\ncolab_clips_auto_sync.ipynb"]
         COLAB_CPU["Colab 免費 CPU\ncolab_highlights_merge.ipynb\n(一鍵批次合併)"]
@@ -259,24 +364,14 @@ flowchart LR
     DW --> PAGES["GitHub Pages 線上看板"]
 ```
 
-### 併發控制、省費策略與 GAS 雙觸發器
-- **Concurrency 互斥群組**：
-  - `data-pipeline`（`update-data.yml` 與 `sync-highlights.yml` 共用，`cancel-in-progress: false`），避免兩支寫回 `data/pirates.db` 的流程互相覆寫。
-  - `pages`（`deploy-web.yml`），確保部署順序穩定。
-  - `modal-clips-trigger`（`trigger-modal-clips.yml`），防止重複啟動 GPU 任務。
-- **`sync-highlights.yml` 雙軌排程與 `merge_only` 解耦**：
-  - 已啟用每 3 小時定期排程（`17 */3 * * *`），搭配 `scripts/gas/trigger_sync_highlights.gs` 事件驅動觸發；所有頂層常數與函式皆採 `SYNC_HL_` / `syncHl` 命名隔離，支援併入既有 `Code.gs` 同專案部署（自動預檢 `uploaded/` 避免浪費 Actions 配額）。
-  - 支援 `merge_only` 純合併回存 Drive（不消耗 YouTube 上傳配額）、`auto_merge_segments`（預設開啟並帶 `--merge-min-stable-sec 180` 防競態）與 `writeback_sheet`（雙分頁聯掃回寫 `Q`/`R` 欄）。
-- **避免 CI 迴圈部署**：GitHub Actions 自動資料提交訊息附加 `[skip ci]`，並改由 `workflow_call` 顯式呼叫 `deploy-web.yml`；Colab／Modal 提交不加 `[skip ci]`，交由 `web/**` 路徑條件觸發部署。
-- **Google Colab 雙角色分工**：
-  - **GPU Notebook**（`colab_pipeline_runner.ipynb`、`colab_clips_auto_sync.ipynb`）：執行 RapidOCR ＋ Whisper GPU 三軌辨識與 Muse 影片同步。
-  - **免費 CPU Notebook**（`colab_highlights_merge.ipynb`）：專司歷史補剪期大量場次的一鍵無損批次合併（0 GPU 運算單元）。
-- **Modal 兩階段極致省費架構**：每日台灣時間 09:50 先以 CPU 守門 `dispatch_daily_clips_sync` 零流量比對 Drive 清單，無新片或可走 Track M 時免啟 GPU；僅在需要時喚起 L4 GPU Worker，結束後於 `finally` 以 `rclone copy --update` 回寫快取（嚴禁 `sync/delete`）。
-- **本機開發外掛安全隔離**：`web/vite-plugin-local-clips.ts` 透過 `apply: "serve"` 僅在開發模式掛載（限 `127.0.0.1` / `::1`）；搭配 `src/components/local-clips-updater.ts` 於 `import.meta.env.DEV` 動態載入，正式建置會完全 Tree-Shake 移除。
+- **Concurrency 互斥群組**：`data-pipeline`（`update-data.yml` 與 `sync-highlights.yml` 共用）、`pages`（`deploy-web.yml`）、`modal-clips-trigger`（`trigger-modal-clips.yml`）。
+- **`sync-highlights.yml` 整合雙索引與隱私閘道**：於 `export_json.py` 後自動執行 `scripts/build_highlights_index.py --offline-public-only` 與 `scripts/check_privacy_hygiene.py`，並將 `highlights_index.json`、`yt_chapter_backfill_state.json` 及球季分片 `highlights_meta.json` / `highlights_[0-9]{4}.json` 納入實質異動偵測與精準 `git add`。
+- **避免 CI 迴圈部署**：GitHub Actions 自動資料提交附加 `[skip ci]`，改由 `workflow_call` 顯式呼叫 `deploy-web.yml`；Colab／Modal 提交不加 `[skip ci]`。
+- **Modal 兩階段省費與本機開發隔離**：Modal 每日 09:50 先以 CPU 守門零流量檢查，必要時才啟動 L4 GPU 並於 `finally` 透過 `rclone copy --update` 回寫；`vite-plugin-local-clips.ts` 僅 `apply: "serve"` 且限 `127.0.0.1` / `::1`，正式建置完整 Tree-Shake 移除。
 
 ---
 
-## 六、子系統五：MWG 1.0 靜態前端戰情看板架構（`web/`）
+## 七、子系統六：MWG 1.0 六頁籤靜態前端戰情看板架構（`web/`）
 
 前端採用 **Vite ＋ Vanilla TypeScript ＋ Modern Web Guidance (MWG 1.0)**，嚴禁引入重型前端框架，純唯讀載入靜態 JSON（零外部寫入），`vite.config.ts` 設定 `base: "./"` 相容 GitHub Pages 子路徑部署。
 
@@ -285,56 +380,71 @@ flowchart LR
     subgraph StaticData["靜態唯讀資料"]
         PJ["public/data/pirates.json"]
         CJ["public/data/player-clips.json"]
+        HJ["public/data/highlights_index.json (+ 分片)"]
     end
 
     subgraph Entry["應用入口"]
-        MAIN["main.ts\n雙資料載入、路由、主題\n(DEV 動態掛載本地更新窗)"]
+        MAIN["main.ts\n三資料載入(索引非同步優雅降級)\n路由、主題與 DEV 本地更新窗"]
     end
 
     subgraph Core["core/ 狀態與純函式引擎"]
         STORE["store.ts\n全域狀態 <-> URL Query 雙向同步"]
+        HSTORE["highlights-store.ts\n雙索引載入 + 版本化 localStorage 挑片車"]
         FILT["filters.ts\n索引、篩選、內戰視角、聚合"]
         STATS["stats.ts\nAVG/OBP/SLG/OPS/ERA/WHIP/K7"]
         CSV["csv.ts\nUTF-8 BOM CSV 下載"]
     end
 
     subgraph UI["components/ 共用 MWG 元件"]
-        HDR["header.ts (主題切換 + DEV 捷徑)"]
+        HDR["header.ts (主題切換 + 挑片車計數 + DEV 捷徑)"]
         FB["filter-bar.ts (桌面列 / 手機原生 dialog)"]
-        TABS["tabs.ts (WAI-ARIA Tabs 鍵盤操作)"]
+        TABS["tabs.ts (WAI-ARIA 六大頁籤鍵盤操作)"]
         TBL["data-table.ts (排序 + 凍結欄 + 拖曳欄序)"]
         CB["player-combobox.ts (IME 安全搜尋)"]
         CHT["charts.ts (Chart.js 樹搖折線圖)"]
+        DRW["highlight-drawer.ts (原生 dialog 跨場連播抽屜)"]
+        YTP["youtube-player.ts (IFrame FSM 播放器)"]
+        CART["reel-cart.ts (挑片車 + ReelRecipe v1.1 匯出)"]
         LCU["local-clips-updater.ts (僅 DEV)"]
     end
 
-    subgraph Views["views/ 五大戰情視圖"]
-        V1["overview.ts\nTab 1：分隊戰情總覽"]
-        V2["leaderboards.ts\nTab 2：投打排行榜"]
-        V3["player-profile.ts\nTab 3：球員跨屆成長檔案"]
-        V4["opponents.ts\nTab 4：賽程戰果與對手分析\n(含 Gameday 與精華連結)"]
-        V5["player-clips.ts\nTab 5：球員影片集合"]
+    subgraph Views["views/ 六大戰情視圖"]
+        V1["opponents.ts (Tab 1：賽程戰果與對手分析)"]
+        V2["player-clips.ts (Tab 2：球員影片集合)"]
+        V3["player-reel.ts (Tab 3：精華影音剪輯)"]
+        V4["player-profile.ts (Tab 4：球員跨屆成長檔案)"]
+        V5["leaderboards.ts (Tab 5：投打排行榜)"]
+        V6["overview.ts (Tab 6：分隊戰情總覽)"]
     end
 
     PJ --> MAIN
     CJ --> MAIN
+    HJ -.->|"非同步載入不阻塞首屏"| HSTORE
     MAIN --> STORE
+    MAIN --> HSTORE
     STORE --> FILT
     STATS --> FILT
     FILT --> Views
     CSV --> Views
+    HSTORE --> V1
+    HSTORE --> V2
+    HSTORE --> V3
+    HSTORE --> V4
+    YTP --> DRW
+    CART --> DRW
+    DRW --> Views
     UI --> Views
     LCU -.->|"僅 import.meta.env.DEV"| MAIN
 ```
 
-### 前端工程規範
-- **Baseline Widely available**：支援 Chrome、Safari/iOS WebKit、Firefox、Edge；亮／暗主題採用 Design Tokens（`styles/tokens.css`）與兩態切換；行動端篩選器使用原生 `<dialog closedby="any">` 並附 Safari light-dismiss fallback。
-- **中文輸入與無障礙體驗**：`player-combobox.ts` 妥善處理 `compositionstart` / `compositionend` / `isComposing`，防止注音選字誤觸；所有互動元件支援鍵盤焦點與 ARIA 語意。
-- **分享網址雙向同步**：`store.ts` 將頁籤、篩選條件、目標 `player_uid` 與 ERA 局數制同步至 URL Query（例如 `?tab=player&uid=蔡〇宇_2015-11&era=7`）。
+### 前端工程規範與六頁籤配置
+- **頁籤順序（`web/src/components/tabs.ts` `MAIN_TABS`）**：① 賽程戰果與對手分析（`opponents`）→ ② 球員影片集合（`clips`）→ ③ **精華影音剪輯（`reel`，Phase 5 v3.2 新增獨立分頁，含攻守投雙層角色／事件篩選與年度成片區）** → ④ 球員跨屆成長檔案（`player`）→ ⑤ 投打排行榜（`leaderboards`）→ ⑥ 分隊戰情總覽（`overview`）。
+- **挑片車與配方匯出**：`highlights-store.ts` 以版本化 `localStorage` 持久化挑片車並自動過濾失效／重複 `clip_id`，自動推導 `scope: "player" | "mixed"`；`reel-cart.ts` 遵循 MWG `copy-button` 指南，匯出純 ASCII 檔名 `reel_recipe_*.json` 與對應 `build_player_reel.py` CLI 指令。
+- **Baseline Widely available、IME 安全與 URL 同步**：亮暗模式以 Design Tokens 切換；行動端使用原生 `<dialog>` 附 Safari light-dismiss fallback；中文搜尋處理 `composition*` / `isComposing`；URL Query 雙向同步頁籤、篩選、`uid` 與 ERA 局數制。
 
 ---
 
-## 七、SQLite 資料庫 Schema（16 資料表 ＋ 2 Views）與驗證閘道
+## 八、SQLite 資料庫 Schema（16 資料表 ＋ 2 Views）與驗證閘道
 
 `src/db.py` 初始化時強制開啟 `PRAGMA foreign_keys = ON;`，共包含 16 張資料表與 2 張生涯動態統計 Views（`v_player_career_batting`、`v_player_career_pitching`）。
 
@@ -370,18 +480,15 @@ erDiagram
     highlight_videos ||--o{ match_highlights : "video_id"
 ```
 
-### 生涯統計 Views
-- **`v_player_career_batting`**：依 `player_uid` 跨季聚合打擊原始計數，動態重算 `total_bases`、`calc_avg`、`calc_obp`、`calc_slg`。
-- **`v_player_career_pitching`**：依 `player_uid` 跨季聚合投球原始計數與整數 `total_outs`（保留 0 局責失），產出 `ip_baseball`（`X.Y`）、`calc_era_9`、`calc_era_7`、`calc_whip`、`calc_k7`。
-
 ### 強制驗證閘道（Verification Gates）
 
 | 變更範圍 | 必跑驗證指令 | 驗證目標 |
 | :--- | :--- | :--- |
 | Python 解析／入庫／匯出 | `.venv\Scripts\python.exe src/verify.py` | 驗證外鍵、同名隔離、出局數換算、0 局責失保留、海盜內戰視角與排除教練拋打 |
 | Python 靜態 JSON 匯出 | `.venv\Scripts\python.exe src/export_json.py` | 重新產出 `web/public/data/pirates.json` 並內建 SQLite Views 基準值 |
+| Player Reel（Phase 5 / Phase 3）與隱私閘道 | `.venv\Scripts\python.exe scripts/check_privacy_hygiene.py` 及 `pytest tests/test_roster_and_catalog.py tests/test_player_reel_e2e.py tests/test_chapters_validator.py tests/test_phase3_scale.py` | 驗證隱私黑名單、反向真名掃描、雙索引位元一致、雙層體積閘道、合成 E2E、章節防呆與 Phase 3 分片／硬體加速回退 |
 | 精華自動化、合併與改期去重 | `.venv\Scripts\python.exe -m pytest tests/test_highlights_merge.py tests/test_highlights_sync.py tests/test_highlights_match.py tests/test_batch_queue_enqueue.py tests/test_phase3_automation.py tests/test_parse_matches.py` | 驗證三層排序、碎段防誤傳、雙分頁聯集去重、workflow/GAS 契約與官網改期原地更新 |
 | 影片多軌與 Track M 管線 | `.venv\Scripts\python.exe -m pytest tests/test_asr_half_anchor.py tests/test_clips_p1.py tests/test_vlm_fallback.py tests/test_youtube_match.py tests/test_clips_manifest.py` | 離線單元測試與防呆契約驗證 |
 | Colab Notebook JSON 語法 | `.venv\Scripts\python.exe -m json.tool notebooks/colab_highlights_merge.ipynb > $null` | 確保 Notebook v4 JSON 結構合法 |
-| 前端 `web/` 程式 | `cd web && npm run typecheck && npm test && npm run build` | TypeScript 零錯誤、Vitest 算式與 SQLite Views 一致、Vite 正式打包通過 |
+| 前端 `web/` 程式（含 `highlights.test.ts`） | `cd web && npm run typecheck && npm test && npm run build` | TypeScript 零錯誤、Vitest（含 IFrame FSM、挑片車與 SQLite Views 對齊）全過、Vite 正式打包通過 |
 | 前端 MWG 合規檢查 | `npx modern-web-guidance@latest legacy-scan ./web/src` | 確保無過時或不合規之 Web 寫法 |
