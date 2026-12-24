@@ -1,0 +1,393 @@
+{
+  "source": "/tmp/baseball_pa_G109/raw_hq.mp4",
+  "video_id": "f0vFuS9N2os",
+  "clips": [
+    {
+      "pa_id": "PA_01",
+      "pa_index": 1,
+      "inning_half_guess": "1上",
+      "batter_enter_sec": 162,
+      "clip_start_sec": 188.0,
+      "clip_end_sec": 199.5,
+      "result_short": "滾地出局"
+    },
+    {
+      "pa_id": "PA_02",
+      "pa_index": 2,
+      "inning_half_guess": "1上",
+      "batter_enter_sec": 292,
+      "clip_start_sec": 326.0,
+      "clip_end_sec": 335.5,
+      "result_short": "飛球/平飛出局"
+    },
+    {
+      "pa_id": "PA_03",
+      "pa_index": 3,
+      "inning_half_guess": "1上",
+      "batter_enter_sec": 340,
+      "clip_start_sec": 387.0,
+      "clip_end_sec": 397.5,
+      "result_short": "揮空三振"
+    },
+    {
+      "pa_id": "PA_04",
+      "pa_index": 4,
+      "inning_half_guess": "1下",
+      "batter_enter_sec": 518,
+      "clip_start_sec": 583.0,
+      "clip_end_sec": 593.5,
+      "result_short": "揮空三振"
+    },
+    {
+      "pa_id": "PA_05",
+      "pa_index": 5,
+      "inning_half_guess": "1下",
+      "batter_enter_sec": 593,
+      "clip_start_sec": 603.0,
+      "clip_end_sec": 617.5,
+      "result_short": "一壘安打"
+    },
+    {
+      "pa_id": "PA_06",
+      "pa_index": 6,
+      "inning_half_guess": "1下",
+      "batter_enter_sec": 627,
+      "clip_start_sec": 761.0,
+      "clip_end_sec": 772.5,
+      "result_short": "保送/觸身"
+    },
+    {
+      "pa_id": "PA_07",
+      "pa_index": 7,
+      "inning_half_guess": "1下",
+      "batter_enter_sec": 794,
+      "clip_start_sec": 839.0,
+      "clip_end_sec": 850.5,
+      "result_short": "滾地出局"
+    },
+    {
+      "pa_id": "PA_08",
+      "pa_index": 8,
+      "inning_half_guess": "1下",
+      "batter_enter_sec": 858,
+      "clip_start_sec": 873.0,
+      "clip_end_sec": 890.5,
+      "result_short": "失誤上壘"
+    },
+    {
+      "pa_id": "PA_09",
+      "pa_index": 9,
+      "inning_half_guess": "1下",
+      "batter_enter_sec": 905,
+      "clip_start_sec": 975.0,
+      "clip_end_sec": 986.5,
+      "result_short": "飛球/平飛出局"
+    },
+    {
+      "pa_id": "PA_10",
+      "pa_index": 10,
+      "inning_half_guess": "2上",
+      "batter_enter_sec": 1113,
+      "clip_start_sec": 1185.0,
+      "clip_end_sec": 1200.5,
+      "result_short": "保送/觸身"
+    },
+    {
+      "pa_id": "PA_11",
+      "pa_index": 11,
+      "inning_half_guess": "2上",
+      "batter_enter_sec": 1202,
+      "clip_start_sec": 1268.0,
+      "clip_end_sec": 1284.5,
+      "result_short": "保送/觸身"
+    },
+    {
+      "pa_id": "PA_12",
+      "pa_index": 12,
+      "inning_half_guess": "2上",
+      "batter_enter_sec": 1384,
+      "clip_start_sec": 1415.0,
+      "clip_end_sec": 1429.5,
+      "result_short": "失誤上壘"
+    },
+    {
+      "pa_id": "PA_13",
+      "pa_index": 13,
+      "inning_half_guess": "2上",
+      "batter_enter_sec": 1576,
+      "clip_start_sec": 1585.0,
+      "clip_end_sec": 1599.5,
+      "result_short": "保送/觸身"
+    },
+    {
+      "pa_id": "PA_14",
+      "pa_index": 14,
+      "inning_half_guess": "2上",
+      "batter_enter_sec": 1601,
+      "clip_start_sec": 1707.0,
+      "clip_end_sec": 1721.5,
+      "result_short": "保送/觸身"
+    },
+    {
+      "pa_id": "PA_15",
+      "pa_index": 15,
+      "inning_half_guess": "2上",
+      "batter_enter_sec": 1768,
+      "clip_start_sec": 1809.0,
+      "clip_end_sec": 1820.5,
+      "result_short": "揮空三振"
+    },
+    {
+      "pa_id": "PA_16",
+      "pa_index": 16,
+      "inning_half_guess": "2上",
+      "batter_enter_sec": 1824,
+      "clip_start_sec": 1924.0,
+      "clip_end_sec": 1936.5,
+      "result_short": "保送/觸身"
+    },
+    {
+      "pa_id": "PA_17",
+      "pa_index": 17,
+      "inning_half_guess": "2上",
+      "batter_enter_sec": 1937,
+      "clip_start_sec": 1951.0,
+      "clip_end_sec": 1969.5,
+      "result_short": "保送/觸身"
+    },
+    {
+      "pa_id": "PA_18",
+      "pa_index": 18,
+      "inning_half_guess": "2上",
+      "batter_enter_sec": 2035.0,
+      "clip_start_sec": 2140.0,
+      "clip_end_sec": 2153.5,
+      "result_short": "揮空三振"
+    },
+    {
+      "pa_id": "PA_19",
+      "pa_index": 19,
+      "inning_half_guess": "2下",
+      "batter_enter_sec": 2284.0,
+      "clip_start_sec": 2343.0,
+      "clip_end_sec": 2355.5,
+      "result_short": "揮空三振"
+    },
+    {
+      "pa_id": "PA_20",
+      "pa_index": 20,
+      "inning_half_guess": "2下",
+      "batter_enter_sec": 2365.0,
+      "clip_start_sec": 2393.0,
+      "clip_end_sec": 2404.5,
+      "result_short": "保送/觸身"
+    },
+    {
+      "pa_id": "PA_21",
+      "pa_index": 21,
+      "inning_half_guess": "2下",
+      "batter_enter_sec": 2420.0,
+      "clip_start_sec": 2512.0,
+      "clip_end_sec": 2523.5,
+      "result_short": "保送/觸身"
+    },
+    {
+      "pa_id": "PA_22",
+      "pa_index": 22,
+      "inning_half_guess": "2下",
+      "batter_enter_sec": 2528.0,
+      "clip_start_sec": 2669.0,
+      "clip_end_sec": 2679.5,
+      "result_short": "揮空三振"
+    },
+    {
+      "pa_id": "PA_23",
+      "pa_index": 23,
+      "inning_half_guess": "2下",
+      "batter_enter_sec": 2680.0,
+      "clip_start_sec": 2829.0,
+      "clip_end_sec": 2845.5,
+      "result_short": "滾地出局"
+    },
+    {
+      "pa_id": "PA_24",
+      "pa_index": 24,
+      "inning_half_guess": "3上",
+      "batter_enter_sec": 2961.0,
+      "clip_start_sec": 3066.0,
+      "clip_end_sec": 3079.5,
+      "result_short": "一壘安打"
+    },
+    {
+      "pa_id": "PA_25",
+      "pa_index": 25,
+      "inning_half_guess": "3上",
+      "batter_enter_sec": 3085.0,
+      "clip_start_sec": 3186.0,
+      "clip_end_sec": 3199.5,
+      "result_short": "保送/觸身"
+    },
+    {
+      "pa_id": "PA_26",
+      "pa_index": 26,
+      "inning_half_guess": "3上",
+      "batter_enter_sec": 3207.0,
+      "clip_start_sec": 3280.0,
+      "clip_end_sec": 3293.5,
+      "result_short": "保送/觸身"
+    },
+    {
+      "pa_id": "PA_27",
+      "pa_index": 27,
+      "inning_half_guess": "3上",
+      "batter_enter_sec": 3295.0,
+      "clip_start_sec": 3344.0,
+      "clip_end_sec": 3357.5,
+      "result_short": "揮空三振"
+    },
+    {
+      "pa_id": "PA_28",
+      "pa_index": 28,
+      "inning_half_guess": "3上",
+      "batter_enter_sec": 3394.0,
+      "clip_start_sec": 3514.0,
+      "clip_end_sec": 3525.5,
+      "result_short": "站著三振"
+    },
+    {
+      "pa_id": "PA_29",
+      "pa_index": 29,
+      "inning_half_guess": "3上",
+      "batter_enter_sec": 3530.0,
+      "clip_start_sec": 3632.0,
+      "clip_end_sec": 3647.5,
+      "result_short": "保送/觸身"
+    },
+    {
+      "pa_id": "PA_30",
+      "pa_index": 30,
+      "inning_half_guess": "3上",
+      "batter_enter_sec": 3660.0,
+      "clip_start_sec": 3722.0,
+      "clip_end_sec": 3734.5,
+      "result_short": "站著三振"
+    },
+    {
+      "pa_id": "PA_31",
+      "pa_index": 31,
+      "inning_half_guess": "3下",
+      "batter_enter_sec": 3875.0,
+      "clip_start_sec": 3938.0,
+      "clip_end_sec": 3957.5,
+      "result_short": "長打"
+    },
+    {
+      "pa_id": "PA_32",
+      "pa_index": 32,
+      "inning_half_guess": "3下",
+      "batter_enter_sec": 4100.0,
+      "clip_start_sec": 4186.0,
+      "clip_end_sec": 4203.5,
+      "result_short": "長打"
+    },
+    {
+      "pa_id": "PA_33",
+      "pa_index": 33,
+      "inning_half_guess": "3下",
+      "batter_enter_sec": 4220.0,
+      "clip_start_sec": 4270.0,
+      "clip_end_sec": 4291.5,
+      "result_short": "長打"
+    },
+    {
+      "pa_id": "PA_34",
+      "pa_index": 34,
+      "inning_half_guess": "3下",
+      "batter_enter_sec": 4318.0,
+      "clip_start_sec": 4383.0,
+      "clip_end_sec": 4398.5,
+      "result_short": "滾地出局"
+    },
+    {
+      "pa_id": "PA_35",
+      "pa_index": 35,
+      "inning_half_guess": "3下",
+      "batter_enter_sec": 4445.0,
+      "clip_start_sec": 4530.0,
+      "clip_end_sec": 4540.5,
+      "result_short": "站著三振"
+    },
+    {
+      "pa_id": "PA_36",
+      "pa_index": 36,
+      "inning_half_guess": "3下",
+      "batter_enter_sec": 4555.0,
+      "clip_start_sec": 4628.0,
+      "clip_end_sec": 4640.5,
+      "result_short": "揮空三振"
+    },
+    {
+      "pa_id": "PA_37",
+      "pa_index": 37,
+      "inning_half_guess": "4上",
+      "batter_enter_sec": 4738.0,
+      "clip_start_sec": 4784.0,
+      "clip_end_sec": 4797.5,
+      "result_short": "失誤上壘"
+    },
+    {
+      "pa_id": "PA_38",
+      "pa_index": 38,
+      "inning_half_guess": "4上",
+      "batter_enter_sec": 4820.0,
+      "clip_start_sec": 4865.0,
+      "clip_end_sec": 4875.5,
+      "result_short": "站著三振"
+    },
+    {
+      "pa_id": "PA_39",
+      "pa_index": 39,
+      "inning_half_guess": "4上",
+      "batter_enter_sec": 4878.0,
+      "clip_start_sec": 4951.0,
+      "clip_end_sec": 4963.5,
+      "result_short": "保送/觸身"
+    },
+    {
+      "pa_id": "PA_40",
+      "pa_index": 40,
+      "inning_half_guess": "4上",
+      "batter_enter_sec": 4979.0,
+      "clip_start_sec": 5002.0,
+      "clip_end_sec": 5023.5,
+      "result_short": "一壘安打"
+    },
+    {
+      "pa_id": "PA_41",
+      "pa_index": 41,
+      "inning_half_guess": "4上",
+      "batter_enter_sec": 5029.0,
+      "clip_start_sec": 5088.0,
+      "clip_end_sec": 5098.5,
+      "result_short": "揮空三振"
+    },
+    {
+      "pa_id": "PA_42",
+      "pa_index": 42,
+      "inning_half_guess": "4上",
+      "batter_enter_sec": 5125.0,
+      "clip_start_sec": 5204.0,
+      "clip_end_sec": 5215.5,
+      "result_short": "保送/觸身"
+    },
+    {
+      "pa_id": "PA_43",
+      "pa_index": 43,
+      "inning_half_guess": "4上",
+      "batter_enter_sec": 5258.0,
+      "clip_start_sec": 5263.0,
+      "clip_end_sec": 5276.5,
+      "result_short": "滾地出局"
+    }
+  ]
+}
