@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "updated_at": "2026-12-24T11:04:31Z",
+  "updated_at": "2026-12-24T12:34:24Z",
   "files": {
     "1lLeU9v4Tv3PsG_AUMwXeEGQkLtufmCnT": {
       "drive_file_id": "1lLeU9v4Tv3PsG_AUMwXeEGQkLtufmCnT",
@@ -946,6 +946,15 @@
       "modified_time": "2026-12-24T10:42:10.962Z",
       "md5_checksum": "274f35f556448abebb3e2b38533211d4",
       "synced_at": "2026-12-24T11:04:31Z"
+    },
+    "1jpBA-mn7HBmtuABrhHwWRJNA70Mpv_yB": {
+      "drive_file_id": "1jpBA-mn7HBmtuABrhHwWRJNA70Mpv_yB",
+      "video_id": "ts3kZkQra7w",
+      "parent_folder_name": "20251026_7162_ts3kZkQra7w_【臺中U10】G17_台中仁美_vs_台中小海盜(白)",
+      "size_bytes": 56774,
+      "modified_time": "2026-12-24T11:59:52.906Z",
+      "md5_checksum": "d6393efa4720a43088fcbd73d86300ba",
+      "synced_at": "2026-12-24T12:34:24Z"
     }
   }
 }
