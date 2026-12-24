@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "updated_at": "2026-12-24T18:34:30Z",
+  "updated_at": "2026-12-24T18:46:08Z",
   "files": {
     "1lLeU9v4Tv3PsG_AUMwXeEGQkLtufmCnT": {
       "drive_file_id": "1lLeU9v4Tv3PsG_AUMwXeEGQkLtufmCnT",
@@ -1036,6 +1036,51 @@
       "modified_time": "2026-12-24T18:02:09.091Z",
       "md5_checksum": "740dacbf251242429a9157b018c2de2a",
       "synced_at": "2026-12-24T18:34:30Z"
+    },
+    "1RJmtJp5vz5x9_XpSk0OgPw3D3mYg9hgU": {
+      "drive_file_id": "1RJmtJp5vz5x9_XpSk0OgPw3D3mYg9hgU",
+      "video_id": "Hco8zfeR49E",
+      "parent_folder_name": "20251026_7158_Hco8zfeR49E_【臺中U8】G5_台中小海盜(黑)_vs_北勢雷爵",
+      "size_bytes": 83849,
+      "modified_time": "2026-12-24T18:37:14.986Z",
+      "md5_checksum": "de299d8abb8d19369a9c0aee79c371cf",
+      "synced_at": "2026-12-24T18:46:05Z"
+    },
+    "1_TZ5JHmlgTdEdseTgmZyb97F_IKNwsbf": {
+      "drive_file_id": "1_TZ5JHmlgTdEdseTgmZyb97F_IKNwsbf",
+      "video_id": "rQoQjW8CDAw",
+      "parent_folder_name": "20261009_9581_rQoQjW8CDAw_【臺中U8】G7_台中小海盜黑_vs_台中小洋基",
+      "size_bytes": 162114,
+      "modified_time": "2026-12-19T03:03:50.574Z",
+      "md5_checksum": "a94e91eed0fb8a2eb624f90bafc2a370",
+      "synced_at": "2026-12-24T18:46:06Z"
+    },
+    "1tv_Z7zIV7QYQMLorOikybPsVTeEs6F0e": {
+      "drive_file_id": "1tv_Z7zIV7QYQMLorOikybPsVTeEs6F0e",
+      "video_id": "qHYntishvEA",
+      "parent_folder_name": "20261009_9585_qHYntishvEA_【臺中U10_大聯盟】G8_台中小海盜_vs_種子棒球學校",
+      "size_bytes": 105617,
+      "modified_time": "2026-12-18T23:53:03.601Z",
+      "md5_checksum": "2dc4ff8ecb3e5f0472d47c57f843536d",
+      "synced_at": "2026-12-24T18:46:07Z"
+    },
+    "1J_GU4EZRWwmwzjpkzNHOkAWKpTxWdqLm": {
+      "drive_file_id": "1J_GU4EZRWwmwzjpkzNHOkAWKpTxWdqLm",
+      "video_id": "H_RKBVPEom0",
+      "parent_folder_name": "20261128_10042_H_RKBVPEom0_臺中U10大聯盟_G18_台中小海盜_vs_東海河馬",
+      "size_bytes": 76902,
+      "modified_time": "2026-12-17T18:25:09.492Z",
+      "md5_checksum": "02218816c0a49585144857fcedf8efd6",
+      "synced_at": "2026-12-24T18:46:08Z"
+    },
+    "17COKaLmB4gmfX0j0VDQrREPK8ASabmW9": {
+      "drive_file_id": "17COKaLmB4gmfX0j0VDQrREPK8ASabmW9",
+      "video_id": "hWjjf49blMI",
+      "parent_folder_name": "20261212_10204_hWjjf49blMI_臺中U8_G17_台中小海盜黑_vs_台中小道奇藍",
+      "size_bytes": 124849,
+      "modified_time": "2026-12-17T06:33:22.565Z",
+      "md5_checksum": "45763619781ccb009c6086ee302554c0",
+      "synced_at": "2026-12-24T18:46:08Z"
     }
   }
 }
