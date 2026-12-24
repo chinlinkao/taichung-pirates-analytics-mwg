@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-24T16:35:50Z",
+  "generated_at": "2026-12-24T22:05:49Z",
   "totals": {
     "total_matches_in_db": 194,
     "generated_matches": 191,
@@ -7,11 +7,11 @@
     "total_events": 15454,
     "total_clips": 7597,
     "total_error": 191,
-    "total_warning": 126,
+    "total_warning": 124,
     "total_info": 393,
     "total_missing_clips": 68,
     "matches_with_error": 77,
-    "matches_clean": 89
+    "matches_clean": 90
   },
   "skipped_matches": [
     {
@@ -1934,29 +1934,6 @@
       "missing_clips": 0,
       "html_file": "416_8875_3459.html",
       "gameday_url": "./gameday/416_8875_3459.html"
-    },
-    {
-      "match_id": 118,
-      "league_id": 365,
-      "site_match_id": "7155",
-      "team_id": 2979,
-      "team_name": "台中小海盜(黑)",
-      "match_date_iso": "2025-10-25",
-      "away_team": "台中小海盜(黑)",
-      "home_team": "健行小牛",
-      "away_score": 9,
-      "home_score": 5,
-      "pirate_side": "away",
-      "video_ids": "Oj3_IWVNYdo",
-      "total_events": 87,
-      "total_clips": 45,
-      "linked_events": 41,
-      "error": 0,
-      "warning": 2,
-      "info": 2,
-      "missing_clips": 0,
-      "html_file": "365_7155_2979.html",
-      "gameday_url": "./gameday/365_7155_2979.html"
     },
     {
       "match_id": 136,
@@ -4395,6 +4372,29 @@
       "missing_clips": 0,
       "html_file": "365_7156_2975.html",
       "gameday_url": "./gameday/365_7156_2975.html"
+    },
+    {
+      "match_id": 118,
+      "league_id": 365,
+      "site_match_id": "7155",
+      "team_id": 2979,
+      "team_name": "台中小海盜(黑)",
+      "match_date_iso": "2025-10-25",
+      "away_team": "台中小海盜(黑)",
+      "home_team": "健行小牛",
+      "away_score": 9,
+      "home_score": 5,
+      "pirate_side": "away",
+      "video_ids": "Oj3_IWVNYdo",
+      "total_events": 87,
+      "total_clips": 45,
+      "linked_events": 41,
+      "error": 0,
+      "warning": 0,
+      "info": 2,
+      "missing_clips": 0,
+      "html_file": "365_7155_2979.html",
+      "gameday_url": "./gameday/365_7155_2979.html"
     },
     {
       "match_id": 46,

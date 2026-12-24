@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "updated_at": "2026-12-24T21:04:24Z",
+  "updated_at": "2026-12-24T22:04:32Z",
   "files": {
     "1lLeU9v4Tv3PsG_AUMwXeEGQkLtufmCnT": {
       "drive_file_id": "1lLeU9v4Tv3PsG_AUMwXeEGQkLtufmCnT",
@@ -1099,6 +1099,15 @@
       "modified_time": "2026-12-24T20:38:17.578Z",
       "md5_checksum": "19d005ec0aed2607a3f133ccdab47cde",
       "synced_at": "2026-12-24T21:04:24Z"
+    },
+    "1MTxI-24Xx73zFRt27OiYrxH2XiD8i_wp": {
+      "drive_file_id": "1MTxI-24Xx73zFRt27OiYrxH2XiD8i_wp",
+      "video_id": "Oj3_IWVNYdo",
+      "parent_folder_name": "20251025_7155_Oj3_IWVNYdo_【臺中U10】G14_台中小海盜(黑)_vs_健行小牛",
+      "size_bytes": 81559,
+      "modified_time": "2026-12-24T21:43:13.853Z",
+      "md5_checksum": "c8377b358985de495d0e0777f24b3ed3",
+      "synced_at": "2026-12-24T22:04:32Z"
     }
   }
 }
