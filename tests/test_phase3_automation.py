@@ -10,6 +10,8 @@ import yaml
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 SYNC_WORKFLOW_PATH = REPO_ROOT / ".github" / "workflows" / "sync-highlights.yml"
+BUILD_REEL_WORKFLOW_PATH = REPO_ROOT / ".github" / "workflows" / "build-player-reel.yml"
+GITIGNORE_PATH = REPO_ROOT / ".gitignore"
 GAS_HIGHLIGHTS_PATH = REPO_ROOT / "scripts" / "gas" / "trigger_sync_highlights.gs"
 GAS_UPDATE_DATA_PATH = REPO_ROOT / "scripts" / "gas" / "trigger_update_data.gs"
 
@@ -142,3 +144,38 @@ def test_gas_trigger_sync_highlights_syntax_and_contracts() -> None:
         check=False,
     )
     assert js_res.returncode == 0, f"GAS 碎段正則檢查失敗：{js_res.stderr}"
+
+
+def test_workflows_commit_steps_guard_optional_shard_files() -> None:
+    """確保 workflow 提交步驟會過濾不存在的分片檔、追蹤已刪除分片並防止空提交。"""
+    sync_wf = yaml.safe_load(SYNC_WORKFLOW_PATH.read_text(encoding="utf-8"))
+    sync_steps = {s.get("name"): s for s in sync_wf["jobs"]["sync-highlights"]["steps"]}
+    sync_commit_run = sync_steps["提交並推送最新精華數據至 main"]["run"]
+
+    assert "shard_files=(web/public/data/highlights_meta.json" not in sync_commit_run, (
+        "不得再將未過濾的字面路徑 highlights_meta.json 直接放入 shard_files 交給 git add"
+    )
+    for token in (
+        '[ -e "$p" ]',
+        "git ls-files --deleted",
+        "git add -A",
+        "git diff --cached --quiet",
+    ):
+        assert token in sync_commit_run, f"sync-highlights.yml 提交步驟缺少防護：{token}"
+
+    if BUILD_REEL_WORKFLOW_PATH.is_file():
+        reel_wf = yaml.safe_load(BUILD_REEL_WORKFLOW_PATH.read_text(encoding="utf-8"))
+        reel_steps = {s.get("name"): s for s in reel_wf["jobs"]["build-reel"]["steps"]}
+        reel_commit_run = reel_steps["隱私稽核並提交個人精華登記表與公開索引"]["run"]
+
+        for token in (
+            '[ -f "$f" ]',
+            "git ls-files --deleted",
+            "git add -A",
+            "git diff --cached --quiet",
+        ):
+            assert token in reel_commit_run, f"build-player-reel.yml 提交步驟缺少防護：{token}"
+
+    gitignore_text = GITIGNORE_PATH.read_text(encoding="utf-8")
+    assert "!web/public/data/highlights_meta.json" in gitignore_text
+    assert "!web/public/data/highlights_*.json" in gitignore_text
