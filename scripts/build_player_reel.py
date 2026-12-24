@@ -211,7 +211,7 @@ def main(argv: Optional[list[str]] = None) -> int:
             overlay = not args.no_overlay
             disp = roster.get_display_name(player_uid, mode=args.display_name)
             title = args.title or f"{disp} 精華特輯"
-            subtitle = args.subtitle or "台中小海盜少棒隊"
+            subtitle = args.subtitle or "台中小海盜社區棒球隊"
 
         if not selected_clips:
             print("[ERROR] 沒有符合條件的切片紀錄", file=sys.stderr)

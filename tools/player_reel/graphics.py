@@ -151,7 +151,7 @@ def render_intro_card(
     f_stats = load_cjk_font(38 if aspect == "16:9" else 36, cfg)
 
     y_start = int(h * (0.24 if aspect == "16:9" else 0.30))
-    _draw_centered_text(draw, cx, y_start, subtitle or "台中小海盜少棒隊", f_sub, gold)
+    _draw_centered_text(draw, cx, y_start, subtitle or "台中小海盜社區棒球隊", f_sub, gold)
 
     if scope == "player":
         hero_text = f"#{jersey}  {display_name}" if jersey else display_name
@@ -308,7 +308,7 @@ def render_outro_card(
     *,
     title: str,
     stats_summary: str = "",
-    footer_text: str = "台中小海盜少棒隊｜棒球數據庫",
+    footer_text: str = "台中小海盜社區棒球隊｜棒球數據庫",
     aspect: ReelAspect = "16:9",
     presets: Optional[dict[str, Any]] = None,
 ) -> Path:
