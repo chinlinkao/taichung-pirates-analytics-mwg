@@ -8,9 +8,12 @@
  */
 
 import {
+  CLOUD_REEL_WORKFLOW_URL,
+  COLAB_REEL_NOTEBOOK_URL,
   formatClipSeconds,
   getClipEventLabel,
   getClipRoleLabel,
+  type BuiltRecipeBundle,
   type HighlightsStore,
 } from "../core/highlights-store";
 import type {
@@ -22,6 +25,7 @@ import type {
 export interface ReelCartOptions {
   store: HighlightsStore;
   onPlayCart: (clips: ResolvedHighlightClip[], startIndex?: number) => void;
+  enableCloudPublish?: boolean;
 }
 
 export interface ReelCartController {
@@ -90,7 +94,7 @@ async function copyTextFromTarget(
   const text =
     target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement
       ? target.value
-      : target.innerText.trim();
+      : (target.innerText ?? target.textContent ?? "").trim();
   if (!text) return;
 
   try {
@@ -103,6 +107,19 @@ async function copyTextFromTarget(
   } catch {
     const ok = legacyCopy(text);
     reportCopyResult(button, ok);
+  }
+}
+
+async function copyRawTextSilently(text: string): Promise<boolean> {
+  if (!text) return false;
+  try {
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(text);
+      return true;
+    }
+    throw new Error("Clipboard API unavailable");
+  } catch {
+    return legacyCopy(text);
   }
 }
 
@@ -122,6 +139,8 @@ function triggerJsonDownload(filename: string, payload: unknown): void {
 
 export function createReelCart(options: ReelCartOptions): ReelCartController {
   const { store } = options;
+  const enableCloudPublish =
+    options.enableCloudPublish ?? Boolean(import.meta.env?.DEV);
 
   const root = document.createElement("div");
   root.className = "reel-cart";
@@ -180,6 +199,16 @@ export function createReelCart(options: ReelCartOptions): ReelCartController {
   titleInput.type = "text";
   titleInput.className = "select-input";
   titleInput.placeholder = "留空將自動依球員或合輯命名";
+
+  let titlePrivacyHint: HTMLParagraphElement | null = null;
+  if (enableCloudPublish) {
+    titleInput.setAttribute("aria-describedby", "reel-title-privacy-hint");
+    titlePrivacyHint = document.createElement("p");
+    titlePrivacyHint.id = "reel-title-privacy-hint";
+    titlePrivacyHint.className = "reel-privacy-hint";
+    titlePrivacyHint.textContent =
+      '若要公開登記至「🏆 年度個人精華」，建議標題使用遮罩名（如 高〇展）；YouTube 預設上傳為不公開並加入 "Pirates Player Reels" 播放清單。';
+  }
 
   const subtitleInput = document.createElement("input");
   subtitleInput.type = "text";
@@ -251,9 +280,11 @@ export function createReelCart(options: ReelCartOptions): ReelCartController {
     makeLabeledField("幀率", fpsSelect)
   );
 
+  formCard.append(formLegend, makeLabeledField("影片標題", titleInput));
+  if (titlePrivacyHint) {
+    formCard.append(titlePrivacyHint);
+  }
   formCard.append(
-    formLegend,
-    makeLabeledField("影片標題", titleInput),
     makeLabeledField("副標題", subtitleInput),
     selectGrid,
     togglesRow
@@ -301,8 +332,6 @@ export function createReelCart(options: ReelCartOptions): ReelCartController {
   cmdHint.className = "brand-subtitle";
   cmdHint.textContent = "下載後將 JSON 放於專案根目錄，於 PowerShell 貼上上方指令即可離線產出個人精華影片。";
 
-  exportBox.append(exportBtnRow, cmdCode, cmdHint);
-
   let latestFilename: string | null = null;
   const readRecipeOptions = () => ({
     title: titleInput.value,
@@ -316,12 +345,248 @@ export function createReelCart(options: ReelCartOptions): ReelCartController {
     overlay: overlayToggle.input.checked,
   });
 
+  // 僅於本機開發環境渲染雲端按鈕與內嵌執行面板（正式靜態部署隱藏）
+  let cloudBtn: HTMLButtonElement | null = null;
+  let cloudPanel: HTMLElement | null = null;
+  let cloudRecipeCode: HTMLElement | null = null;
+  let syncCloudPanelRecipe: (() => BuiltRecipeBundle | null) | null = null;
+  let setCloudPanelExpanded: ((expanded: boolean) => void) | null = null;
+
+  if (enableCloudPublish) {
+    cloudBtn = document.createElement("button");
+    cloudBtn.type = "button";
+    cloudBtn.className = "btn btn-highlight";
+    cloudBtn.textContent = "☁️ 雲端剪輯上傳 YT";
+    cloudBtn.setAttribute("aria-expanded", "false");
+    cloudBtn.setAttribute("aria-controls", "reel-cloud-panel");
+    exportBtnRow.append(cloudBtn);
+
+    cloudPanel = document.createElement("section");
+    cloudPanel.id = "reel-cloud-panel";
+    cloudPanel.className = "reel-cloud-panel";
+    cloudPanel.setAttribute("role", "region");
+    cloudPanel.setAttribute("aria-labelledby", "reel-cloud-panel-heading");
+    cloudPanel.hidden = true;
+
+    const cloudHeading = document.createElement("h2");
+    cloudHeading.id = "reel-cloud-panel-heading";
+    cloudHeading.className = "reel-cloud-heading";
+    cloudHeading.textContent = "☁️ 雲端剪輯上傳 YT 執行面板";
+
+    const cloudStatus = document.createElement("p");
+    cloudStatus.className = "reel-cloud-status";
+    cloudStatus.setAttribute("role", "status");
+
+    const cloudJsonHeader = document.createElement("div");
+    cloudJsonHeader.className = "reel-cloud-json-header";
+    const cloudJsonLabel = document.createElement("span");
+    cloudJsonLabel.className = "reel-form-label";
+    cloudJsonLabel.textContent = "精簡配方 JSON（recipe_json）";
+
+    const cloudCopyWrap = document.createElement("span");
+    cloudCopyWrap.className = "copy";
+
+    const cloudCopyBtn = document.createElement("button");
+    cloudCopyBtn.type = "button";
+    cloudCopyBtn.className = "btn copy-button";
+    cloudCopyBtn.setAttribute("command", "--copy");
+    cloudCopyBtn.setAttribute("commandfor", "reel-cloud-recipe-json");
+
+    const cloudCopyIcon = document.createElement("span");
+    cloudCopyIcon.className = "copy-icon";
+    cloudCopyIcon.setAttribute("aria-hidden", "true");
+    cloudCopyBtn.append(cloudCopyIcon, document.createTextNode("複製配方 JSON"));
+
+    const cloudCopyTip = document.createElement("span");
+    cloudCopyTip.className = "copy-tip";
+    cloudCopyTip.setAttribute("role", "status");
+
+    cloudCopyWrap.append(cloudCopyBtn, cloudCopyTip);
+    cloudJsonHeader.append(cloudJsonLabel, cloudCopyWrap);
+
+    const cloudJsonPre = document.createElement("pre");
+    cloudJsonPre.className = "reel-cloud-json-pre";
+    cloudJsonPre.setAttribute("role", "region");
+    cloudJsonPre.setAttribute("aria-label", "雲端剪輯配方 JSON");
+    cloudJsonPre.tabIndex = 0;
+
+    cloudRecipeCode = document.createElement("code");
+    cloudRecipeCode.id = "reel-cloud-recipe-json";
+    cloudJsonPre.append(cloudRecipeCode);
+
+    const cloudCards = document.createElement("div");
+    cloudCards.className = "reel-cloud-cards";
+
+    const makeCloudCard = (
+      headingText: string,
+      linkText: string,
+      href: string,
+      linkClass: string,
+      steps: readonly string[]
+    ): HTMLElement => {
+      const card = document.createElement("article");
+      card.className = "reel-cloud-card";
+
+      const h3 = document.createElement("h3");
+      h3.textContent = headingText;
+
+      const ol = document.createElement("ol");
+      ol.className = "reel-cloud-steps";
+      for (const stepText of steps) {
+        const li = document.createElement("li");
+        li.textContent = stepText;
+        ol.append(li);
+      }
+
+      const link = document.createElement("a");
+      link.className = linkClass;
+      link.href = href;
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      link.textContent = linkText;
+
+      card.append(h3, ol, link);
+      return card;
+    };
+
+    cloudCards.append(
+      makeCloudCard(
+        "GitHub Actions 雲端全自動（推薦・免設額外密鑰）",
+        "🚀 前往 GitHub Actions 執行 ↗",
+        CLOUD_REEL_WORKFLOW_URL,
+        "btn btn-primary reel-cloud-link",
+        [
+          "點擊右上角「Run workflow」。",
+          "於 recipe_json 欄位貼上已自動複製的精簡 JSON。",
+          '執行後自動剪輯、上傳 YT（預設不公開並加入 "Pirates Player Reels"）與登記個人精華清單。',
+        ]
+      ),
+      makeCloudCard(
+        "Google Colab（支援 GPU 加速 / Drive 成片備份）",
+        "📓 在 Google Colab 開啟 ↗",
+        COLAB_REEL_NOTEBOOK_URL,
+        "btn reel-cloud-link",
+        [
+          "開啟 Notebook 並掛載 Google Drive。",
+          "於 Cell 3 貼上已自動複製的精簡 JSON。",
+          "執行全部儲存格，完成 GPU 加速剪輯、備份 Drive、上傳 YT 與登記。",
+        ]
+      )
+    );
+
+    const cloudPrivacyNote = document.createElement("p");
+    cloudPrivacyNote.className = "reel-privacy-hint";
+    cloudPrivacyNote.textContent =
+      "公開登記至「🏆 年度個人精華」前將自動過濾真實姓名，仍建議標題直接使用遮罩名。";
+
+    cloudPanel.append(
+      cloudHeading,
+      cloudStatus,
+      cloudJsonHeader,
+      cloudJsonPre,
+      cloudCards,
+      cloudPrivacyNote
+    );
+
+    exportBox.append(exportBtnRow, cloudPanel, cmdCode, cmdHint);
+
+    let lastCloudStatusAnnouncement = "";
+    const announceCloudStatus = (baseMessage: string): void => {
+      let message = baseMessage;
+      if (message === lastCloudStatusAnnouncement) {
+        message += "\u00A0";
+      }
+      lastCloudStatusAnnouncement = message;
+      cloudStatus.textContent = message;
+    };
+
+    const panelEl = cloudPanel;
+    const btnEl = cloudBtn;
+    const codeEl = cloudRecipeCode;
+
+    syncCloudPanelRecipe = (): BuiltRecipeBundle | null => {
+      const items = store.getCartItems();
+      if (items.length === 0) {
+        codeEl.textContent = "";
+        return null;
+      }
+      const bundle = store.buildRecipe(readRecipeOptions());
+      codeEl.textContent = bundle.compactJson;
+      if (!latestFilename) {
+        cmdCode.textContent = bundle.cliCommand;
+      }
+      return bundle;
+    };
+
+    setCloudPanelExpanded = (expanded: boolean): void => {
+      panelEl.hidden = !expanded;
+      btnEl.setAttribute("aria-expanded", expanded ? "true" : "false");
+      if (!expanded) {
+        cloudStatus.textContent = "";
+      }
+    };
+
+    btnEl.addEventListener("click", () => {
+      const items = store.getCartItems();
+      if (items.length === 0) return;
+      const willExpand = panelEl.hidden;
+      setCloudPanelExpanded?.(willExpand);
+      if (willExpand) {
+        const bundle = syncCloudPanelRecipe?.();
+        if (bundle) {
+          void copyRawTextSilently(bundle.compactJson).then((ok) => {
+            if (panelEl.hidden) return;
+            announceCloudStatus(
+              ok
+                ? "已自動複製精簡 recipe_json，可直接前往下方通道貼上執行。"
+                : "已產生精簡 recipe_json，請點擊「複製配方 JSON」手動複製。"
+            );
+          });
+        }
+      }
+    });
+
+    const handleRecipeFieldChange = (event: Event): void => {
+      if ("isComposing" in event && (event as InputEvent).isComposing) {
+        return;
+      }
+      if (!panelEl.hidden && store.getCartItems().length > 0) {
+        syncCloudPanelRecipe?.();
+      }
+    };
+
+    for (const textInput of [titleInput, subtitleInput]) {
+      textInput.addEventListener("input", handleRecipeFieldChange);
+      textInput.addEventListener("compositionend", () => {
+        if (!panelEl.hidden && store.getCartItems().length > 0) {
+          syncCloudPanelRecipe?.();
+        }
+      });
+    }
+    for (const ctrl of [
+      modeSelect,
+      aspectSelect,
+      fpsSelect,
+      loudnormToggle.input,
+      introToggle.input,
+      outroToggle.input,
+      overlayToggle.input,
+    ]) {
+      ctrl.addEventListener("change", handleRecipeFieldChange);
+    }
+  } else {
+    exportBox.append(exportBtnRow, cmdCode, cmdHint);
+  }
+
   downloadBtn.addEventListener("click", () => {
     const items = store.getCartItems();
     if (items.length === 0) return;
     const bundle = store.buildRecipe(readRecipeOptions());
     latestFilename = bundle.filename;
     cmdCode.textContent = bundle.cliCommand;
+    if (cloudRecipeCode) {
+      cloudRecipeCode.textContent = bundle.compactJson;
+    }
     triggerJsonDownload(bundle.filename, bundle.recipe);
   });
 
@@ -381,6 +646,16 @@ export function createReelCart(options: ReelCartOptions): ReelCartController {
     downloadBtn.disabled = !hasItems;
     emptyHint.hidden = hasItems;
     listEl.hidden = !hasItems;
+
+    if (cloudBtn && cloudPanel && cloudRecipeCode) {
+      cloudBtn.disabled = !hasItems;
+      if (!hasItems) {
+        setCloudPanelExpanded?.(false);
+        cloudRecipeCode.textContent = "";
+      } else if (!cloudPanel.hidden) {
+        syncCloudPanelRecipe?.();
+      }
+    }
 
     if (!latestFilename) {
       cmdCode.textContent =

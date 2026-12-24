@@ -1820,10 +1820,119 @@ dialog.highlight-drawer::backdrop {
   border-block-end: 1px solid var(--color-border);
 }
 
+.btn-highlight {
+  min-block-size: var(--target-size);
+  border-color: var(--color-highlight-border);
+  background: var(--color-highlight-soft);
+  color: var(--color-highlight-accent);
+  font-weight: 700;
+}
+
+.btn-highlight:hover {
+  border-color: var(--color-highlight-accent);
+  background: color-mix(in srgb, var(--color-highlight-soft) 75%, var(--color-highlight-border) 25%);
+  color: var(--color-highlight-accent);
+}
+
+.reel-privacy-hint {
+  margin: 0;
+  font-size: 0.78rem;
+  line-height: 1.45;
+  color: var(--color-text-muted);
+}
+
+.reel-cloud-panel {
+  display: grid;
+  gap: 0.65rem;
+  padding: 0.85rem;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-highlight-border);
+  background: var(--color-highlight-soft);
+}
+
+.reel-cloud-heading {
+  margin: 0;
+  font-size: 0.96rem;
+  font-weight: 800;
+  color: var(--color-highlight-accent);
+}
+
+.reel-cloud-status {
+  margin: 0;
+  min-block-size: 1.2em;
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--color-text);
+}
+
+.reel-cloud-json-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.reel-cloud-json-pre {
+  margin: 0;
+  padding: 0.65rem 0.75rem;
+  max-block-size: 7.5rem;
+  overflow: auto;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+  font-family: var(--font-mono);
+  font-size: 0.76rem;
+  line-height: 1.4;
+  white-space: pre;
+}
+
+.reel-cloud-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 0.65rem;
+}
+
+.reel-cloud-card {
+  display: grid;
+  align-content: start;
+  gap: 0.5rem;
+  padding: 0.75rem;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+}
+
+.reel-cloud-card h3 {
+  margin: 0;
+  font-size: 0.88rem;
+  font-weight: 800;
+}
+
+.reel-cloud-steps {
+  margin: 0;
+  padding-inline-start: 1.2rem;
+  display: grid;
+  gap: 0.2rem;
+  font-size: 0.8rem;
+  line-height: 1.45;
+  color: var(--color-text-muted);
+}
+
+.reel-cloud-link {
+  text-decoration: none;
+  min-block-size: var(--target-size);
+  justify-self: start;
+}
+
 @media (max-width: 640px) {
   .profile-hl-item,
   .highlight-queue-item,
   .reel-cart-item {
     flex-wrap: wrap;
+  }
+
+  .reel-cloud-cards {
+    grid-template-columns: 1fr;
   }
 }

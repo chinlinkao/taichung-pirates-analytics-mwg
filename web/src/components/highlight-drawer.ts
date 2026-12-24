@@ -26,6 +26,7 @@ export type DrawerTabId = "queue" | "cart";
 
 export interface HighlightDrawerOptions {
   store: HighlightsStore;
+  enableCloudPublish?: boolean;
 }
 
 export interface HighlightDrawerController {
@@ -245,6 +246,7 @@ export function createHighlightDrawer(
 
   const cartPanelCtrl = createReelCart({
     store,
+    enableCloudPublish: options.enableCloudPublish,
     onPlayCart: (clips, startIndex = 0) => {
       currentQueueTitle = "精華剪輯車連播";
       titleEl.textContent = currentQueueTitle;

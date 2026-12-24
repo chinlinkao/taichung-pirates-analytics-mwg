@@ -14,6 +14,9 @@ font_candidates:
   - "C:/Windows/Fonts/msjh.ttc"
   - "/System/Library/Fonts/PingFang.ttc"
   - "/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc"
+  - "/usr/share/fonts/truetype/noto/NotoSansCJK-Bold.ttc"
+  - "/usr/share/fonts/opentype/noto/NotoSansCJKtc-Bold.otf"
+  - "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc"
 
 intro_duration_s: 3.0
 outro_duration_s: 3.0

@@ -52,6 +52,7 @@ DEFAULT_PUBLIC_FILES = (
     "web/public/data/highlights_index.json",
     "data/segment_durations_manifest.json",
     "config/roster_mapping.yaml",
+    "config/player_reels.yaml",
     "data/yt_chapter_backfill_state.json",
 )
 

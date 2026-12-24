@@ -1,14 +1,18 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+  CLOUD_REEL_WORKFLOW_URL,
+  COLAB_REEL_NOTEBOOK_URL,
   HighlightsStore,
   REEL_CART_STORAGE_KEY,
   formatRecipeFilename,
   getClipEventLabel,
   getClipRoleLabel,
+  serializeCompactRecipe,
   type StorageLike,
 } from "../core/highlights-store";
+import { createReelCart } from "../components/reel-cart";
 import {
   parseStateFromSearch,
   serializeStateToSearch,
@@ -779,5 +783,284 @@ describe("HighlightsStore 按球季分片懶載入（Phase 3）", () => {
       "./data/highlights_meta.json",
       "./data/highlights_index.json",
     ]);
+  });
+});
+
+describe("雲端剪輯上傳 YT 配方序列化與剪輯車面板", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("serializeCompactRecipe 與 BuiltRecipeBundle.compactJson 輸出單行可解析 JSON 與正確雲端連結", () => {
+    expect(CLOUD_REEL_WORKFLOW_URL).toContain("/actions/workflows/build-player-reel.yml");
+    expect(COLAB_REEL_NOTEBOOK_URL).toContain("/notebooks/colab_player_reel_publish.ipynb");
+
+    const store = new HighlightsStore({ storage: null });
+    store.hydrate(SAMPLE_DATASET);
+    store.addToCart(["101_PA01", "102_PA03"]);
+
+    const bundle = store.buildRecipe({
+      title: "甲〇一測試精華",
+      now: new Date(2026, 11, 24, 18, 0, 0),
+    });
+    expect(bundle.compactJson).toBe(serializeCompactRecipe(bundle.recipe));
+    expect(bundle.compactJson).not.toContain("\n");
+    expect(JSON.parse(bundle.compactJson)).toEqual(bundle.recipe);
+  });
+
+  it("createReelCart 支援雲端按鈕空車停用、展開自動複製、表單即時同步與空車自動收合", async () => {
+    // 輕量 Node DOM stub（不新增外部測試相依套件）
+    class FakeNode {
+      parentNode: FakeElement | null = null;
+    }
+
+    class FakeText extends FakeNode {
+      constructor(public data: string) {
+        super();
+      }
+      get textContent(): string {
+        return this.data;
+      }
+    }
+
+    class FakeFragment extends FakeNode {
+      children: FakeNode[] = [];
+      append(...nodes: Array<FakeNode | string>): void {
+        for (const n of nodes) {
+          this.children.push(typeof n === "string" ? new FakeText(n) : n);
+        }
+      }
+    }
+
+    class FakeElement extends FakeNode {
+      tagName: string;
+      id = "";
+      className = "";
+      type = "";
+      value = "";
+      placeholder = "";
+      checked = false;
+      disabled = false;
+      hidden = false;
+      tabIndex = 0;
+      href = "";
+      target = "";
+      rel = "";
+      innerHTML = "";
+      style: Record<string, string> = {};
+      attrs = new Map<string, string>();
+      children: FakeNode[] = [];
+      listeners = new Map<string, Array<(ev: Event) => void>>();
+
+      constructor(tag: string) {
+        super();
+        this.tagName = tag.toUpperCase();
+      }
+
+      get textContent(): string {
+        return this.children.map((c) => (c instanceof FakeText || c instanceof FakeElement ? c.textContent : "")).join("");
+      }
+      set textContent(val: string) {
+        this.children = val ? [new FakeText(val)] : [];
+      }
+      get innerText(): string {
+        return this.textContent;
+      }
+      get offsetWidth(): number {
+        return 100;
+      }
+      get nextElementSibling(): FakeElement | null {
+        if (!this.parentNode) return null;
+        const idx = this.parentNode.children.indexOf(this);
+        for (let i = idx + 1; i < this.parentNode.children.length; i += 1) {
+          const sib = this.parentNode.children[i];
+          if (sib instanceof FakeElement) return sib;
+        }
+        return null;
+      }
+
+      setAttribute(k: string, v: string): void {
+        this.attrs.set(k, v);
+        if (k === "id") this.id = v;
+      }
+      getAttribute(k: string): string | null {
+        return this.attrs.get(k) ?? null;
+      }
+      removeAttribute(k: string): void {
+        this.attrs.delete(k);
+      }
+      append(...nodes: Array<FakeNode | string>): void {
+        for (const n of nodes) {
+          if (n instanceof FakeFragment) {
+            for (const fc of n.children) this.append(fc);
+          } else {
+            const node = typeof n === "string" ? new FakeText(n) : n;
+            node.parentNode = this;
+            this.children.push(node);
+          }
+        }
+      }
+      replaceChildren(...nodes: Array<FakeNode | string>): void {
+        this.children = [];
+        this.append(...nodes);
+      }
+      remove(): void {
+        if (this.parentNode) {
+          this.parentNode.children = this.parentNode.children.filter((c) => c !== this);
+          this.parentNode = null;
+        }
+      }
+      addEventListener(type: string, fn: (ev: Event) => void): void {
+        const list = this.listeners.get(type) ?? [];
+        list.push(fn);
+        this.listeners.set(type, list);
+      }
+      dispatchEvent(ev: Event): boolean {
+        const list = this.listeners.get(ev.type) ?? [];
+        for (const fn of list) fn(ev);
+        return true;
+      }
+      click(): void {
+        this.dispatchEvent(new Event("click"));
+      }
+      select(): void {}
+      focus(): void {}
+      closest(_sel: string): FakeElement | null {
+        return null;
+      }
+      queryAll(pred: (el: FakeElement) => boolean, out: FakeElement[] = []): FakeElement[] {
+        if (pred(this)) out.push(this);
+        for (const c of this.children) {
+          if (c instanceof FakeElement) c.queryAll(pred, out);
+        }
+        return out;
+      }
+      findById(targetId: string): FakeElement | null {
+        if (this.id === targetId) return this;
+        for (const c of this.children) {
+          if (c instanceof FakeElement) {
+            const hit = c.findById(targetId);
+            if (hit) return hit;
+          }
+        }
+        return null;
+      }
+    }
+
+    const body = new FakeElement("body");
+    const fakeDocument = {
+      activeElement: null,
+      body,
+      createElement: (tag: string) => new FakeElement(tag),
+      createTextNode: (t: string) => new FakeText(t),
+      createDocumentFragment: () => new FakeFragment(),
+      getElementById: (id: string) => body.findById(id),
+      execCommand: () => false,
+    };
+
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    const fakeWindow = {
+      CommandEvent: class {},
+      setTimeout: globalThis.setTimeout.bind(globalThis),
+      clearTimeout: globalThis.clearTimeout.bind(globalThis),
+    };
+
+    vi.stubGlobal("document", fakeDocument);
+    vi.stubGlobal("window", fakeWindow);
+    vi.stubGlobal("HTMLElement", FakeElement);
+    vi.stubGlobal("HTMLButtonElement", FakeElement);
+    vi.stubGlobal("HTMLInputElement", FakeElement);
+    vi.stubGlobal("HTMLTextAreaElement", FakeElement);
+    vi.stubGlobal("Element", FakeElement);
+    vi.stubGlobal("navigator", { clipboard: { writeText } });
+    vi.stubGlobal("requestAnimationFrame", (cb: () => void) => {
+      cb();
+      return 1;
+    });
+
+    const store = new HighlightsStore({ storage: null });
+    store.hydrate(SAMPLE_DATASET);
+    const cart = createReelCart({
+      store,
+      onPlayCart: vi.fn(),
+      enableCloudPublish: true,
+    });
+    const rootEl = cart.element as unknown as FakeElement;
+    body.append(rootEl);
+
+    const cloudBtn = rootEl.queryAll((el) => el.tagName === "BUTTON" && el.textContent.includes("☁️ 雲端剪輯上傳 YT"))[0]!;
+    const cloudPanel = rootEl.findById("reel-cloud-panel")!;
+    const jsonCode = rootEl.findById("reel-cloud-recipe-json")!;
+    const privacyHint = rootEl.findById("reel-title-privacy-hint")!;
+    const titleInput = rootEl.queryAll((el) => el.tagName === "INPUT" && el.type === "text")[0]!;
+    const modeSelect = rootEl.queryAll((el) => el.tagName === "SELECT")[0]!;
+    const aspectSelect = rootEl.queryAll((el) => el.tagName === "SELECT")[1]!;
+    const fpsSelect = rootEl.queryAll((el) => el.tagName === "SELECT")[2]!;
+    const links = rootEl.queryAll((el) => el.tagName === "A");
+
+    expect(cloudBtn).toBeTruthy();
+    expect(cloudBtn.disabled).toBe(true);
+    expect(cloudPanel.hidden).toBe(true);
+    expect(privacyHint.textContent).toContain("遮罩名");
+    expect(links.some((a) => a.href === CLOUD_REEL_WORKFLOW_URL && a.target === "_blank" && a.rel === "noopener noreferrer")).toBe(true);
+    expect(links.some((a) => a.href === COLAB_REEL_NOTEBOOK_URL && a.target === "_blank" && a.rel === "noopener noreferrer")).toBe(true);
+
+    // 加入切片並展開雲端面板
+    store.addToCart(["101_PA01", "101_PA05"]);
+    cart.render();
+    expect(cloudBtn.disabled).toBe(false);
+
+    cloudBtn.click();
+    await Promise.resolve();
+    expect(cloudBtn.getAttribute("aria-expanded")).toBe("true");
+    expect(cloudPanel.hidden).toBe(false);
+    expect(writeText).toHaveBeenCalledTimes(1);
+    const initialParsed = JSON.parse(jsonCode.textContent);
+    expect(initialParsed.scope).toBe("player");
+    expect(initialParsed.clip_ids).toEqual(["101_PA01", "101_PA05"]);
+
+    // 修改標題、模式、比例、幀率應即時同步 JSON
+    titleInput.value = "甲〇一長打特輯";
+    titleInput.dispatchEvent(new Event("input"));
+    modeSelect.value = "fast";
+    modeSelect.dispatchEvent(new Event("change"));
+    aspectSelect.value = "9:16";
+    aspectSelect.dispatchEvent(new Event("change"));
+    fpsSelect.value = "60";
+    fpsSelect.dispatchEvent(new Event("change"));
+
+    const updatedParsed = JSON.parse(jsonCode.textContent);
+    expect(updatedParsed.title).toBe("甲〇一長打特輯");
+    expect(updatedParsed.mode).toBe("fast");
+    expect(updatedParsed.aspect).toBe("9:16");
+    expect(updatedParsed.fps).toBe(60);
+
+    // 清空剪輯車應停用按鈕並自動收合面板
+    store.clearCart();
+    cart.render();
+    expect(cloudBtn.disabled).toBe(true);
+    expect(cloudPanel.hidden).toBe(true);
+    expect(cloudBtn.getAttribute("aria-expanded")).toBe("false");
+
+    // 正式靜態建置（enableCloudPublish: false）：不渲染雲端按鈕、面板與隱私提示
+    const prodCart = createReelCart({
+      store,
+      onPlayCart: vi.fn(),
+      enableCloudPublish: false,
+    });
+    const prodRoot = prodCart.element as unknown as FakeElement;
+    expect(
+      prodRoot.queryAll((el) => el.tagName === "BUTTON" && el.textContent.includes("☁️ 雲端剪輯上傳 YT"))
+    ).toHaveLength(0);
+    expect(prodRoot.findById("reel-cloud-panel")).toBeNull();
+    expect(prodRoot.findById("reel-title-privacy-hint")).toBeNull();
+    const prodTitleInput = prodRoot.queryAll((el) => el.tagName === "INPUT" && el.type === "text")[0]!;
+    expect(prodTitleInput.getAttribute("aria-describedby")).toBeNull();
+    expect(
+      prodRoot.queryAll((el) => el.tagName === "BUTTON" && el.textContent.includes("⬇️ 下載配方檔"))
+    ).toHaveLength(1);
+    expect(
+      prodRoot.queryAll((el) => el.tagName === "BUTTON" && el.textContent.includes("複製剪片指令"))
+    ).toHaveLength(1);
   });
 });

@@ -913,6 +913,70 @@ def upload_video_to_youtube(
     return response
 
 
+def ensure_youtube_playlist(
+    youtube_service: Any,
+    title: str = "Pirates Player Reels",
+    privacy_status: str = "unlisted",
+    description: str = "",
+) -> Optional[str]:
+    """依標題查找授權頻道既有播放清單；不存在時自動建立並回傳 playlist_id。
+
+    API 失敗（例如配額上限或權限不足）僅印出警示並回傳 None，絕不中斷上傳與登記流程。
+    """
+    target_title = (title or "").strip()
+    if youtube_service is None or not target_title:
+        return None
+    try:
+        page_token: Optional[str] = None
+        while True:
+            resp = (
+                youtube_service.playlists()
+                .list(
+                    part="snippet,status",
+                    mine=True,
+                    maxResults=50,
+                    pageToken=page_token,
+                )
+                .execute()
+            )
+            items = resp.get("items") or [] if isinstance(resp, dict) else []
+            for item in items:
+                if not isinstance(item, dict):
+                    continue
+                snippet = item.get("snippet") or {}
+                item_title = str(snippet.get("title") or "").strip()
+                if item_title == target_title and item.get("id"):
+                    return str(item["id"])
+            page_token = resp.get("nextPageToken") if isinstance(resp, dict) else None
+            if not page_token:
+                break
+
+        created = (
+            youtube_service.playlists()
+            .insert(
+                part="snippet,status",
+                body={
+                    "snippet": {
+                        "title": target_title,
+                        "description": (description or "台中小海盜個人精華影片播放清單").strip(),
+                    },
+                    "status": {
+                        "privacyStatus": (privacy_status or "unlisted").strip() or "unlisted",
+                    },
+                },
+            )
+            .execute()
+        )
+        new_id = str(created.get("id") or "").strip() if isinstance(created, dict) else ""
+        if new_id:
+            print(f"    [INFO] 已自動建立 YouTube 播放清單：{target_title} [ID: {new_id}]", flush=True)
+            return new_id
+        return None
+    except Exception as err:
+        print(f"    [WARN] 查找或建立播放清單 ({target_title}) 失敗，不影響主紀錄：{err}", flush=True)
+        return None
+
+
 def add_video_to_playlist(
     youtube_service: Any,
     playlist_id: str,

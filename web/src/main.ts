@@ -122,7 +122,10 @@ function mountApp(root: HTMLElement, dataset: PiratesDataset): void {
   let currentIndex = createDatasetIndex(dataset);
   const store = new AppStore(dataset);
   const highlightsStore = new HighlightsStore();
-  const highlightDrawer = createHighlightDrawer({ store: highlightsStore });
+  const highlightDrawer = createHighlightDrawer({
+    store: highlightsStore,
+    enableCloudPublish: import.meta.env.DEV,
+  });
 
   const overviewView = createOverviewView();
   const leaderboardsView = createLeaderboardsView({

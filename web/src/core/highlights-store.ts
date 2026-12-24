@@ -28,6 +28,10 @@ import type {
 export const HIGHLIGHTS_INDEX_URL = "./data/highlights_index.json";
 export const HIGHLIGHTS_META_URL = "./data/highlights_meta.json";
 export const REEL_CART_STORAGE_KEY = "pirates-reel-cart-v1";
+export const CLOUD_REEL_WORKFLOW_URL =
+  "https://github.com/chinlinkao/taichung-pirates-analytics-mwg/actions/workflows/build-player-reel.yml";
+export const COLAB_REEL_NOTEBOOK_URL =
+  "https://colab.research.google.com/github/chinlinkao/taichung-pirates-analytics-mwg/blob/main/notebooks/colab_player_reel_publish.ipynb";
 
 export type HighlightsStoreStatus = "idle" | "loading" | "ready" | "unavailable";
 
@@ -59,6 +63,12 @@ export interface BuiltRecipeBundle {
   filename: string;
   recipe: ReelRecipeV11;
   cliCommand: string;
+  compactJson: string;
+}
+
+/** 序列化為無換行精簡單行 JSON（供 GitHub Actions / Colab recipe_json 直接貼上） */
+export function serializeCompactRecipe(recipe: ReelRecipeV11): string {
+  return JSON.stringify(recipe);
 }
 
 export interface CartScopeInfo {
@@ -1160,6 +1170,7 @@ export class HighlightsStore {
     };
 
     const cliCommand = `python scripts/build_player_reel.py --recipe "./${filename}"`;
-    return { filename, recipe, cliCommand };
+    const compactJson = serializeCompactRecipe(recipe);
+    return { filename, recipe, cliCommand, compactJson };
   }
 }

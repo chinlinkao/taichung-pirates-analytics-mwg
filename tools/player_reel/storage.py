@@ -294,19 +294,7 @@ class GDriveAPIBackend(ClipStorageBackend):
             self._dir_cache[parent_id] = children_map
         return children_map
 
-    def _resolve_entry(self, folder_name: str, rel_path: str) -> Optional[dict[str, Any]]:
-        root_id = self._require_root_folder_id()
-        parts: list[str] = []
-        if folder_name and folder_name.strip():
-            parts.append(folder_name.strip())
-        rel_norm = (rel_path or "").replace("\\", "/")
-        for seg in rel_norm.split("/"):
-            seg_clean = seg.strip()
-            if seg_clean and seg_clean != ".":
-                parts.append(seg_clean)
-        if not parts:
-            return None
-
+    def _walk_parts(self, root_id: str, parts: list[str]) -> Optional[dict[str, Any]]:
         curr_parent = root_id
         for idx, name in enumerate(parts):
             children = self._list_children_cached(curr_parent)
@@ -319,6 +307,42 @@ class GDriveAPIBackend(ClipStorageBackend):
                 curr_parent = str(entry["id"])
             else:
                 return entry
+        return None
+
+    def _resolve_entry(self, folder_name: str, rel_path: str) -> Optional[dict[str, Any]]:
+        root_id = self._require_root_folder_id()
+        folder_clean = (folder_name or "").strip()
+        rel_norm = (rel_path or "").replace("\\", "/")
+        rel_parts = [seg.strip() for seg in rel_norm.split("/") if seg.strip() and seg.strip() != "."]
+        parts: list[str] = []
+        if folder_clean:
+            parts.append(folder_clean)
+        parts.extend(rel_parts)
+        if not parts:
+            return None
+
+        entry = self._walk_parts(root_id, parts)
+        if entry is not None:
+            return entry
+
+        # 回退 1：未收攏之型態 B 場次（mp4_segments/<filename> 缺檔時回退查場次根目錄）
+        if folder_clean and len(rel_parts) == 2 and rel_parts[0] == "mp4_segments":
+            fallback_entry = self._walk_parts(root_id, [folder_clean, rel_parts[1]])
+            if fallback_entry is not None and fallback_entry.get("mimeType") != _GDRIVE_FOLDER_MIME:
+                return fallback_entry
+
+        # 回退 2：uploaded/<folder>.mp4 精準檔名不存在時，改取 uploaded/ 內第一支合法主影片
+        if folder_clean and len(rel_parts) == 2 and rel_parts[0] == "uploaded":
+            uploaded_dir = self._walk_parts(root_id, [folder_clean, "uploaded"])
+            if uploaded_dir is not None and uploaded_dir.get("mimeType") == _GDRIVE_FOLDER_MIME:
+                from src.highlights_merge import is_main_highlight_video_filename
+
+                children = self._list_children_cached(str(uploaded_dir["id"]))
+                for cname in sorted(children.keys()):
+                    cand = children[cname]
+                    if cand.get("mimeType") != _GDRIVE_FOLDER_MIME and is_main_highlight_video_filename(cname):
+                        return cand
+
         return None
 
     def exists(self, folder_name: str, rel_path: str) -> bool:
