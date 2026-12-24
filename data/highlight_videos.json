@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "updated_at": "2026-12-24T16:35:21Z",
+  "updated_at": "2026-12-24T18:35:19Z",
   "videos": {
     "ChHOF5wt_6A": {
       "video_id": "ChHOF5wt_6A",
@@ -1625,6 +1625,20 @@
       "match_date_hint": "2026-03-28",
       "part_label": null,
       "uploaded_at": "2026-12-24T16:35:21Z"
+    },
+    "FqfwQmi4qho": {
+      "video_id": "FqfwQmi4qho",
+      "drive_file_id": "1PcQN28SHg7V4Yj7UK-dOidphTZu5gCkW",
+      "drive_file_name": "20251026_7159_OqyVqZh5gw0_【臺中U8】G6_台中小海盜白_vs_健行小牛.mp4",
+      "parent_folder_name": "20251026_7159_OqyVqZh5gw0_【臺中U8】G6_台中小海盜白_vs_健行小牛",
+      "channel_id": "UCO1r585Go1bAsMtptACjEbw",
+      "title": "【2025秋季 U8】台中小海盜(白) vs 健行小牛 賽事精華",
+      "url": "https://www.youtube.com/watch?v=FqfwQmi4qho",
+      "privacy_status": "unlisted",
+      "duration_sec": null,
+      "match_date_hint": "2025-10-26",
+      "part_label": null,
+      "uploaded_at": "2026-12-24T18:35:19Z"
     }
   }
 }
