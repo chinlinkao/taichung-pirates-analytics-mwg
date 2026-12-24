@@ -17,6 +17,7 @@ import {
 } from "../components/player-combobox";
 import { downloadCsv } from "../core/csv";
 import { getSelectablePlayers, type DatasetIndex } from "../core/filters";
+import type { HighlightsStore } from "../core/highlights-store";
 import type {
   ClipType,
   PiratesDataset,
@@ -26,10 +27,17 @@ import type {
   PlayerClipsRecord,
   SelectablePlayer,
 } from "../types/data";
+import type { ResolvedHighlightClip } from "../types/highlights";
 
 export interface PlayerClipsViewOptions {
   onSelectPlayer: (playerUid: string) => void;
   onRetryLoad?: () => void;
+  highlightsStore?: HighlightsStore;
+  onOpenClipsQueue?: (
+    clips: ResolvedHighlightClip[],
+    title: string,
+    startIndex?: number
+  ) => void;
 }
 
 export interface PlayerClipsViewState {
@@ -170,7 +178,9 @@ function renderClipListCell(
 
 function renderMatchInfoCell(
   row: PlayerClipMatchRecord,
-  gamedayUrl: string | null
+  gamedayUrl: string | null,
+  playerMatchClips: readonly ResolvedHighlightClip[] = [],
+  onOpenMatchReel?: (clips: ResolvedHighlightClip[], title: string) => void
 ): Node {
   const wrap = document.createElement("div");
   wrap.className = "clip-match-cell";
@@ -188,6 +198,24 @@ function renderMatchInfoCell(
   const leagueSpan = document.createElement("span");
   leagueSpan.textContent = row.league_title;
   subRow.append(leagueSpan);
+
+  if (playerMatchClips.length > 0 && onOpenMatchReel) {
+    const reelBadgeBtn = document.createElement("button");
+    reelBadgeBtn.type = "button";
+    reelBadgeBtn.className = "ext-link ext-link--reel-play clip-gameday-link";
+    reelBadgeBtn.textContent = `▶ ${playerMatchClips.length}`;
+    reelBadgeBtn.setAttribute(
+      "aria-label",
+      `連播此場 ${playerMatchClips.length} 球個人精華`
+    );
+    reelBadgeBtn.addEventListener("click", () => {
+      onOpenMatchReel(
+        [...playerMatchClips],
+        `${row.match_date_iso ?? ""} vs ${row.opponent_team ?? ""} 個人精華`
+      );
+    });
+    subRow.append(reelBadgeBtn);
+  }
 
   if (gamedayUrl) {
     const gamedayLink = document.createElement("a");
@@ -211,7 +239,9 @@ function renderMatchInfoCell(
 
 function buildColumns(
   filterMode: ClipFilterMode,
-  resolveGamedayUrl: (row: PlayerClipMatchRecord) => string | null
+  resolveGamedayUrl: (row: PlayerClipMatchRecord) => string | null,
+  resolvePlayerMatchClips: (row: PlayerClipMatchRecord) => ResolvedHighlightClip[],
+  onOpenMatchReel?: (clips: ResolvedHighlightClip[], title: string) => void
 ): readonly TableColumn<PlayerClipMatchRecord>[] {
   const cols: TableColumn<PlayerClipMatchRecord>[] = [
     {
@@ -228,7 +258,13 @@ function buildColumns(
       label: "賽事與對戰比數",
       type: "string",
       sortValue: (r) => `${r.away_team} ${r.home_team}`,
-      renderCell: (r) => renderMatchInfoCell(r, resolveGamedayUrl(r)),
+      renderCell: (r) =>
+        renderMatchInfoCell(
+          r,
+          resolveGamedayUrl(r),
+          resolvePlayerMatchClips(r),
+          onOpenMatchReel
+        ),
     },
     {
       key: "position",
@@ -288,6 +324,18 @@ export function createPlayerClipsView(
   const actionGroup = document.createElement("div");
   actionGroup.className = "toolbar-group";
 
+  const playAllReelBtn = document.createElement("button");
+  playAllReelBtn.type = "button";
+  playAllReelBtn.className = "btn btn-primary";
+  playAllReelBtn.textContent = "▶ 跨場連播全部精華";
+  playAllReelBtn.hidden = true;
+
+  const addAllReelBtn = document.createElement("button");
+  addAllReelBtn.type = "button";
+  addAllReelBtn.className = "btn";
+  addAllReelBtn.textContent = "＋ 全部加入剪輯車";
+  addAllReelBtn.hidden = true;
+
   const exportBtn = document.createElement("button");
   exportBtn.type = "button";
   exportBtn.className = "btn";
@@ -327,7 +375,7 @@ export function createPlayerClipsView(
     }, 2600);
   });
 
-  actionGroup.append(exportBtn, copyBtn, copyStatus);
+  actionGroup.append(playAllReelBtn, addAllReelBtn, exportBtn, copyBtn, copyStatus);
   topControls.append(comboboxHost, actionGroup);
 
   // 2. 載入中／錯誤橫幅
@@ -390,6 +438,7 @@ export function createPlayerClipsView(
 
   let currentPlayerRecord: PlayerClipsRecord | null = null;
   let currentVisibleMatches: PlayerClipMatchRecord[] = [];
+  let currentPlayerReelClips: ResolvedHighlightClip[] = [];
   let lastRenderCtx: {
     dataset: PiratesDataset;
     teamIds: ReadonlySet<number>;
@@ -398,10 +447,37 @@ export function createPlayerClipsView(
     clipsState: PlayerClipsViewState;
   } | null = null;
 
+  playAllReelBtn.addEventListener("click", () => {
+    if (currentPlayerReelClips.length > 0 && options.onOpenClipsQueue) {
+      const pName = currentPlayerRecord?.masked_name ?? "球員";
+      options.onOpenClipsQueue(
+        currentPlayerReelClips,
+        `${pName} 跨場精華連播`,
+        0
+      );
+    }
+  });
+
+  addAllReelBtn.addEventListener("click", () => {
+    if (currentPlayerReelClips.length > 0 && options.highlightsStore) {
+      options.highlightsStore.addToCart(
+        currentPlayerReelClips.map((c) => c.clip_id)
+      );
+    }
+  });
+
   const resolveGamedayUrl = (row: PlayerClipMatchRecord): string | null =>
     row.gameday_url ??
     lastRenderCtx?.index.matchById.get(row.match_id)?.gameday_url ??
     null;
+
+  const resolvePlayerMatchClips = (
+    row: PlayerClipMatchRecord
+  ): ResolvedHighlightClip[] => {
+    const uid = lastRenderCtx?.selectedPlayerUid ?? currentPlayerRecord?.player_uid;
+    if (!uid || !options.highlightsStore?.isAvailable()) return [];
+    return options.highlightsStore.getPlayerGameClips(uid, row.match_id);
+  };
 
   const syncFilterButtons = (): void => {
     for (const [mode, btn] of filterButtons.entries()) {
@@ -601,6 +677,18 @@ export function createPlayerClipsView(
     const playerRecord = activeUid ? (clipsDataset.players[activeUid] ?? null) : null;
     currentPlayerRecord = playerRecord;
 
+    if (activeUid && options.highlightsStore?.isAvailable()) {
+      currentPlayerReelClips = options.highlightsStore.getPlayerClips(activeUid);
+      const hasReelClips = currentPlayerReelClips.length > 0;
+      playAllReelBtn.hidden = !hasReelClips || !options.onOpenClipsQueue;
+      playAllReelBtn.textContent = `▶ 跨場連播全部精華 (${currentPlayerReelClips.length})`;
+      addAllReelBtn.hidden = !hasReelClips;
+    } else {
+      currentPlayerReelClips = [];
+      playAllReelBtn.hidden = true;
+      addAllReelBtn.hidden = true;
+    }
+
     const sinceLabel = clipsDataset.meta.since_date ?? "-";
     const untilLabel = clipsDataset.meta.until_date ?? "";
 
@@ -690,7 +778,14 @@ export function createPlayerClipsView(
       tableMode = filterMode;
       clipsTable = createDataTable<PlayerClipMatchRecord>({
         caption: tableCaption,
-        columns: buildColumns(filterMode, resolveGamedayUrl),
+        columns: buildColumns(
+          filterMode,
+          resolveGamedayUrl,
+          resolvePlayerMatchClips,
+          options.onOpenClipsQueue
+            ? (clips, title) => options.onOpenClipsQueue?.(clips, title, 0)
+            : undefined
+        ),
         rows: visibleGames,
         emptyMessage: "在目前類型篩選下無符合片段，請切換上方片段類型。",
         initialSort: { key: "matchDate", direction: "descending" },

@@ -1,0 +1,11 @@
+# 年度個人精華成片登記表（選填，匯入公開索引 players[uid].reels[]）
+# 僅存放公開資訊（禁止填入真實姓名或本機/雲端路徑）
+# 範例：
+# reels:
+#   "蔡〇宇_2015-11":
+#     - title: "2026 年度個人長打精華"
+#       season: 2026
+#       yt_id: "xxxxxxxxxxx"
+#       created_at: "2026-12-23"
+version: 1
+reels: {}

@@ -15,6 +15,7 @@ import {
   createFilterBar,
 } from "./components/filter-bar";
 import { createHeader } from "./components/header";
+import { createHighlightDrawer } from "./components/highlight-drawer";
 import { createTabs } from "./components/tabs";
 import {
   computeOpponents,
@@ -22,6 +23,7 @@ import {
   createDatasetIndex,
   getFilteredTeamIds,
 } from "./core/filters";
+import { HighlightsStore } from "./core/highlights-store";
 import { AppStore } from "./core/store";
 import type { AppState, PiratesDataset, PlayerClipsDataset } from "./types/data";
 import { createLeaderboardsView } from "./views/leaderboards";
@@ -32,6 +34,7 @@ import {
   type PlayerClipsViewState,
 } from "./views/player-clips";
 import { createPlayerProfileView } from "./views/player-profile";
+import { createPlayerReelView } from "./views/player-reel";
 
 const DATA_URL = "./data/pirates.json";
 const CLIPS_DATA_URL = "./data/player-clips.json";
@@ -118,6 +121,8 @@ function mountApp(root: HTMLElement, dataset: PiratesDataset): void {
   let currentDataset = dataset;
   let currentIndex = createDatasetIndex(dataset);
   const store = new AppStore(dataset);
+  const highlightsStore = new HighlightsStore();
+  const highlightDrawer = createHighlightDrawer({ store: highlightsStore });
 
   const overviewView = createOverviewView();
   const leaderboardsView = createLeaderboardsView({
@@ -138,10 +143,46 @@ function mountApp(root: HTMLElement, dataset: PiratesDataset): void {
         selectedPlayerUid: playerUid,
       });
     },
+    onOpenPlayerReel: (playerUid) => {
+      store.setState({
+        tab: "reel",
+        selectedPlayerUid: playerUid,
+      });
+    },
+  });
+  const playerReelView = createPlayerReelView({
+    highlightsStore,
+    onSelectPlayer: (playerUid) => {
+      store.setState({ selectedPlayerUid: playerUid });
+    },
+    onOpenClipsQueue: (clips, title, startIndex = 0) => {
+      highlightDrawer.openWithQueue(clips, title, startIndex);
+    },
+    onOpenCart: () => {
+      highlightDrawer.openCart();
+    },
   });
   const opponentsView = createOpponentsView({
     onSelectOpponent: (opponent) => {
       store.setState({ selectedOpponent: opponent });
+    },
+    getMatchHighlightCount: (matchId) =>
+      highlightsStore.isAvailable() ? highlightsStore.getGameClipCount(matchId) : 0,
+    onOpenMatchHighlights: (matchId) => {
+      const openQueue = (): void => {
+        const clips = highlightsStore.getGameClips(matchId);
+        if (clips.length === 0) return;
+        const first = clips[0];
+        const title = first
+          ? `${first.game.date} vs ${first.game.opponent} 精華連播`
+          : "單場精華連播";
+        highlightDrawer.openWithQueue(clips, title, 0);
+      };
+      if (highlightsStore.isSharded()) {
+        void highlightsStore.loadMatchSeason(matchId).then(openQueue);
+      } else {
+        openQueue();
+      }
     },
   });
 
@@ -194,6 +235,10 @@ function mountApp(root: HTMLElement, dataset: PiratesDataset): void {
   };
 
   const playerClipsView = createPlayerClipsView({
+    highlightsStore,
+    onOpenClipsQueue: (clips, title, startIndex = 0) => {
+      highlightDrawer.openWithQueue(clips, title, startIndex);
+    },
     onSelectPlayer: (playerUid) => {
       store.setState({ selectedPlayerUid: playerUid });
     },
@@ -233,6 +278,7 @@ function mountApp(root: HTMLElement, dataset: PiratesDataset): void {
           }
         }
       : undefined,
+    onOpenReelCart: () => highlightDrawer.openCart(),
     onOpenMobileFilters: () => filterBar.openDrawer(),
     onThemeChange: () => {
       playerProfileView.refreshTheme();
@@ -249,6 +295,7 @@ function mountApp(root: HTMLElement, dataset: PiratesDataset): void {
   tabs.getPanelContentElement("overview").append(overviewView.element);
   tabs.getPanelContentElement("leaderboards").append(leaderboardsView.element);
   tabs.getPanelContentElement("player").append(playerProfileView.element);
+  tabs.getPanelContentElement("reel").append(playerReelView.element);
   tabs.getPanelContentElement("opponents").append(opponentsView.element);
   tabs.getPanelContentElement("clips").append(playerClipsView.element);
 
@@ -295,7 +342,8 @@ function mountApp(root: HTMLElement, dataset: PiratesDataset): void {
     header.element,
     main,
     footer,
-    filterBar.drawerElement
+    filterBar.drawerElement,
+    highlightDrawer.element
   );
 
   if (import.meta.env.DEV) {
@@ -364,6 +412,14 @@ function mountApp(root: HTMLElement, dataset: PiratesDataset): void {
           currentIndex
         );
         break;
+      case "reel":
+        playerReelView.update(
+          currentDataset,
+          teamIds,
+          state.selectedPlayerUid,
+          currentIndex
+        );
+        break;
       case "opponents":
         opponentsView.update(
           computeOpponents(currentDataset, teamIds, state.selectedOpponent, currentIndex)
@@ -386,6 +442,34 @@ function mountApp(root: HTMLElement, dataset: PiratesDataset): void {
 
   store.subscribe(renderState);
   renderState(store.getState());
+
+  // 非同步載入跨場精華雙索引（不阻塞 pirates.json 首次渲染）
+  let lastHighlightsStatus = highlightsStore.getStatus();
+  let lastLoadedSeasonsCount = highlightsStore.getLoadedSeasons().length;
+  highlightsStore.subscribe(() => {
+    header.updateCartBadge(
+      highlightsStore.getCartCount(),
+      highlightsStore.isAvailable()
+    );
+    const nextStatus = highlightsStore.getStatus();
+    const statusChanged = nextStatus !== lastHighlightsStatus;
+    lastHighlightsStatus = nextStatus;
+
+    const nextLoadedSeasonsCount = highlightsStore.getLoadedSeasons().length;
+    const seasonsChanged = nextLoadedSeasonsCount !== lastLoadedSeasonsCount;
+    lastLoadedSeasonsCount = nextLoadedSeasonsCount;
+
+    const curTab = store.getState().tab;
+    if (
+      (statusChanged || seasonsChanged) &&
+      (curTab === "opponents" || curTab === "clips" || curTab === "reel")
+    ) {
+      renderState(store.getState());
+    } else if (curTab === "reel") {
+      playerReelView.syncCartState();
+    }
+  });
+  void highlightsStore.load();
 }
 
 async function bootstrap(): Promise<void> {

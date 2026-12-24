@@ -15,6 +15,8 @@ import type { MatchViewRow, OpponentSummary } from "../types/data";
 
 export interface OpponentsViewOptions {
   onSelectOpponent: (opponent: string | null) => void;
+  getMatchHighlightCount?: (matchId: number) => number;
+  onOpenMatchHighlights?: (matchId: number) => void;
 }
 
 export interface OpponentsViewController {
@@ -142,14 +144,31 @@ export function buildExternalLinkItems(row: MatchViewRow): ExternalLinkItem[] {
   return items;
 }
 
-function createExternalLinksCell(row: MatchViewRow): Node {
+function createExternalLinksCell(
+  row: MatchViewRow,
+  highlightCount = 0,
+  onOpenHighlights?: (matchId: number) => void
+): Node {
   const items = buildExternalLinkItems(row);
-  if (items.length === 0) {
+  if (items.length === 0 && highlightCount <= 0) {
     return document.createTextNode("-");
   }
 
   const wrap = document.createElement("div");
   wrap.className = "ext-links";
+
+  if (highlightCount > 0 && onOpenHighlights) {
+    const reelBtn = document.createElement("button");
+    reelBtn.type = "button";
+    reelBtn.className = "ext-link ext-link--reel-play";
+    reelBtn.textContent = `▶ 精華 (${highlightCount})`;
+    reelBtn.setAttribute(
+      "aria-label",
+      `開啟 ${row.matchDateIso ?? ""} ${row.teamName} 對 ${row.opponentTeam ?? ""} 跨場連播抽屜（共 ${highlightCount} 球）`
+    );
+    reelBtn.addEventListener("click", () => onOpenHighlights(row.id));
+    wrap.append(reelBtn);
+  }
 
   for (const item of items) {
     const a = document.createElement("a");
@@ -398,9 +417,26 @@ export function createOpponentsView(
     resetOrderBtn.disabled = isDefaultColumnOrder(keys);
   };
 
+  const tableColumns: readonly TableColumn<MatchViewRow>[] =
+    options.getMatchHighlightCount && options.onOpenMatchHighlights
+      ? MATCH_COLUMNS.map((col) =>
+          col.key === "links"
+            ? {
+                ...col,
+                renderCell: (r: MatchViewRow) =>
+                  createExternalLinksCell(
+                    r,
+                    options.getMatchHighlightCount?.(r.id) ?? 0,
+                    options.onOpenMatchHighlights
+                  ),
+              }
+            : col
+        )
+      : MATCH_COLUMNS;
+
   const table = createDataTable<MatchViewRow>({
     caption: "賽程戰果、官網戰況與比賽影片連結明細表",
-    columns: MATCH_COLUMNS,
+    columns: tableColumns,
     rows: [],
     emptyMessage: "目前篩選條件下無符合的賽程紀錄。",
     reorderableColumns: true,

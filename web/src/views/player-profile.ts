@@ -42,6 +42,7 @@ import type { EraInnings, PiratesDataset } from "../types/data";
 export interface PlayerProfileViewOptions {
   onSelectPlayer: (playerUid: string) => void;
   onOpenPlayerClips?: (playerUid: string) => void;
+  onOpenPlayerReel?: (playerUid: string) => void;
 }
 
 export interface PlayerProfileViewController {
@@ -135,6 +136,17 @@ export function createPlayerProfileView(
     }
   });
 
+  const reelBtn = document.createElement("button");
+  reelBtn.type = "button";
+  reelBtn.className = "btn";
+  reelBtn.textContent = "🎞️ 精華影音剪輯";
+  reelBtn.hidden = !options.onOpenPlayerReel;
+  reelBtn.addEventListener("click", () => {
+    if (currentEffectiveUid && options.onOpenPlayerReel) {
+      options.onOpenPlayerReel(currentEffectiveUid);
+    }
+  });
+
   const copyBtn = document.createElement("button");
   copyBtn.type = "button";
   copyBtn.className = "btn btn-primary";
@@ -169,7 +181,7 @@ export function createPlayerProfileView(
     }, 2600);
   });
 
-  shareGroup.append(clipsBtn, copyBtn, copyStatus);
+  shareGroup.append(clipsBtn, reelBtn, copyBtn, copyStatus);
   topControls.append(comboboxHost, shareGroup);
 
   // 2. 球員履歷摘要卡
@@ -289,6 +301,7 @@ export function createPlayerProfileView(
       if (!effectiveUid) {
         currentEffectiveUid = null;
         clipsBtn.disabled = true;
+        reelBtn.disabled = true;
         profileCard.hidden = true;
         chartsContainer.hidden = true;
         battingTable.element.hidden = true;
@@ -300,6 +313,7 @@ export function createPlayerProfileView(
 
       currentEffectiveUid = effectiveUid;
       clipsBtn.disabled = false;
+      reelBtn.disabled = false;
       profileCard.hidden = false;
       const history = getPlayerHistory(
         dataset,

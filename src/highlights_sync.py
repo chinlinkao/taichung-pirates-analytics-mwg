@@ -73,6 +73,8 @@ YOUTUBE_SCOPES = ["https://www.googleapis.com/auth/youtube"]
 SHEETS_SCOPES = ["https://www.googleapis.com/auth/spreadsheets"]
 SCOPES = DRIVE_SCOPES + YOUTUBE_SCOPES
 DEFAULT_QUEUE_SHEETS: tuple[str, ...] = ("new_games_queue", "baseball_pa_batch_queue")
+DEFAULT_CHAPTER_STATE_PATH = Path("data/yt_chapter_backfill_state.json")
+DEFAULT_DURATIONS_MANIFEST_PATH = Path("data/segment_durations_manifest.json")
 _YOUTUBE_ID_IN_URL_RE = re.compile(r"(?:[?&]v=|youtu\.be/|/live/|/shorts/|/embed/)([A-Za-z0-9_-]{11})")
 FOLDER_MIME = "application/vnd.google-apps.folder"
 CHUNK_SIZE_BYTES = 16 * 1024 * 1024  # 16 MB
@@ -1160,6 +1162,195 @@ def writeback_highlight_to_sheet(
     return None
 
 
+def _try_build_upload_chapters(
+    conn: sqlite3.Connection,
+    ev: Any,
+    parsed: dict[str, Any],
+    manifest_cache_dir: Path | str,
+    durations_manifest_path: Path | str,
+    video_path: Optional[Path] = None,
+) -> Optional[dict[str, Any]]:
+    """上傳前嘗試依 manifest 與 DB 產生合法 YouTube 章節（0 額外 videos.update 配額）。"""
+    if ev is None:
+        return None
+    try:
+        from src.clips_manifest import load_manifest_cache_by_video_id, normalize_half_label
+        from tools.player_reel.chapters import (
+            build_chapters,
+            compute_chapter_content_hash,
+            format_clip_chapter_label,
+        )
+        from tools.player_reel.models import is_coach_pitch_player
+        from tools.player_reel.probe import read_mp4_duration_fast
+    except Exception:
+        return None
+
+    try:
+        match_ids = [int(r["id"]) for r in ev.match_rows]
+        if not match_ids:
+            return None
+
+        manifests_by_vid = load_manifest_cache_by_video_id(Path(manifest_cache_dir))
+        if not manifests_by_vid:
+            return None
+
+        # 收集對應之原直播 video_id
+        candidate_vids: list[str] = list(parsed.get("source_video_ids") or [])
+        has_mv = conn.execute(
+            "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='match_videos';"
+        ).fetchone()[0]
+        if has_mv:
+            placeholders = ",".join("?" for _ in match_ids)
+            mv_rows = conn.execute(
+                f"SELECT video_id FROM match_videos WHERE match_id IN ({placeholders});",
+                match_ids,
+            ).fetchall()
+            for row in mv_rows:
+                vid = str(row[0] or "").strip()
+                if vid and vid not in candidate_vids:
+                    candidate_vids.append(vid)
+
+        raw_clips: list[dict[str, Any]] = []
+        for vid in candidate_vids:
+            entry = manifests_by_vid.get(vid)
+            if entry is None:
+                continue
+            _, payload = entry
+            for rc in payload.get("clips") or []:
+                if isinstance(rc, dict):
+                    raw_clips.append(rc)
+        if not raw_clips:
+            return None
+
+        # 載入 DB 打席（遮罩姓名且排除教練拋打）
+        placeholders = ",".join("?" for _ in match_ids)
+        ev_rows = conn.execute(
+            f"""
+            SELECT match_id, inning, half_side, event_index, batter_uid, batter_name, event_text
+            FROM match_events
+            WHERE match_id IN ({placeholders}) AND event_type = 'pa'
+            ORDER BY inning ASC, CASE WHEN half_side = 'TOP' THEN 0 ELSE 1 END ASC, event_index ASC;
+            """,
+            match_ids,
+        ).fetchall()
+        db_by_half: dict[tuple[int, str], list[dict[str, Any]]] = {}
+        for row in ev_rows:
+            uid = str(row[4] or "")
+            bname = str(row[5] or "")
+            if not uid or is_coach_pitch_player(uid, bname):
+                continue
+            hk = (int(row[1]), str(row[2]).upper())
+            db_by_half.setdefault(hk, []).append(
+                {"batter_uid": uid, "batter_name": bname, "event_text": str(row[6] or "")}
+            )
+
+        # 優先讀取時長側車檔累計偏移；無側車檔時依 manifest 片段長度按實測片長等比縮放
+        seg_cum_by_pa: dict[str, float] = {}
+        dm_path = Path(durations_manifest_path)
+        if dm_path.exists():
+            dm_data = json.loads(dm_path.read_text(encoding="utf-8-sig"))
+            for mid in match_ids:
+                g_entry = (dm_data.get("games") or {}).get(str(mid)) or {}
+                segs = g_entry.get("segments") or {}
+                order = g_entry.get("segment_order") or sorted(segs.keys())
+                acc = 0.0
+                for sname in order:
+                    smeta = segs.get(sname) or {}
+                    dur = float(smeta.get("duration_s") or 0.0)
+                    for pid in smeta.get("pa_ids") or []:
+                        pid_norm = re.sub(r"PA_?(\d+)", lambda m: f"PA_{int(m.group(1)):02d}", str(pid), flags=re.IGNORECASE)
+                        seg_cum_by_pa.setdefault(pid_norm, acc)
+                    acc += dur
+
+        actual_video_dur = 0.0
+        if video_path is not None and video_path.exists():
+            fast_d = read_mp4_duration_fast(video_path)
+            if fast_d is not None and fast_d > 0:
+                actual_video_dur = float(fast_d)
+
+        mf_durs = [
+            max(1.0, float(rc.get("clip_end_sec") or 0.0) - float(rc.get("clip_start_sec") or 0.0))
+            for rc in raw_clips
+        ]
+        mf_total = sum(mf_durs) or 1.0
+        total_dur_s = actual_video_dur if actual_video_dur > 0 else mf_total
+        scale = total_dur_s / mf_total
+
+        half_cursor: dict[tuple[int, str], int] = {}
+        chapter_segments: list[tuple[float, str]] = []
+        acc_mf = 0.0
+        for rc, raw_d in zip(raw_clips, mf_durs):
+            raw_pa_id = str(rc.get("pa_id") or "")
+            pa_norm = re.sub(r"PA_?(\d+)", lambda m: f"PA_{int(m.group(1)):02d}", raw_pa_id, flags=re.IGNORECASE)
+            start_s = seg_cum_by_pa.get(pa_norm, acc_mf * scale)
+            acc_mf += raw_d
+
+            hk = normalize_half_label(str(rc.get("inning_half_guess") or rc.get("inning_half") or ""))
+            inn_label = f"{hk[0]}{'上' if hk[1] == 'TOP' else '下'}" if hk else ""
+            masked_name = ""
+            if hk and hk in db_by_half:
+                cur_idx = half_cursor.get(hk, 0)
+                if cur_idx < len(db_by_half[hk]):
+                    masked_name = db_by_half[hk][cur_idx]["batter_name"]
+                    half_cursor[hk] = cur_idx + 1
+            ev_label = str(rc.get("result_short") or rc.get("official_result_zh") or "PA").strip()
+            lbl = format_clip_chapter_label(inn_label, masked_name, ev_label)
+            if lbl:
+                chapter_segments.append((start_s, lbl))
+
+        entries, chapter_text, valid, _warnings = build_chapters(
+            chapter_segments,
+            total_duration_s=total_dur_s,
+        )
+        if not valid:
+            return None
+        return {
+            "chapter_text": chapter_text,
+            "chapter_count": len(entries),
+            "content_hash": compute_chapter_content_hash(chapter_text),
+            "match_ids": [str(m) for m in match_ids],
+        }
+    except Exception:
+        return None
+
+
+def _record_chapter_state_entry(
+    state_path: Path | str,
+    video_id: str,
+    chapter_info: dict[str, Any],
+) -> None:
+    """上傳夾帶章節成功後，原子更新 `data/yt_chapter_backfill_state.json`。"""
+    path = Path(state_path)
+    state: dict[str, Any] = {"schema_version": "1.0", "updated_at": None, "videos": {}}
+    if path.exists():
+        try:
+            loaded = json.loads(path.read_text(encoding="utf-8-sig"))
+            if isinstance(loaded, dict):
+                state = loaded
+                state.setdefault("schema_version", "1.0")
+                if not isinstance(state.get("videos"), dict):
+                    state["videos"] = {}
+        except (OSError, json.JSONDecodeError):
+            pass
+    now_iso = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    state["updated_at"] = now_iso
+    state["videos"][str(video_id)] = {
+        "match_ids": list(chapter_info["match_ids"]),
+        "chapter_count": int(chapter_info["chapter_count"]),
+        "content_hash": str(chapter_info["content_hash"]),
+        "status": "uploaded_with_chapters",
+        "updated_at": now_iso,
+    }
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(f".{path.name}.tmp.{os.getpid()}")
+    tmp.write_text(
+        json.dumps(state, ensure_ascii=False, indent=2, sort_keys=True) + "\n",
+        encoding="utf-8",
+        newline="\n",
+    )
+    os.replace(tmp, path)
+
+
 def sync_highlights(
     folder_id: Optional[str] = None,
     subfolder: Optional[str] = None,
@@ -1183,6 +1374,9 @@ def sync_highlights(
     writeback_sheet: bool = False,
     sheet_id: Optional[str] = None,
     sheets_service: Any = None,
+    include_chapters: bool = True,
+    chapter_state_path: Path | str = DEFAULT_CHAPTER_STATE_PATH,
+    durations_manifest_path: Path | str = DEFAULT_DURATIONS_MANIFEST_PATH,
 ) -> dict[str, Any]:
     """執行賽事精華影片偵測、標題組裝、上傳 YouTube、原子寫入註冊表與移入 uploaded/。"""
     _load_env_if_available()
@@ -1322,6 +1516,26 @@ def sync_highlights(
             parsed = match_res["parsed"]
             yt_title, yt_desc = build_highlight_youtube_metadata(file_name, ev, parsed)
 
+            chapter_info: Optional[dict[str, Any]] = None
+            if include_chapters:
+                local_vid_path = Path(item["local_path"]) if use_local else None
+                chapter_info = _try_build_upload_chapters(
+                    conn,
+                    ev,
+                    parsed,
+                    manifest_cache_dir=manifest_cache_dir,
+                    durations_manifest_path=durations_manifest_path,
+                    video_path=local_vid_path,
+                )
+                if chapter_info is not None:
+                    from tools.player_reel.chapters import upsert_chapter_block
+
+                    candidate_desc = upsert_chapter_block(yt_desc, chapter_info["chapter_text"])
+                    if len(candidate_desc) <= 5000:
+                        yt_desc = candidate_desc
+                    else:
+                        chapter_info = None
+
             size_mb = (item["size_bytes"] / (1024 * 1024)) if item.get("size_bytes") else 0.0
             match_desc = (
                 f"{match_res['status']} ({match_res['tier']}, {match_res['note']})"
@@ -1389,6 +1603,12 @@ def sync_highlights(
 
             if resolved_playlist_id:
                 add_video_to_playlist(youtube_service, resolved_playlist_id, video_id)
+
+            if chapter_info is not None:
+                try:
+                    _record_chapter_state_entry(chapter_state_path, video_id, chapter_info)
+                except Exception as st_err:
+                    print(f"    [WARN] 更新章節狀態檔失敗（不影響上傳主紀錄）：{st_err}", flush=True)
 
             # 4. 原子寫入 highlight_videos.json（防重複上傳第一道防線）
             videos_map[video_id] = {
@@ -1561,6 +1781,17 @@ def main() -> None:
         type=str,
         help="選填：指定批次佇列 Google Sheet ID（預設讀取環境變數 GDRIVE_BATCH_QUEUE_SHEET_ID）",
     )
+    parser.add_argument(
+        "--no-chapters",
+        action="store_true",
+        help="停用首次上傳時自動夾帶逐打席 YouTube 章節區塊",
+    )
+    parser.add_argument(
+        "--chapter-state-file",
+        type=str,
+        default=str(DEFAULT_CHAPTER_STATE_PATH),
+        help="YouTube 章節同步狀態檔路徑",
+    )
     args = parser.parse_args()
 
     sync_highlights(
@@ -1583,6 +1814,8 @@ def main() -> None:
         merge_min_stable_sec=args.merge_min_stable_sec,
         writeback_sheet=args.writeback_sheet,
         sheet_id=args.sheet_id,
+        include_chapters=not args.no_chapters,
+        chapter_state_path=args.chapter_state_file,
     )
 
 

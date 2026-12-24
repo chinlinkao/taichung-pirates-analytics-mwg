@@ -21,6 +21,7 @@ const DEFAULT_TAB: TabId = "opponents";
 const VALID_TABS: readonly TabId[] = [
   "opponents",
   "clips",
+  "reel",
   "player",
   "leaderboards",
   "overview",
@@ -180,7 +181,10 @@ export function serializeStateToSearch(
   if (state.tab !== DEFAULT_TAB) {
     params.set("tab", state.tab);
   }
-  if ((state.tab === "player" || state.tab === "clips") && state.selectedPlayerUid) {
+  if (
+    (state.tab === "player" || state.tab === "clips" || state.tab === "reel") &&
+    state.selectedPlayerUid
+  ) {
     params.set("uid", state.selectedPlayerUid);
   }
   if (state.eraInnings !== 7 || state.tab === "player") {

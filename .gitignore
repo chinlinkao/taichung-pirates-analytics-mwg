@@ -57,3 +57,13 @@ cookies.txt
 
 # 封存之舊版腳本與歷史文件
 OLD/
+
+# Phase 5 公開產物與側車檔納管；私有目錄、私用名冊與快取成品禁止推上 GitHub
+!web/public/data/highlights_index.json
+!data/segment_durations_manifest.json
+!data/yt_chapter_backfill_state.json
+data/private_clip_catalog.json
+config/roster_mapping.local.yaml
+.cache/player_reel/
+outputs/reels/
+

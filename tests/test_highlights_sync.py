@@ -205,6 +205,9 @@ class TestHighlightsSync(unittest.TestCase):
                 dry_run=True,
                 db_path=db_path,
                 cache_path=cache_path,
+                manifest_cache_dir=tmp_dir / "gemini_manifests",
+                chapter_state_path=tmp_dir / "yt_chapter_backfill_state.json",
+                durations_manifest_path=tmp_dir / "segment_durations_manifest.json",
             )
             self.assertEqual(summary["found"], 1)
             self.assertEqual(summary["uploaded"], 0)
@@ -271,6 +274,9 @@ class TestHighlightsSync(unittest.TestCase):
                     cache_path=cache_path,
                     drive_service=drive,
                     youtube_service=youtube,
+                    manifest_cache_dir=tmp_dir / "gemini_manifests",
+                    chapter_state_path=tmp_dir / "yt_chapter_backfill_state.json",
+                    durations_manifest_path=tmp_dir / "segment_durations_manifest.json",
                 )
 
             self.assertEqual(summary["found"], 2)
@@ -316,6 +322,9 @@ class TestHighlightsSync(unittest.TestCase):
                     cache_path=cache_q,
                     drive_service=drive_q,
                     youtube_service=youtube_q,
+                    manifest_cache_dir=tmp_dir / "gemini_manifests",
+                    chapter_state_path=tmp_dir / "yt_chapter_backfill_state.json",
+                    durations_manifest_path=tmp_dir / "segment_durations_manifest.json",
                 )
 
             self.assertEqual(summary_q["uploaded"], 1)
@@ -595,6 +604,8 @@ class TestHighlightsSync(unittest.TestCase):
                 manifest_cache_dir=cache_dir,
                 drive_service=drive,
                 youtube_service=None,
+                chapter_state_path=Path(tmp) / "yt_chapter_backfill_state.json",
+                durations_manifest_path=Path(tmp) / "segment_durations_manifest.json",
             )
             self.assertEqual(res_dry["found"], 0)
             self.assertEqual(res_dry["manifests"]["dry_run"], 1)
@@ -609,6 +620,8 @@ class TestHighlightsSync(unittest.TestCase):
                     manifest_cache_dir=cache_dir,
                     drive_service=drive,
                     youtube_service=None,
+                    chapter_state_path=Path(tmp) / "yt_chapter_backfill_state.json",
+                    durations_manifest_path=Path(tmp) / "segment_durations_manifest.json",
                 )
             self.assertEqual(res_real["uploaded"], 0)
             self.assertEqual(res_real["manifests"]["synced"], 1)
@@ -666,6 +679,8 @@ class TestHighlightsSync(unittest.TestCase):
                     import_manifests=True,
                     db_path=db_path,
                     manifest_cache_dir=cache_dir,
+                    chapter_state_path=tmp_dir / "yt_chapter_backfill_state.json",
+                    durations_manifest_path=tmp_dir / "segment_durations_manifest.json",
                 )
             mock_import.assert_called_once()
             self.assertEqual(res["manifest_import"], {"matches": 0, "updates": 0})
@@ -966,6 +981,9 @@ class TestHighlightsSync(unittest.TestCase):
                     db_path=db_path,
                     cache_path=cache_path,
                     youtube_service=youtube,
+                    manifest_cache_dir=tmp_dir / "gemini_manifests",
+                    chapter_state_path=tmp_dir / "yt_chapter_backfill_state.json",
+                    durations_manifest_path=tmp_dir / "segment_durations_manifest.json",
                 )
             mock_merge.assert_called_once()
             self.assertEqual(mock_merge.call_args.kwargs.get("min_stable_sec"), 180.0)
@@ -1016,6 +1034,124 @@ class TestHighlightsSync(unittest.TestCase):
         self.assertEqual(updated_calls[0]["body"]["values"], [["yt_highlight_url", "merge_status"]])
         self.assertEqual(updated_calls[1]["range"], "baseball_pa_batch_queue!Q2:R2")
         self.assertEqual(updated_calls[1]["body"]["values"], [["https://www.youtube.com/watch?v=HL_BACKFILL", "MERGED_UPLOADED"]])
+
+    def test_upload_embeds_chapters_and_respects_no_chapters_flag(self) -> None:
+        from src.db import get_db_connection
+        from tools.player_reel.chapters import CHAPTER_BLOCK_START
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            db_path = root / "pirates.db"
+            cache_path = root / "highlight_videos.json"
+            mf_dir = root / "manifests"
+            mf_dir.mkdir()
+            state_path = root / "chapter_state.json"
+            local_dir = root / "local_hl"
+            local_dir.mkdir()
+
+            conn = _seed_test_db(db_path)
+            try:
+                match_id = conn.execute("SELECT id FROM matches LIMIT 1;").fetchone()[0]
+                with conn:
+                    conn.execute(
+                        """
+                        INSERT OR IGNORE INTO youtube_videos
+                            (video_id, channel_id, channel_handle, url, title)
+                        VALUES (?, ?, ?, ?, ?);
+                        """,
+                        ("RAWVID12345", "ch_test", "@test", "https://www.youtube.com/watch?v=RAWVID12345", "raw"),
+                    )
+                    conn.execute(
+                        "INSERT OR IGNORE INTO match_videos (match_id, video_id, sort_order) VALUES (?, ?, 0);",
+                        (match_id, "RAWVID12345"),
+                    )
+                    for idx, bname, txt in (
+                        (1, "王〇明", "一壘安打"),
+                        (2, "林〇華", "二壘安打"),
+                        (3, "張〇愷", "全壘打"),
+                    ):
+                        uid = f"{bname}_2016-01"
+                        conn.execute(
+                            "INSERT OR IGNORE INTO players (player_uid, masked_name, birth_ym) VALUES (?, ?, ?);",
+                            (uid, bname, "2016-01"),
+                        )
+                        conn.execute(
+                            """
+                            INSERT INTO match_events
+                                (match_id, inning, half_side, event_index, event_type, batter_uid, batter_name, event_text)
+                            VALUES (?, 1, 'TOP', ?, 'pa', ?, ?, ?);
+                            """,
+                            (match_id, idx, uid, bname, txt),
+                        )
+            finally:
+                conn.close()
+
+            mf_payload = {
+                "source": "RAWVID12345",
+                "clips": [
+                    {"pa_id": "PA_01", "inning_half_guess": "1上", "result_short": "1B", "clip_start_sec": 0, "clip_end_sec": 15},
+                    {"pa_id": "PA_02", "inning_half_guess": "1上", "result_short": "2B", "clip_start_sec": 15, "clip_end_sec": 35},
+                    {"pa_id": "PA_03", "inning_half_guess": "1上", "result_short": "HR", "clip_start_sec": 35, "clip_end_sec": 60},
+                ],
+            }
+            (mf_dir / "RAWVID12345.json").write_text(
+                json.dumps(mf_payload, ensure_ascii=False), encoding="utf-8"
+            )
+
+            vid_file = local_dir / f"20260405_m{match_id}_RAWVID12345.mp4"
+            vid_file.write_bytes(b"fake-video-data")
+
+            # 1. 預設 include_chapters=True：首次 videos.insert 應夾帶自動章節區塊並寫入 state 檔
+            yt_svc_on = _FakeYoutubeService([{"id": "HL_CHAP_01", "status": {"privacyStatus": "unlisted"}}])
+            summary_on = sync_highlights(
+                local_dir=local_dir,
+                db_path=db_path,
+                cache_path=cache_path,
+                youtube_service=yt_svc_on,
+                sync_manifests=False,
+                manifest_cache_dir=mf_dir,
+                run_match=False,
+                include_chapters=True,
+                chapter_state_path=state_path,
+                durations_manifest_path=root / "no_dur.json",
+            )
+            self.assertEqual(summary_on["uploaded"], 1)
+            desc_on = yt_svc_on._videos.calls[0]["body"]["snippet"]["description"]
+            self.assertIn(CHAPTER_BLOCK_START, desc_on)
+            self.assertIn("00:00", desc_on)
+            state_data = json.loads(state_path.read_text(encoding="utf-8"))
+            self.assertIn("HL_CHAP_01", state_data["videos"])
+            self.assertEqual(state_data["videos"]["HL_CHAP_01"]["status"], "uploaded_with_chapters")
+
+            # 2. include_chapters=False (--no-chapters)：不可嵌入章節區塊
+            vid_file2 = local_dir / f"20260405_m{match_id}_RAWVID12345_part2.mp4"
+            vid_file2.write_bytes(b"fake-video-data-2")
+            yt_svc_off = _FakeYoutubeService([{"id": "HL_CHAP_02", "status": {"privacyStatus": "unlisted"}}])
+            summary_off = sync_highlights(
+                local_dir=local_dir,
+                db_path=db_path,
+                cache_path=cache_path,
+                youtube_service=yt_svc_off,
+                sync_manifests=False,
+                manifest_cache_dir=mf_dir,
+                run_match=False,
+                include_chapters=False,
+                chapter_state_path=state_path,
+                durations_manifest_path=root / "no_dur.json",
+            )
+            self.assertEqual(summary_off["uploaded"], 1)
+            desc_off = yt_svc_off._videos.calls[0]["body"]["snippet"]["description"]
+            self.assertNotIn(CHAPTER_BLOCK_START, desc_off)
+            state_data2 = json.loads(state_path.read_text(encoding="utf-8"))
+            self.assertNotIn("HL_CHAP_02", state_data2["videos"])
+
+            # 釋放 Fake YoutubeService 持有的 MediaFileUpload 檔案控制代碼（Windows 暫存目錄清理必要）
+            for svc in (yt_svc_on, yt_svc_off):
+                for call in svc._videos.calls:
+                    mb = call.get("media_body")
+                    fd = getattr(mb, "_fd", None)
+                    if fd is not None and hasattr(fd, "close"):
+                        fd.close()
 
 
 if __name__ == "__main__":

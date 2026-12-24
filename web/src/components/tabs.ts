@@ -17,6 +17,7 @@ export interface TabDefinition {
 export const MAIN_TABS: readonly TabDefinition[] = [
   { id: "opponents", label: "⚔️ 賽程戰果與對手分析" },
   { id: "clips", label: "🎬 球員影片集合" },
+  { id: "reel", label: "🎞️ 精華影音剪輯" },
   { id: "player", label: "👤 球員跨屆成長檔案" },
   { id: "leaderboards", label: "🏆 投打排行榜" },
   { id: "overview", label: "📊 分隊戰情總覽" },
@@ -56,6 +57,10 @@ export function createTabs(options: TabsOptions): TabsController {
     if (!buttons.has(tabId)) {
       return;
     }
+    const isChanged = tabId !== activeTabId;
+    if (!isChanged && !optionsArg?.focus && !optionsArg?.emit) {
+      return;
+    }
     activeTabId = tabId;
 
     for (const id of orderedIds) {
@@ -66,7 +71,7 @@ export function createTabs(options: TabsOptions): TabsController {
       if (btn) {
         btn.setAttribute("aria-selected", isSelected ? "true" : "false");
         btn.tabIndex = isSelected ? 0 : -1;
-        if (isSelected) {
+        if (isSelected && (isChanged || optionsArg?.focus)) {
           btn.scrollIntoView({ block: "nearest", inline: "nearest" });
           if (optionsArg?.focus) {
             btn.focus();

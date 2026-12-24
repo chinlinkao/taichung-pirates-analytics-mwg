@@ -441,10 +441,11 @@ describe("CSV 匯出與 URL Query 狀態同步", () => {
     expect(serializeStateToSearch(emptyAge, dataset)).toContain("age=");
   });
 
-  it("網站主頁籤順序符合指定排列（賽程戰果與對手分析 → 球員影片集合 → 球員跨屆成長檔案 → 投打排行榜 → 分隊戰情總覽）", () => {
+  it("網站主頁籤順序符合指定排列（賽程戰果與對手分析 → 球員影片集合 → 精華影音剪輯 → 球員跨屆成長檔案 → 投打排行榜 → 分隊戰情總覽）", () => {
     expect(MAIN_TABS.map((t) => t.id)).toEqual([
       "opponents",
       "clips",
+      "reel",
       "player",
       "leaderboards",
       "overview",
@@ -452,6 +453,7 @@ describe("CSV 匯出與 URL Query 狀態同步", () => {
     expect(MAIN_TABS.map((t) => t.label)).toEqual([
       "⚔️ 賽程戰果與對手分析",
       "🎬 球員影片集合",
+      "🎞️ 精華影音剪輯",
       "👤 球員跨屆成長檔案",
       "🏆 投打排行榜",
       "📊 分隊戰情總覽",

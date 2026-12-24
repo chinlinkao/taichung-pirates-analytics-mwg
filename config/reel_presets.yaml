@@ -1,0 +1,39 @@
+# 個人精華視覺模板與轉碼預設參數（公開安全設定檔）
+template_version: "1.0"
+
+colors:
+  primary_bg: "#0F172A"      # 海盜深藍背景
+  accent_gold: "#F59E0B"     # 海盜金強調色
+  text_light: "#F8FAFC"      # 高對比白文字
+  text_muted: "#CBD5E1"      # 次要說明文字
+  badge_bg: "#1E293B"        # Lower-Third 底框色
+
+font_candidates:
+  - "assets/fonts/NotoSansTC-Bold.ttf"
+  - "C:/Windows/Fonts/msjhbd.ttc"
+  - "C:/Windows/Fonts/msjh.ttc"
+  - "/System/Library/Fonts/PingFang.ttc"
+  - "/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc"
+
+intro_duration_s: 3.0
+outro_duration_s: 3.0
+lower_third_margin_s: 0.3
+
+canonical_spec:
+  width: 1920
+  height: 1080
+  fps: 30
+  video_track_timescale: 30000
+  vcodec: "libx264"
+  preset: "fast"
+  crf: 20
+  pix_fmt: "yuv420p"
+  color_space: "bt709"
+  acodec: "aac"
+  audio_bitrate: "192k"
+  sample_rate: 48000
+  channels: 2
+
+default_storage:
+  local_mount_root: "G:/我的雲端硬碟/pirates_baseball/highlights"
+  rclone_remote: "gdrive:pirates_baseball/highlights"

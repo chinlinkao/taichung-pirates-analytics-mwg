@@ -1,0 +1,785 @@
+{
+  "schema_version": "1.0",
+  "updated_at": "2026-12-24T08:48:36Z",
+  "videos": {
+    "0Au2EcO-vwk": {
+      "chapter_count": 43,
+      "content_hash": "3448e7b001a6ca6b",
+      "match_ids": [
+        "30"
+      ],
+      "status": "updated",
+      "updated_at": "2026-12-24T08:45:44Z"
+    },
+    "0TCCz3JWbbs": {
+      "chapter_count": 44,
+      "content_hash": "d5843166821c0e9e",
+      "match_ids": [
+        "172"
+      ],
+      "status": "updated",
+      "updated_at": "2026-12-24T08:45:47Z"
+    },
+    "1IZHUP2H-c8": {
+      "chapter_count": 46,
+      "content_hash": "5d5451332e5861ea",
+      "match_ids": [
+        "2353"
+      ],
+      "status": "updated",
+      "updated_at": "2026-12-24T08:45:48Z"
+    },
+    "1jPRBc-PssY": {
+      "chapter_count": 59,
+      "content_hash": "3bd47c8d540e93f6",
+      "match_ids": [
+        "140"
+      ],
+      "status": "updated",
+      "updated_at": "2026-12-24T08:45:49Z"
+    },
+    "24SQiOS5PnA": {
+      "chapter_count": 44,
+      "content_hash": "566e76f5272ab8f0",
+      "match_ids": [
+        "141"
+      ],
+      "status": "updated",
+      "updated_at": "2026-12-24T08:45:50Z"
+    },
+    "28i72W4MZ-o": {
+      "chapter_count": 43,
+      "content_hash": "f29b790c7f030dee",
+      "match_ids": [
+        "148"
+      ],
+      "status": "updated",
+      "updated_at": "2026-12-24T08:45:52Z"
+    },
+    "2A3rcFhFmGo": {
+      "chapter_count": 53,
+      "content_hash": "a01bf438fa2b9b83",
+      "match_ids": [
+        "2468"
+      ],
+      "status": "updated",
+      "updated_at": "2026-12-24T08:45:53Z"
+    },
+    "2k6D9o5qHB8": {
+      "chapter_count": 41,
+      "content_hash": "908d4ef68d4961ec",
+      "match_ids": [
+        "154",
+        "83"
+      ],
+      "status": "updated",
+      "updated_at": "2026-12-24T08:45:55Z"
+    },
+    "3jI3aghfMNk": {
+      "chapter_count": 50,
+      "content_hash": "51476ec8d3048f8d",
+      "match_ids": [
+        "165"
+      ],
+      "status": "updated",
+      "updated_at": "2026-12-24T08:45:56Z"
+    },
+    "5PsRfqglMOU": {
+      "chapter_count": 45,
+      "content_hash": "e843353edbcf8f50",
+      "match_ids": [
+        "25"
+      ],
+      "status": "updated",
+      "updated_at": "2026-12-24T08:45:57Z"
+    },
+    "6rT3E0zCEs0": {
+      "chapter_count": 59,
+      "content_hash": "cbf598513e89a5b4",
+      "match_ids": [
+        "133",
+        "69"
+      ],
+      "status": "updated",
+      "updated_at": "2026-12-24T08:45:58Z"
+    },
+    "7iZFC6KI0PI": {
+      "chapter_count": 45,
+      "content_hash": "b64cdc47319f6834",
+      "match_ids": [
+        "156"
+      ],
+      "status": "updated",
+      "updated_at": "2026-12-24T08:46:00Z"
+    },
+    "9KFrPHdCBnU": {
+      "chapter_count": 37,
+      "content_hash": "2563f5726e48c20d",
+      "match_ids": [
+        "138"
+      ],
+      "status": "updated",
+      "updated_at": "2026-12-24T08:46:01Z"
+    },
+    "9WzneKD5Dv0": {
+      "chapter_count": 35,
+      "content_hash": "628fe49eff58f6a9",
+      "match_ids": [
+        "41"
+      ],
+      "status": "updated",
+      "updated_at": "2026-12-24T08:46:02Z"
+    },
+    "9_K3iIA2uAQ": {
+      "chapter_count": 43,
+      "content_hash": "c987a4f188953162",
+      "match_ids": [
+        "149"
+      ],
+      "status": "updated",
+      "updated_at": "2026-12-24T08:46:04Z"
+    },
+    "AGhT-w574Rg": {
+      "chapter_count": 38,
+      "content_hash": "ba2bf0f680c30e92",
+      "match_ids": [
+        "37"
+      ],
+      "status": "updated",
+      "updated_at": "2026-12-24T08:46:05Z"
+    },
+    "B8CpGqAwqsc": {
+      "chapter_count": 33,
+      "content_hash": "ce670d36159cac0e",
+      "match_ids": [
+        "29"
+      ],
+      "status": "updated",
+      "updated_at": "2026-12-24T08:46:06Z"
+    },
+    "ChHOF5wt_6A": {
+      "chapter_count": 42,
+      "content_hash": "ae42127129cb0ea9",
+      "match_ids": [
+        "157"
+      ],
+      "status": "updated",
+      "updated_at": "2026-12-24T08:46:08Z"
+    },
+    "ClnUKDg1P80": {
+      "chapter_count": 44,
+      "content_hash": "b820093b3565768d",
+      "match_ids": [
+        "168"
+      ],
+      "status": "updated",
+      "updated_at": "2026-12-24T08:46:09Z"
+    },
+    "Cz2CiA9F_-g": {
+      "chapter_count": 40,
+      "content_hash": "45be1042da56aed8",
+      "match_ids": [
+        "130",
+        "65"
+      ],
+      "status": "updated",
+      "updated_at": "2026-12-24T08:46:10Z"
+    },
+    "DJdYXWeWOio": {
+      "chapter_count": 45,
+      "content_hash": "b76115e7d5be00d9",
+      "match_ids": [
+        "91"
+      ],
+      "status": "updated",
+      "updated_at": "2026-12-24T08:47:14Z"
+    },
+    "DldOXPWFX00": {
+      "chapter_count": 39,
+      "content_hash": "91baf62d6aac6304",
+      "match_ids": [
+        "94"
+      ],
+      "status": "updated",
+      "updated_at": "2026-12-24T08:47:16Z"
+    },
+    "GFDGACgfXkQ": {
+      "chapter_count": 33,
+      "content_hash": "5d4e1ed4a615d71e",
+      "match_ids": [
+        "150"
+      ],
+      "status": "updated",
+      "updated_at": "2026-12-24T08:47:17Z"
+    },
+    "H4ib-_i19eo": {
+      "chapter_count": 39,
+      "content_hash": "e1c5aa9980a8d4c1",
+      "match_ids": [
+        "151"
+      ],
+      "status": "updated",
+      "updated_at": "2026-12-24T08:47:18Z"
+    },
+    "HR7gV0Pwy0Y": {
+      "chapter_count": 38,
+      "content_hash": "a2491c2554c64959",
+      "match_ids": [
+        "98"
+      ],
+      "status": "updated",
+      "updated_at": "2026-12-24T08:47:19Z"
+    },
+    "IMgM6f5f9Jg": {
+      "chapter_count": 54,
+      "content_hash": "7bc9aa466462b2f7",
+      "match_ids": [
+        "77"
+      ],
+      "status": "updated",
+      "updated_at": "2026-12-24T08:47:20Z"
+    },
+    "JDopwupEihc": {
+      "chapter_count": 53,
+      "content_hash": "eb99002a6e61ddd7",
+      "match_ids": [
+        "147"
+      ],
+      "status": "updated",
+      "updated_at": "2026-12-24T08:47:22Z"
+    },
+    "KoxvhWVhFhU": {
+      "chapter_count": 43,
+      "content_hash": "69abe7237e6586cc",
+      "match_ids": [
+        "87"
+      ],
+      "status": "updated",
+      "updated_at": "2026-12-24T08:47:23Z"
+    },
+    "LhAbJVQvh2I": {
+      "chapter_count": 48,
+      "content_hash": "00b862b0f6391cbe",
+      "match_ids": [
+        "155"
+      ],
+      "status": "updated",
+      "updated_at": "2026-12-24T08:47:24Z"
+    },
+    "M_g1lLYxTkE": {
+      "chapter_count": 32,
+      "content_hash": "f3b1d9676c19a3d8",
+      "match_ids": [
+        "105"
+      ],
+      "status": "updated",
+      "updated_at": "2026-12-24T08:47:25Z"
+    },
+    "N1704fSq8pI": {
+      "chapter_count": 41,
+      "content_hash": "5f283b27aef5f9dd",
+      "match_ids": [
+        "84"
+      ],
+      "status": "updated",
+      "updated_at": "2026-12-24T08:47:27Z"
+    },
+    "NQTPqU-pvGg": {
+      "chapter_count": 57,
+      "content_hash": "2f05c42fb6166953",
+      "match_ids": [
+        "75"
+      ],
+      "status": "updated",
+      "updated_at": "2026-12-24T08:47:28Z"
+    },
+    "NXhpku0-q0k": {
+      "chapter_count": 46,
+      "content_hash": "ffb45db8e5bb5105",
+      "match_ids": [
+        "129"
+      ],
+      "status": "updated",
+      "updated_at": "2026-12-24T08:47:29Z"
+    },
+    "NywewEaKbqg": {
+      "chapter_count": 47,
+      "content_hash": "472ac1678a268027",
+      "match_ids": [
+        "136"
+      ],
+      "status": "updated",
+      "updated_at": "2026-12-24T08:47:31Z"
+    },
+    "NyyI-HnoaEs": {
+      "chapter_count": 44,
+      "content_hash": "ab17cef9205a91b0",
+      "match_ids": [
+        "103"
+      ],
+      "status": "updated",
+      "updated_at": "2026-12-24T08:47:32Z"
+    },
+    "Pz6dfFrIqj0": {
+      "chapter_count": 59,
+      "content_hash": "e1e50c2f27f7071e",
+      "match_ids": [
+        "166"
+      ],
+      "status": "updated",
+      "updated_at": "2026-12-24T08:47:33Z"
+    },
+    "Qx8HEi1_ZdQ": {
+      "chapter_count": 34,
+      "content_hash": "263fa6520005fb4e",
+      "match_ids": [
+        "135"
+      ],
+      "status": "updated",
+      "updated_at": "2026-12-24T08:47:35Z"
+    },
+    "R42XzWgUMJU": {
+      "chapter_count": 55,
+      "content_hash": "9ec0724249bb9f6a",
+      "match_ids": [
+        "7337"
+      ],
+      "status": "updated",
+      "updated_at": "2026-12-24T08:45:26Z"
+    },
+    "RvZKrznUrtU": {
+      "chapter_count": 61,
+      "content_hash": "25521a9091d9e1e8",
+      "match_ids": [
+        "170"
+      ],
+      "status": "updated",
+      "updated_at": "2026-12-24T08:47:36Z"
+    },
+    "VOqY8Jc05GA": {
+      "chapter_count": 39,
+      "content_hash": "1d9f460d38c8127d",
+      "match_ids": [
+        "89"
+      ],
+      "status": "updated",
+      "updated_at": "2026-12-24T08:47:37Z"
+    },
+    "W9Gkyt29iik": {
+      "chapter_count": 42,
+      "content_hash": "2895816d754abc99",
+      "match_ids": [
+        "152"
+      ],
+      "status": "updated",
+      "updated_at": "2026-12-24T08:47:39Z"
+    },
+    "WHTJ2oyHjkI": {
+      "chapter_count": 46,
+      "content_hash": "f7cd2225c9817b9e",
+      "match_ids": [
+        "86"
+      ],
+      "status": "updated",
+      "updated_at": "2026-12-24T08:47:40Z"
+    },
+    "Wy0sw13jAvA": {
+      "chapter_count": 36,
+      "content_hash": "8d8ece38a437872e",
+      "match_ids": [
+        "102"
+      ],
+      "status": "updated",
+      "updated_at": "2026-12-24T08:47:41Z"
+    },
+    "XBfqdgXm7e4": {
+      "chapter_count": 46,
+      "content_hash": "cf8c117e94cb29ff",
+      "match_ids": [
+        "90"
+      ],
+      "status": "updated",
+      "updated_at": "2026-12-24T08:47:43Z"
+    },
+    "XRLHu2d0ht8": {
+      "chapter_count": 35,
+      "content_hash": "8777006763f5309d",
+      "match_ids": [
+        "88"
+      ],
+      "status": "updated",
+      "updated_at": "2026-12-24T08:47:43Z"
+    },
+    "Xfl4tqYc4bY": {
+      "chapter_count": 56,
+      "content_hash": "978298db4e95a396",
+      "match_ids": [
+        "78"
+      ],
+      "status": "updated",
+      "updated_at": "2026-12-24T08:47:45Z"
+    },
+    "Xo1T0gJvmpU": {
+      "chapter_count": 42,
+      "content_hash": "b69986977789c9ad",
+      "match_ids": [
+        "100"
+      ],
+      "status": "updated",
+      "updated_at": "2026-12-24T08:47:46Z"
+    },
+    "YCNvy1TQs_Y": {
+      "chapter_count": 42,
+      "content_hash": "f89cab411001740e",
+      "match_ids": [
+        "175"
+      ],
+      "status": "updated",
+      "updated_at": "2026-12-24T08:47:47Z"
+    },
+    "YSX4ZmGOlPA": {
+      "chapter_count": 52,
+      "content_hash": "33d30fb79d14f826",
+      "match_ids": [
+        "144"
+      ],
+      "status": "updated",
+      "updated_at": "2026-12-24T08:47:49Z"
+    },
+    "Yng3jfYYjY8": {
+      "chapter_count": 39,
+      "content_hash": "fc9874d92f719580",
+      "match_ids": [
+        "42"
+      ],
+      "status": "updated",
+      "updated_at": "2026-12-24T08:47:50Z"
+    },
+    "ZXJ0fe3qTLQ": {
+      "chapter_count": 29,
+      "content_hash": "93744d1a40e02704",
+      "match_ids": [
+        "36"
+      ],
+      "status": "updated",
+      "updated_at": "2026-12-24T08:47:51Z"
+    },
+    "_RxB8Vz1L6s": {
+      "chapter_count": 36,
+      "content_hash": "989da2e2b46da5d9",
+      "match_ids": [
+        "73"
+      ],
+      "status": "updated",
+      "updated_at": "2026-12-24T08:47:53Z"
+    },
+    "_cOktSD4Z0g": {
+      "chapter_count": 58,
+      "content_hash": "7a24366eaf2dec5c",
+      "match_ids": [
+        "4802",
+        "4835"
+      ],
+      "status": "updated",
+      "updated_at": "2026-12-24T08:47:54Z"
+    },
+    "asjfMAT3PBM": {
+      "chapter_count": 50,
+      "content_hash": "30b6aaae5f0b1dca",
+      "match_ids": [
+        "174"
+      ],
+      "status": "updated",
+      "updated_at": "2026-12-24T08:47:55Z"
+    },
+    "ckOFmNBV_qE": {
+      "chapter_count": 38,
+      "content_hash": "073007e44ae10fb2",
+      "match_ids": [
+        "96"
+      ],
+      "status": "updated",
+      "updated_at": "2026-12-24T08:47:56Z"
+    },
+    "e6wG5j8Y154": {
+      "chapter_count": 48,
+      "content_hash": "509bf8837d6eb14d",
+      "match_ids": [
+        "82"
+      ],
+      "status": "updated",
+      "updated_at": "2026-12-24T08:47:57Z"
+    },
+    "fP8h6EAsgPg": {
+      "chapter_count": 47,
+      "content_hash": "d0313f48a7ac3819",
+      "match_ids": [
+        "4834"
+      ],
+      "status": "updated",
+      "updated_at": "2026-12-24T08:47:59Z"
+    },
+    "ffRZyy5rQAw": {
+      "chapter_count": 54,
+      "content_hash": "abb5f8da898c469d",
+      "match_ids": [
+        "169"
+      ],
+      "status": "updated",
+      "updated_at": "2026-12-24T08:48:00Z"
+    },
+    "ftXp6ILyhGE": {
+      "chapter_count": 41,
+      "content_hash": "111767fe827091eb",
+      "match_ids": [
+        "104"
+      ],
+      "status": "updated",
+      "updated_at": "2026-12-24T08:48:01Z"
+    },
+    "g4MsvrQqs5k": {
+      "chapter_count": 39,
+      "content_hash": "b8b25677e9c7029a",
+      "match_ids": [
+        "3879"
+      ],
+      "status": "updated",
+      "updated_at": "2026-12-24T08:48:02Z"
+    },
+    "gN2W9NrDwuc": {
+      "chapter_count": 46,
+      "content_hash": "d2031bac1c7d0a7d",
+      "match_ids": [
+        "99"
+      ],
+      "status": "updated",
+      "updated_at": "2026-12-24T08:48:03Z"
+    },
+    "hQVYnopS4aw": {
+      "chapter_count": 22,
+      "content_hash": "fbb55511d9cfdf13",
+      "match_ids": [
+        "33"
+      ],
+      "status": "updated",
+      "updated_at": "2026-12-24T08:48:04Z"
+    },
+    "hU6lBjZJaSQ": {
+      "chapter_count": 56,
+      "content_hash": "2cc6436b03dcad68",
+      "match_ids": [
+        "79"
+      ],
+      "status": "updated",
+      "updated_at": "2026-12-24T08:48:06Z"
+    },
+    "hmnPoRAfKGI": {
+      "chapter_count": 32,
+      "content_hash": "24cd4920592296f3",
+      "match_ids": [
+        "38"
+      ],
+      "status": "updated",
+      "updated_at": "2026-12-24T08:48:07Z"
+    },
+    "hvGEUV2OwJg": {
+      "chapter_count": 31,
+      "content_hash": "741e7c9f51b28284",
+      "match_ids": [
+        "137",
+        "70"
+      ],
+      "status": "updated",
+      "updated_at": "2026-12-24T08:48:08Z"
+    },
+    "i23Tq7AuWeY": {
+      "chapter_count": 36,
+      "content_hash": "4ed1a134774102fb",
+      "match_ids": [
+        "145"
+      ],
+      "status": "updated",
+      "updated_at": "2026-12-24T08:48:10Z"
+    },
+    "i_OL8TXcqMk": {
+      "chapter_count": 44,
+      "content_hash": "5c5b25ed19c27d9d",
+      "match_ids": [
+        "71"
+      ],
+      "status": "updated",
+      "updated_at": "2026-12-24T08:48:11Z"
+    },
+    "iv8Ua_mJo-M": {
+      "chapter_count": 48,
+      "content_hash": "412cb170d4752d45",
+      "match_ids": [
+        "142"
+      ],
+      "status": "updated",
+      "updated_at": "2026-12-24T08:48:12Z"
+    },
+    "iyYkcicOj20": {
+      "chapter_count": 40,
+      "content_hash": "775393c99be8d6de",
+      "match_ids": [
+        "176"
+      ],
+      "status": "updated",
+      "updated_at": "2026-12-24T08:48:14Z"
+    },
+    "kiuKAlEjYOE": {
+      "chapter_count": 48,
+      "content_hash": "efd193bb666b654e",
+      "match_ids": [
+        "3848"
+      ],
+      "status": "updated",
+      "updated_at": "2026-12-24T08:48:15Z"
+    },
+    "nnOQTlsiuLU": {
+      "chapter_count": 47,
+      "content_hash": "f4efc65b2629bfb5",
+      "match_ids": [
+        "107"
+      ],
+      "status": "updated",
+      "updated_at": "2026-12-24T08:48:16Z"
+    },
+    "nxasuIF5yR4": {
+      "chapter_count": 43,
+      "content_hash": "b194eab9c265066e",
+      "match_ids": [
+        "3880"
+      ],
+      "status": "updated",
+      "updated_at": "2026-12-24T08:48:18Z"
+    },
+    "oRGQqB1yYkQ": {
+      "chapter_count": 45,
+      "content_hash": "732be2704a2ecc05",
+      "match_ids": [
+        "106"
+      ],
+      "status": "updated",
+      "updated_at": "2026-12-24T08:48:19Z"
+    },
+    "ob0zixttF6Y": {
+      "chapter_count": 36,
+      "content_hash": "772876e235f4f1db",
+      "match_ids": [
+        "27"
+      ],
+      "status": "updated",
+      "updated_at": "2026-12-24T08:48:20Z"
+    },
+    "oo67Gs3fktg": {
+      "chapter_count": 52,
+      "content_hash": "320e33274cad3539",
+      "match_ids": [
+        "80"
+      ],
+      "status": "updated",
+      "updated_at": "2026-12-24T08:48:22Z"
+    },
+    "oxZfBwlzJsw": {
+      "chapter_count": 36,
+      "content_hash": "332e86d28aa721fc",
+      "match_ids": [
+        "64"
+      ],
+      "status": "updated",
+      "updated_at": "2026-12-24T08:48:23Z"
+    },
+    "qZCgrBmeyog": {
+      "chapter_count": 30,
+      "content_hash": "193d1f6860cb5f8a",
+      "match_ids": [
+        "95"
+      ],
+      "status": "updated",
+      "updated_at": "2026-12-24T08:48:24Z"
+    },
+    "t_Wj8dvhOO0": {
+      "chapter_count": 41,
+      "content_hash": "06add847c25378d2",
+      "match_ids": [
+        "167"
+      ],
+      "status": "updated",
+      "updated_at": "2026-12-24T08:48:25Z"
+    },
+    "tn0ddHnYIOw": {
+      "chapter_count": 36,
+      "content_hash": "f642ef2d4aad7e2d",
+      "match_ids": [
+        "92"
+      ],
+      "status": "updated",
+      "updated_at": "2026-12-24T08:48:27Z"
+    },
+    "u-QtOzM-RoI": {
+      "chapter_count": 39,
+      "content_hash": "473fdfa9b6e8d058",
+      "match_ids": [
+        "39"
+      ],
+      "status": "updated",
+      "updated_at": "2026-12-24T08:48:28Z"
+    },
+    "uGXZkPksAmE": {
+      "chapter_count": 33,
+      "content_hash": "afface2bb392b9f7",
+      "match_ids": [
+        "4801"
+      ],
+      "status": "updated",
+      "updated_at": "2026-12-24T08:48:30Z"
+    },
+    "vXxGsT2W7AI": {
+      "chapter_count": 41,
+      "content_hash": "3c5ea530b1cc8571",
+      "match_ids": [
+        "101"
+      ],
+      "status": "updated",
+      "updated_at": "2026-12-24T08:48:31Z"
+    },
+    "vzb8scdV51Q": {
+      "chapter_count": 39,
+      "content_hash": "9ea745533b540572",
+      "match_ids": [
+        "97"
+      ],
+      "status": "updated",
+      "updated_at": "2026-12-24T08:48:32Z"
+    },
+    "wGfdASHDhV0": {
+      "chapter_count": 25,
+      "content_hash": "2844ddf95be5833a",
+      "match_ids": [
+        "139"
+      ],
+      "status": "updated",
+      "updated_at": "2026-12-24T08:48:33Z"
+    },
+    "y5sulfeQga4": {
+      "chapter_count": 40,
+      "content_hash": "2083bb0ae48b13b5",
+      "match_ids": [
+        "85"
+      ],
+      "status": "updated",
+      "updated_at": "2026-12-24T08:48:34Z"
+    },
+    "yAWUniA4A-0": {
+      "chapter_count": 60,
+      "content_hash": "cd18be953b680712",
+      "match_ids": [
+        "177"
+      ],
+      "status": "updated",
+      "updated_at": "2026-12-24T08:48:36Z"
+    }
+  }
+}

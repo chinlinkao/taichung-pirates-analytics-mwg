@@ -235,6 +235,8 @@ jobs:
           python -u src/export_clips_json.py
           python -u src/verify.py
           python -u src/export_json.py
+          python -u scripts/build_highlights_index.py --offline-public-only
+          python -u scripts/check_privacy_hygiene.py
 
       - name: 檢查精華註冊表與靜態 JSON 是否有實質異動
         id: detect
@@ -251,7 +253,7 @@ jobs:
               with open(out_path, "a", encoding="utf-8") as f:
                   f.write(f"{name}={value}\n")
 
-          # 1. 檢查註冊表、覆寫檔、Manifest 快取與 Gameday/Audit 網頁是否有變更
+          # 1. 檢查註冊表、覆寫檔、Manifest 快取與 Gameday/Audit 網頁及分片索引是否有變更
           files_diff = subprocess.run(
               [
                   "git",
@@ -265,7 +267,10 @@ jobs:
                   "data/gemini_manifests",
                   "data/player_clip_overrides.csv",
                   "data/review_pages",
+                  "data/yt_chapter_backfill_state.json",
                   "web/public/gameday",
+                  "web/public/data/highlights_meta.json",
+                  "web/public/data/highlights_*.json",
               ],
               capture_output=True,
               text=True,
@@ -273,12 +278,13 @@ jobs:
           )
           meta_files_changed = bool(files_diff.stdout.strip())
 
-          # 2. 比對新舊 pirates.json 與 player-clips.json（排除 meta.generated_at）
+          # 2. 比對新舊 pirates.json / player-clips.json / highlights_index.json（排除 generated_at）
           def _json_payload_changed(rel_path: str) -> bool:
               p = Path(rel_path)
               if not p.exists():
                   return False
               new_data = json.loads(p.read_text(encoding="utf-8"))
+              new_data.pop("generated_at", None)
               if isinstance(new_data.get("meta"), dict):
                   new_data["meta"].pop("generated_at", None)
 
@@ -290,6 +296,7 @@ jobs:
               if old_res.returncode != 0:
                   return True
               old_data = json.loads(old_res.stdout)
+              old_data.pop("generated_at", None)
               if isinstance(old_data.get("meta"), dict):
                   old_data["meta"].pop("generated_at", None)
               return old_data != new_data
@@ -297,6 +304,7 @@ jobs:
           json_changed = (
               _json_payload_changed("web/public/data/pirates.json")
               or _json_payload_changed("web/public/data/player-clips.json")
+              or _json_payload_changed("web/public/data/highlights_index.json")
           )
 
           if meta_files_changed or json_changed:
@@ -312,6 +320,7 @@ jobs:
                       "data/pirates.db",
                       "web/public/data/pirates.json",
                       "web/public/data/player-clips.json",
+                      "web/public/data/highlights_index.json",
                       "data/highlight_videos.json",
                       "data/highlight_match_mapping_report.csv",
                       "data/highlight_manual_overrides.csv",
@@ -320,10 +329,19 @@ jobs:
                       "data/gemini_manifests",
                       "data/player_clip_overrides.csv",
                       "data/review_pages",
+                      "data/yt_chapter_backfill_state.json",
                       "web/public/gameday",
                   ],
                   check=False,
               )
+              # 若存在分片索引檔，一併還原
+              shard_paths = [
+                  str(p)
+                  for p in sorted(Path("web/public/data").glob("highlights_*.json"))
+                  if p.name != "highlights_index.json"
+              ]
+              if shard_paths:
+                  subprocess.run(["git", "checkout", "--", *shard_paths], check=False)
               write_output("data_changed", "false")
           EOF
 
@@ -333,7 +351,12 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -- "data/pirates.db" "web/public/data/pirates.json" "web/public/data/player-clips.json" "data/highlight_videos.json" "data/highlight_match_mapping_report.csv" "data/highlight_manual_overrides.csv" "data/youtube_videos.json" "data/youtube_match_mapping_report.csv" "data/gemini_manifests" "data/player_clip_overrides.csv" "data/review_pages" "web/public/gameday"
+          git add -- "data/pirates.db" "web/public/data/pirates.json" "web/public/data/player-clips.json" "web/public/data/highlights_index.json" "data/highlight_videos.json" "data/highlight_match_mapping_report.csv" "data/highlight_manual_overrides.csv" "data/youtube_videos.json" "data/youtube_match_mapping_report.csv" "data/gemini_manifests" "data/player_clip_overrides.csv" "data/review_pages" "data/yt_chapter_backfill_state.json" "web/public/gameday"
+          shopt -s nullglob
+          shard_files=(web/public/data/highlights_meta.json web/public/data/highlights_[0-9][0-9][0-9][0-9].json)
+          if [ ${#shard_files[@]} -gt 0 ]; then
+            git add -- "${shard_files[@]}"
+          fi
           git commit -m "chore(highlights): 自動同步賽事精華影片與戰情看板 [skip ci]"
           git pull --rebase origin main
           git push origin main

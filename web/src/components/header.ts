@@ -14,6 +14,7 @@ export interface HeaderOptions {
   activeFilterCount: number;
   manualSyncUrl?: string;
   onOpenLocalClipsUpdater?: () => void;
+  onOpenReelCart?: () => void;
   onOpenMobileFilters: () => void;
   onThemeChange?: (resolvedTheme: ResolvedTheme) => void;
 }
@@ -21,6 +22,7 @@ export interface HeaderOptions {
 export interface HeaderController {
   element: HTMLElement;
   updateFilterBadge: (count: number) => void;
+  updateCartBadge: (count: number, available: boolean) => void;
   setLocalClipsUpdating: (running: boolean) => void;
   getResolvedTheme: () => ResolvedTheme;
   destroy: () => void;
@@ -174,6 +176,30 @@ export function createHeader(options: HeaderOptions): HeaderController {
     });
   }
 
+  // 精華剪輯車捷徑按鈕（僅於 highlights_index.json 載入成功時顯示）
+  let cartBtn: HTMLButtonElement | null = null;
+  let cartBadge: HTMLSpanElement | null = null;
+  if (options.onOpenReelCart) {
+    const openCart = options.onOpenReelCart;
+    cartBtn = document.createElement("button");
+    cartBtn.type = "button";
+    cartBtn.className = "btn header-cart-btn";
+    cartBtn.setAttribute("aria-haspopup", "dialog");
+    cartBtn.hidden = true;
+
+    const cartLabel = document.createElement("span");
+    cartLabel.textContent = "🛒 剪輯車";
+
+    cartBadge = document.createElement("span");
+    cartBadge.className = "badge-count";
+    cartBadge.hidden = true;
+
+    cartBtn.append(cartLabel, cartBadge);
+    cartBtn.addEventListener("click", () => {
+      openCart();
+    });
+  }
+
   // 行動版篩選按鈕（含計數徽章）
   const mobileFilterBtn = document.createElement("button");
   mobileFilterBtn.type = "button";
@@ -269,6 +295,20 @@ export function createHeader(options: HeaderOptions): HeaderController {
     }
   };
 
+  const updateCartBadge = (count: number, available: boolean): void => {
+    if (!cartBtn || !cartBadge) return;
+    cartBtn.hidden = !available;
+    if (count > 0) {
+      cartBadge.hidden = false;
+      cartBadge.textContent = String(count);
+      cartBtn.setAttribute("aria-label", `剪輯車（已加入 ${count} 球）`);
+    } else {
+      cartBadge.hidden = true;
+      cartBadge.textContent = "";
+      cartBtn.setAttribute("aria-label", "剪輯車（目前為空）");
+    }
+  };
+
   const setLocalClipsUpdating = (running: boolean): void => {
     if (!import.meta.env.DEV || !clipsSyncBtn || !clipsSyncIcon || !clipsSyncText) {
       return;
@@ -294,6 +334,9 @@ export function createHeader(options: HeaderOptions): HeaderController {
   if (clipsSyncBtn) {
     actionNodes.push(clipsSyncBtn);
   }
+  if (cartBtn) {
+    actionNodes.push(cartBtn);
+  }
   actionNodes.push(mobileFilterBtn, themeBtn);
   actions.append(...actionNodes);
   inner.append(brandGroup, actions);
@@ -302,6 +345,7 @@ export function createHeader(options: HeaderOptions): HeaderController {
   return {
     element: header,
     updateFilterBadge,
+    updateCartBadge,
     setLocalClipsUpdating,
     getResolvedTheme,
     destroy: () => {
