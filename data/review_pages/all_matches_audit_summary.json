@@ -1,17 +1,17 @@
 {
-  "generated_at": "2026-12-24T16:05:51Z",
+  "generated_at": "2026-12-24T16:35:50Z",
   "totals": {
     "total_matches_in_db": 194,
     "generated_matches": 191,
     "skipped_matches": 3,
     "total_events": 15454,
     "total_clips": 7597,
-    "total_error": 193,
-    "total_warning": 127,
+    "total_error": 191,
+    "total_warning": 126,
     "total_info": 393,
     "total_missing_clips": 68,
-    "matches_with_error": 78,
-    "matches_clean": 88
+    "matches_with_error": 77,
+    "matches_clean": 89
   },
   "skipped_matches": [
     {
@@ -853,29 +853,6 @@
       "missing_clips": 1,
       "html_file": "364_6813_2969.html",
       "gameday_url": "./gameday/364_6813_2969.html"
-    },
-    {
-      "match_id": 26,
-      "league_id": 412,
-      "site_match_id": "8063",
-      "team_id": 3427,
-      "team_name": "台中小海盜",
-      "match_date_iso": "2026-03-28",
-      "away_team": "北勢雷爵",
-      "home_team": "台中小海盜",
-      "away_score": 3,
-      "home_score": 4,
-      "pirate_side": "home",
-      "video_ids": "HrLFsq9pYRM",
-      "total_events": 68,
-      "total_clips": 37,
-      "linked_events": 30,
-      "error": 2,
-      "warning": 1,
-      "info": 1,
-      "missing_clips": 0,
-      "html_file": "412_8063_3427.html",
-      "gameday_url": "./gameday/412_8063_3427.html"
     },
     {
       "match_id": 123,
@@ -3866,6 +3843,29 @@
       "missing_clips": 0,
       "html_file": "412_8062_3427.html",
       "gameday_url": "./gameday/412_8062_3427.html"
+    },
+    {
+      "match_id": 26,
+      "league_id": 412,
+      "site_match_id": "8063",
+      "team_id": 3427,
+      "team_name": "台中小海盜",
+      "match_date_iso": "2026-03-28",
+      "away_team": "北勢雷爵",
+      "home_team": "台中小海盜",
+      "away_score": 3,
+      "home_score": 4,
+      "pirate_side": "home",
+      "video_ids": "HrLFsq9pYRM",
+      "total_events": 68,
+      "total_clips": 37,
+      "linked_events": 30,
+      "error": 0,
+      "warning": 0,
+      "info": 1,
+      "missing_clips": 0,
+      "html_file": "412_8063_3427.html",
+      "gameday_url": "./gameday/412_8063_3427.html"
     },
     {
       "match_id": 168,
