@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "updated_at": "2026-12-25T06:35:03Z",
+  "updated_at": "2026-12-25T07:36:30Z",
   "videos": {
     "ChHOF5wt_6A": {
       "video_id": "ChHOF5wt_6A",
@@ -1793,6 +1793,20 @@
       "match_date_hint": "2026-06-19",
       "part_label": null,
       "uploaded_at": "2026-12-25T06:35:03Z"
+    },
+    "FiMXRg7hEIk": {
+      "video_id": "FiMXRg7hEIk",
+      "drive_file_id": "1mnaxcDL2NAmeIp8oYzCgCvUx1DGws-fB",
+      "drive_file_name": "20260607_8728_byGVxbjddJA_【臺中U10_大聯盟】G28_台中小海盜(白)A_vs_健行小牛.mp4",
+      "parent_folder_name": "20260607_8728_byGVxbjddJA_【臺中U10_大聯盟】G28_台中小海盜(白)A_vs_健行小牛",
+      "channel_id": "UCO1r585Go1bAsMtptACjEbw",
+      "title": "【2026春季 U10】台中小海盜(白)A vs 健行小牛 賽事精華",
+      "url": "https://www.youtube.com/watch?v=FiMXRg7hEIk",
+      "privacy_status": "unlisted",
+      "duration_sec": null,
+      "match_date_hint": "2026-06-07",
+      "part_label": null,
+      "uploaded_at": "2026-12-25T07:36:30Z"
     }
   }
 }

@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "updated_at": "2026-12-25T06:34:30Z",
+  "updated_at": "2026-12-25T07:35:14Z",
   "files": {
     "1lLeU9v4Tv3PsG_AUMwXeEGQkLtufmCnT": {
       "drive_file_id": "1lLeU9v4Tv3PsG_AUMwXeEGQkLtufmCnT",
@@ -1162,6 +1162,15 @@
       "modified_time": "2026-12-25T06:11:36.235Z",
       "md5_checksum": "b4b5b74863b2420b4c4bafa6e2076cba",
       "synced_at": "2026-12-25T06:34:30Z"
+    },
+    "1X9YMh0BktVxmyxQbBG_bg3UU1A2uaQQ3": {
+      "drive_file_id": "1X9YMh0BktVxmyxQbBG_bg3UU1A2uaQQ3",
+      "video_id": "byGVxbjddJA",
+      "parent_folder_name": "20260607_8728_byGVxbjddJA_【臺中U10_大聯盟】G28_台中小海盜(白)A_vs_健行小牛",
+      "size_bytes": 94397,
+      "modified_time": "2026-12-25T06:54:50.227Z",
+      "md5_checksum": "fd17ca7f6368fbc9d1cb0226db8585bf",
+      "synced_at": "2026-12-25T07:35:14Z"
     }
   }
 }
