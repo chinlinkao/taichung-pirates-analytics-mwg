@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "updated_at": "2026-12-25T14:35:15Z",
+  "updated_at": "2026-12-25T15:05:00Z",
   "videos": {
     "ChHOF5wt_6A": {
       "video_id": "ChHOF5wt_6A",
@@ -1905,6 +1905,20 @@
       "match_date_hint": "2025-10-18",
       "part_label": null,
       "uploaded_at": "2026-12-25T14:35:15Z"
+    },
+    "r0xYy-pjMIg": {
+      "video_id": "r0xYy-pjMIg",
+      "drive_file_id": "1tpfDCnq8cUcN9a0GlbGrH14j_mZmLIBS",
+      "drive_file_name": "20261107_9829_pR_MmpAWZ2s_【臺中U15】G19_雲林紅火蟻_vs_台中海盜.mp4",
+      "parent_folder_name": "20261107_9829_pR_MmpAWZ2s_【臺中U15】G19_雲林紅火蟻_vs_台中海盜",
+      "channel_id": "UCO1r585Go1bAsMtptACjEbw",
+      "title": "【2026秋季 U15】雲林紅火蟻 vs 台中海盜 賽事精華",
+      "url": "https://www.youtube.com/watch?v=r0xYy-pjMIg",
+      "privacy_status": "unlisted",
+      "duration_sec": null,
+      "match_date_hint": "2026-11-07",
+      "part_label": null,
+      "uploaded_at": "2026-12-25T15:05:00Z"
     }
   }
 }

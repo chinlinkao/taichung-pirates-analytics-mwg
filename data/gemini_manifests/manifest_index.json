@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "updated_at": "2026-12-25T14:34:37Z",
+  "updated_at": "2026-12-25T15:04:36Z",
   "files": {
     "1lLeU9v4Tv3PsG_AUMwXeEGQkLtufmCnT": {
       "drive_file_id": "1lLeU9v4Tv3PsG_AUMwXeEGQkLtufmCnT",
@@ -1234,6 +1234,15 @@
       "modified_time": "2026-12-25T14:18:11.721Z",
       "md5_checksum": "68d19dac2d22cd20f01a5dc8a8ea6c77",
       "synced_at": "2026-12-25T14:34:37Z"
+    },
+    "1sobSceuqQn6Elm5nBZ_D14d7Y4pujqz1": {
+      "drive_file_id": "1sobSceuqQn6Elm5nBZ_D14d7Y4pujqz1",
+      "video_id": "pR_MmpAWZ2s",
+      "parent_folder_name": "20261107_9829_pR_MmpAWZ2s_【臺中U15】G19_雲林紅火蟻_vs_台中海盜",
+      "size_bytes": 96736,
+      "modified_time": "2026-12-25T14:56:49.635Z",
+      "md5_checksum": "830321359c8fb8e6cb761d9b7bdcbfd4",
+      "synced_at": "2026-12-25T15:04:36Z"
     }
   }
 }
