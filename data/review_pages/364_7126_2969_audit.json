@@ -11,7 +11,7 @@
     "total_clips": 50,
     "linked_events": 45,
     "error": 0,
-    "warning": 1,
+    "warning": 0,
     "info": 1,
     "missing_clips": 0
   },
@@ -26,19 +26,6 @@
       "title": "官網未載明守備員，無法歸戶片段",
       "detail": "2局下 #02（壘上跑者簡〇承因守備失誤上到二壘）未寫明實際守備位置，依保守原則不猜測歸戶。",
       "pipeline_hint": "此類紀錄僅為官網文字未指名守備員（如跑者失誤或牽制），屬正常資訊標註。"
-    },
-    {
-      "rule_id": "DUPLICATE_OR_STACKED_TIMESTAMP",
-      "severity": "warning",
-      "inning": 3,
-      "half_side": "TOP",
-      "event_index": 8,
-      "clip_ids": [
-        29939
-      ],
-      "title": "不同事件時間戳過近或堆疊",
-      "detail": "3局上 #08 (55:22) 與 #05 (55:14) 僅差 8s。",
-      "pipeline_hint": "檢查是否為同秒堆疊 (VLM / Scorebug 未區分相鄰打席) 或半局首投掛在首打席造成。"
     }
   ],
   "missing_clip_keys": [],
