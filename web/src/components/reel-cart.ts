@@ -14,6 +14,8 @@ import {
 import {
   CLOUD_REEL_WORKFLOW_URL,
   COLAB_REEL_NOTEBOOK_URL,
+  MAX_SHARE_REEL_HASH_LENGTH,
+  buildSharedReelUrl,
   formatClipSeconds,
   formatDurationPrecise,
   formatTrimBadge,
@@ -35,6 +37,7 @@ export interface ReelCartOptions {
   store: HighlightsStore;
   onPlayCart: (clips: ResolvedHighlightClip[], startIndex?: number) => void;
   enableCloudPublish?: boolean;
+  getShareBaseUrl?: () => string;
 }
 
 export interface ReelCartController {
@@ -296,7 +299,41 @@ export function createReelCart(options: ReelCartOptions): ReelCartController {
   copyTip.setAttribute("role", "status");
 
   copyWrap.append(copyBtn, copyTip);
-  exportBtnRow.append(downloadBtn, copyWrap);
+
+  // 方案 1：純前端連播分享連結（沿用同一 MWG copy-button 委派路徑）
+  const shareUrlTextarea = document.createElement("textarea");
+  shareUrlTextarea.id = "reel-share-url-source";
+  shareUrlTextarea.className = "sr-only";
+  shareUrlTextarea.readOnly = true;
+  shareUrlTextarea.tabIndex = -1;
+  shareUrlTextarea.setAttribute("aria-hidden", "true");
+
+  const shareCopyWrap = document.createElement("span");
+  shareCopyWrap.className = "copy";
+
+  const shareCopyBtn = document.createElement("button");
+  shareCopyBtn.type = "button";
+  shareCopyBtn.className = "btn copy-button";
+  shareCopyBtn.setAttribute("command", "--copy");
+  shareCopyBtn.setAttribute("commandfor", "reel-share-url-source");
+
+  const shareCopyIcon = document.createElement("span");
+  shareCopyIcon.className = "copy-icon";
+  shareCopyIcon.setAttribute("aria-hidden", "true");
+  shareCopyBtn.append(shareCopyIcon, document.createTextNode("複製連播分享連結"));
+
+  const shareCopyTip = document.createElement("span");
+  shareCopyTip.className = "copy-tip";
+  shareCopyTip.setAttribute("role", "status");
+
+  shareCopyWrap.append(shareCopyBtn, shareCopyTip);
+
+  const shareLimitHint = document.createElement("p");
+  shareLimitHint.className = "reel-share-limit-hint";
+  shareLimitHint.setAttribute("role", "status");
+  shareLimitHint.hidden = true;
+
+  exportBtnRow.append(downloadBtn, copyWrap, shareCopyWrap);
 
   const cmdCode = document.createElement("code");
   cmdCode.id = "reel-cli-command";
@@ -476,7 +513,7 @@ export function createReelCart(options: ReelCartOptions): ReelCartController {
       cloudPrivacyNote
     );
 
-    exportBox.append(exportBtnRow, cloudPanel, cmdCode, cmdHint);
+    exportBox.append(exportBtnRow, shareUrlTextarea, shareLimitHint, cloudPanel, cmdCode, cmdHint);
 
     let lastCloudStatusAnnouncement = "";
     const announceCloudStatus = (baseMessage: string): void => {
@@ -564,8 +601,51 @@ export function createReelCart(options: ReelCartOptions): ReelCartController {
       ctrl.addEventListener("change", handleRecipeFieldChange);
     }
   } else {
-    exportBox.append(exportBtnRow, cmdCode, cmdHint);
+    exportBox.append(exportBtnRow, shareUrlTextarea, shareLimitHint, cmdCode, cmdHint);
   }
+
+  const syncShareUrl = (): void => {
+    const items = store.getCartItems();
+    if (items.length === 0) {
+      shareUrlTextarea.value = "";
+      shareCopyBtn.disabled = true;
+      shareLimitHint.hidden = true;
+      shareLimitHint.textContent = "";
+      return;
+    }
+    const baseUrl =
+      options.getShareBaseUrl?.() ??
+      (typeof window !== "undefined" && window.location?.href
+        ? window.location.href
+        : "https://pirates.local/");
+    const built = buildSharedReelUrl(baseUrl, items, {
+      title: titleInput.value,
+      getTrim: (id) => store.getClipTrim(id),
+    });
+    if (built.tooLong) {
+      shareUrlTextarea.value = "";
+      shareCopyBtn.disabled = true;
+      shareLimitHint.hidden = false;
+      shareLimitHint.textContent =
+        `目前選取 ${items.length} 球，分享網址長度（${built.length} 字元）超過上限 ${MAX_SHARE_REEL_HASH_LENGTH} 字元，請改用「⬇️ 下載配方檔」或精簡片段數。`;
+    } else {
+      shareUrlTextarea.value = built.url;
+      shareCopyBtn.disabled = false;
+      shareLimitHint.hidden = true;
+      shareLimitHint.textContent = "";
+    }
+  };
+
+  // 不論是否開啟雲端發布面板，標題異動（避開 IME 組字中）皆即時同步分享連結
+  titleInput.addEventListener("input", (event) => {
+    if ("isComposing" in event && (event as InputEvent).isComposing) {
+      return;
+    }
+    syncShareUrl();
+  });
+  titleInput.addEventListener("compositionend", () => {
+    syncShareUrl();
+  });
 
   downloadBtn.addEventListener("click", () => {
     const items = store.getCartItems();
@@ -618,6 +698,7 @@ export function createReelCart(options: ReelCartOptions): ReelCartController {
     downloadBtn.disabled = !hasItems;
     emptyHint.hidden = hasItems;
     listEl.hidden = !hasItems;
+    syncShareUrl();
 
     if (cloudBtn && cloudPanel && cloudRecipeCode) {
       cloudBtn.disabled = !hasItems;

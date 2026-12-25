@@ -216,3 +216,35 @@ export interface HighlightsSeasonShardDataset {
   games: Record<string, HighlightGameMeta>;
   players: Record<string, HighlightPlayerBucket>;
 }
+
+/** 分享連播網址 Hash 載荷格式（#share_reel=<base64url>） */
+export interface SharedReelPayloadV1 {
+  v: 1;
+  t?: string;
+  c: string[];
+  m?: Record<string, [number, number]>;
+}
+
+/** 解碼並通過結構驗證之分享連播資料 */
+export interface DecodedSharedReel {
+  title: string | null;
+  clipIds: string[];
+  trims: Record<string, ClipTrimSpec>;
+}
+
+/** 經索引解析完成之分享連播佇列 */
+export interface ResolvedSharedReel {
+  title: string;
+  clips: ResolvedHighlightClip[];
+  trims: Record<string, ClipTrimSpec>;
+  missingCount: number;
+}
+
+/** 分享連播網址建置結果 */
+export interface BuiltSharedReelUrl {
+  url: string;
+  hash: string;
+  tooLong: boolean;
+  length: number;
+  maxLength: number;
+}

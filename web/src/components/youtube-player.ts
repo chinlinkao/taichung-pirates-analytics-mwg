@@ -592,6 +592,7 @@ export interface YoutubePlayerPanelController {
   ) => void;
   refreshDisplay: () => void;
   cancelPendingTrimReplay: () => void;
+  setTrimControlsHidden: (hidden: boolean) => void;
   destroy: () => void;
 }
 
@@ -948,6 +949,11 @@ export function createYoutubePlayerPanel(
       renderSnapshot(engine.getSnapshot());
     },
     cancelPendingTrimReplay,
+    setTrimControlsHidden: (hidden) => {
+      if (trimBar) {
+        trimBar.hidden = hidden;
+      }
+    },
     destroy: () => {
       cancelPendingTrimReplay();
       engine.destroy();

@@ -2177,6 +2177,51 @@ dialog.highlight-drawer::backdrop {
   font-size: 0.78rem;
 }
 
+.reel-share-limit-hint {
+  margin: 0;
+  padding: 0.45rem 0.65rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-video-border);
+  background: var(--color-video-soft);
+  color: var(--color-loss);
+  font-size: 0.8rem;
+  line-height: 1.45;
+}
+
+.shared-reel-banner {
+  display: grid;
+  gap: 0.5rem;
+  padding: 0.65rem 0.8rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-highlight-border);
+  background: var(--color-highlight-soft);
+}
+
+.shared-reel-banner-text {
+  margin: 0;
+  font-size: 0.84rem;
+  line-height: 1.45;
+  color: var(--color-highlight-accent);
+  font-weight: 600;
+}
+
+.shared-reel-banner-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.shared-reel-banner-actions .btn {
+  min-block-size: var(--target-size);
+}
+
+.shared-reel-status {
+  font-size: 0.8rem;
+  color: var(--color-text);
+  font-weight: 600;
+}
+
 @media (max-width: 640px) {
   .profile-hl-item,
   .highlight-queue-item-main,
@@ -2195,5 +2240,9 @@ dialog.highlight-drawer::backdrop {
 
   .reel-cloud-cards {
     grid-template-columns: 1fr;
+  }
+
+  .shared-reel-banner-actions {
+    align-items: stretch;
   }
 }

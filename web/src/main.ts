@@ -23,7 +23,7 @@ import {
   createDatasetIndex,
   getFilteredTeamIds,
 } from "./core/filters";
-import { HighlightsStore } from "./core/highlights-store";
+import { HighlightsStore, decodeSharedReelHash } from "./core/highlights-store";
 import { trackTabPageView } from "./core/analytics";
 import { AppStore } from "./core/store";
 import type { AppState, PiratesDataset, PlayerClipsDataset } from "./types/data";
@@ -480,7 +480,32 @@ function mountApp(root: HTMLElement, dataset: PiratesDataset): void {
       playerReelView.syncCartState();
     }
   });
-  void highlightsStore.load();
+  let lastOpenedSharedHash = "";
+  const tryOpenSharedReelFromHash = async (force = false): Promise<void> => {
+    const rawHash = window.location.hash;
+    if (!rawHash || (!force && rawHash === lastOpenedSharedHash)) return;
+    const decoded = decodeSharedReelHash(rawHash);
+    if (!decoded) return;
+    lastOpenedSharedHash = rawHash;
+    const resolved = await highlightsStore.resolveSharedReelClips(decoded);
+    if (resolved.clips.length === 0) return;
+    highlightDrawer.openWithQueue(resolved.clips, resolved.title, 0, {
+      isSharedQueue: true,
+      sharedReadOnlyTrims: resolved.trims,
+      missingCount: resolved.missingCount,
+    });
+  };
+
+  void highlightsStore.load().then((ok) => {
+    if (ok) {
+      void tryOpenSharedReelFromHash();
+    }
+  });
+  window.addEventListener("hashchange", () => {
+    if (highlightsStore.isAvailable()) {
+      void tryOpenSharedReelFromHash(true);
+    }
+  });
 }
 
 async function bootstrap(): Promise<void> {

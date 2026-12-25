@@ -21,7 +21,11 @@ import {
   resolveClipPlayback,
   type HighlightsStore,
 } from "../core/highlights-store";
-import type { ResolvedHighlightClip } from "../types/highlights";
+import type {
+  ClipTrimSpec,
+  EffectiveClipPlayback,
+  ResolvedHighlightClip,
+} from "../types/highlights";
 import { createReelCart } from "./reel-cart";
 import {
   bindDialogClosePause,
@@ -36,12 +40,19 @@ export interface HighlightDrawerOptions {
   enableCloudPublish?: boolean;
 }
 
+export interface OpenQueueOptions {
+  isSharedQueue?: boolean;
+  sharedReadOnlyTrims?: Readonly<Record<string, ClipTrimSpec>> | null;
+  missingCount?: number;
+}
+
 export interface HighlightDrawerController {
   element: HTMLDialogElement;
   openWithQueue: (
     clips: readonly ResolvedHighlightClip[],
     title: string,
-    startIndex?: number
+    startIndex?: number,
+    openOpts?: OpenQueueOptions
   ) => void;
   openCart: () => void;
   close: () => void;
@@ -138,7 +149,83 @@ export function createHighlightDrawer(
   // 4. 播放器與佇列清單
   let latestSnapshot: HighlightPlayerSnapshot | null = null;
   let currentQueueTitle = "跨場精華連播";
+  let isSharedQueue = false;
+  let sharedReadOnlyTrims: Record<string, ClipTrimSpec> = {};
+  let sharedMissingCount = 0;
+  let lastSharedStatusMsg = "";
   const expandedTrimIds = new Set<string>();
+
+  const getActiveClipTrim = (clipId: string): ClipTrimSpec | null => {
+    if (isSharedQueue) {
+      const t = sharedReadOnlyTrims[clipId];
+      return t ? { start_delta_s: t.start_delta_s, end_delta_s: t.end_delta_s } : null;
+    }
+    return store.getClipTrim(clipId);
+  };
+
+  const getActiveEffectivePlayback = (
+    clip: ResolvedHighlightClip
+  ): EffectiveClipPlayback => {
+    return resolveClipPlayback(clip, getActiveClipTrim(clip.clip_id));
+  };
+
+  // 分享唯讀連播提示橫幅
+  const sharedBanner = document.createElement("section");
+  sharedBanner.className = "shared-reel-banner";
+  sharedBanner.setAttribute("role", "region");
+  sharedBanner.setAttribute("aria-label", "分享連播檢視資訊");
+  sharedBanner.hidden = true;
+
+  const sharedBannerText = document.createElement("p");
+  sharedBannerText.className = "shared-reel-banner-text";
+
+  const sharedBannerActions = document.createElement("div");
+  sharedBannerActions.className = "shared-reel-banner-actions";
+
+  const copySharedToCartBtn = document.createElement("button");
+  copySharedToCartBtn.type = "button";
+  copySharedToCartBtn.className = "btn btn-primary";
+  copySharedToCartBtn.textContent = "＋ 複製到我的剪輯車";
+
+  const sharedStatusEl = document.createElement("span");
+  sharedStatusEl.className = "shared-reel-status";
+  sharedStatusEl.setAttribute("role", "status");
+
+  const announceSharedStatus = (baseMsg: string): void => {
+    let msg = baseMsg;
+    if (msg === lastSharedStatusMsg) {
+      msg += "\u00A0";
+    }
+    lastSharedStatusMsg = msg;
+    sharedStatusEl.textContent = msg;
+  };
+
+  copySharedToCartBtn.addEventListener("click", () => {
+    const queue = playerPanel.engine.getSnapshot().queue;
+    if (queue.length === 0) return;
+    const added = store.addToCart(queue.map((c) => c.clip_id));
+    let copiedTrims = 0;
+    for (const clip of queue) {
+      const sharedTrim = sharedReadOnlyTrims[clip.clip_id];
+      if (sharedTrim && !store.getClipTrim(clip.clip_id)) {
+        store.setClipTrim(clip.clip_id, sharedTrim);
+        copiedTrims += 1;
+      }
+    }
+    const parts: string[] = [];
+    parts.push(
+      added > 0
+        ? `已加入 ${added} 球至您的剪輯車`
+        : "這批片段皆已在您的剪輯車中"
+    );
+    if (copiedTrims > 0) {
+      parts.push(`並帶入 ${copiedTrims} 球分享秒數`);
+    }
+    announceSharedStatus(`${parts.join("，")}。`);
+  });
+
+  sharedBannerActions.append(copySharedToCartBtn, sharedStatusEl);
+  sharedBanner.append(sharedBannerText, sharedBannerActions);
 
   const queueListToolbar = document.createElement("div");
   queueListToolbar.className = "toolbar-row queue-toolbar-row";
@@ -276,15 +363,30 @@ export function createHighlightDrawer(
     queueCountText.textContent = `佇列共 ${queue.length} 球`;
     addAllQueueBtn.disabled = queue.length === 0;
 
-    // 同步佇列微調清單複製按鈕與清除按鈕狀態
-    const trimmedInQueueCount = queue.filter(
-      (c) => store.getEffectivePlayback(c).isTrimmed
-    ).length;
-    const reportText = formatTrimReportText(queue, (id) => store.getClipTrim(id));
-    queueTrimReportSource.value = reportText;
-    copyTrimWrap.hidden = trimmedInQueueCount === 0;
-    copyTrimText.textContent = `複製微調清單 (${trimmedInQueueCount})`;
-    clearAllTrimsBtn.hidden = store.getTrimmedCount() === 0;
+    // 同步分享橫幅與佇列工具列狀態
+    sharedBanner.hidden = !isSharedQueue;
+    if (isSharedQueue) {
+      const missingNote =
+        sharedMissingCount > 0
+          ? `（另有 ${sharedMissingCount} 球因索引更新已略過）`
+          : "";
+      sharedBannerText.textContent =
+        `🔗 正在檢視分享精華連播（共 ${queue.length} 球；已唯讀套用分享秒數，不影響您的本機剪輯車）${missingNote}`;
+      copySharedToCartBtn.disabled = queue.length === 0;
+      copyTrimWrap.hidden = true;
+      clearAllTrimsBtn.hidden = true;
+      addAllQueueBtn.hidden = true;
+    } else {
+      addAllQueueBtn.hidden = false;
+      const trimmedInQueueCount = queue.filter(
+        (c) => getActiveEffectivePlayback(c).isTrimmed
+      ).length;
+      const reportText = formatTrimReportText(queue, (id) => getActiveClipTrim(id));
+      queueTrimReportSource.value = reportText;
+      copyTrimWrap.hidden = trimmedInQueueCount === 0;
+      copyTrimText.textContent = `複製微調清單 (${trimmedInQueueCount})`;
+      clearAllTrimsBtn.hidden = store.getTrimmedCount() === 0;
+    }
 
     if (queue.length === 0) {
       queueListEl.replaceChildren();
@@ -300,7 +402,7 @@ export function createHighlightDrawer(
 
     const frag = document.createDocumentFragment();
     queue.forEach((clip, idx) => {
-      const pb = store.getEffectivePlayback(clip);
+      const pb = getActiveEffectivePlayback(clip);
       const li = document.createElement("li");
       li.className = "highlight-queue-item";
       const isCurrent = snap?.currentIndex === idx;
@@ -355,6 +457,18 @@ export function createHighlightDrawer(
       });
 
       mainRow.append(playBtn, cartToggleBtn);
+
+      if (isSharedQueue) {
+        if (pb.isTrimmed) {
+          const roBadge = document.createElement("span");
+          roBadge.className = "trim-badge";
+          roBadge.textContent = `✂️ ${formatTrimBadge(pb.trim)}`;
+          line2.append(document.createTextNode(" "), roBadge);
+        }
+        li.append(mainRow);
+        frag.append(li);
+        return;
+      }
 
       // MWG accordion：原生 <details> 不設互斥 name，且 <summary> 內不放標題元素
       const details = document.createElement("details");
@@ -466,11 +580,13 @@ export function createHighlightDrawer(
       latestSnapshot = snap;
       renderQueueList(snap);
     },
-    resolvePlayback: (clip) => resolveClipPlayback(clip, store.getClipTrim(clip.clip_id)),
+    resolvePlayback: (clip) => getActiveEffectivePlayback(clip),
     onAdjustCurrentTrim: (clip, delta) => {
+      if (isSharedQueue) return;
       store.adjustClipTrim(clip.clip_id, delta);
     },
     onSetCurrentPoint: (clip, boundary, currentTimeSec) => {
+      if (isSharedQueue) return;
       if (boundary === "start") {
         store.setClipTrim(
           clip.clip_id,
@@ -486,6 +602,7 @@ export function createHighlightDrawer(
       }
     },
     onResetCurrentTrim: (clip) => {
+      if (isSharedQueue) return;
       store.resetClipTrim(clip.clip_id);
     },
   });
@@ -497,7 +614,7 @@ export function createHighlightDrawer(
     }
   });
 
-  queueInner.append(playerPanel.element, queueListToolbar, queueListEl);
+  queueInner.append(sharedBanner, playerPanel.element, queueListToolbar, queueListEl);
 
   // 5. 剪輯車分頁內容
   const setActiveTab = (tab: DrawerTabId, focusTab = false): void => {
@@ -521,6 +638,11 @@ export function createHighlightDrawer(
     store,
     enableCloudPublish: options.enableCloudPublish,
     onPlayCart: (clips, startIndex = 0) => {
+      isSharedQueue = false;
+      sharedReadOnlyTrims = {};
+      sharedMissingCount = 0;
+      sharedStatusEl.textContent = "";
+      playerPanel.setTrimControlsHidden(false);
       currentQueueTitle = "精華剪輯車連播";
       titleEl.textContent = currentQueueTitle;
       setActiveTab("queue");
@@ -608,7 +730,14 @@ export function createHighlightDrawer(
 
   return {
     element: dialog,
-    openWithQueue: (clips, title, startIndex = 0) => {
+    openWithQueue: (clips, title, startIndex = 0, openOpts) => {
+      isSharedQueue = Boolean(openOpts?.isSharedQueue);
+      sharedReadOnlyTrims = isSharedQueue && openOpts?.sharedReadOnlyTrims
+        ? { ...openOpts.sharedReadOnlyTrims }
+        : {};
+      sharedMissingCount = isSharedQueue ? (openOpts?.missingCount ?? 0) : 0;
+      sharedStatusEl.textContent = "";
+      playerPanel.setTrimControlsHidden(isSharedQueue);
       currentQueueTitle = title;
       titleEl.textContent = title;
       setActiveTab("queue");

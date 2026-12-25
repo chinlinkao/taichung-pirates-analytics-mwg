@@ -5,9 +5,13 @@ import {
   CLOUD_REEL_WORKFLOW_URL,
   COLAB_REEL_NOTEBOOK_URL,
   HighlightsStore,
+  MAX_SHARE_REEL_HASH_LENGTH,
   REEL_CART_STORAGE_KEY,
   REEL_CLIP_TRIMS_STORAGE_KEY,
+  buildSharedReelUrl,
   clampClipTrim,
+  decodeSharedReelHash,
+  encodeSharedReelHash,
   formatDurationPrecise,
   formatRecipeFilename,
   formatSignedDeltaSec,
@@ -19,6 +23,7 @@ import {
   serializeCompactRecipe,
   type StorageLike,
 } from "../core/highlights-store";
+import { createHighlightDrawer } from "../components/highlight-drawer";
 import { createReelCart } from "../components/reel-cart";
 import {
   parseStateFromSearch,
@@ -1450,5 +1455,492 @@ describe("純前端片段秒數微調 (ClipTrimSpec / Store / PlayerEngine / Ree
     expect(JSON.parse(trimmedBundle.compactJson).clip_trims).toEqual({
       "101_PA01": { start_delta_s: -3, end_delta_s: 2 },
     });
+  });
+});
+
+describe("方案 1：精華連播分享連結（#share_reel=）編解碼、分片解析與唯讀抽屜", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  function makeSharedTestDom() {
+    class FakeNode {
+      parentNode: FakeElement | null = null;
+    }
+    class FakeText extends FakeNode {
+      constructor(public data: string) {
+        super();
+      }
+      get textContent(): string {
+        return this.data;
+      }
+    }
+    class FakeFragment extends FakeNode {
+      children: FakeNode[] = [];
+      append(...nodes: Array<FakeNode | string>): void {
+        for (const n of nodes) {
+          this.children.push(typeof n === "string" ? new FakeText(n) : n);
+        }
+      }
+    }
+    class FakeElement extends FakeNode {
+      tagName: string;
+      id = "";
+      className = "";
+      type = "";
+      value = "";
+      placeholder = "";
+      checked = false;
+      disabled = false;
+      hidden = false;
+      open = false;
+      readOnly = false;
+      tabIndex = 0;
+      href = "";
+      target = "";
+      rel = "";
+      innerHTML = "";
+      returnValue = "";
+      dataset: Record<string, string> = {};
+      style: Record<string, string> = {};
+      attrs = new Map<string, string>();
+      children: FakeNode[] = [];
+      listeners = new Map<string, Array<(ev: Event) => void>>();
+
+      constructor(tag: string) {
+        super();
+        this.tagName = tag.toUpperCase();
+      }
+      get textContent(): string {
+        return this.children
+          .map((c) => (c instanceof FakeText || c instanceof FakeElement ? c.textContent : ""))
+          .join("");
+      }
+      set textContent(val: string) {
+        this.children = val ? [new FakeText(val)] : [];
+      }
+      setAttribute(k: string, v: string): void {
+        this.attrs.set(k, v);
+        if (k === "id") this.id = v;
+      }
+      getAttribute(k: string): string | null {
+        return this.attrs.get(k) ?? null;
+      }
+      removeAttribute(k: string): void {
+        this.attrs.delete(k);
+      }
+      append(...nodes: Array<FakeNode | string>): void {
+        for (const n of nodes) {
+          if (n instanceof FakeFragment) {
+            for (const fc of n.children) this.append(fc);
+          } else {
+            const node = typeof n === "string" ? new FakeText(n) : n;
+            node.parentNode = this;
+            this.children.push(node);
+          }
+        }
+      }
+      replaceChildren(...nodes: Array<FakeNode | string>): void {
+        this.children = [];
+        this.append(...nodes);
+      }
+      addEventListener(type: string, fn: (ev: Event) => void): void {
+        const list = this.listeners.get(type) ?? [];
+        list.push(fn);
+        this.listeners.set(type, list);
+      }
+      removeEventListener(type: string, fn: (ev: Event) => void): void {
+        const list = this.listeners.get(type);
+        if (!list) return;
+        this.listeners.set(
+          type,
+          list.filter((item) => item !== fn)
+        );
+      }
+      dispatch(type: string, extra: Record<string, unknown> = {}): void {
+        const ev = { type, target: this, preventDefault: vi.fn(), ...extra } as unknown as Event;
+        for (const fn of this.listeners.get(type) ?? []) {
+          fn(ev);
+        }
+      }
+      showModal(): void {
+        this.open = true;
+      }
+      close(): void {
+        this.open = false;
+        this.dispatch("close");
+      }
+      contains(target: unknown): boolean {
+        if (target === this) return true;
+        for (const c of this.children) {
+          if (c instanceof FakeElement && c.contains(target)) return true;
+        }
+        return false;
+      }
+      focus(): void {
+        /* noop */
+      }
+      findById(targetId: string): FakeElement | null {
+        if (this.id === targetId) return this;
+        for (const c of this.children) {
+          if (c instanceof FakeElement) {
+            const hit = c.findById(targetId);
+            if (hit) return hit;
+          }
+        }
+        return null;
+      }
+      querySelector(selector: string): FakeElement | null {
+        if (selector.startsWith(".")) {
+          const cls = selector.slice(1);
+          return this.queryAll((el) => el.className.split(/\s+/).includes(cls))[0] ?? null;
+        }
+        return null;
+      }
+      queryAll(pred: (el: FakeElement) => boolean, out: FakeElement[] = []): FakeElement[] {
+        if (pred(this)) out.push(this);
+        for (const c of this.children) {
+          if (c instanceof FakeElement) c.queryAll(pred, out);
+        }
+        return out;
+      }
+    }
+
+    const body = new FakeElement("body");
+    vi.stubGlobal("document", {
+      activeElement: null,
+      body,
+      createElement: (tag: string) => new FakeElement(tag),
+      createTextNode: (t: string) => new FakeText(t),
+      createDocumentFragment: () => new FakeFragment(),
+      getElementById: (id: string) => body.findById(id),
+      querySelector: () => null,
+    });
+    vi.stubGlobal("window", {
+      CommandEvent: class {},
+      setTimeout: globalThis.setTimeout.bind(globalThis),
+      clearTimeout: globalThis.clearTimeout.bind(globalThis),
+    });
+    vi.stubGlobal("HTMLElement", FakeElement);
+    vi.stubGlobal("HTMLButtonElement", FakeElement);
+    vi.stubGlobal("HTMLInputElement", FakeElement);
+    vi.stubGlobal("HTMLTextAreaElement", FakeElement);
+    vi.stubGlobal("HTMLDialogElement", { prototype: { closedBy: "" } });
+    vi.stubGlobal("Element", FakeElement);
+
+    return { body, FakeElement };
+  }
+
+  it("encodeSharedReelHash / decodeSharedReelHash 支援繁體中文標題、微調往返、去重與無效 m 過濾", () => {
+    const hash = encodeSharedReelHash({
+      v: 1,
+      t: "  高〇展 2026 長打精選  ",
+      c: ["101_PA01", "101_PA05", "101_PA01", "  "],
+      m: {
+        "101_PA01": [-2.3, 4.7], // 四捨五入至 0.5s -> [-2.5, 4.5]
+        "101_PA05": [0, 0], // 全零應省略
+        "999_PA99": [-1, 1], // 不在 clipIds 應過濾
+      },
+    });
+    expect(hash.startsWith("#share_reel=")).toBe(true);
+
+    const decoded = decodeSharedReelHash(hash);
+    expect(decoded).toEqual({
+      title: "高〇展 2026 長打精選",
+      clipIds: ["101_PA01", "101_PA05"],
+      trims: {
+        "101_PA01": { start_delta_s: -2.5, end_delta_s: 4.5 },
+      },
+    });
+
+    // 無前導 '#' 亦應可解析
+    expect(decodeSharedReelHash(hash.slice(1))).toEqual(decoded);
+  });
+
+  it("decodeSharedReelHash 面對損毀 Base64、非法版本、無效 UTF-8 與空陣列皆安全回傳 null", () => {
+    expect(decodeSharedReelHash("")).toBeNull();
+    expect(decodeSharedReelHash("#tab=reel")).toBeNull();
+    expect(decodeSharedReelHash("#share_reel=!!!invalid!!!")).toBeNull();
+    expect(decodeSharedReelHash("#share_reel=abcde")).toBeNull(); // len % 4 === 1
+    // 無效 UTF-8 bytes 0xFF 0xFE 編碼為 Base64URL: __4
+    expect(decodeSharedReelHash("#share_reel=__4")).toBeNull();
+    // 錯誤 schema 版本 v: 2
+    const badVer = btoa(JSON.stringify({ v: 2, c: ["101_PA01"] }))
+      .replace(/\+/g, "-")
+      .replace(/\//g, "_")
+      .replace(/=+$/, "");
+    expect(decodeSharedReelHash(`#share_reel=${badVer}`)).toBeNull();
+    // 空清單 c: []
+    const emptyClips = btoa(JSON.stringify({ v: 1, c: [] }))
+      .replace(/\+/g, "-")
+      .replace(/\//g, "_")
+      .replace(/=+$/, "");
+    expect(decodeSharedReelHash(`#share_reel=${emptyClips}`)).toBeNull();
+  });
+
+  it("buildSharedReelUrl 產生 ?tab=reel#share_reel=... 並正確偵測 tooLong 超限", () => {
+    const clips = makeClipsFromSample().slice(0, 2);
+    const built = buildSharedReelUrl(
+      "https://example.github.io/pirates/?tab=player&uid=foo&era=9",
+      clips,
+      {
+        title: "分享合輯",
+        getTrim: (id) =>
+          id === "101_PA01" ? { start_delta_s: -2, end_delta_s: 3 } : null,
+      }
+    );
+    expect(built.tooLong).toBe(false);
+    expect(built.url).toContain("https://example.github.io/pirates/?tab=reel#share_reel=");
+    expect(built.url).not.toContain("uid=foo");
+
+    const decoded = decodeSharedReelHash(built.hash);
+    expect(decoded).toEqual({
+      title: "分享合輯",
+      clipIds: ["101_PA01", "101_PA05"],
+      trims: {
+        "101_PA01": { start_delta_s: -2, end_delta_s: 3 },
+      },
+    });
+
+    // 設定極小 maxLength 驗證超限旗標
+    const tooLongBuilt = buildSharedReelUrl(
+      "https://example.github.io/pirates/",
+      clips,
+      { maxLength: 20 }
+    );
+    expect(tooLongBuilt.tooLong).toBe(true);
+    expect(tooLongBuilt.length).toBeGreaterThan(20);
+  });
+
+  it("resolveSharedReelClips 支援單體索引、分片懶載入、missingCount 與預設標題推導", async () => {
+    // 1. 單體索引：含失效 clip_id 與微調夾限
+    const monoStore = new HighlightsStore({ storage: null });
+    monoStore.hydrate(SAMPLE_DATASET);
+    const monoRes = await monoStore.resolveSharedReelClips({
+      title: null,
+      clipIds: ["101_PA01", "101_PA05", "999_PA99"],
+      trims: {
+        "101_PA01": { start_delta_s: -25, end_delta_s: 2 }, // t=10 夾限為 start_delta_s=-10
+      },
+    });
+    expect(monoRes.clips.map((c) => c.clip_id)).toEqual(["101_PA01", "101_PA05"]);
+    expect(monoRes.missingCount).toBe(1);
+    expect(monoRes.title).toBe("甲〇一 分享精華連播");
+    expect(monoRes.trims["101_PA01"]).toEqual({ start_delta_s: -10, end_delta_s: 2 });
+
+    // 2. 分片索引：僅先載入 2026，分享包含 2025 場次 201_PA01 時應自動懶載入 2025 分片
+    const metaDataset = {
+      schema_version: "3.2",
+      generated_at: "2026-12-25T00:00:00Z",
+      seasons: [2026, 2025],
+      shards: {
+        "2026": { file: "highlights_2026.json", games_count: 1, clips_count: 1 },
+        "2025": { file: "highlights_2025.json", games_count: 1, clips_count: 1 },
+      },
+      games: {
+        "101": {
+          date: "2026-05-01",
+          season: 2026,
+          tournament: "春季聯賽",
+          team: "台中小海盜",
+          opponent: "對手A",
+          yt_id: "vid2026aaaa",
+          video_source: "highlight",
+          timing_confidence: "exact",
+          total_duration_s: 600,
+          clip_count: 1,
+        },
+        "201": {
+          date: "2025-05-01",
+          season: 2025,
+          tournament: "夏季聯賽",
+          team: "台中小海盜",
+          opponent: "對手C",
+          yt_id: "vid2025bbbb",
+          video_source: "highlight",
+          timing_confidence: "exact",
+          total_duration_s: 600,
+          clip_count: 1,
+        },
+      },
+      players: {
+        "甲〇一_2016-01": {
+          name: "甲〇一",
+          jersey: "10",
+          seasons: [2026, 2025],
+          counts: { total: 2, batting: 2, pitching: 0, defense: 0 },
+          reels: [],
+        },
+      },
+    };
+    const shard2026 = {
+      schema_version: "3.2",
+      season: 2026,
+      generated_at: "2026-12-25T00:00:00Z",
+      games: { "101": { ...metaDataset.games["101"] } },
+      players: {
+        "甲〇一_2016-01": {
+          name: "甲〇一",
+          jersey: "10",
+          reels: [],
+          highlights: [
+            { clip_id: "101_PA01", g: "101", pa: "PA_01", inn: "1上", role: "batting", ev: "2B", t: 10, d: 15 },
+          ],
+        },
+      },
+    };
+    const shard2025 = {
+      schema_version: "3.2",
+      season: 2025,
+      generated_at: "2026-12-25T00:00:00Z",
+      games: { "201": { ...metaDataset.games["201"] } },
+      players: {
+        "甲〇一_2016-01": {
+          name: "甲〇一",
+          jersey: "10",
+          reels: [],
+          highlights: [
+            { clip_id: "201_PA01", g: "201", pa: "PA_01", inn: "2上", role: "batting", ev: "HR", t: 40, d: 18 },
+          ],
+        },
+      },
+    };
+
+    const fetchMock = vi.fn(async (url: string) => {
+      if (url.includes("highlights_meta.json")) return { ok: true, json: async () => metaDataset };
+      if (url.includes("highlights_2026.json")) return { ok: true, json: async () => shard2026 };
+      if (url.includes("highlights_2025.json")) return { ok: true, json: async () => shard2025 };
+      return { ok: false, status: 404 };
+    });
+
+    const shardedStore = new HighlightsStore({ storage: null, fetchFn: fetchMock as unknown as typeof fetch });
+    expect(await shardedStore.load()).toBe(true);
+    expect(shardedStore.getClipById("201_PA01")).toBeNull();
+
+    const shardedRes = await shardedStore.resolveSharedReelClips({
+      title: null,
+      clipIds: ["101_PA01", "201_PA01"],
+      trims: {},
+    });
+    expect(shardedRes.clips.map((c) => c.clip_id)).toEqual(["101_PA01", "201_PA01"]);
+    expect(shardedRes.missingCount).toBe(0);
+    expect(fetchMock).toHaveBeenCalledWith("./data/highlights_2025.json", { cache: "no-cache" });
+  });
+
+  it("createReelCart 分享連結按鈕隨空車停用、中文標題輸入(略過 IME 組字)與超長限制即時同步", () => {
+    const { body } = makeSharedTestDom();
+    const store = new HighlightsStore({ storage: null });
+    store.hydrate(SAMPLE_DATASET);
+
+    const cart = createReelCart({
+      store,
+      onPlayCart: vi.fn(),
+      enableCloudPublish: false,
+      getShareBaseUrl: () => "https://example.github.io/pirates/",
+    });
+    const rootEl = cart.element as unknown as ReturnType<typeof makeSharedTestDom>["body"];
+    body.append(rootEl);
+
+    const shareSource = rootEl.findById("reel-share-url-source")!;
+    const shareBtn = rootEl.queryAll(
+      (el) => el.getAttribute("commandfor") === "reel-share-url-source"
+    )[0]!;
+    const limitHint = rootEl.queryAll((el) => el.className === "reel-share-limit-hint")[0]!;
+    const titleInput = rootEl.queryAll(
+      (el) => el.tagName === "INPUT" && el.type === "text"
+    )[0]!;
+
+    // 空車時停用且無連結
+    expect(shareBtn.disabled).toBe(true);
+    expect(shareSource.value).toBe("");
+    expect(limitHint.hidden).toBe(true);
+
+    // 加入兩球並輸入標題
+    store.addToCart(["101_PA01", "101_PA05"]);
+    cart.render();
+    expect(shareBtn.disabled).toBe(false);
+    expect(shareSource.value).toContain("#share_reel=");
+
+    const prevUrl = shareSource.value;
+    // IME 組字中不觸發更新
+    titleInput.value = "ㄍㄠ";
+    titleInput.dispatch("input", { isComposing: true });
+    expect(shareSource.value).toBe(prevUrl);
+
+    // 組字結束後更新分享網址
+    titleInput.value = "高〇展精選";
+    titleInput.dispatch("compositionend");
+    const decoded = decodeSharedReelHash(
+      shareSource.value.slice(shareSource.value.indexOf("#"))
+    );
+    expect(decoded?.title).toBe("高〇展精選");
+
+    // 模擬超長清單（> MAX_SHARE_REEL_HASH_LENGTH）
+    const manyClips: ResolvedHighlightClip[] = [];
+    const baseClip = store.getClipById("101_PA01")!;
+    for (let i = 0; i < 320; i += 1) {
+      manyClips.push({ ...baseClip, clip_id: `101_PA${String(i).padStart(4, "0")}` });
+    }
+    const overBuilt = buildSharedReelUrl("https://example.github.io/pirates/", manyClips);
+    expect(overBuilt.length).toBeGreaterThan(MAX_SHARE_REEL_HASH_LENGTH);
+    expect(overBuilt.tooLong).toBe(true);
+  });
+
+  it("createHighlightDrawer 分享唯讀模式不污染訪客 localStorage，複製到我的剪輯車不覆蓋既有微調", () => {
+    const { body } = makeSharedTestDom();
+    const storage = new MemoryStorage();
+    const store = new HighlightsStore({ storage });
+    store.hydrate(SAMPLE_DATASET);
+
+    // 訪客先對 101_PA01 設定本機微調
+    store.setClipTrim("101_PA01", { start_delta_s: 1, end_delta_s: -1 });
+    const rawTrimsBefore = storage.getItem(REEL_CLIP_TRIMS_STORAGE_KEY);
+    expect(store.getCartCount()).toBe(0);
+
+    const drawer = createHighlightDrawer({ store, enableCloudPublish: false });
+    const dialogEl = drawer.element as unknown as ReturnType<typeof makeSharedTestDom>["body"];
+    body.append(dialogEl);
+
+    const clips = [store.getClipById("101_PA01")!, store.getClipById("101_PA05")!];
+    drawer.openWithQueue(clips, "隊友分享連播", 0, {
+      isSharedQueue: true,
+      sharedReadOnlyTrims: {
+        "101_PA01": { start_delta_s: -5, end_delta_s: 4 },
+        "101_PA05": { start_delta_s: -2, end_delta_s: 1 },
+      },
+      missingCount: 1,
+    });
+
+    // 橫幅顯示且含遺失提示；編輯用微調 <details> 與全部清除鈕隱藏
+    const banner = dialogEl.queryAll((el) => el.className === "shared-reel-banner")[0]!;
+    expect(banner.hidden).toBe(false);
+    expect(banner.textContent).toContain("已唯讀套用分享秒數");
+    expect(banner.textContent).toContain("另有 1 球因索引更新已略過");
+    expect(dialogEl.queryAll((el) => el.className === "queue-trim-details")).toHaveLength(0);
+    expect(
+      dialogEl.queryAll((el) => el.className === "trim-badge" && el.textContent.includes("起-5s 終+4s"))
+    ).toHaveLength(1);
+
+    // 訪客 localStorage 尚未被修改
+    expect(storage.getItem(REEL_CLIP_TRIMS_STORAGE_KEY)).toBe(rawTrimsBefore);
+    expect(store.getCartCount()).toBe(0);
+
+    // 點擊「＋ 複製到我的剪輯車」
+    const copyToCartBtn = dialogEl.queryAll(
+      (el) => el.tagName === "BUTTON" && el.textContent.includes("複製到我的剪輯車")
+    )[0]!;
+    copyToCartBtn.dispatch("click");
+
+    expect(store.getCartCount()).toBe(2);
+    // 101_PA01 已有訪客自訂微調，不被分享微調覆蓋
+    expect(store.getClipTrim("101_PA01")).toEqual({ start_delta_s: 1, end_delta_s: -1 });
+    // 101_PA05 訪客原本無微調，帶入分享微調
+    expect(store.getClipTrim("101_PA05")).toEqual({ start_delta_s: -2, end_delta_s: 1 });
+
+    const statusEl = dialogEl.queryAll((el) => el.className === "shared-reel-status")[0]!;
+    expect(statusEl.textContent).toContain("已加入 2 球至您的剪輯車");
+    expect(statusEl.textContent).toContain("帶入 1 球分享秒數");
+
+    drawer.destroy();
   });
 });

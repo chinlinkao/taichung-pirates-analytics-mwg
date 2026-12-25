@@ -6,7 +6,9 @@
  */
 
 import type {
+  BuiltSharedReelUrl,
   ClipTrimSpec,
+  DecodedSharedReel,
   EffectiveClipPlayback,
   HighlightClipRole,
   HighlightGameMeta,
@@ -25,6 +27,8 @@ import type {
   ReelRecipeV11,
   ReelScope,
   ResolvedHighlightClip,
+  ResolvedSharedReel,
+  SharedReelPayloadV1,
   VerticalFitMode,
 } from "../types/highlights";
 
@@ -34,6 +38,10 @@ export const REEL_CART_STORAGE_KEY = "pirates-reel-cart-v1";
 export const REEL_CLIP_TRIMS_STORAGE_KEY = "pirates-reel-clip-trims-v1";
 export const MIN_TRIM_DURATION_SEC = 1;
 export const MAX_TRIM_DELTA_SEC = 30;
+export const SHARE_REEL_HASH_PREFIX = "share_reel=";
+export const MAX_SHARE_REEL_HASH_LENGTH = 4000;
+export const MAX_SHARE_REEL_TITLE_LENGTH = 80;
+export const MAX_SHARE_REEL_CLIPS = 300;
 export const CLOUD_REEL_WORKFLOW_URL =
   "https://github.com/chinlinkao/taichung-pirates-analytics-mwg/actions/workflows/build-player-reel.yml";
 export const COLAB_REEL_NOTEBOOK_URL =
@@ -76,6 +84,175 @@ export interface BuiltRecipeBundle {
 /** 序列化為無換行精簡單行 JSON（供 GitHub Actions / Colab recipe_json 直接貼上） */
 export function serializeCompactRecipe(recipe: ReelRecipeV11): string {
   return JSON.stringify(recipe);
+}
+
+const BASE64_CHUNK_SIZE = 0x8000;
+const BASE64URL_PATTERN = /^[A-Za-z0-9_-]+$/;
+const MATCH_ID_PREFIX_PATTERN = /^(\d+)_/;
+
+/** 將 UTF-8 字串編碼為 URL-safe Base64（分塊轉換避免大緩衝區堆疊溢位） */
+function encodeUtf8Base64Url(input: string): string {
+  const bytes = new TextEncoder().encode(input);
+  let binary = "";
+  for (let i = 0; i < bytes.length; i += BASE64_CHUNK_SIZE) {
+    const slice = bytes.subarray(i, i + BASE64_CHUNK_SIZE);
+    binary += String.fromCharCode(...slice);
+  }
+  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+/** 將 URL-safe Base64 嚴格解碼為 UTF-8 字串，異常或非法序列回傳 null */
+function decodeUtf8Base64Url(encoded: string): string | null {
+  if (!encoded || !BASE64URL_PATTERN.test(encoded)) return null;
+  if (encoded.length % 4 === 1) return null;
+  const padded =
+    encoded.replace(/-/g, "+").replace(/_/g, "/") +
+    "=".repeat((4 - (encoded.length % 4)) % 4);
+  try {
+    const binary = atob(padded);
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i += 1) {
+      bytes[i] = binary.charCodeAt(i);
+    }
+    return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+  } catch {
+    return null;
+  }
+}
+
+/** 將分享連播載荷編碼為 URL Hash 字串（含前導 '#'） */
+export function encodeSharedReelHash(payload: SharedReelPayloadV1): string {
+  const encoded = encodeUtf8Base64Url(JSON.stringify(payload));
+  return `#${SHARE_REEL_HASH_PREFIX}${encoded}`;
+}
+
+/** 解碼並驗證 URL Hash 內的分享連播載荷，失敗時安全回傳 null */
+export function decodeSharedReelHash(rawHash: string): DecodedSharedReel | null {
+  if (!rawHash) return null;
+  // URLSearchParams 不會自動剝離前導 '#'，須先移除
+  const stripped = rawHash.startsWith("#") ? rawHash.slice(1) : rawHash;
+  if (!stripped) return null;
+  const params = new URLSearchParams(stripped);
+  const token = params.get("share_reel");
+  if (!token || token.length > MAX_SHARE_REEL_HASH_LENGTH + 256) {
+    return null;
+  }
+  const jsonText = decodeUtf8Base64Url(token);
+  if (!jsonText) return null;
+
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(jsonText);
+  } catch {
+    return null;
+  }
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+    return null;
+  }
+  const rec = parsed as Record<string, unknown>;
+  if (rec.v !== 1 || !Array.isArray(rec.c)) {
+    return null;
+  }
+
+  const seen = new Set<string>();
+  const clipIds: string[] = [];
+  for (const item of rec.c) {
+    if (typeof item !== "string") continue;
+    const trimmed = item.trim();
+    if (!trimmed || seen.has(trimmed)) continue;
+    seen.add(trimmed);
+    clipIds.push(trimmed);
+    if (clipIds.length >= MAX_SHARE_REEL_CLIPS) break;
+  }
+  if (clipIds.length === 0) return null;
+
+  let title: string | null = null;
+  if (typeof rec.t === "string") {
+    const cleanTitle = rec.t.trim().slice(0, MAX_SHARE_REEL_TITLE_LENGTH);
+    title = cleanTitle || null;
+  }
+
+  const trims: Record<string, ClipTrimSpec> = {};
+  if (rec.m && typeof rec.m === "object" && !Array.isArray(rec.m)) {
+    const rawMap = rec.m as Record<string, unknown>;
+    for (const [id, entry] of Object.entries(rawMap)) {
+      if (!seen.has(id) || !Array.isArray(entry) || entry.length !== 2) continue;
+      const [rawStart, rawEnd] = entry;
+      if (
+        typeof rawStart !== "number" ||
+        !Number.isFinite(rawStart) ||
+        typeof rawEnd !== "number" ||
+        !Number.isFinite(rawEnd)
+      ) {
+        continue;
+      }
+      const startDelta = Math.max(
+        -MAX_TRIM_DELTA_SEC,
+        Math.min(MAX_TRIM_DELTA_SEC, roundHalfSec(rawStart))
+      );
+      const endDelta = Math.max(
+        -MAX_TRIM_DELTA_SEC,
+        Math.min(MAX_TRIM_DELTA_SEC, roundHalfSec(rawEnd))
+      );
+      if (startDelta === 0 && endDelta === 0) continue;
+      trims[id] = { start_delta_s: startDelta, end_delta_s: endDelta };
+    }
+  }
+
+  return { title, clipIds, trims };
+}
+
+export interface BuildSharedReelUrlOptions {
+  title?: string;
+  getTrim?: (clipId: string) => ClipTrimSpec | null;
+  maxLength?: number;
+}
+
+/** 建立含精簡 Hash 載荷之分享連播網址，並檢查是否超出安全長度上限 */
+export function buildSharedReelUrl(
+  baseUrl: string,
+  clips: readonly ResolvedHighlightClip[],
+  opts: BuildSharedReelUrlOptions = {}
+): BuiltSharedReelUrl {
+  const maxLength = opts.maxLength ?? MAX_SHARE_REEL_HASH_LENGTH;
+  const seen = new Set<string>();
+  const clipIds: string[] = [];
+  const trimsMap: Record<string, [number, number]> = {};
+
+  for (const clip of clips) {
+    if (seen.has(clip.clip_id)) continue;
+    seen.add(clip.clip_id);
+    clipIds.push(clip.clip_id);
+    const pb = resolveClipPlayback(clip, opts.getTrim?.(clip.clip_id) ?? null);
+    if (pb.isTrimmed) {
+      trimsMap[clip.clip_id] = [pb.trim.start_delta_s, pb.trim.end_delta_s];
+    }
+  }
+
+  const cleanTitle = (opts.title ?? "").trim().slice(0, MAX_SHARE_REEL_TITLE_LENGTH);
+  const payload: SharedReelPayloadV1 = {
+    v: 1,
+    ...(cleanTitle ? { t: cleanTitle } : {}),
+    c: clipIds,
+    ...(Object.keys(trimsMap).length > 0 ? { m: trimsMap } : {}),
+  };
+
+  const hash = encodeSharedReelHash(payload);
+  const length = hash.length;
+  const tooLong = length > maxLength;
+
+  let url = `?tab=reel${hash}`;
+  try {
+    const parsedUrl = new URL(baseUrl);
+    parsedUrl.search = "";
+    parsedUrl.searchParams.set("tab", "reel");
+    parsedUrl.hash = hash;
+    url = parsedUrl.toString();
+  } catch {
+    url = `?tab=reel${hash}`;
+  }
+
+  return { url, hash, tooLong, length, maxLength };
 }
 
 export interface CartScopeInfo {
@@ -1571,5 +1748,68 @@ export class HighlightsStore {
     const cliCommand = `python scripts/build_player_reel.py --recipe "./${filename}"`;
     const compactJson = serializeCompactRecipe(recipe);
     return { filename, recipe, cliCommand, compactJson };
+  }
+
+  /** 解析分享連播網址載荷（支援分片索引自動懶載入與失效 clip_id 統計） */
+  async resolveSharedReelClips(
+    decoded: DecodedSharedReel
+  ): Promise<ResolvedSharedReel> {
+    if (this.isSharded()) {
+      const missingMatchIds = new Set<number>();
+      for (const clipId of decoded.clipIds) {
+        if (this.clipById.has(clipId)) continue;
+        const m = MATCH_ID_PREFIX_PATTERN.exec(clipId);
+        if (m?.[1]) {
+          const mid = Number.parseInt(m[1], 10);
+          if (Number.isFinite(mid)) {
+            missingMatchIds.add(mid);
+          }
+        }
+      }
+      if (missingMatchIds.size > 0) {
+        await Promise.all(
+          [...missingMatchIds].map((mid) => this.loadMatchSeason(mid))
+        );
+      }
+      const stillMissing = decoded.clipIds.some((id) => !this.clipById.has(id));
+      if (stillMissing && !this.areAllSeasonsLoaded()) {
+        await this.ensureAllSeasonsLoaded();
+      }
+    }
+
+    const clips: ResolvedHighlightClip[] = [];
+    const trims: Record<string, ClipTrimSpec> = {};
+    let missingCount = 0;
+
+    for (const clipId of decoded.clipIds) {
+      const clip = this.clipById.get(clipId);
+      if (!clip) {
+        missingCount += 1;
+        continue;
+      }
+      clips.push(clip);
+      const rawTrim = decoded.trims[clipId];
+      if (rawTrim) {
+        const clamped = clampClipTrim(clip, rawTrim);
+        if (clamped.start_delta_s !== 0 || clamped.end_delta_s !== 0) {
+          trims[clipId] = clamped;
+        }
+      }
+    }
+
+    let title = decoded.title ?? "";
+    if (!title) {
+      const first = clips[0];
+      if (
+        first &&
+        clips.every((c) => c.player_uid === first.player_uid)
+      ) {
+        title = `${first.player_name} 分享精華連播`;
+      } else {
+        title = "分享精華連播";
+      }
+    }
+
+    return { title, clips, trims, missingCount };
   }
 }
