@@ -2,7 +2,7 @@
 
 > **更新日期**：2026-12-25  
 > **專案根目錄**：`c:\Users\chinl\OneDrive\文件\就是棒MWG`  
-> **配套文件**：完整檔案清單與行數統計請參閱 [PROJECT_FILES.md](PROJECT_FILES.md)；開發規範與強制驗證閘道請參閱 [AGENTS.md](AGENTS.md)；精華自動上傳設定請參閱 [docs/HIGHLIGHTS_AUTO_UPLOAD_SETUP.md](docs/HIGHLIGHTS_AUTO_UPLOAD_SETUP.md)；新賽事自動入列 Google Sheet 與 Gemini 精華自動化設定請參閱 [docs/GEMINI_HIGHLIGHTS_AUTOMATION_SETUP.md](docs/GEMINI_HIGHLIGHTS_AUTOMATION_SETUP.md) 與 [IMPLEMENTATION_PLAN_GEMINI_HIGHLIGHTS_AUTOMATION.md](IMPLEMENTATION_PLAN_GEMINI_HIGHLIGHTS_AUTOMATION.md)；Player Reel（Phase 5 / Phase 3）、雲端剪輯發布與秒數微調計畫請參閱 [IMPLEMENTATION_PLAN_PLAYER_REEL.md](IMPLEMENTATION_PLAN_PLAYER_REEL.md)、[IMPLEMENTATION_PLAN_CLOUD_REEL_PUBLISH.md](IMPLEMENTATION_PLAN_CLOUD_REEL_PUBLISH.md)、[IMPLEMENTATION_PLAN_REEL_TRIM_LITE.md](IMPLEMENTATION_PLAN_REEL_TRIM_LITE.md) 與 [phase_5_v3_1_statcast_player_reel_spec.md](phase_5_v3_1_statcast_player_reel_spec.md)。
+> **配套文件**：完整檔案清單與行數統計請參閱 [PROJECT_FILES.md](PROJECT_FILES.md)；開發規範與強制驗證閘道請參閱 [AGENTS.md](AGENTS.md)；精華自動上傳設定請參閱 [docs/HIGHLIGHTS_AUTO_UPLOAD_SETUP.md](docs/HIGHLIGHTS_AUTO_UPLOAD_SETUP.md)；新賽事自動入列 Google Sheet 與 Gemini 精華自動化設定請參閱 [docs/GEMINI_HIGHLIGHTS_AUTOMATION_SETUP.md](docs/GEMINI_HIGHLIGHTS_AUTOMATION_SETUP.md) 與 [IMPLEMENTATION_PLAN_GEMINI_HIGHLIGHTS_AUTOMATION.md](IMPLEMENTATION_PLAN_GEMINI_HIGHLIGHTS_AUTOMATION.md)；Player Reel（Phase 5 / Phase 3）、雲端剪輯發布、秒數微調與隊友自助方案請參閱 [IMPLEMENTATION_PLAN_PLAYER_REEL.md](IMPLEMENTATION_PLAN_PLAYER_REEL.md)、[IMPLEMENTATION_PLAN_CLOUD_REEL_PUBLISH.md](IMPLEMENTATION_PLAN_CLOUD_REEL_PUBLISH.md)、[IMPLEMENTATION_PLAN_REEL_TRIM_LITE.md](IMPLEMENTATION_PLAN_REEL_TRIM_LITE.md)、[IMPLEMENTATION_PLAN_TEAMMATE_REEL_OPTIONS.md](IMPLEMENTATION_PLAN_TEAMMATE_REEL_OPTIONS.md) 與 [phase_5_v3_1_statcast_player_reel_spec.md](phase_5_v3_1_statcast_player_reel_spec.md)。
 
 本文件以系統架構與端到端資料流視角，完整記錄「台中小海盜棒球數據庫」的**六大子系統**、跨專案 Google Sheet 三頁雙佇列自動派工閉環、三通道多段精華無損合併與防誤傳機制、多軌影片定位演算法、Player Reel 跨場個人精華與雲端發布自動登記（`build-player-reel.yml` ＋ Colab ＋ `publish_player_reel.py`）、YouTube 章節同步架構、雲端自動化與 Serverless GPU 排程、MWG 1.0 六頁籤靜態前端分層，以及 SQLite 資料庫 Schema（16 資料表 ＋ 2 生涯統計 Views）。
 
@@ -415,6 +415,28 @@ flowchart LR
 - **邊界與防呆設計**：前後端皆夾限 `start_delta_s` / `end_delta_s` 於 `[-30, +30]` 秒、有效片長至少 `1.0s`；單打席小檔若往前／往後超出可用邊界，由 `_clamp_trimmed_range()` 自動夾限並將提醒寫入 `BuildReport.trim_warnings` 輸出 `[WARN]`（不破壞原快取，亦不覆蓋無微調版切片）。
 - **MWG 互動規範**：佇列展開面板採原生 `<details>`（不設互斥 `name` 允許多球對照、`<summary>` 不置標題），剪貼簿複製邏輯統一抽離至 `web/src/core/clipboard-copy.ts`，採單一事件委派路徑（優先 Invoker Commands `CommandEvent`，不支援時退回 `click` 委派＋`legacyCopy`）。
 
+### 5.6 隊友連播分享連結與公開模式送件架構（方案 1 ＋ 方案 2）
+依 [IMPLEMENTATION_PLAN_TEAMMATE_REEL_OPTIONS.md](IMPLEMENTATION_PLAN_TEAMMATE_REEL_OPTIONS.md) 已落地第一階段（零後端、零配額風險、零 Secrets 變更）：
+
+```mermaid
+flowchart LR
+    subgraph Opt1["方案 1：#share_reel= 連播分享連結 (bbf2f2f)"]
+        SCART["reel-cart.ts\n🔗 複製連播分享連結\n(buildSharedReelUrl <= 4,000 字元)"] -->|"URL Hash (不進伺服器 Log\n不干擾 ?tab= Query)"| HASH["#share_reel=<base64url>\nSharedReelPayloadV1 { v, t, c, m }"]
+        HASH --> OPEN["main.ts\ntryOpenSharedReelFromHash()\n+ hashchange 監聽"]
+        OPEN --> RESOLVE["highlights-store.ts\nresolveSharedReelClips()\n(支援分片補載與失效跳過)"]
+        RESOLVE --> DRAWER["highlight-drawer.ts\n唯讀分享模式 (isSharedQueue)\n隱藏微調條 / 零污染 localStorage\n「＋ 複製到我的剪輯車」"]
+    end
+
+    subgraph Opt2["方案 2：隊友公開模式送件介面 (33d0311)"]
+        PUBUI["reel-cart.ts (enableCloudPublish=false)\n隱藏 Python CLI 區塊\n顯示 3 步驟送件卡＋遮罩名提醒"] --> FMT["formatTeammateSubmissionText()\n(含標題/片段數/片長/單行 JSON)"]
+        FMT --> COPY["📋 複製精華配方（傳給管理員）\n或 ⬇️ 下載精華配方檔"]
+        COPY -.->|"人工傳送"| MAINT["維護者貼入 build-player-reel.yml\n或 Colab → publish_player_reel.py"]
+    end
+```
+
+- **方案 1 訪客隔離與安全**：採原生 `TextEncoder`/`TextDecoder` URL-safe Base64 承載繁中標題與非零微調偏移（`m`），並限制編碼長度 `MAX_SHARE_REEL_HASH_LENGTH = 4000`、標題 `80` 字、片段 `300` 球。點開分享連結時，抽屜進入唯讀分享模式（`setTrimControlsHidden(true)`、`sharedReadOnlyTrims`），絕不覆寫訪客原本的 `localStorage` 剪輯車與微調狀態。
+- **方案 2 雙模式分離**：GitHub Pages 正式版（`enableCloudPublish === false`）不再顯示對一般隊友無意義的本機 Python CLI 指令，改以 `copy-button`（沿用 `bindCopyButtonContainer`）提供 LINE／Email 友善的申請摘要＋單行 `ReelRecipe v1.1` JSON，並與維護者本機 DEV 模式完全隔離。後續若申請量成長，可依計畫書評估導入方案 3A（GitHub Issue 表單＋`approved` 標籤）、方案 3B（Cloudflare Worker＋PIN＋KV 配額鎖）或方案 4（YouTube 公開來源離線剪片工具）。
+
 ---
 
 ## 六、子系統五：雲端自動化排程、Serverless GPU 與本機開發更新
@@ -562,7 +584,7 @@ sequenceDiagram
 
 ### 前端工程規範與六頁籤配置
 - **頁籤順序（`web/src/components/tabs.ts` `MAIN_TABS`）**：① 賽程戰果與對手分析（`opponents`）→ ② 球員影片集合（`clips`）→ ③ **精華影音剪輯（`reel`，獨立分頁；含打擊「全壘打」子篩選與「新到舊／舊到新」排序）** → ④ 球員跨屆成長檔案（`player`）→ ⑤ 投打排行榜（`leaderboards`）→ ⑥ 分隊戰情總覽（`overview`）。預設選中球員為 `黃〇越_2016-11`。
-- **本機 DEV 限定雲端發布入口**：`reel-cart.ts` 透過 `enableCloudPublish: import.meta.env.DEV` 控管，「雲端剪輯上傳 YT」按鈕與內嵌 `#reel-cloud-panel`（含 `CLOUD_REEL_WORKFLOW_URL`、`COLAB_REEL_NOTEBOOK_URL` 與單行配方複製）**僅於本機開發模式顯示**，正式部署至 GitHub Pages 時自動隱藏。
+- **本機 DEV 與公開模式分離**：`reel-cart.ts` 透過 `enableCloudPublish: import.meta.env.DEV` 控管——本機 DEV 模式顯示「雲端剪輯上傳 YT」面板（含 `CLOUD_REEL_WORKFLOW_URL`、`COLAB_REEL_NOTEBOOK_URL`）與本機 CLI 指令預覽；正式部署至 GitHub Pages 時自動隱藏上述開發者區塊，改顯示隊友 3 步驟送件卡（複製精華配方摘要＋下載 JSON 配方檔），並於兩種模式皆提供 `#share_reel=` 連播分享連結。
 - **Baseline Widely available、IME 安全與 URL 同步**：亮暗模式以 Design Tokens 切換；行動端使用原生 `<dialog>` 附 Safari fallback；中文搜尋處理 `composition*` / `isComposing`；URL Query 雙向同步頁籤、篩選、`uid` 與 ERA 局數制。
 
 ---

@@ -9,7 +9,8 @@
 > - Google OAuth 雙 Token 與精華自動上傳設定手冊：[docs/HIGHLIGHTS_AUTO_UPLOAD_SETUP.md](docs/HIGHLIGHTS_AUTO_UPLOAD_SETUP.md)  
 > - 新賽事自動入列 Google Sheet 與 Gemini 精華自動化設定指南：[docs/GEMINI_HIGHLIGHTS_AUTOMATION_SETUP.md](docs/GEMINI_HIGHLIGHTS_AUTOMATION_SETUP.md)  
 > - Player Reel（Phase 5 / Phase 3）跨場個人精華與章節同步實作計畫：[IMPLEMENTATION_PLAN_PLAYER_REEL.md](IMPLEMENTATION_PLAN_PLAYER_REEL.md)  
-> - 雲端剪輯上傳 YT 並自動登記個人精華實行計畫：[IMPLEMENTATION_PLAN_CLOUD_REEL_PUBLISH.md](IMPLEMENTATION_PLAN_CLOUD_REEL_PUBLISH.md)
+> - 雲端剪輯上傳 YT 並自動登記個人精華實行計畫：[IMPLEMENTATION_PLAN_CLOUD_REEL_PUBLISH.md](IMPLEMENTATION_PLAN_CLOUD_REEL_PUBLISH.md)  
+> - 隊友自助挑選與剪輯精華四方案計畫（方案 1、2 已實作）：[IMPLEMENTATION_PLAN_TEAMMATE_REEL_OPTIONS.md](IMPLEMENTATION_PLAN_TEAMMATE_REEL_OPTIONS.md)
 
 ---
 
@@ -37,7 +38,7 @@
    - 提供配額安全之 YouTube 逐打席章節批次同步（10 秒合併防呆、`<>` 清洗、手動時間戳防撞、`quotaExceeded` 即停），並以 `scripts/check_privacy_hygiene.py` 強制守護未成年球員隱私。
 7. **MWG 1.0 現代靜態前端戰情看板 (`web/`)**：
    - 採用 **Vite + Vanilla TypeScript + Modern Web Guidance (MWG 1.0)** 實作（無重型框架），提供**六大頁籤**：賽程戰果與對手分析（含 Gameday／原片／精華連結）、球員影片集合、**精華影音剪輯（獨立分頁，含攻守投雙層篩選、打擊「全壘打」篩選與「新到舊／舊到新」排序）**、球員跨屆成長檔案、投打排行榜、分隊戰情總覽。
-   - 內建原生 `<dialog>` 跨場連播抽屜、YouTube IFrame FSM 播放器（含邊看邊調 `.yt-trim-bar` 與佇列 `<details>` 秒數微調面板）、共用 MWG `copy-button` 模組（`core/clipboard-copy.ts`）、版本化 `localStorage` 挑片車與微調狀態（匯出 `ReelRecipe v1.1` 含 `clip_trims`；本機 DEV 模式限定顯示「☁️ 雲端剪輯上傳 YT」內嵌面板）、亮暗主題切換、可拖曳欄序數據表、IME 安全球員搜尋選單、URL Query 分享連結、GA4 流量與 SPA 頁籤切換追蹤（`web/index.html`、`web/src/core/analytics.ts`，`G-4XB8KK4G0M`）與 DEV 本機一鍵更新視窗。
+   - 內建原生 `<dialog>` 跨場連播抽屜、YouTube IFrame FSM 播放器（含邊看邊調 `.yt-trim-bar` 與佇列 `<details>` 秒數微調面板）、**`#share_reel=` 唯讀精華連播分享連結**、共用 MWG `copy-button` 模組（`core/clipboard-copy.ts`）、版本化 `localStorage` 挑片車與微調狀態（正式版顯示隊友 3 步驟配方送件卡；本機 DEV 模式顯示 Python CLI 預覽與「☁️ 雲端剪輯上傳 YT」內嵌面板）、亮暗主題切換、可拖曳欄序數據表、IME 安全球員搜尋選單、URL Query 分享連結、GA4 流量與 SPA 頁籤切換追蹤（`web/index.html`、`web/src/core/analytics.ts`，`G-4XB8KK4G0M`）與 DEV 本機一鍵更新視窗。
 
 ---
 

@@ -21,25 +21,25 @@
 
 | 分類 | 檔案數 | 行數／容量摘要 | Git 版控狀態 |
 | :--- | :---: | :--- | :--- |
-| 根目錄文件、計畫書、依賴與腳本 | 31 | 6,450 行（579.5 KB；含 `IMPLEMENTATION_PLAN_REEL_TRIM_LITE.md`） | 全數已追蹤（`.env` 忽略） |
+| 根目錄文件、計畫書、依賴與腳本 | 32 | 6,763 行（614.4 KB；含 `IMPLEMENTATION_PLAN_TEAMMATE_REEL_OPTIONS.md`） | 全數已追蹤（`.env` 忽略） |
 | Player Reel 設定檔（`config/`） | 3 | 2,739 行（46.5 KB） | 全數已追蹤 |
 | Player Reel 核心套件（`tools/player_reel/`） | 13 | 5,153 行（187.1 KB） | 全數已追蹤（含 `framing.py`） |
 | Python 後端模組（`src/`） | 24 | 26,228 行（1.03 MB） | 全數已追蹤 |
 | 雲端排程、編排、索引與工具腳本（`scripts/`，含 `scripts/gas/`） | 19 | 12,776 行（521.5 KB） | 全數已追蹤 |
-| 自動化測試（`tests/` 29 檔 ＋ `web/src/tests/` 4 檔） | 33 | 18,156 行（Python 15,711L ＋ TypeScript 2,445L） | 全數已追蹤 |
+| 自動化測試（`tests/` 29 檔 ＋ `web/src/tests/` 4 檔） | 33 | 18,902 行（Python 15,711L ＋ TypeScript 3,191L） | 全數已追蹤 |
 | Notebooks 與操作手冊（`notebooks/` 4 檔 ＋ `docs/` 3 檔） | 7 | 2,012 行（106.5 KB） | 全數已追蹤 |
 | Gemini App 技能封裝包（`gemini_skills/`） | 2 | 110.0 KB（112,594 B；內含 17 份 `.md`/`.py`，共 5,821 行） | 全數已追蹤 |
 | CI/CD 工作流程（`.github/workflows/`） | 5 | 1,080 行（42.4 KB） | 全數已追蹤 |
 | 前端組態、外掛與靜態 JSON（`web/` 根目錄 6 檔 ＋ `favicon.svg` ＋ `public/data/` 3 檔） | 10 | 組態與外掛 2,630 行（85.1 KB）；`pirates.json` 449.2 KB、`player-clips.json` 4.08 MB、`highlights_index.json` 805.5 KB | 全數已追蹤（`node_modules/`、`dist/`、`.vite/` 忽略） |
-| 前端原始碼（`web/src/`，不含測試） | 30 | 16,298 行（495.2 KB） | 全數已追蹤（含 `core/clipboard-copy.ts`、`core/analytics.ts`） |
+| 前端原始碼（`web/src/`，不含測試） | 30 | 17,013 行（519.6 KB） | 全數已追蹤（含 `core/clipboard-copy.ts`、`core/analytics.ts`） |
 | 單場靜態 GameDay 複盤頁（`web/public/gameday/`） | 191 | 15.82 MB（191 份 HTML） | 全數已追蹤 |
 | 納入版控之資料檔（`data/` 頂層檔） | 14 | `pirates.db` 5.26 MB ＋ `segment_durations_manifest.json` 2.23 MB ＋ `yt_chapter_backfill_state.json` 20.9 KB ＋ 其餘 CSV/JSON | 11 已追蹤 ＋ 3 未追蹤（`private_clip_catalog.json` 7.36 MB `.gitignore`、`match_video_pbp_links.*`） |
-| 去敏 Manifest 與審核報表目錄（`data/gemini_manifests/`、`data/review_pages/`） | 326 | 133 Manifest ＋ 193 審核 JSON/CSV（731.4 KB） | 全數已追蹤 |
+| 去敏 Manifest 與審核報表目錄（`data/gemini_manifests/`、`data/review_pages/`） | 327 | 134 Manifest ＋ 193 審核 JSON/CSV（731.4 KB） | 全數已追蹤 |
 | 歷史版本備份（`backups/clips_v1_pre_voice_first/`） | 7 | 321.6 KB | 全數已追蹤 |
 | 專案技能庫（`.agents/skills/`） | 216 | 2.07 MB（4 套技能） | 全數已追蹤 |
 | 本地快取與成品輸出（`.gitignore` 忽略） | 1,036 | 約 2,666.4 MB（含 `.cache/player_reel/` 1,444.9 MB、`data/audios_export/` 1,019.5 MB、`outputs/reels/` 17.2 MB） | `.gitignore` 忽略 |
 
-> 目前 Git 儲存庫共追蹤 **928** 個檔案（含 `gemini_skills/` 2 支 ZIP 技能包、GA4 追蹤模組、`IMPLEMENTATION_PLAN_REEL_TRIM_LITE.md`、`tools/player_reel/framing.py`、`web/src/core/clipboard-copy.ts` 及遠端自動同步 Manifest）；另有 `.gitignore` 忽略之本地快取／實驗／輸出檔案。
+> 目前 Git 儲存庫共追蹤 **930** 個檔案（含 `gemini_skills/` 2 支 ZIP 技能包、GA4 追蹤模組、`IMPLEMENTATION_PLAN_REEL_TRIM_LITE.md`、`IMPLEMENTATION_PLAN_TEAMMATE_REEL_OPTIONS.md`、`tools/player_reel/framing.py`、`web/src/core/clipboard-copy.ts` 及遠端自動同步 Manifest）；另有 `.gitignore` 忽略之本地快取／實驗／輸出檔案。
 
 ---
 
@@ -216,7 +216,7 @@
 │   │   │   └── highlights_index.json     #   [版控] 跨場精華雙索引公開檔 (805.5 KB)
 │   │   └── gameday/                      #   [版控] 191 場 MWG 單場複盤靜態 HTML (15.82 MB)
 │   └── src/
-│       ├── main.ts                       #   進入點、三資料載入、路由、主題與 GA4 頁籤切換追蹤
+│       ├── main.ts                       #   進入點、三資料載入、路由、#share_reel= 解析與 GA4 追蹤
 │       ├── types/
 │       │   ├── data.ts                   #   pirates / player-clips 資料契約
 │       │   └── highlights.ts             #   highlights_index / ReelRecipe / FSM 型別契約
@@ -235,8 +235,8 @@
 │       │   ├── data-table.ts             #   可排序、凍結欄與拖曳欄序數據表
 │       │   ├── player-combobox.ts        #   IME 安全球員搜尋選單
 │       │   ├── charts.ts                 #   Chart.js 樹搖折線圖封裝
-│       │   ├── highlight-drawer.ts       #   原生 <dialog> 跨場連播抽屜（含佇列秒數微調展開面板）
-│       │   ├── reel-cart.ts              #   挑片車、ReelRecipe v1.1（含 clip_trims）與 DEV 雲端發布面板
+│       │   ├── highlight-drawer.ts       #   原生 <dialog> 跨場連播抽屜（佇列微調＋唯讀分享模式）
+│       │   ├── reel-cart.ts              #   挑片車、#share_reel= 分享連結、公開送件 UI 與 DEV 雲端面板
 │       │   ├── youtube-player.ts         #   YouTube IFrame FSM 播放器（含邊看邊調快調列）
 │       │   └── local-clips-updater.ts    #   [DEV] 本機一鍵影片更新對話框
 │       ├── views/
@@ -250,7 +250,7 @@
 │       │   ├── tokens.css                #   黑／金／白 Design Tokens 與光暗主題
 │       │   ├── reset.css                 #   現代 CSS Reset
 │       │   ├── layout.css                #   頁面骨架與容器佈局
-│       │   └── components.css            #   共用互動元件樣式 (2,199L)
+│       │   └── components.css            #   共用互動元件樣式 (2,275L)
 │       └── tests/
 │           ├── stats.test.ts             #   Vitest 算式與 SQLite Views 對齊測試
 │           ├── highlights.test.ts        #   Vitest 雙索引、IFrame FSM、挑片車與雲端發布測試
@@ -279,6 +279,7 @@
 ├── IMPLEMENTATION_PLAN_PLAYER_REEL.md    # Phase 5 v3.2 / Phase 3 Player Reel 實作計畫
 ├── IMPLEMENTATION_PLAN_CLOUD_REEL_PUBLISH.md # 雲端剪輯上傳 YT 並自動登記個人精華實行計畫
 ├── IMPLEMENTATION_PLAN_REEL_TRIM_LITE.md # 剪輯車／播放佇列秒數微調計畫（已延伸實作後端配方裁切）
+├── IMPLEMENTATION_PLAN_TEAMMATE_REEL_OPTIONS.md # 隊友自助挑選與剪輯精華四方案計畫（方案 1、2 已實作）
 ├── reel_recipe_20261224_172345.json      # [未追蹤] 本機測試匯出之 ReelRecipe 範例檔
 ├── requirements-crawler.txt              # 核心爬蟲與基礎管線依賴
 ├── requirements-clips.txt                # 影片三軌（OpenCV / Whisper / OCR / GenAI）依賴
@@ -339,6 +340,7 @@
 | `IMPLEMENTATION_PLAN_PLAYER_REEL.md` | 489L / 51.6 KB | 已追蹤 | Phase 5（v3.2）跨場個人精華、獨立分頁、攻守投全收錄與 Phase 3 規模化擴展實作計畫 |
 | `IMPLEMENTATION_PLAN_CLOUD_REEL_PUBLISH.md` | 245L / 26.7 KB | 已追蹤 | 雲端剪輯上傳 YT 雙通道（GitHub Actions ＋ Colab）並自動登記個人精華清單實行計畫 |
 | `IMPLEMENTATION_PLAN_REEL_TRIM_LITE.md` | 170L / 11.0 KB | 已追蹤 | 剪輯車／播放佇列秒數微調實作計畫（`1bd40da` 已實作並延伸支援 `ReelRecipe v1.1` 後端 `clip_trims` 裁切） |
+| `IMPLEMENTATION_PLAN_TEAMMATE_REEL_OPTIONS.md` | 264L / 29.3 KB | 已追蹤 | 隊友自助挑選與剪輯精華四方案實作計畫（`bbf2f2f` 完成方案 1 連播分享連結、`33d0311` 完成方案 2 公開模式送件 UI） |
 
 ---
 
@@ -471,13 +473,13 @@
 
 | 檔案路徑 | 行數 / 大小 | 職責說明 | 核心匯出 |
 | :--- | :---: | :--- | :--- |
-| `web/src/main.ts` | 505L / 16.3 KB | 進入點：載入三大靜態資料、組裝六大視圖／抽屜／挑片車、DEV 本機更新窗（傳遞 `enableCloudPublish: import.meta.env.DEV`），並以 `lastTrackedTab` 去重觸發 GA4 頁籤切換 `page_view` | — |
+| `web/src/main.ts` | 530L / 17.3 KB | 進入點：載入三大靜態資料、組裝六大視圖／抽屜／挑片車、監聽 `#share_reel=` 與 `hashchange` 自動開啟唯讀連播佇列、DEV 本機更新窗，並以 `lastTrackedTab` 去重觸發 GA4 頁籤切換 `page_view` | — |
 | `web/src/types/data.ts` | 452L / 10.5 KB | `pirates.json` / `player-clips.json` 全域資料契約（37 個型別／常數） | `COACH_PITCH_UID`, `TabId`, `ClipAlignMethod` 等 |
-| `web/src/types/highlights.ts` | 218L / 5.0 KB | 跨場個人精華雙索引、`ClipTrimSpec` / `EffectiveClipPlayback`、`ReelRecipe v1.1`（含可選 `clip_trims`）、`HighlightSortOrder` 與 YouTube IFrame FSM 型別契約 | `ClipTrimSpec`, `EffectiveClipPlayback`, `HighlightSortOrder`, `ReelRecipeV11`, `PlayerFsmState` 等 |
+| `web/src/types/highlights.ts` | 250L / 5.8 KB | 跨場個人精華雙索引、`ClipTrimSpec`、`SharedReelPayloadV1` / `DecodedSharedReel` / `ResolvedSharedReel` / `BuiltSharedReelUrl`、`ReelRecipe v1.1`、`HighlightSortOrder` 與 YouTube IFrame FSM 型別契約 | `ClipTrimSpec`, `SharedReelPayloadV1`, `DecodedSharedReel`, `ResolvedSharedReel`, `ReelRecipeV11` 等 |
 | `web/src/core/stats.ts` | 149L / 3.9 KB | 棒球純函式計算引擎（AVG / OBP / SLG / OPS / ERA / WHIP / K7 / 整數出局數與 0 局防呆） | `calcAvg`, `calcEra`, `calcWhip`, `calcK7`, `formatInnings` 等 |
 | `web/src/core/filters.ts` | 1,035L / 28.6 KB | 索引建立、全域多維度篩選、海盜內戰勝負視角計算與聚合引擎 | `createDatasetIndex`, `computeOverview`, `computeBattingLeaderboard`, `computePitchingLeaderboard`, `computeOpponents`, `getPlayerHistory` 等 |
 | `web/src/core/store.ts` | 303L / 8.6 KB | 全域狀態管理器與 URL Query 雙向同步（含 `reel` 分頁；預設選中球員 `黃〇越_2016-11`） | `createDefaultFilters`, `parseStateFromSearch`, `serializeStateToSearch`, `AppStore` 等 |
-| `web/src/core/highlights-store.ts` | 1,575L / 52.1 KB | 非同步載入 `highlights_index.json`（含優雅降級）、版本化 `localStorage` 挑片車與微調（`pirates-reel-clip-trims-v1`）、`clip_trims` 序列化、回報文字產生及排序／全壘打篩選 | `clampClipTrim`, `resolveClipPlayback`, `formatTrimBadge`, `formatTrimReportText`, `serializeCompactRecipe`, `HighlightsStore` 等 |
+| `web/src/core/highlights-store.ts` | 1,854L / 61.5 KB | 非同步載入 `highlights_index.json`（含優雅降級）、版本化 `localStorage` 挑片車與微調、`#share_reel=` Base64URL 編解碼／分片解析、`formatTeammateSubmissionText()` 隊友送件文字、回報文字產生及排序／全壘打篩選 | `encodeSharedReelHash`, `decodeSharedReelHash`, `buildSharedReelUrl`, `resolveSharedReelClips`, `formatTeammateSubmissionText`, `clampClipTrim`, `resolveClipPlayback`, `HighlightsStore` 等 |
 | `web/src/core/csv.ts` | 53L / 1.6 KB | 瀏覽器端 UTF-8 BOM（`\uFEFF`）CSV 產生與下載工具 | `escapeCsvCell`, `buildCsvContent`, `downloadCsv` |
 | `web/src/core/analytics.ts` | 59L / 1.8 KB | GA4（`G-4XB8KK4G0M`）SPA 頁籤切換虛擬 `page_view` 追蹤模組；無 `gtag` 環境安全略過 | `GA_MEASUREMENT_ID`, `GtagFunction`, `LocationSnapshot`, `buildTabPageTitle`, `trackTabPageView` |
 | `web/src/core/clipboard-copy.ts` | 138L / 4.4 KB | 共用 MWG `copy-button` 剪貼簿複製工具（Invoker Commands `CommandEvent` 委派＋`click` 回退＋`legacyCopy`＋VoiceOver 去重 live region） | `copyTextFromTarget`, `copyRawTextSilently`, `bindCopyButtonContainer` |
@@ -492,9 +494,9 @@
 | `web/src/components/data-table.ts` | 1,364L / 44.1 KB | 可排序、橫向捲動、首欄凍結並支援拖曳自訂欄位順序之通用數據表 | `createDataTable`, `resolveColumnOrder`, `reorderColumnKeys` 等 |
 | `web/src/components/player-combobox.ts` | 312L / 9.0 KB | IME 安全無障礙球員搜尋選單（嚴格綁定 `player_uid`） | `createPlayerCombobox`, `formatPlayerOptionLabel` 等 |
 | `web/src/components/charts.ts` | 225L / 5.8 KB | Chart.js 精簡樹搖封裝元件（響應主題 Tokens 之折線圖） | `createTrendChart` 等 |
-| `web/src/components/highlight-drawer.ts` | 641L / 23.1 KB | 原生 `<dialog closedby="any">` 跨場連播側邊抽屜（含佇列原生 `<details>` 秒數微調展開面板、`expandedTrimIds` 保開、焦點保留、微調清單複製與透傳 `enableCloudPublish`） | `DrawerTabId`, `createHighlightDrawer` 等 |
-| `web/src/components/reel-cart.ts` | 719L / 26.7 KB | 網頁挑片車、`ReelRecipe v1.1` 匯出（同步顯示／寫入 `clip_trims`）、微調清單複製（共用 `bindCopyButtonContainer`）與**本機 DEV 限定「☁️ 雲端剪輯上傳 YT」內嵌面板 `#reel-cloud-panel`** | `ReelCartOptions`, `ReelCartController`, `createReelCart` |
-| `web/src/components/youtube-player.ts` | 958L / 29.9 KB | YouTube IFrame 跨場連播 FSM 引擎（`resolvePlayback`、`replayCurrentClip`、`getCurrentTime`、250ms 守衛、`.yt-trim-bar` 邊看邊調快調列與 `設為起點/終點`） | `HighlightPlayerEngine`, `YoutubePlayerPanelOptions`, `bindDialogClosePause`, `createYoutubePlayerPanel` 等 |
+| `web/src/components/highlight-drawer.ts` | 770L / 27.7 KB | 原生 `<dialog closedby="any">` 跨場連播側邊抽屜（佇列原生 `<details>` 秒數微調、`OpenQueueOptions` 唯讀分享模式橫幅＋「＋ 複製到我的剪輯車」且不污染訪客 `localStorage`、微調清單複製與透傳 `enableCloudPublish`） | `DrawerTabId`, `OpenQueueOptions`, `createHighlightDrawer` 等 |
+| `web/src/components/reel-cart.ts` | 887L / 33.7 KB | 網頁挑片車、`#share_reel=` 複製連播分享連結、公開模式隊友 3 步驟送件卡（隱藏 Python CLI、提供複製配方傳給管理員與下載配方檔）、`ReelRecipe v1.1`（含 `clip_trims`）與**本機 DEV 限定「☁️ 雲端剪輯上傳 YT」內嵌面板** | `ReelCartOptions`, `ReelCartController`, `createReelCart` |
+| `web/src/components/youtube-player.ts` | 964L / 30.1 KB | YouTube IFrame 跨場連播 FSM 引擎（`resolvePlayback`、`replayCurrentClip`、`getCurrentTime`、`setTrimControlsHidden`、250ms 守衛、`.yt-trim-bar` 邊看邊調快調列） | `HighlightPlayerEngine`, `YoutubePlayerPanelOptions`, `YoutubePlayerPanelController`, `createYoutubePlayerPanel` 等 |
 | `web/src/components/local-clips-updater.ts` | 451L / 14.7 KB | 本機開發模式專屬原生 `<dialog>` 互動視窗（正式建置 Tree-Shake 移除） | `createLocalClipsUpdater` 等 |
 | `web/src/views/opponents.ts` | 505L / 15.6 KB | Tab 1：賽程戰果與對手分析（含 Gameday／原片／精華連結與連播抽屜觸發） | `createOpponentsView` 等 |
 | `web/src/views/player-clips.ts` | 804L / 28.3 KB | Tab 2：球員影片集合（依 `player_uid` 檢視打擊／投球／守備連結並聯動連播抽屜） | `createPlayerClipsView` 等 |
@@ -505,7 +507,7 @@
 | `web/src/styles/tokens.css` | 233L / 8.9 KB | 黑／金／白主題 Design Tokens 與光暗模式變數 | CSS Custom Properties |
 | `web/src/styles/reset.css` | 113L / 1.8 KB | 輕量現代 CSS Reset | — |
 | `web/src/styles/layout.css` | 170L / 3.1 KB | 頁面骨架、容器寬度與響應式格線 | — |
-| `web/src/styles/components.css` | 2,199L / 45.4 KB | 互動元件樣式（含 `.queue-trim-*`、`.yt-trim-bar`、`.trim-badge`、`.reel-sort-group`、`.reel-cloud-panel`、抽屜、挑片車與播放器） | — |
+| `web/src/styles/components.css` | 2,275L / 46.9 KB | 互動元件樣式（含 `.shared-reel-banner`、`.reel-teammate-guide`、`.queue-trim-*`、`.yt-trim-bar`、`.trim-badge`、`.reel-sort-group`、`.reel-cloud-panel`、抽屜、挑片車與播放器） | — |
 
 ---
 
@@ -543,7 +545,7 @@
 | `tests/test_youtube_match.py` | 102L / 4.1 KB | YouTube 賽程配對與補傳完整版替換 |
 | `tests/test_youtube_sync.py` | 337L / 15.1 KB | YouTube 同步解析器與抗 Bot 多層備援鏈 |
 | `web/src/tests/stats.test.ts` | 814L / 30.9 KB | Vitest 棒球算式、篩選聚合、欄位拖曳與 SQLite Views 基準值完全對齊測試 |
-| `web/src/tests/highlights.test.ts` | 1,454L / 55.7 KB | Vitest `highlights_index.json`、IFrame FSM、挑片車、秒數微調（`clampClipTrim`/`resolveClipPlayback`/TimeGuard/回報文字）、排序／全壘打篩選與 DEV 雲端發布面板測試 |
+| `web/src/tests/highlights.test.ts` | 2,200L / 82.8 KB | Vitest `highlights_index.json`、IFrame FSM、挑片車、秒數微調、`#share_reel=` 編解碼與唯讀隔離、隊友公開模式送件文字／UI（方案 1＋2）、排序／全壘打篩選與 DEV 雲端發布面板測試 |
 | `web/src/tests/local-clips-plugin.test.ts` | 126L / 4.5 KB | Vite 本機影片更新外掛參數驗證、JSON 正規化與 Git 暫存白名單測試 |
 | `web/src/tests/analytics.test.ts` | 51L / 1.7 KB | GA4 頁籤標題組合、缺 `gtag` 安全降級與 `page_view` 參數傳遞單元測試 |
 

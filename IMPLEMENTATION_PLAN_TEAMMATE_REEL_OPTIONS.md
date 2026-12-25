@@ -1,7 +1,7 @@
 # 隊友自助挑選與剪輯精華片段 — 四方案實作計畫 (IMPLEMENTATION_PLAN_TEAMMATE_REEL_OPTIONS.md)
 
 > **建立日期**：2026-12-25  
-> **版本狀態**：v1.0（規劃文件，尚未動工修改程式碼）  
+> **版本狀態**：v1.1（**方案 1** `#share_reel=` 連播分享連結已於 `bbf2f2f` 實作、**方案 2** 隊友公開模式送件介面已於 `33d0311` 實作；方案 3A / 3B / 4 維持規劃階段）  
 > **適用環境**：Vanilla TypeScript 前端（Vite 6 / MWG 1.0）＋ Python 3.11+ 剪輯引擎 ＋ GitHub Actions / Google Colab ＋ Cloudflare Worker（選配）＋ Windows 可攜式打包（選配）  
 > **核心目標**：釐清目前靜態網站與私有原始切片之權限邊界，並提供 4 套從「零後端即時分享」到「隊友本機離線出片」之完整可落地實作藍圖，供球隊依維運成本與使用頻率分階段導入。
 
