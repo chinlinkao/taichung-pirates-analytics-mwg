@@ -359,12 +359,31 @@ def build_dataset(
     }
 
 
+def normalize_pirates_payload(data: dict[str, Any]) -> dict[str, Any]:
+    """正規化 pirates.json 內容，排除時間戳欄位以便進行語意比對（不修改原物件）。"""
+    normalized = dict(data)
+    meta = normalized.get("meta")
+    if isinstance(meta, dict):
+        normalized["meta"] = {
+            k: v for k, v in meta.items() if k not in ("generated_at", "last_fetched_at")
+        }
+    teams = normalized.get("teams")
+    if isinstance(teams, list):
+        normalized["teams"] = [
+            {k: v for k, v in team.items() if k != "last_fetched_at"}
+            if isinstance(team, dict)
+            else team
+            for team in teams
+        ]
+    return normalized
+
+
 def export_json(
     db_path: Path | str = DEFAULT_DB_PATH,
     output_path: Path | str = DEFAULT_OUTPUT_PATH,
     gameday_dir: Path | str = DEFAULT_GAMEDAY_DIR,
 ) -> Path:
-    """從 SQLite 唯讀資料庫匯出壓縮 JSON 至指定路徑。"""
+    """從 SQLite 唯讀資料庫匯出壓縮 JSON 至指定路徑（內容無實質異動時略過覆寫）。"""
     conn = get_readonly_connection(db_path)
     try:
         dataset = build_dataset(conn, gameday_dir=Path(gameday_dir))
@@ -372,6 +391,18 @@ def export_json(
         conn.close()
 
     out_path = Path(output_path)
+    if out_path.exists():
+        try:
+            existing = json.loads(out_path.read_text(encoding="utf-8"))
+            if isinstance(existing, dict) and (
+                normalize_pirates_payload(existing) == normalize_pirates_payload(dataset)
+            ):
+                size_kb = out_path.stat().st_size / 1024.0
+                print(f"靜態 JSON 無實質內容異動，略過覆寫: {out_path} ({size_kb:.2f} KB)")
+                return out_path
+        except (OSError, json.JSONDecodeError, TypeError):
+            pass
+
     out_path.parent.mkdir(parents=True, exist_ok=True)
     with open(out_path, mode="w", encoding="utf-8") as f:
         json.dump(dataset, f, ensure_ascii=False, separators=(",", ":"))

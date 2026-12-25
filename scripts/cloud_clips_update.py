@@ -316,7 +316,7 @@ def normalize_clips_snapshot(json_path: Path) -> Optional[str]:
 
 
 def normalize_pirates_json_text(raw: str) -> Optional[str]:
-    """正規化 pirates.json 內容，排除每次匯出皆會變動的 meta.generated_at。"""
+    """正規化 pirates.json 內容，排除 meta.generated_at、meta.last_fetched_at 與各隊 last_fetched_at。"""
     try:
         parsed = json.loads(raw)
     except (json.JSONDecodeError, TypeError):
@@ -326,7 +326,17 @@ def normalize_pirates_json_text(raw: str) -> Optional[str]:
 
     meta = parsed.get("meta")
     if isinstance(meta, dict):
-        parsed["meta"] = {k: v for k, v in meta.items() if k != "generated_at"}
+        parsed["meta"] = {
+            k: v for k, v in meta.items() if k not in ("generated_at", "last_fetched_at")
+        }
+    teams = parsed.get("teams")
+    if isinstance(teams, list):
+        parsed["teams"] = [
+            {k: v for k, v in team.items() if k != "last_fetched_at"}
+            if isinstance(team, dict)
+            else team
+            for team in teams
+        ]
     return json.dumps(parsed, ensure_ascii=False, sort_keys=True)
 
 

@@ -698,6 +698,78 @@ def upsert_team_matches(conn: sqlite3.Connection, matches_list: List[Dict[str, A
         )
 
 
+def _snapshot_team_db_state(conn: sqlite3.Connection, team_id: int) -> Optional[tuple]:
+    """擷取單一球隊於資料庫中之所有業務欄位快照（排除時間戳 last_fetched_at）。"""
+    team_row = conn.execute(
+        """
+        SELECT team_id, league_id, csv_row_no, team_name, team_group,
+               leader, head_coach, manager, coaches, source_url
+        FROM teams
+        WHERE team_id = ?;
+        """,
+        (team_id,),
+    ).fetchone()
+    if team_row is None:
+        return None
+
+    roster_rows = conn.execute(
+        """
+        SELECT player_uid, jersey_number, position
+        FROM team_rosters
+        WHERE team_id = ?
+        ORDER BY player_uid;
+        """,
+        (team_id,),
+    ).fetchall()
+    match_rows = conn.execute(
+        """
+        SELECT league_id, team_id, match_date, match_date_iso,
+               match_time, away_team, home_team, away_score, home_score,
+               venue, boxscore_url, pbp_url, summary_url
+        FROM matches
+        WHERE team_id = ?
+        ORDER BY COALESCE(boxscore_url, ''),
+                 COALESCE(pbp_url, ''),
+                 COALESCE(match_date_iso, ''),
+                 COALESCE(match_date, ''),
+                 COALESCE(match_time, ''),
+                 away_team,
+                 home_team;
+        """,
+        (team_id,),
+    ).fetchall()
+    batting_rows = conn.execute(
+        """
+        SELECT player_uid, jersey_number, g, pa, ab, h,
+               doubles, triples, hr, bb, so, rbi, r, sb_top10,
+               site_obp, site_slg, site_avg
+        FROM team_batting_stats
+        WHERE team_id = ?
+        ORDER BY player_uid;
+        """,
+        (team_id,),
+    ).fetchall()
+    pitching_rows = conn.execute(
+        """
+        SELECT player_uid, jersey_number, w, l, sv, g,
+               outs, ip_raw, ab, h, doubles, triples, hr, bb,
+               so, r, er, site_opp_avg, site_era
+        FROM team_pitching_stats
+        WHERE team_id = ?
+        ORDER BY player_uid;
+        """,
+        (team_id,),
+    ).fetchall()
+
+    return (
+        tuple(team_row),
+        tuple(tuple(r) for r in roster_rows),
+        tuple(tuple(r) for r in match_rows),
+        tuple(tuple(r) for r in batting_rows),
+        tuple(tuple(r) for r in pitching_rows),
+    )
+
+
 def parse_and_store_team(
     seed: Dict[str, Any],
     conn: sqlite3.Connection,
@@ -763,6 +835,13 @@ def parse_and_store_team(
 
     # 執行資料庫事務寫入
     with conn:
+        prev_state = _snapshot_team_db_state(conn, seed["team_id"])
+        prev_ts_row = conn.execute(
+            "SELECT last_fetched_at FROM teams WHERE team_id = ?;",
+            (seed["team_id"],),
+        ).fetchone()
+        prev_ts = prev_ts_row[0] if prev_ts_row else None
+
         # A. leagues 表 Upsert
         conn.execute(
             """
@@ -787,7 +866,7 @@ def parse_and_store_team(
             ),
         )
 
-        # B. teams 表 Upsert
+        # B. teams 表 Upsert（先保留既有 last_fetched_at，待全表寫完比對實質異動後再決定是否更新）
         conn.execute(
             """
             INSERT INTO teams (
@@ -805,7 +884,7 @@ def parse_and_store_team(
                 manager=excluded.manager,
                 coaches=excluded.coaches,
                 source_url=excluded.source_url,
-                last_fetched_at=excluded.last_fetched_at;
+                last_fetched_at=COALESCE(teams.last_fetched_at, excluded.last_fetched_at);
             """,
             (
                 seed["team_id"],
@@ -956,6 +1035,14 @@ def parse_and_store_team(
                     pt["site_opp_avg"],
                     pt["site_era"],
                 ),
+            )
+
+        # 僅於球隊實質業務資料異動（或首次入庫／原時間戳為空）時更新 last_fetched_at，避免無新賽果 HTML mtime 刷新造成幽靈提交
+        new_state = _snapshot_team_db_state(conn, seed["team_id"])
+        if prev_state is None or new_state != prev_state or prev_ts is None:
+            conn.execute(
+                "UPDATE teams SET last_fetched_at = ? WHERE team_id = ?;",
+                (last_fetched_at, seed["team_id"]),
             )
 
 

@@ -892,7 +892,14 @@ def sync_youtube_videos(
     """同步兩個 YouTube 頻道含「海盜」之影片至本地快取，具斷網容錯保護。"""
     path = Path(cache_path)
     cache_data = load_youtube_cache(path)
-    videos: dict[str, dict[str, Any]] = dict(cache_data.get("videos", {}))
+    old_videos_raw = cache_data.get("videos", {})
+    # 在任何就地修改內層 dict 之前，先序列化原始 videos 快照作為實質變更比對基準
+    old_videos_canonical = json.dumps(
+        {vid: old_videos_raw[vid] for vid in sorted(old_videos_raw.keys())},
+        ensure_ascii=False,
+        sort_keys=True,
+    )
+    videos: dict[str, dict[str, Any]] = dict(old_videos_raw)
 
     mode_label = "全量掃描" if full else f"增量掃描 (各頁籤前 {DEFAULT_INCREMENTAL_LIMIT} 筆)"
     print(f"[*] 開始同步 YouTube 頻道海盜影片 ({mode_label})...")
@@ -1109,11 +1116,31 @@ def sync_youtube_videos(
         v["part_label"] = extract_part_label(v["title"])
         v["is_match_video"] = 1 if classify_match_video(v["title"], v.get("duration_sec"), live_flag) else 0
 
+    new_videos_canonical = json.dumps(
+        {vid: videos[vid] for vid in sorted(videos.keys())},
+        ensure_ascii=False,
+        sort_keys=True,
+    )
+    match_cnt = sum(1 for v in videos.values() if v.get("is_match_video") == 1)
+    excluded_cnt = len(videos) - match_cnt
+
+    if (
+        path.exists()
+        and cache_data.get("updated_at") is not None
+        and new_videos_canonical == old_videos_canonical
+    ):
+        result_cache = {"updated_at": cache_data.get("updated_at"), "videos": videos}
+        print(
+            f"[=] YouTube 快取無實質異動，保留既有更新時間與檔案: {path} "
+            f"(總海盜影片 {len(videos)} 筆：比賽影片 {match_cnt} 筆、排除短片 {excluded_cnt} 筆"
+            + (f"、失敗 {failed_count} 筆" if failed_count else "")
+            + ")"
+        )
+        return result_cache
+
     result_cache = {"updated_at": now_utc, "videos": videos}
     save_youtube_cache(result_cache, path)
 
-    match_cnt = sum(1 for v in videos.values() if v.get("is_match_video") == 1)
-    excluded_cnt = len(videos) - match_cnt
     print(
         f"[+] YouTube 快取更新完成: {path} "
         f"(總海盜影片 {len(videos)} 筆：比賽影片 {match_cnt} 筆、排除短片 {excluded_cnt} 筆"

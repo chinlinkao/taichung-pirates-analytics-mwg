@@ -214,12 +214,51 @@ def build_clips_dataset(
     }
 
 
+def normalize_clips_payload(data: dict[str, Any]) -> dict[str, Any]:
+    """正規化 player-clips.json 內容，排除 meta.generated_at 與片段流水號 id（不修改原物件）。"""
+    normalized = dict(data)
+    meta = normalized.get("meta")
+    if isinstance(meta, dict):
+        normalized["meta"] = {k: v for k, v in meta.items() if k != "generated_at"}
+
+    players = normalized.get("players")
+    if isinstance(players, dict):
+        norm_players: dict[str, Any] = {}
+        for uid, player in players.items():
+            if not isinstance(player, dict):
+                norm_players[uid] = player
+                continue
+            p_copy = dict(player)
+            matches = p_copy.get("matches")
+            if isinstance(matches, list):
+                norm_matches: list[Any] = []
+                for match in matches:
+                    if not isinstance(match, dict):
+                        norm_matches.append(match)
+                        continue
+                    m_copy = dict(match)
+                    for clip_key in ("batting_clips", "pitching_clips", "fielding_clips"):
+                        clip_list = m_copy.get(clip_key)
+                        if isinstance(clip_list, list):
+                            m_copy[clip_key] = [
+                                {k: v for k, v in item.items() if k != "id"}
+                                if isinstance(item, dict)
+                                else item
+                                for item in clip_list
+                            ]
+                    norm_matches.append(m_copy)
+                p_copy["matches"] = norm_matches
+            norm_players[uid] = p_copy
+        normalized["players"] = norm_players
+    return normalized
+
+
 def export_clips_json(
     db_path: Path | str = DEFAULT_DB_PATH,
     output_path: Path | str = DEFAULT_CLIPS_OUTPUT_PATH,
     gameday_dir: Path | str = DEFAULT_GAMEDAY_DIR,
 ) -> Path:
-    """從唯讀 SQLite 資料庫匯出 player-clips.json。"""
+    """從唯讀 SQLite 資料庫匯出 player-clips.json（內容無實質異動時略過覆寫）。"""
     conn = get_readonly_connection(db_path)
     try:
         dataset = build_clips_dataset(conn, gameday_dir=Path(gameday_dir))
@@ -227,6 +266,18 @@ def export_clips_json(
         conn.close()
 
     out_path = Path(output_path)
+    if out_path.exists():
+        try:
+            existing = json.loads(out_path.read_text(encoding="utf-8"))
+            if isinstance(existing, dict) and (
+                normalize_clips_payload(existing) == normalize_clips_payload(dataset)
+            ):
+                size_kb = out_path.stat().st_size / 1024.0
+                print(f"球員影片靜態 JSON 無實質內容異動，略過覆寫: {out_path} ({size_kb:.2f} KB)")
+                return out_path
+        except (OSError, json.JSONDecodeError, TypeError):
+            pass
+
     out_path.parent.mkdir(parents=True, exist_ok=True)
     with open(out_path, mode="w", encoding="utf-8") as f:
         json.dump(dataset, f, ensure_ascii=False, separators=(",", ":"))

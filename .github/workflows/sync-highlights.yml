@@ -253,7 +253,7 @@ jobs:
               with open(out_path, "a", encoding="utf-8") as f:
                   f.write(f"{name}={value}\n")
 
-          # 1. 檢查註冊表、覆寫檔、Manifest 快取與 Gameday/Audit 網頁及分片索引是否有變更
+          # 1. 檢查註冊表、覆寫檔、Manifest 快取與 Gameday/Audit 網頁及分片索引是否有變更（youtube_videos.json 改走語意比對）
           files_diff = subprocess.run(
               [
                   "git",
@@ -262,7 +262,6 @@ jobs:
                   "--",
                   "data/highlight_videos.json",
                   "data/highlight_manual_overrides.csv",
-                  "data/youtube_videos.json",
                   "data/youtube_match_mapping_report.csv",
                   "data/gemini_manifests",
                   "data/player_clip_overrides.csv",
@@ -278,15 +277,58 @@ jobs:
           )
           meta_files_changed = bool(files_diff.stdout.strip())
 
-          # 2. 比對新舊 pirates.json / player-clips.json / highlights_index.json（排除 generated_at）
+          def _normalize_json_payload(rel_path: str, payload: dict) -> dict:
+              data = dict(payload)
+              data.pop("generated_at", None)
+              if rel_path.endswith("youtube_videos.json"):
+                  data.pop("updated_at", None)
+              if isinstance(data.get("meta"), dict):
+                  meta = dict(data["meta"])
+                  meta.pop("generated_at", None)
+                  if rel_path.endswith("pirates.json"):
+                      meta.pop("last_fetched_at", None)
+                  data["meta"] = meta
+              if rel_path.endswith("pirates.json") and isinstance(data.get("teams"), list):
+                  data["teams"] = [
+                      {k: v for k, v in t.items() if k != "last_fetched_at"}
+                      if isinstance(t, dict)
+                      else t
+                      for t in data["teams"]
+                  ]
+              if rel_path.endswith("player-clips.json") and isinstance(data.get("players"), dict):
+                  norm_players = {}
+                  for uid, p in data["players"].items():
+                      if not isinstance(p, dict):
+                          norm_players[uid] = p
+                          continue
+                      pc = dict(p)
+                      if isinstance(pc.get("matches"), list):
+                          norm_matches = []
+                          for m in pc["matches"]:
+                              if not isinstance(m, dict):
+                                  norm_matches.append(m)
+                                  continue
+                              mc = dict(m)
+                              for ck in ("batting_clips", "pitching_clips", "fielding_clips"):
+                                  if isinstance(mc.get(ck), list):
+                                      mc[ck] = [
+                                          {k: v for k, v in item.items() if k != "id"}
+                                          if isinstance(item, dict)
+                                          else item
+                                          for item in mc[ck]
+                                      ]
+                              norm_matches.append(mc)
+                          pc["matches"] = norm_matches
+                      norm_players[uid] = pc
+                  data["players"] = norm_players
+              return data
+
+          # 2. 語意比對關鍵 JSON（排除時間戳欄位與 player-clips 流水號 id）
           def _json_payload_changed(rel_path: str) -> bool:
               p = Path(rel_path)
               if not p.exists():
                   return False
-              new_data = json.loads(p.read_text(encoding="utf-8"))
-              new_data.pop("generated_at", None)
-              if isinstance(new_data.get("meta"), dict):
-                  new_data["meta"].pop("generated_at", None)
+              new_data = _normalize_json_payload(rel_path, json.loads(p.read_text(encoding="utf-8")))
 
               old_res = subprocess.run(
                   ["git", "show", f"HEAD:{rel_path}"],
@@ -295,20 +337,30 @@ jobs:
               )
               if old_res.returncode != 0:
                   return True
-              old_data = json.loads(old_res.stdout)
-              old_data.pop("generated_at", None)
-              if isinstance(old_data.get("meta"), dict):
-                  old_data["meta"].pop("generated_at", None)
+              old_data = _normalize_json_payload(rel_path, json.loads(old_res.stdout))
               return old_data != new_data
 
-          json_changed = (
-              _json_payload_changed("web/public/data/pirates.json")
-              or _json_payload_changed("web/public/data/player-clips.json")
-              or _json_payload_changed("web/public/data/highlights_index.json")
-          )
+          pirates_changed = _json_payload_changed("web/public/data/pirates.json")
+          clips_changed = _json_payload_changed("web/public/data/player-clips.json")
+          hl_index_changed = _json_payload_changed("web/public/data/highlights_index.json")
+          yt_videos_changed = _json_payload_changed("data/youtube_videos.json")
+          json_changed = pirates_changed or clips_changed or hl_index_changed or yt_videos_changed
 
           if meta_files_changed or json_changed:
-              print(f"偵測到賽事精華或 Manifest 實質異動 (meta_files_changed={meta_files_changed}, json_changed={json_changed})")
+              print(
+                  f"偵測到賽事精華或 Manifest 實質異動 (meta_files_changed={meta_files_changed}, "
+                  f"pirates_changed={pirates_changed}, clips_changed={clips_changed}, "
+                  f"hl_index_changed={hl_index_changed}, yt_videos_changed={yt_videos_changed})"
+              )
+              # 逐檔還原僅時間戳變動之 JSON，避免連坐提交大型檔案（特別是 4.18 MB player-clips.json）
+              for flag, rel_path in (
+                  (pirates_changed, "web/public/data/pirates.json"),
+                  (clips_changed, "web/public/data/player-clips.json"),
+                  (hl_index_changed, "web/public/data/highlights_index.json"),
+                  (yt_videos_changed, "data/youtube_videos.json"),
+              ):
+                  if not flag:
+                      subprocess.run(["git", "checkout", "--", rel_path], check=False)
               write_output("data_changed", "true")
           else:
               print("無新賽事精華或 Manifest 異動，略過提交與重部署。")

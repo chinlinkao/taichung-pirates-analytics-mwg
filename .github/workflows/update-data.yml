@@ -158,7 +158,7 @@ jobs:
               with open(out_path, "a", encoding="utf-8") as f:
                   f.write(f"{name}={value}\n")
 
-          # 1. 檢查種子 CSV、Manifest 快取、Gameday/Audit 網頁與覆寫表是否有變更
+          # 1. 檢查種子 CSV、Manifest 快取、Gameday/Audit 網頁、配對報表與覆寫表是否有變更
           meta_diff = subprocess.run(
               [
                   "git",
@@ -170,6 +170,8 @@ jobs:
                   "data/player_clip_overrides.csv",
                   "data/review_pages",
                   "web/public/gameday",
+                  "data/youtube_match_mapping_report.csv",
+                  "data/highlight_match_mapping_report.csv",
               ],
               capture_output=True,
               text=True,
@@ -177,14 +179,57 @@ jobs:
           )
           csv_changed = bool(meta_diff.stdout.strip())
 
-          # 2. 比對新舊 pirates.json 與 player-clips.json（排除每次執行皆會變動的 meta.generated_at）
+          def _normalize_json_payload(rel_path: str, payload: dict) -> dict:
+              data = dict(payload)
+              if rel_path.endswith("youtube_videos.json"):
+                  data.pop("updated_at", None)
+              if isinstance(data.get("meta"), dict):
+                  meta = dict(data["meta"])
+                  meta.pop("generated_at", None)
+                  if rel_path.endswith("pirates.json"):
+                      meta.pop("last_fetched_at", None)
+                  data["meta"] = meta
+              if rel_path.endswith("pirates.json") and isinstance(data.get("teams"), list):
+                  data["teams"] = [
+                      {k: v for k, v in t.items() if k != "last_fetched_at"}
+                      if isinstance(t, dict)
+                      else t
+                      for t in data["teams"]
+                  ]
+              if rel_path.endswith("player-clips.json") and isinstance(data.get("players"), dict):
+                  norm_players = {}
+                  for uid, p in data["players"].items():
+                      if not isinstance(p, dict):
+                          norm_players[uid] = p
+                          continue
+                      pc = dict(p)
+                      if isinstance(pc.get("matches"), list):
+                          norm_matches = []
+                          for m in pc["matches"]:
+                              if not isinstance(m, dict):
+                                  norm_matches.append(m)
+                                  continue
+                              mc = dict(m)
+                              for ck in ("batting_clips", "pitching_clips", "fielding_clips"):
+                                  if isinstance(mc.get(ck), list):
+                                      mc[ck] = [
+                                          {k: v for k, v in item.items() if k != "id"}
+                                          if isinstance(item, dict)
+                                          else item
+                                          for item in mc[ck]
+                                      ]
+                              norm_matches.append(mc)
+                          pc["matches"] = norm_matches
+                      norm_players[uid] = pc
+                  data["players"] = norm_players
+              return data
+
+          # 2. 比對新舊關鍵 JSON（排除時間戳欄位與 player-clips 流水號 id）
           def _json_payload_changed(rel_path: str) -> bool:
               p = Path(rel_path)
               if not p.exists():
                   return False
-              new_data = json.loads(p.read_text(encoding="utf-8"))
-              if isinstance(new_data.get("meta"), dict):
-                  new_data["meta"].pop("generated_at", None)
+              new_data = _normalize_json_payload(rel_path, json.loads(p.read_text(encoding="utf-8")))
 
               old_res = subprocess.run(
                   ["git", "show", f"HEAD:{rel_path}"],
@@ -193,18 +238,28 @@ jobs:
               )
               if old_res.returncode != 0:
                   return True
-              old_data = json.loads(old_res.stdout)
-              if isinstance(old_data.get("meta"), dict):
-                  old_data["meta"].pop("generated_at", None)
+              old_data = _normalize_json_payload(rel_path, json.loads(old_res.stdout))
               return old_data != new_data
 
-          json_changed = (
-              _json_payload_changed("web/public/data/pirates.json")
-              or _json_payload_changed("web/public/data/player-clips.json")
-          )
+          pirates_changed = _json_payload_changed("web/public/data/pirates.json")
+          clips_changed = _json_payload_changed("web/public/data/player-clips.json")
+          yt_videos_changed = _json_payload_changed("data/youtube_videos.json")
+          json_changed = pirates_changed or clips_changed or yt_videos_changed
 
           if csv_changed or json_changed:
-              print(f"偵測到實質數據變動 (meta_changed={csv_changed}, json_changed={json_changed})")
+              print(
+                  f"偵測到實質數據變動 (meta_changed={csv_changed}, "
+                  f"pirates_changed={pirates_changed}, clips_changed={clips_changed}, "
+                  f"yt_videos_changed={yt_videos_changed})"
+              )
+              # 逐檔還原僅時間戳變動之 JSON，避免連坐提交大型檔案
+              for flag, rel_path in (
+                  (pirates_changed, "web/public/data/pirates.json"),
+                  (clips_changed, "web/public/data/player-clips.json"),
+                  (yt_videos_changed, "data/youtube_videos.json"),
+              ):
+                  if not flag:
+                      subprocess.run(["git", "checkout", "--", rel_path], check=False)
               write_output("data_changed", "true")
           else:
               print("今日無新賽事或數據變動，略過提交與重部署。")
@@ -258,6 +313,11 @@ jobs:
           fi
           if [ -f "data/highlight_manual_overrides.csv" ]; then
             git add -- "data/highlight_manual_overrides.csv"
+          fi
+          if git diff --cached --quiet; then
+            echo "暫存區無實際異動，略過 commit 與 push。"
+            echo "new_sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+            exit 0
           fi
           git commit -m "chore(data): 自動同步最新賽事數據 [skip ci]"
           git pull --rebase origin main
