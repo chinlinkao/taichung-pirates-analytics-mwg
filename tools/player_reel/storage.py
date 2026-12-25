@@ -64,14 +64,36 @@ def _tmp_path_preserving_ext(dest: Path) -> Path:
     return dest.with_name(f".{dest.stem}.tmp.{os.getpid()}_{threading.get_ident()}{dest.suffix}")
 
 
-def _is_valid_cached_mp4(path: Path) -> bool:
-    if not path.exists() or path.stat().st_size <= 0:
+def _is_valid_cached_mp4(path: Path, *, expected_size_bytes: Optional[int] = None) -> bool:
+    if not path.exists():
+        return False
+    size = path.stat().st_size
+    if size <= 0:
+        return False
+    if expected_size_bytes is not None and expected_size_bytes > 0 and size != int(expected_size_bytes):
         return False
     try:
         fp = probe_media(path, timeout=20)
         return fp.has_video and fp.duration_s > 0.0
     except Exception:
         return False
+
+
+def _is_cache_stale_against_source(
+    cached_path: Path,
+    src_stat: Optional[tuple[int, int]],
+    *,
+    check_size: bool = True,
+) -> bool:
+    """比對快取檔與來源檔的 (size_bytes, mtime_ns)，判斷快取是否過期。"""
+    if src_stat is None or not cached_path.exists():
+        return False
+    cst = cached_path.stat()
+    if check_size and cst.st_size != src_stat[0]:
+        return True
+    if cst.st_mtime_ns < src_stat[1]:
+        return True
+    return False
 
 
 class ClipStorageBackend(abc.ABC):
@@ -82,6 +104,10 @@ class ClipStorageBackend(abc.ABC):
     @abc.abstractmethod
     def exists(self, folder_name: str, rel_path: str) -> bool:
         """檢查遠端或本機目標檔是否存在。"""
+
+    def source_stat(self, folder_name: str, rel_path: str) -> Optional[tuple[int, int]]:
+        """回傳來源檔 (size_bytes, mtime_ns)；遠端不支援即時 stat 時回傳 None。"""
+        return None
 
     @abc.abstractmethod
     def fetch_file(self, folder_name: str, rel_path: str, dest: Path) -> Path:
@@ -103,6 +129,13 @@ class LocalMountBackend(ClipStorageBackend):
     def exists(self, folder_name: str, rel_path: str) -> bool:
         src = self._source_path(folder_name, rel_path)
         return src.is_file() and src.stat().st_size > 0
+
+    def source_stat(self, folder_name: str, rel_path: str) -> Optional[tuple[int, int]]:
+        src = self._source_path(folder_name, rel_path)
+        if not src.is_file():
+            return None
+        st = src.stat()
+        return (st.st_size, st.st_mtime_ns)
 
     def fetch_file(self, folder_name: str, rel_path: str, dest: Path) -> Path:
         src = self._source_path(folder_name, rel_path)
@@ -530,6 +563,7 @@ def _fetch_segment_cached(
     segments_cache_dir: Path,
     *,
     retries: int = 3,
+    expected_size_bytes: Optional[int] = None,
 ) -> Path:
     """將單一來源分段檔原子快取至 `<cache_dir>/segments/<folder>/<basename>`。"""
     basename = Path(rel_path.replace("\\", "/")).name
@@ -537,7 +571,10 @@ def _fetch_segment_cached(
     target.parent.mkdir(parents=True, exist_ok=True)
 
     with _get_path_lock(target):
-        if _is_valid_cached_mp4(target):
+        src_stat = backend.source_stat(folder_name, rel_path)
+        if not _is_cache_stale_against_source(target, src_stat, check_size=True) and _is_valid_cached_mp4(
+            target, expected_size_bytes=expected_size_bytes
+        ):
             return target
         if target.exists():
             try:
@@ -777,6 +814,13 @@ def fetch_clip_to_cache(
     segs_dir = cdir / "segments"
     raw_dir.mkdir(parents=True, exist_ok=True)
 
+    seg = clip.segment
+    raw_expected_size: Optional[int] = (
+        int(seg.file_size_bytes)
+        if (seg.kind == "single_file" and seg.file_size_bytes and seg.file_size_bytes > 0)
+        else None
+    )
+
     dest = raw_dir / f"{clip.clip_id}.mp4"
     with _get_path_lock(dest):
         # 清理先前非本執行緒殘留之目標檔專屬 .tmp 檔
@@ -785,7 +829,17 @@ def fetch_clip_to_cache(
                 p.unlink()
             except OSError:
                 pass
-        if _is_valid_cached_mp4(dest):
+        if seg.kind == "single_file":
+            src_stat = backend.source_stat(seg.folder_name, seg.rel_paths[0])
+            stale = _is_cache_stale_against_source(dest, src_stat, check_size=True)
+        else:
+            stale = any(
+                _is_cache_stale_against_source(
+                    dest, backend.source_stat(seg.folder_name, rp), check_size=False
+                )
+                for rp in seg.rel_paths
+            )
+        if not stale and _is_valid_cached_mp4(dest, expected_size_bytes=raw_expected_size):
             try:
                 os.utime(dest, None)
             except OSError:
@@ -802,20 +856,25 @@ def fetch_clip_to_cache(
             return dest, True
 
         if dest.exists():
-            # 清理先前殘留的損毀快取
+            # 清理先前殘留的損毀或過期快取
             try:
                 dest.unlink()
             except OSError:
                 pass
 
-        seg = clip.segment
         if seg.kind == "single_file":
             src_cached = _fetch_segment_cached(
-                backend, seg.folder_name, seg.rel_paths[0], segs_dir, retries=retries
+                backend,
+                seg.folder_name,
+                seg.rel_paths[0],
+                segs_dir,
+                retries=retries,
+                expected_size_bytes=raw_expected_size,
             )
             tmp = _tmp_path_preserving_ext(dest)
             try:
-                shutil.copy2(src_cached, tmp)
+                # 使用 copyfile 以更新 raw 檔 mtime_ns，確保 normalized 快取鍵必然重算
+                shutil.copyfile(src_cached, tmp)
                 if not _is_valid_cached_mp4(tmp):
                     raise RuntimeError(f"快取複製後驗證失敗：{clip.clip_id}")
                 os.replace(tmp, dest)

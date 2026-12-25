@@ -514,3 +514,111 @@ def test_smart_baseball_framing_and_adaptive_height(media_fixtures: dict[str, Pa
     assert "scale=1080:1168" in f_smart
     assert "crop=1080:1168" in f_smart
 
+
+def test_fetch_clip_invalidates_stale_segment_and_raw_cache(
+    media_fixtures: dict[str, Path], tmp_path: Path
+) -> None:
+    import os
+    import shutil
+    import time
+
+    from tools.player_reel.storage import ClipStorageBackend
+
+    old_fixture = media_fixtures["pa3a"]
+    new_fixture = media_fixtures["multipa"]
+    old_size = old_fixture.stat().st_size
+    new_size = new_fixture.stat().st_size
+    assert old_size != new_size, "測試夾具大小必須不同以驗證快取失效"
+
+    # 場景 A：LocalMountBackend 來源檔被覆蓋（即使 file_size_bytes 為 None）
+    drive_root = tmp_path / "drive"
+    rel_path = "mp4_segments/part01_PA01.mp4"
+    src_file = drive_root / "game_a" / rel_path
+    src_file.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(old_fixture, src_file)
+
+    cache_a = tmp_path / "cache_a"
+    backend_a = LocalMountBackend(drive_root)
+    clip_a = _make_clip_record("200_PA01", "game_a", [rel_path], kind="single_file")
+
+    p1, hit1 = fetch_clip_to_cache(clip_a, backend_a, cache_a)
+    assert hit1 is False
+    assert p1.stat().st_size == old_size
+
+    p2, hit2 = fetch_clip_to_cache(clip_a, backend_a, cache_a)
+    assert hit2 is True
+    assert p2.stat().st_size == old_size
+
+    prev_raw_mtime_ns = p2.stat().st_mtime_ns
+    # 覆蓋來源檔並推進 mtime，模擬 Google Drive 上已重切更新
+    shutil.copyfile(new_fixture, src_file)
+    future_ts = time.time() + 10.0
+    os.utime(src_file, (future_ts, future_ts))
+
+    p3, hit3 = fetch_clip_to_cache(clip_a, backend_a, cache_a)
+    assert hit3 is False
+    assert p3.stat().st_size == new_size
+    assert p3.stat().st_mtime_ns != prev_raw_mtime_ns
+    seg_cache_a = cache_a / "segments" / "game_a" / "part01_PA01.mp4"
+    assert seg_cache_a.stat().st_size == new_size
+
+    # 場景 B：無 source_stat 的遠端後端，靠 catalog 的 file_size_bytes 觸發失效
+    class _RemoteLikeBackend(ClipStorageBackend):
+        name = "remote_stub"
+
+        def __init__(self, current_file: Path) -> None:
+            self.current_file = current_file
+
+        def exists(self, folder_name: str, rel_path: str) -> bool:
+            return self.current_file.is_file()
+
+        def fetch_file(self, folder_name: str, rel_path: str, dest: Path) -> Path:
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(self.current_file, dest)
+            return dest
+
+    cache_b = tmp_path / "cache_b"
+    backend_b = _RemoteLikeBackend(old_fixture)
+    clip_b = ClipRecord(
+        clip_id="201_PA01",
+        player_uid="蔡〇宇_2015-11",
+        masked_name="蔡〇宇",
+        match_id=201,
+        date="2026-04-12",
+        season=2026,
+        tournament="測試盃",
+        opponent="測試隊",
+        pa_id="PA_01",
+        pa_index=1,
+        inning="1上",
+        role="batting",
+        event_type="HR",
+        rbi=1,
+        desc="HR 測試打席",
+        segment=SegmentRef(
+            kind="single_file",
+            folder_name="game_b",
+            rel_paths=[rel_path],
+            file_size_bytes=old_size,
+        ),
+    )
+
+    pb1, hit_b1 = fetch_clip_to_cache(clip_b, backend_b, cache_b)
+    assert hit_b1 is False
+    assert pb1.stat().st_size == old_size
+
+    pb2, hit_b2 = fetch_clip_to_cache(clip_b, backend_b, cache_b)
+    assert hit_b2 is True
+    assert pb2.stat().st_size == old_size
+
+    # 遠端檔案已更新且 catalog 記錄新大小
+    backend_b.current_file = new_fixture
+    assert clip_b.segment is not None
+    clip_b.segment.file_size_bytes = new_size
+
+    pb3, hit_b3 = fetch_clip_to_cache(clip_b, backend_b, cache_b)
+    assert hit_b3 is False
+    assert pb3.stat().st_size == new_size
+    seg_cache_b = cache_b / "segments" / "game_b" / "part01_PA01.mp4"
+    assert seg_cache_b.stat().st_size == new_size
+
