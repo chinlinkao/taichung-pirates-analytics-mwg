@@ -24,6 +24,7 @@ import {
   getFilteredTeamIds,
 } from "./core/filters";
 import { HighlightsStore } from "./core/highlights-store";
+import { trackTabPageView } from "./core/analytics";
 import { AppStore } from "./core/store";
 import type { AppState, PiratesDataset, PlayerClipsDataset } from "./types/data";
 import { createLeaderboardsView } from "./views/leaderboards";
@@ -379,7 +380,14 @@ function mountApp(root: HTMLElement, dataset: PiratesDataset): void {
     );
   }
 
+  let lastTrackedTab = initialState.tab;
+
   const renderState = (state: AppState): void => {
+    if (state.tab !== lastTrackedTab) {
+      lastTrackedTab = state.tab;
+      trackTabPageView(state.tab);
+    }
+
     const teamIds = getFilteredTeamIds(currentDataset, state.filters, currentIndex);
     const activeFilterCount = countActiveFilterGroups(
       state.filters,

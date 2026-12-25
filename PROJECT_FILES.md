@@ -1,6 +1,6 @@
 # 台中小海盜棒球數據庫 — 專案程式碼及檔案清單
 
-> **整理時間**：2026-12-24  
+> **整理時間**：2026-12-25  
 > **專案根目錄**：`c:\Users\chinl\OneDrive\文件\就是棒MWG`  
 > **配套文件**：系統架構、六大子系統流程圖與資料庫 ER 圖請參閱 [ARCHITECTURE.md](ARCHITECTURE.md)；開發規範與強制驗證閘道請參閱 [AGENTS.md](AGENTS.md)；Player Reel 與雲端剪輯發布計畫請參閱 [IMPLEMENTATION_PLAN_PLAYER_REEL.md](IMPLEMENTATION_PLAN_PLAYER_REEL.md) 與 [IMPLEMENTATION_PLAN_CLOUD_REEL_PUBLISH.md](IMPLEMENTATION_PLAN_CLOUD_REEL_PUBLISH.md)；新賽事自動入列 Google Sheet 與精華自動化設定請參閱 [docs/GEMINI_HIGHLIGHTS_AUTOMATION_SETUP.md](docs/GEMINI_HIGHLIGHTS_AUTOMATION_SETUP.md)。  
 > **技術架構**：Python 3.11+ 賽事數據／Google Sheet 三頁雙佇列自動入列／三通道多段精華無損合併與上傳／四模式球員影片定位／Player Reel 個人精華產生器、雙雲端發布自動登記與 YouTube 章節同步管線 ＋ SQLite（16 資料表 ＋ 2 生涯統計 Views）＋ GitHub Actions（5 Workflows）/ Google Apps Script / Modal Serverless GPU / Google Colab（4 Notebooks）＋ Vite / Vanilla TypeScript / MWG 1.0 六頁籤戰情看板與 GameDay 靜態複盤網頁
@@ -26,11 +26,11 @@
 | Player Reel 核心套件（`tools/player_reel/`） | 12 | 4,445 行（158.5 KB） | 全數已追蹤 |
 | Python 後端模組（`src/`） | 24 | 26,228 行（1.03 MB） | 全數已追蹤 |
 | 雲端排程、編排、索引與工具腳本（`scripts/`，含 `scripts/gas/`） | 19 | 12,714 行（519.1 KB） | 全數已追蹤 |
-| 自動化測試（`tests/` 29 檔 ＋ `web/src/tests/` 3 檔） | 32 | 17,252 行（Python 15,247L ＋ TypeScript 2,005L） | 全數已追蹤 |
+| 自動化測試（`tests/` 29 檔 ＋ `web/src/tests/` 4 檔） | 33 | 17,303 行（Python 15,247L ＋ TypeScript 2,056L） | 32 已追蹤 ＋ 1 新增（`analytics.test.ts`） |
 | Notebooks 與操作手冊（`notebooks/` 4 檔 ＋ `docs/` 3 檔） | 7 | 2,012 行（106.5 KB） | 全數已追蹤 |
 | CI/CD 工作流程（`.github/workflows/`） | 5 | 1,080 行（42.4 KB） | 全數已追蹤 |
-| 前端組態、外掛與靜態 JSON（`web/` 根目錄 6 檔 ＋ `favicon.svg` ＋ `public/data/` 3 檔） | 10 | 組態與外掛 2,622 行（84.6 KB）；`pirates.json` 449.2 KB、`player-clips.json` 4.08 MB、`highlights_index.json` 805.5 KB | 全數已追蹤（`node_modules/`、`dist/`、`.vite/` 忽略） |
-| 前端原始碼（`web/src/`，不含測試） | 28 | 14,918 行（450.4 KB） | 全數已追蹤 |
+| 前端組態、外掛與靜態 JSON（`web/` 根目錄 6 檔 ＋ `favicon.svg` ＋ `public/data/` 3 檔） | 10 | 組態與外掛 2,630 行（85.1 KB）；`pirates.json` 449.2 KB、`player-clips.json` 4.08 MB、`highlights_index.json` 805.5 KB | 全數已追蹤（`node_modules/`、`dist/`、`.vite/` 忽略） |
+| 前端原始碼（`web/src/`，不含測試） | 29 | 14,959 行（452.4 KB） | 28 已追蹤 ＋ 1 新增（`core/analytics.ts`） |
 | 單場靜態 GameDay 複盤頁（`web/public/gameday/`） | 191 | 15.82 MB（191 份 HTML） | 全數已追蹤 |
 | 納入版控之資料檔（`data/` 頂層檔） | 14 | `pirates.db` 5.26 MB ＋ `segment_durations_manifest.json` 2.23 MB ＋ `yt_chapter_backfill_state.json` 20.9 KB ＋ 其餘 CSV/JSON | 11 已追蹤 ＋ 3 未追蹤（`private_clip_catalog.json` 7.36 MB `.gitignore`、`match_video_pbp_links.*`） |
 | 去敏 Manifest 與審核報表目錄（`data/gemini_manifests/`、`data/review_pages/`） | 298 | 105 Manifest（5.27 MB）＋ 193 審核 JSON/CSV（731.4 KB） | 全數已追蹤 |
@@ -195,7 +195,7 @@
 │       ├── storage.py                    #   LocalMount / Rclone / GDriveAPI（含雙回退）與原子快取
 │       └── transcoder.py                 #   標準化轉碼、--hwaccel、loudnorm、HDR→SDR、BGM 混音
 ├── web/                                  # MWG 1.0 現代靜態前端戰情看板 (Vite + Vanilla TS)
-│   ├── index.html
+│   ├── index.html                        #   SPA 入口 HTML（含 GA4 gtag.js G-4XB8KK4G0M）
 │   ├── package.json
 │   ├── package-lock.json
 │   ├── tsconfig.json
@@ -211,7 +211,7 @@
 │   │   │   └── highlights_index.json     #   [版控] 跨場精華雙索引公開檔 (805.5 KB)
 │   │   └── gameday/                      #   [版控] 191 場 MWG 單場複盤靜態 HTML (15.82 MB)
 │   └── src/
-│       ├── main.ts                       #   進入點、三資料載入、路由與主題
+│       ├── main.ts                       #   進入點、三資料載入、路由、主題與 GA4 頁籤切換追蹤
 │       ├── types/
 │       │   ├── data.ts                   #   pirates / player-clips 資料契約
 │       │   └── highlights.ts             #   highlights_index / ReelRecipe / FSM 型別契約
@@ -220,7 +220,8 @@
 │       │   ├── filters.ts                #   索引、全域篩選與內戰視角聚合
 │       │   ├── store.ts                  #   全域狀態與 URL Query 雙向同步
 │       │   ├── highlights-store.ts       #   雙索引非同步載入、挑片車與精簡配方序列化
-│       │   └── csv.ts                    #   UTF-8 BOM CSV 下載工具
+│       │   ├── csv.ts                    #   UTF-8 BOM CSV 下載工具
+│       │   └── analytics.ts              #   GA4 (gtag.js) SPA 頁籤切換 page_view 追蹤模組
 │       ├── components/
 │       │   ├── header.ts                 #   標題列、亮暗切換、挑片車計數與 DEV 捷徑
 │       │   ├── filter-bar.ts             #   桌面篩選列與手機原生 <dialog> 抽屜
@@ -247,7 +248,8 @@
 │       └── tests/
 │           ├── stats.test.ts             #   Vitest 算式與 SQLite Views 對齊測試
 │           ├── highlights.test.ts        #   Vitest 雙索引、IFrame FSM、挑片車與雲端發布測試
-│           └── local-clips-plugin.test.ts#   本機 Vite 外掛邏輯單元測試
+│           ├── local-clips-plugin.test.ts#   本機 Vite 外掛邏輯單元測試
+│           └── analytics.test.ts         #   GA4 頁籤切換追蹤與降級防呆單元測試
 ├── .env                                  # [忽略] 本機環境變數與 API / OAuth 密鑰
 ├── .gitignore                            # Git 忽略與例外保留規則 (71L)
 ├── AGENTS.md                             # 專案規範、爬蟲紅線、數據鐵則與驗證閘道
@@ -431,7 +433,7 @@
 
 | 檔案路徑 | 行數 / 大小 | 職責說明與重點設定 |
 | :--- | :---: | :--- |
-| `web/index.html` | 28L / 1.1 KB | SPA 單頁入口 HTML（`lang="zh-Hant"`、響應式 viewport、掛載 `#app`） |
+| `web/index.html` | 36L / 1.5 KB | SPA 單頁入口 HTML（`lang="zh-Hant"`、響應式 viewport、亮暗防閃爍腳本、GA4 `gtag.js` `G-4XB8KK4G0M` 含 `async` 與 `fetchpriority="low"`、掛載 `#app`） |
 | `web/package.json` | 23L / 462 B | 依賴與腳本（`chart.js`、`vite`、`vitest`、`typescript`） |
 | `web/package-lock.json` | 1,694L / 52.8 KB | npm 相依樹鎖定檔 |
 | `web/tsconfig.json` | 18L / 452 B | TypeScript 編譯設定（ES2022、`bundler` 解析、嚴格型別檢查） |
@@ -447,7 +449,7 @@
 
 | 檔案路徑 | 行數 / 大小 | 職責說明 | 核心匯出 |
 | :--- | :---: | :--- | :--- |
-| `web/src/main.ts` | 497L / 16.1 KB | 進入點：載入三大靜態資料、組裝六大視圖／抽屜／挑片車與 DEV 本機更新窗（傳遞 `enableCloudPublish: import.meta.env.DEV`） | — |
+| `web/src/main.ts` | 505L / 16.3 KB | 進入點：載入三大靜態資料、組裝六大視圖／抽屜／挑片車、DEV 本機更新窗（傳遞 `enableCloudPublish: import.meta.env.DEV`），並以 `lastTrackedTab` 去重觸發 GA4 頁籤切換 `page_view` | — |
 | `web/src/types/data.ts` | 452L / 10.5 KB | `pirates.json` / `player-clips.json` 全域資料契約（37 個型別／常數） | `COACH_PITCH_UID`, `TabId`, `ClipAlignMethod` 等 |
 | `web/src/types/highlights.ts` | 194L / 4.2 KB | 跨場個人精華雙索引、`ReelRecipe v1.1` 與 YouTube IFrame FSM 型別契約（25 個型別） | `HighlightClipRole`, `HighlightsIndexDataset`, `ReelCartItem`, `ReelRecipeV11`, `PlayerFsmState` 等 |
 | `web/src/core/stats.ts` | 149L / 3.9 KB | 棒球純函式計算引擎（AVG / OBP / SLG / OPS / ERA / WHIP / K7 / 整數出局數與 0 局防呆） | `calcAvg`, `calcEra`, `calcWhip`, `calcK7`, `formatInnings` 等 |
@@ -455,6 +457,7 @@
 | `web/src/core/store.ts` | 303L / 8.6 KB | 全域狀態管理器與 URL Query 雙向同步（含 `reel` 分頁） | `createDefaultFilters`, `parseStateFromSearch`, `serializeStateToSearch`, `AppStore` 等 |
 | `web/src/core/highlights-store.ts` | 1,176L / 38.9 KB | 非同步載入 `highlights_index.json`（含優雅降級）、版本化 `localStorage` 挑片車持久化與精簡單行配方序列化 | `HIGHLIGHTS_INDEX_URL`, `CLOUD_REEL_WORKFLOW_URL`, `COLAB_REEL_NOTEBOOK_URL`, `serializeCompactRecipe`, `HighlightsStore` 等（18 符號） |
 | `web/src/core/csv.ts` | 53L / 1.6 KB | 瀏覽器端 UTF-8 BOM（`\uFEFF`）CSV 產生與下載工具 | `escapeCsvCell`, `buildCsvContent`, `downloadCsv` |
+| `web/src/core/analytics.ts` | 59L / 1.8 KB | GA4（`G-4XB8KK4G0M`）SPA 頁籤切換虛擬 `page_view` 追蹤模組；無 `gtag` 環境安全略過 | `GA_MEASUREMENT_ID`, `GtagFunction`, `LocationSnapshot`, `buildTabPageTitle`, `trackTabPageView` |
 
 #### 3.6.3 共用 UI 元件、六大視圖與樣式系統（`web/src/`）
 
@@ -519,6 +522,7 @@
 | `web/src/tests/stats.test.ts` | 813L / 30.8 KB | Vitest 棒球算式、篩選聚合、欄位拖曳與 SQLite Views 基準值完全對齊測試 |
 | `web/src/tests/highlights.test.ts` | 1,066L / 40.1 KB | Vitest `highlights_index.json`、IFrame FSM、挑片車、`serializeCompactRecipe` 與 DEV 雲端發布面板測試 |
 | `web/src/tests/local-clips-plugin.test.ts` | 126L / 4.5 KB | Vite 本機影片更新外掛參數驗證、JSON 正規化與 Git 暫存白名單測試 |
+| `web/src/tests/analytics.test.ts` | 51L / 1.7 KB | GA4 頁籤標題組合、缺 `gtag` 安全降級與 `page_view` 參數傳遞單元測試 |
 
 ---
 
@@ -634,9 +638,10 @@ flowchart LR
     subgraph Sub6["MWG 1.0 六頁籤靜態前端 (web/)"]
         EXP_JSON --> PJ["public/data/pirates.json"]
         EXP_CLIPS --> CJ["public/data/player-clips.json"]
-        HIDX --> WEB["main + core + drawer/cart(DEV雲端面板)/FSM + 6 views"]
+        HIDX --> WEB["main + core (含 analytics.ts) + drawer/cart(DEV雲端面板)/FSM + 6 views"]
         PJ --> WEB
         CJ --> WEB
+        WEB -.->|"gtag.js / page_view"| GA4["Google Analytics 4 (G-4XB8KK4G0M)"]
         GDAY --> GD_HTML["public/gameday/*.html (191)"]
     end
 ```

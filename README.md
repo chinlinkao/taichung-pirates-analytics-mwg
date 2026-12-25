@@ -37,7 +37,7 @@
    - 提供配額安全之 YouTube 逐打席章節批次同步（10 秒合併防呆、`<>` 清洗、手動時間戳防撞、`quotaExceeded` 即停），並以 `scripts/check_privacy_hygiene.py` 強制守護未成年球員隱私。
 7. **MWG 1.0 現代靜態前端戰情看板 (`web/`)**：
    - 採用 **Vite + Vanilla TypeScript + Modern Web Guidance (MWG 1.0)** 實作（無重型框架），提供**六大頁籤**：賽程戰果與對手分析（含 Gameday／原片／精華連結）、球員影片集合、**精華影音剪輯（獨立分頁，含攻守投雙層篩選）**、球員跨屆成長檔案、投打排行榜、分隊戰情總覽。
-   - 內建原生 `<dialog>` 跨場連播抽屜、YouTube IFrame FSM 播放器、版本化 `localStorage` 挑片車（匯出 `ReelRecipe v1.1`；本機 DEV 模式限定顯示「☁️ 雲端剪輯上傳 YT」內嵌面板）、亮暗主題切換、可拖曳欄序數據表、IME 安全球員搜尋選單、URL Query 分享連結與 DEV 本機一鍵更新視窗。
+   - 內建原生 `<dialog>` 跨場連播抽屜、YouTube IFrame FSM 播放器、版本化 `localStorage` 挑片車（匯出 `ReelRecipe v1.1`；本機 DEV 模式限定顯示「☁️ 雲端剪輯上傳 YT」內嵌面板）、亮暗主題切換、可拖曳欄序數據表、IME 安全球員搜尋選單、URL Query 分享連結、GA4 流量與 SPA 頁籤切換追蹤（`web/index.html`、`web/src/core/analytics.ts`，`G-4XB8KK4G0M`）與 DEV 本機一鍵更新視窗。
 
 ---
 

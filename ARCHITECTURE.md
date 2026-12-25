@@ -1,6 +1,6 @@
 # 台中小海盜棒球數據庫 — 系統架構與資料流程總覽 (ARCHITECTURE.md)
 
-> **更新日期**：2026-12-24  
+> **更新日期**：2026-12-25  
 > **專案根目錄**：`c:\Users\chinl\OneDrive\文件\就是棒MWG`  
 > **配套文件**：完整檔案清單與行數統計請參閱 [PROJECT_FILES.md](PROJECT_FILES.md)；開發規範與強制驗證閘道請參閱 [AGENTS.md](AGENTS.md)；精華自動上傳設定請參閱 [docs/HIGHLIGHTS_AUTO_UPLOAD_SETUP.md](docs/HIGHLIGHTS_AUTO_UPLOAD_SETUP.md)；新賽事自動入列 Google Sheet 與 Gemini 精華自動化設定請參閱 [docs/GEMINI_HIGHLIGHTS_AUTOMATION_SETUP.md](docs/GEMINI_HIGHLIGHTS_AUTOMATION_SETUP.md) 與 [IMPLEMENTATION_PLAN_GEMINI_HIGHLIGHTS_AUTOMATION.md](IMPLEMENTATION_PLAN_GEMINI_HIGHLIGHTS_AUTOMATION.md)；Player Reel（Phase 5 / Phase 3）與雲端剪輯發布計畫請參閱 [IMPLEMENTATION_PLAN_PLAYER_REEL.md](IMPLEMENTATION_PLAN_PLAYER_REEL.md)、[IMPLEMENTATION_PLAN_CLOUD_REEL_PUBLISH.md](IMPLEMENTATION_PLAN_CLOUD_REEL_PUBLISH.md) 與 [phase_5_v3_1_statcast_player_reel_spec.md](phase_5_v3_1_statcast_player_reel_spec.md)。
 
@@ -19,7 +19,7 @@
 | **3. 球員影片片段多軌定位與 GameDay** | `src/match_events.py`、`src/clips_{manifest,scorebug,asr,vlm_fallback,pipeline}.py`、`src/{audit_match_clips,export_pbp_review,export_clips_json}.py` | Track M：輕量 CI；Track A/B/C：GPU / 本機 | `player_video_clips`、`data/review_pages/`、`web/public/gameday/*.html` (191 場)、`web/public/data/player-clips.json` | CI Track M（預設 `only`） / Modal L4 GPU / Colab / 本機 Vite 外掛 |
 | **4. Player Reel 跨場個人精華、雲端發布與 YouTube 章節同步** | `config/*.yaml`、`tools/player_reel/*.py`（含 `registry.py`）、`scripts/{build_highlights_index,build_player_reel,publish_player_reel,check_privacy_hygiene,sync_yt_chapters}.py`、`.github/workflows/build-player-reel.yml`、`notebooks/colab_player_reel_publish.ipynb` | CI（離線索引＋隱私稽核＋雲端發布）；Colab（GPU 剪輯備份）；本機 CLI | `data/segment_durations_manifest.json`、`web/public/data/highlights_index.json`（與分片）、`config/player_reels.yaml`、`"Pirates Player Reels"` 播放清單、`data/yt_chapter_backfill_state.json`、`outputs/reels/` | 本機 DEV 剪輯車複製配方 → Actions / Colab 雲端發布 / 本機 CLI 合成與章節回填 |
 | **5. 雲端排程、Serverless GPU 與本機編排** | `.github/workflows/*.yml` (5 支)、`scripts/{modal_clips_scheduler,cloud_clips_update}.py`、`scripts/gas/trigger_*.gs`、`notebooks/*.ipynb` (4 支)、`web/vite-plugin-local-clips.ts` | GitHub Actions / Modal / Colab / GAS / 本機 DEV | 推送 `main` 分支、備份快取至 Google Drive、觸發 Pages 部署 | 排程 / `workflow_dispatch` / GAS 事件 / 本機瀏覽器視窗 |
-| **6. MWG 1.0 六頁籤靜態前端戰情看板** | `web/src/{main,types,core,components,views,styles}` | 使用者瀏覽器（GitHub Pages 純靜態託管） | 六大戰情頁籤、跨場連播抽屜、挑片車（DEV 含雲端發布面板）、URL Query 分享連結、CSV 匯出 | 每次 `main` 分支推送前端或數據異動自動建置部署 |
+| **6. MWG 1.0 六頁籤靜態前端戰情看板** | `web/index.html`、`web/src/{main,types,core,components,views,styles}` | 使用者瀏覽器（GitHub Pages 純靜態託管） | 六大戰情頁籤、跨場連播抽屜、挑片車（DEV 含雲端發布面板）、URL Query 分享連結、CSV 匯出、GA4 流量與頁籤追蹤 | 每次 `main` 分支推送前端或數據異動自動建置部署 |
 
 ```mermaid
 flowchart TB
@@ -417,6 +417,11 @@ flowchart LR
         FILT["filters.ts\n索引、篩選、內戰視角、聚合"]
         STATS["stats.ts\nAVG/OBP/SLG/OPS/ERA/WHIP/K7"]
         CSV["csv.ts\nUTF-8 BOM CSV 下載"]
+        ANA["analytics.ts\nGA4 頁籤切換 page_view"]
+    end
+
+    subgraph Analytics["外部流量分析（僅主看板 index.html）"]
+        GA4["Google Analytics 4\n(gtag.js / G-4XB8KK4G0M)"]
     end
 
     subgraph UI["components/ 共用 MWG 元件"]
@@ -446,6 +451,8 @@ flowchart LR
     HJ -.->|"非同步載入不阻塞首屏"| HSTORE
     MAIN --> STORE
     MAIN --> HSTORE
+    MAIN -->|"tab 變更時補送"| ANA
+    ANA -.->|"gtag('event','page_view')"| GA4
     STORE --> FILT
     STATS --> FILT
     FILT --> Views
@@ -460,6 +467,31 @@ flowchart LR
     UI --> Views
     LCU -.->|"僅 import.meta.env.DEV"| MAIN
 ```
+
+### GA4 流量與 SPA 頁籤切換追蹤架構
+本專案僅於主看板 [index.html](web/index.html) 整合 **Google Analytics 4（`G-4XB8KK4G0M`）**，未套用至 `web/public/gameday/*.html` 獨立複盤網頁：
+
+```mermaid
+sequenceDiagram
+    actor User as 使用者
+    participant HTML as web/index.html
+    participant Main as main.ts / AppStore
+    participant Ana as core/analytics.ts
+    participant GA4 as Google Analytics 4
+
+    User->>HTML: 首次載入主看板（含 ?tab=... 參數）
+    HTML-->>GA4: async fetchpriority="low" 載入 gtag.js<br/>執行 gtag('config', 'G-4XB8KK4G0M')（自動送出首次 page_view）
+    Main->>Main: lastTrackedTab = initialState.tab（避免重複計數）
+
+    User->>Main: 切換頁籤（點擊／鍵盤／popstate／跳轉按鈕）
+    Main->>Main: history.replaceState 更新網址參數
+    Main->>Ana: state.tab !== lastTrackedTab → trackTabPageView(tab)
+    Ana-->>GA4: gtag('event', 'page_view', { send_to, page_title, page_location, page_path })
+```
+
+- **非阻塞載入（MWG `optimize-script-priority`）**：`web/index.html` 的 `gtag.js` 標籤採 `async` 搭配 `fetchpriority="low"`，避免分析腳本與核心 JS/CSS 或 `pirates.json` 搶佔首屏頻寬；不支援 `fetchpriority` 的瀏覽器會安全忽略該屬性。
+- **修正標準寫法**：統一使用官方 GA4 端點 `https://www.googletagmanager.com/gtag/js?id=G-4XB8KK4G0M`（而非 GTM 的 `gtm.js`），並呼叫 `gtag('config', 'G-4XB8KK4G0M')` 啟用資料回傳。
+- **防止重複計數與安全降級**：由於 `AppStore` 採 `history.replaceState` 切換頁籤，不會觸發瀏覽器重新載入；`main.ts` 於初始掛載時以 `lastTrackedTab = initialState.tab` 避免重複送出首屏 `page_view`，僅在 `state.tab` 實際變更後由 `analytics.ts` 補送含 `?tab=...` 路徑與對應分頁標題之事件。若 `window.gtag` 不存在（如單元測試或遭廣告封鎖器擋下），`trackTabPageView()` 會安全略過回傳 `false`。
 
 ### 前端工程規範與六頁籤配置
 - **頁籤順序（`web/src/components/tabs.ts` `MAIN_TABS`）**：① 賽程戰果與對手分析（`opponents`）→ ② 球員影片集合（`clips`）→ ③ **精華影音剪輯（`reel`，獨立分頁）** → ④ 球員跨屆成長檔案（`player`）→ ⑤ 投打排行榜（`leaderboards`）→ ⑥ 分隊戰情總覽（`overview`）。
@@ -514,5 +546,5 @@ erDiagram
 | 精華自動化、合併與改期去重 | `.venv\Scripts\python.exe -m pytest tests/test_highlights_merge.py tests/test_highlights_sync.py tests/test_highlights_match.py tests/test_batch_queue_enqueue.py tests/test_phase3_automation.py tests/test_parse_matches.py` | 驗證三層排序、碎段防誤傳、雙分頁聯集去重、workflow/GAS 契約與官網改期原地更新 |
 | 影片多軌與 Track M 管線 | `.venv\Scripts\python.exe -m pytest tests/test_asr_half_anchor.py tests/test_clips_p1.py tests/test_vlm_fallback.py tests/test_youtube_match.py tests/test_clips_manifest.py` | 離線單元測試與防呆契約驗證 |
 | Colab Notebook JSON 語法 | `.venv\Scripts\python.exe -m json.tool notebooks/colab_highlights_merge.ipynb > $null` 與 `colab_player_reel_publish.ipynb` | 確保 Notebook v4 JSON 結構合法 |
-| 前端 `web/` 程式（含 `highlights.test.ts`） | `cd web && npm run typecheck && npm test && npm run build` | TypeScript 零錯誤、Vitest（含 IFrame FSM、挑片車、雲端發布面板與 SQLite Views 對齊）全過、Vite 正式打包通過 |
+| 前端 `web/` 程式（含 `highlights.test.ts`、`analytics.test.ts`） | `cd web && npm run typecheck && npm test && npm run build` | TypeScript 零錯誤、Vitest（含 GA4 頁籤追蹤、IFrame FSM、挑片車、雲端發布面板與 SQLite Views 對齊）全過、Vite 正式打包通過 |
 | 前端 MWG 合規檢查 | `npx modern-web-guidance@latest legacy-scan ./web/src` | 確保無過時或不合規之 Web 寫法 |
