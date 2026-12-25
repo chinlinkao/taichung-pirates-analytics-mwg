@@ -33372,11 +33372,11 @@
           "size_bytes": 5494762
         },
         "20261107_9825_CaC1hDNpx2A_【臺中U10_大聯盟】G14_種子棒球學校_vs_台中小海盜_part22_PA27.mp4": {
-          "duration_s": 19.5,
+          "duration_s": 21.5,
           "pa_ids": [
             "PA_27"
           ],
-          "size_bytes": 5745532
+          "size_bytes": 3147624
         },
         "20261107_9825_CaC1hDNpx2A_【臺中U10_大聯盟】G14_種子棒球學校_vs_台中小海盜_part23_PA28.mp4": {
           "duration_s": 13.5,
@@ -33465,7 +33465,7 @@
           "size_bytes": 3898823
         }
       },
-      "timing_confidence": "exact",
+      "timing_confidence": "estimated",
       "uploaded_total_duration_s": 588.663
     },
     "47": {
