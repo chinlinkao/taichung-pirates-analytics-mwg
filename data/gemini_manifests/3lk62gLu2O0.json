@@ -1,0 +1,602 @@
+{
+  "source": "/tmp/baseball_pa_G131/raw_hq.mp4",
+  "video_id": "3lk62gLu2O0",
+  "clips": [
+    {
+      "pa_id": "PA_01",
+      "pa_index": 1,
+      "inning_half_guess": "1上",
+      "official_batter": "羅〇宣",
+      "clip_start_sec": 51.0,
+      "clip_end_sec": 61.0,
+      "result_short": "滾地出局"
+    },
+    {
+      "pa_id": "PA_02",
+      "pa_index": 2,
+      "inning_half_guess": "1上",
+      "official_batter": "高〇展",
+      "clip_start_sec": 79.0,
+      "clip_end_sec": 91.0,
+      "result_short": "一壘安打"
+    },
+    {
+      "pa_id": "PA_03",
+      "pa_index": 3,
+      "inning_half_guess": "1上",
+      "official_batter": "林〇彤",
+      "clip_start_sec": 165.0,
+      "clip_end_sec": 174.0,
+      "result_short": "四壞球保送"
+    },
+    {
+      "pa_id": "PA_04",
+      "pa_index": 4,
+      "inning_half_guess": "1上",
+      "official_batter": "鄭〇勛",
+      "clip_start_sec": 251.0,
+      "clip_end_sec": 267.0,
+      "result_short": "二壘安打"
+    },
+    {
+      "pa_id": "PA_05",
+      "pa_index": 5,
+      "inning_half_guess": "1上",
+      "official_batter": "陳〇翔",
+      "clip_start_sec": 350.0,
+      "clip_end_sec": 358.0,
+      "result_short": "四壞球保送"
+    },
+    {
+      "pa_id": "PA_06",
+      "pa_index": 6,
+      "inning_half_guess": "1上",
+      "official_batter": "彭〇緯",
+      "clip_start_sec": 437.0,
+      "clip_end_sec": 445.0,
+      "result_short": "揮空三振"
+    },
+    {
+      "pa_id": "PA_07",
+      "inning_half_guess": "1下",
+      "official_batter": "賴〇晨",
+      "clip_start_sec": 623.0,
+      "clip_end_sec": 635.5,
+      "result_short": "賴〇晨打擊出一壘安打"
+    },
+    {
+      "pa_id": "PA_08",
+      "inning_half_guess": "1下",
+      "official_batter": "蔡〇霖",
+      "clip_start_sec": 699.0,
+      "clip_end_sec": 716.5,
+      "result_short": "蔡〇霖打擊出二壘安打，帶有1分打點；壘上跑者賴〇晨回本壘得分"
+    },
+    {
+      "pa_id": "PA_09",
+      "inning_half_guess": "1下",
+      "official_batter": "陳〇",
+      "clip_start_sec": 848.0,
+      "clip_end_sec": 862.5,
+      "result_short": "陳〇靠不死三振上壘"
+    },
+    {
+      "pa_id": "PA_10",
+      "inning_half_guess": "1下",
+      "official_batter": "陳〇宸",
+      "clip_start_sec": 994.0,
+      "clip_end_sec": 1006.5,
+      "result_short": "陳〇宸打擊出二壘安打，帶有1分打點；壘上跑者陳〇回本壘得分"
+    },
+    {
+      "pa_id": "PA_11",
+      "inning_half_guess": "1下",
+      "official_batter": "邱〇程",
+      "clip_start_sec": 1026.0,
+      "clip_end_sec": 1050.0,
+      "result_short": "邱〇程打擊出二壘安打；壘上跑者邱〇程因守備失誤回本壘得分"
+    },
+    {
+      "pa_id": "PA_12",
+      "inning_half_guess": "1下",
+      "official_batter": "黃〇紘",
+      "clip_start_sec": 1072.0,
+      "clip_end_sec": 1085.5,
+      "result_short": "黃〇紘打擊到內野的滾地球，三壘手接到後傳向一壘刺殺打者出局"
+    },
+    {
+      "pa_id": "PA_13",
+      "inning_half_guess": "1下",
+      "official_batter": "黃〇愷",
+      "clip_start_sec": 1107.0,
+      "clip_end_sec": 1119.5,
+      "result_short": "黃〇愷打擊出一壘安打"
+    },
+    {
+      "pa_id": "PA_14",
+      "inning_half_guess": "1下",
+      "official_batter": "蔡〇樂",
+      "clip_start_sec": 1169.0,
+      "clip_end_sec": 1184.5,
+      "result_short": "蔡〇樂揮棒落空，遭到投手三振"
+    },
+    {
+      "pa_id": "PA_15",
+      "pa_index": 18,
+      "inning_half_guess": "2上",
+      "official_batter": "黃〇越",
+      "clip_start_sec": 1359.0,
+      "clip_end_sec": 1370.5,
+      "result_short": "四壞球保送"
+    },
+    {
+      "pa_id": "PA_16",
+      "pa_index": 19,
+      "inning_half_guess": "2上",
+      "official_batter": "潘〇劭",
+      "clip_start_sec": 1421.0,
+      "clip_end_sec": 1432.5,
+      "result_short": "揮空三振"
+    },
+    {
+      "pa_id": "PA_17",
+      "pa_index": 20,
+      "inning_half_guess": "2上",
+      "official_batter": "何〇宣",
+      "clip_start_sec": 1480.0,
+      "clip_end_sec": 1492.5,
+      "result_short": "揮空三振"
+    },
+    {
+      "pa_id": "PA_18",
+      "pa_index": 21,
+      "inning_half_guess": "2上",
+      "official_batter": "羅〇宣",
+      "clip_start_sec": 1543.0,
+      "clip_end_sec": 1558.5,
+      "result_short": "揮空三振"
+    },
+    {
+      "pa_id": "PA_19",
+      "pa_index": 22,
+      "inning_half_guess": "2下",
+      "official_batter": "廖〇甯",
+      "clip_start_sec": 1684.0,
+      "clip_end_sec": 1697.5,
+      "result_short": "滾地出局"
+    },
+    {
+      "pa_id": "PA_20",
+      "pa_index": 23,
+      "inning_half_guess": "2下",
+      "official_batter": "賴〇晨",
+      "clip_start_sec": 1723.0,
+      "clip_end_sec": 1738.0,
+      "result_short": "二壘安打"
+    },
+    {
+      "pa_id": "PA_21",
+      "pa_index": 24,
+      "inning_half_guess": "2下",
+      "official_batter": "蔡〇霖",
+      "clip_start_sec": 1777.0,
+      "clip_end_sec": 1795.5,
+      "result_short": "滾地出局"
+    },
+    {
+      "pa_id": "PA_22",
+      "pa_index": 25,
+      "inning_half_guess": "2下",
+      "official_batter": "陳〇",
+      "clip_start_sec": 1813.0,
+      "clip_end_sec": 1827.5,
+      "result_short": "失誤上壘"
+    },
+    {
+      "pa_id": "PA_23",
+      "pa_index": 26,
+      "inning_half_guess": "2下",
+      "official_batter": "陳〇宸",
+      "clip_start_sec": 1890.0,
+      "clip_end_sec": 1909.0,
+      "result_short": "二壘安打"
+    },
+    {
+      "pa_id": "PA_24",
+      "pa_index": 26,
+      "inning_half_guess": "3上",
+      "official_batter": "高〇展",
+      "clip_start_sec": 2029.0,
+      "clip_end_sec": 2043.0,
+      "result_short": "滾地出局"
+    },
+    {
+      "pa_id": "PA_25",
+      "pa_index": 27,
+      "inning_half_guess": "3上",
+      "official_batter": "林〇彤",
+      "clip_start_sec": 2122.0,
+      "clip_end_sec": 2136.0,
+      "result_short": "四壞球保送"
+    },
+    {
+      "pa_id": "PA_26",
+      "pa_index": 28,
+      "inning_half_guess": "3上",
+      "official_batter": "鄭〇勛",
+      "clip_start_sec": 2178.0,
+      "clip_end_sec": 2193.5,
+      "result_short": "滾地出局"
+    },
+    {
+      "pa_id": "PA_27",
+      "pa_index": 29,
+      "inning_half_guess": "3上",
+      "official_batter": "陳〇翔",
+      "clip_start_sec": 2271.0,
+      "clip_end_sec": 2286.0,
+      "result_short": "揮空三振"
+    },
+    {
+      "pa_id": "PA_28",
+      "pa_index": 30,
+      "inning_half_guess": "3下",
+      "official_batter": "邱〇程",
+      "clip_start_sec": 2434.0,
+      "clip_end_sec": 2449.0,
+      "result_short": "二壘安打"
+    },
+    {
+      "pa_id": "PA_29",
+      "pa_index": 31,
+      "inning_half_guess": "3下",
+      "official_batter": "黃〇紘",
+      "clip_start_sec": 2481.0,
+      "clip_end_sec": 2495.0,
+      "result_short": "觸身球保送"
+    },
+    {
+      "pa_id": "PA_30",
+      "pa_index": 32,
+      "inning_half_guess": "3下",
+      "official_batter": "黃〇愷",
+      "clip_start_sec": 2528.0,
+      "clip_end_sec": 2541.0,
+      "result_short": "飛球出局"
+    },
+    {
+      "pa_id": "PA_31",
+      "pa_index": 33,
+      "inning_half_guess": "3下",
+      "official_batter": "蔡〇樂",
+      "clip_start_sec": 2612.0,
+      "clip_end_sec": 2623.5,
+      "result_short": "三振"
+    },
+    {
+      "pa_id": "PA_32",
+      "pa_index": 34,
+      "inning_half_guess": "3下",
+      "official_batter": "廖〇甯",
+      "clip_start_sec": 2680.0,
+      "clip_end_sec": 2694.0,
+      "result_short": "滾地出局"
+    },
+    {
+      "pa_id": "PA_33",
+      "inning_half_guess": "4上",
+      "official_batter": "彭〇緯",
+      "clip_start_sec": 2980.0,
+      "clip_end_sec": 2991.5,
+      "result_short": "彭〇緯沒有出棒，遭到投手三振"
+    },
+    {
+      "pa_id": "PA_34",
+      "inning_half_guess": "4上",
+      "official_batter": "黃〇越",
+      "clip_start_sec": 3088.0,
+      "clip_end_sec": 3100.5,
+      "result_short": "黃〇越揮棒落空，遭到投手三振"
+    },
+    {
+      "pa_id": "PA_35",
+      "inning_half_guess": "4上",
+      "official_batter": "潘〇劭",
+      "clip_start_sec": 3208.0,
+      "clip_end_sec": 3220.5,
+      "result_short": "潘〇劭沒有出棒，遭到投手三振"
+    },
+    {
+      "pa_id": "PA_36",
+      "pa_index": 1,
+      "inning_half_guess": "4下",
+      "official_batter": "賴〇晨",
+      "clip_start_sec": 3411.0,
+      "clip_end_sec": 3428.0,
+      "result_short": "賴〇晨擊出球造成游擊手接球失誤上壘"
+    },
+    {
+      "pa_id": "PA_37",
+      "pa_index": 2,
+      "inning_half_guess": "4下",
+      "official_batter": "蔡〇霖",
+      "clip_start_sec": 3502.0,
+      "clip_end_sec": 3520.0,
+      "result_short": "蔡〇霖擊出球造成一壘手接球失誤上壘"
+    },
+    {
+      "pa_id": "PA_38",
+      "pa_index": 3,
+      "inning_half_guess": "4下",
+      "official_batter": "陳〇翔",
+      "clip_start_sec": 3725.0,
+      "clip_end_sec": 3743.0,
+      "result_short": "陳〇翔打擊出一壘安打"
+    },
+    {
+      "pa_id": "PA_39",
+      "pa_index": 4,
+      "inning_half_guess": "4下",
+      "official_batter": "陳〇宸",
+      "clip_start_sec": 3899.0,
+      "clip_end_sec": 3915.0,
+      "result_short": "陳〇宸獲得四壞球保送上壘"
+    },
+    {
+      "pa_id": "PA_40",
+      "pa_index": 5,
+      "inning_half_guess": "4下",
+      "official_batter": "饒〇睎",
+      "clip_start_sec": 4058.0,
+      "clip_end_sec": 4076.0,
+      "result_short": "饒〇睎獲得四壞球保送上壘"
+    },
+    {
+      "pa_id": "PA_41",
+      "pa_index": 6,
+      "inning_half_guess": "4下",
+      "official_batter": "鄧〇晅",
+      "clip_start_sec": 4086.0,
+      "clip_end_sec": 4103.0,
+      "result_short": "鄧〇晅打擊成內野高飛必死球，判定出局"
+    },
+    {
+      "pa_id": "PA_42",
+      "pa_index": 7,
+      "inning_half_guess": "4下",
+      "official_batter": "黃〇愷",
+      "clip_start_sec": 4154.0,
+      "clip_end_sec": 4176.0,
+      "result_short": "黃〇愷打擊成內野滾地球，游擊手踩二壘封殺跑者出局，帶有1分打點；壘上跑者陳〇翔回本壘得分"
+    },
+    {
+      "pa_id": "PA_43",
+      "pa_index": 8,
+      "inning_half_guess": "4下",
+      "official_batter": "蔡〇樂",
+      "clip_start_sec": 4245.0,
+      "clip_end_sec": 4262.0,
+      "result_short": "蔡〇樂獲得四壞球保送上壘"
+    },
+    {
+      "pa_id": "PA_44",
+      "pa_index": 9,
+      "inning_half_guess": "4下",
+      "official_batter": "林〇嘉",
+      "clip_start_sec": 4453.0,
+      "clip_end_sec": 4471.0,
+      "result_short": "林〇嘉獲得四壞球保送上壘"
+    },
+    {
+      "pa_id": "PA_45",
+      "pa_index": 10,
+      "inning_half_guess": "4下",
+      "official_batter": "賴〇晨",
+      "clip_start_sec": 4496.0,
+      "clip_end_sec": 4510.0,
+      "result_short": "賴〇晨揮棒落空，遭到投手三振"
+    },
+    {
+      "pa_id": "PA_46",
+      "inning_half_guess": "5上",
+      "official_batter": "鄭〇和",
+      "clip_start_sec": 4793.0,
+      "clip_end_sec": 4806.0,
+      "result_short": "鄭〇和揮棒落空，遭到投手三振"
+    },
+    {
+      "pa_id": "PA_47",
+      "inning_half_guess": "5上",
+      "official_batter": "詹〇樂",
+      "clip_start_sec": 4891.0,
+      "clip_end_sec": 4915.5,
+      "result_short": "詹〇樂擊出全壘打，帶有1分打點；壘上跑者詹〇樂回本壘得分"
+    },
+    {
+      "pa_id": "PA_48",
+      "inning_half_guess": "5上",
+      "official_batter": "高〇展",
+      "clip_start_sec": 4967.0,
+      "clip_end_sec": 4981.0,
+      "result_short": "高〇展打擊出一壘安打"
+    },
+    {
+      "pa_id": "PA_49",
+      "inning_half_guess": "5上",
+      "official_batter": "林〇鋒",
+      "clip_start_sec": 5088.0,
+      "clip_end_sec": 5103.0,
+      "result_short": "林〇鋒打擊出二壘安打"
+    },
+    {
+      "pa_id": "PA_50",
+      "inning_half_guess": "5上",
+      "official_batter": "鄭〇勛",
+      "clip_start_sec": 5217.0,
+      "clip_end_sec": 5232.5,
+      "result_short": "鄭〇勛獲得四壞球保送上壘"
+    },
+    {
+      "pa_id": "PA_51",
+      "inning_half_guess": "5上",
+      "official_batter": "陳〇翔",
+      "clip_start_sec": 5300.0,
+      "clip_end_sec": 5312.0,
+      "result_short": "陳〇翔揮棒落空，遭到投手三振"
+    },
+    {
+      "pa_id": "PA_52",
+      "inning_half_guess": "5上",
+      "official_batter": "彭〇緯",
+      "clip_start_sec": 5363.0,
+      "clip_end_sec": 5376.5,
+      "result_short": "彭〇緯沒有出棒，遭到投手三振"
+    }
+  ],
+  "non_pa_event_anchors": {
+    "1上": [
+      {
+        "text": "壘上跑者高〇展因守備失誤上到三壘",
+        "start_sec": 95.0,
+        "end_sec": 100.0
+      },
+      {
+        "text": "壘上跑者高〇展因暴投回本壘得分",
+        "start_sec": 193.0,
+        "end_sec": 198.0
+      },
+      {
+        "text": "壘上跑者鄭〇勛在二壘遭到游擊手觸殺(牽制)出局",
+        "start_sec": 274.0,
+        "end_sec": 279.0
+      },
+      {
+        "text": "壘上跑者陳〇翔因捕逸上二壘",
+        "start_sec": 376.0,
+        "end_sec": 381.0
+      }
+    ],
+    "1下": [
+      {
+        "text": "壘上跑者賴〇晨因暴投推進上到二壘",
+        "start_sec": 658.0,
+        "end_sec": 663.0
+      },
+      {
+        "text": "壘上跑者蔡〇霖因暴投推進上到三壘",
+        "start_sec": 735.0,
+        "end_sec": 740.0
+      },
+      {
+        "text": "壘上跑者蔡〇霖因暴投回本壘得分",
+        "start_sec": 756.0,
+        "end_sec": 761.0
+      },
+      {
+        "text": "壘上跑者陳〇盜壘成功上到二壘",
+        "start_sec": 915.0,
+        "end_sec": 920.0
+      },
+      {
+        "text": "壘上跑者陳〇宸在本壘遭到捕手觸殺出局",
+        "start_sec": 1048.5,
+        "end_sec": 1052.0
+      },
+      {
+        "text": "壘上跑者黃〇愷盜壘成功上到二壘",
+        "start_sec": 1153.0,
+        "end_sec": 1158.0
+      }
+    ],
+    "2上": [
+      {
+        "text": "壘上跑者黃〇越盜壘成功上到二壘",
+        "start_sec": 1394.0,
+        "end_sec": 1399.0
+      }
+    ],
+    "2下": [
+      {
+        "text": "壘上跑者賴〇晨因暴投推進上到三壘",
+        "start_sec": 1761.0,
+        "end_sec": 1766.0
+      },
+      {
+        "text": "壘上跑者陳〇因捕逸上二壘",
+        "start_sec": 1844.0,
+        "end_sec": 1849.0
+      },
+      {
+        "text": "壘上跑者陳〇宸在二壘遭到觸殺(牽制)出局",
+        "start_sec": 1914.0,
+        "end_sec": 1919.0
+      }
+    ],
+    "3上": [
+      {
+        "text": "壘上跑者林〇彤盜壘成功上到二壘",
+        "start_sec": 2150.0,
+        "end_sec": 2155.0
+      },
+      {
+        "text": "壘上跑者林〇彤因守備失誤上到三壘",
+        "start_sec": 2156.0,
+        "end_sec": 2161.0
+      }
+    ],
+    "4下": [
+      {
+        "text": "壘上跑者賴〇晨因暴投推進上到二壘",
+        "start_sec": 3455.0,
+        "end_sec": 3460.0
+      },
+      {
+        "text": "壘上跑者賴〇晨因暴投回本壘得分",
+        "start_sec": 3544.0,
+        "end_sec": 3549.0
+      },
+      {
+        "text": "壘上跑者蔡〇霖因暴投回本壘得分",
+        "start_sec": 3590.0,
+        "end_sec": 3595.0
+      },
+      {
+        "text": "壘上跑者陳〇翔盜壘成功上到二壘",
+        "start_sec": 3768.0,
+        "end_sec": 3773.0
+      },
+      {
+        "text": "壘上跑者陳〇翔因暴投推進上到三壘",
+        "start_sec": 3835.0,
+        "end_sec": 3840.0
+      },
+      {
+        "text": "壘上跑者陳〇宸因暴投回本壘得分",
+        "start_sec": 4196.0,
+        "end_sec": 4201.0
+      },
+      {
+        "text": "陳〇上場代跑",
+        "start_sec": 4275.0,
+        "end_sec": 4280.0
+      },
+      {
+        "text": "壘上跑者黃〇愷因暴投推進上到三壘",
+        "start_sec": 4348.0,
+        "end_sec": 4353.0
+      }
+    ],
+    "5上": [
+      {
+        "text": "壘上跑者高〇展因暴投回本壘得分",
+        "start_sec": 5166.0,
+        "end_sec": 5171.0
+      },
+      {
+        "text": "壘上跑者鄭〇勛盜壘成功上到二壘",
+        "start_sec": 5253.0,
+        "end_sec": 5258.0
+      }
+    ]
+  }
+}

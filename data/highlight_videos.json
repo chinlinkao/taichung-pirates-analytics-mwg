@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "updated_at": "2026-12-25T21:35:19Z",
+  "updated_at": "2026-12-25T22:35:45Z",
   "videos": {
     "ChHOF5wt_6A": {
       "video_id": "ChHOF5wt_6A",
@@ -2031,6 +2031,20 @@
       "match_date_hint": "2025-09-14",
       "part_label": null,
       "uploaded_at": "2026-12-25T21:35:19Z"
+    },
+    "bmSMek7PODA": {
+      "video_id": "bmSMek7PODA",
+      "drive_file_id": "1GoIVaqJJb-716iBVlr5eXxY8A5oOn74q",
+      "drive_file_name": "20250914_6882_3lk62gLu2O0_【臺中U10】G3_台中小海盜(黑)_vs_台中仁美.mp4",
+      "parent_folder_name": "20250914_6882_3lk62gLu2O0_【臺中U10】G3_台中小海盜(黑)_vs_台中仁美",
+      "channel_id": "UCO1r585Go1bAsMtptACjEbw",
+      "title": "【2025秋季 U10】台中小海盜(黑) vs 台中仁美 賽事精華",
+      "url": "https://www.youtube.com/watch?v=bmSMek7PODA",
+      "privacy_status": "unlisted",
+      "duration_sec": null,
+      "match_date_hint": "2025-09-14",
+      "part_label": null,
+      "uploaded_at": "2026-12-25T22:35:45Z"
     }
   }
 }
