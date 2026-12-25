@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "updated_at": "2026-12-25T03:05:01Z",
+  "updated_at": "2026-12-25T04:34:43Z",
   "files": {
     "1lLeU9v4Tv3PsG_AUMwXeEGQkLtufmCnT": {
       "drive_file_id": "1lLeU9v4Tv3PsG_AUMwXeEGQkLtufmCnT",
@@ -1144,6 +1144,15 @@
       "modified_time": "2026-12-25T02:33:51.540Z",
       "md5_checksum": "cafa7acbb41fd9c2e3d49ed430d1f9f8",
       "synced_at": "2026-12-25T03:05:01Z"
+    },
+    "14LRLm_fxhCS1s7MYCO9w-A4dOw9-8m-c": {
+      "drive_file_id": "14LRLm_fxhCS1s7MYCO9w-A4dOw9-8m-c",
+      "video_id": "r5xnUPerU1Q",
+      "parent_folder_name": "20251019_7134_r5xnUPerU1Q_【臺中U15】G14_種子棒球學校_vs_台中海盜",
+      "size_bytes": 69111,
+      "modified_time": "2026-12-25T03:43:30.275Z",
+      "md5_checksum": "8f20127f10ac1e7f03bc60ea5c5596c6",
+      "synced_at": "2026-12-25T04:34:43Z"
     }
   }
 }
