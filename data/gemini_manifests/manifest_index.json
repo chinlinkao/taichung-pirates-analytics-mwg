@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "updated_at": "2026-12-25T17:04:43Z",
+  "updated_at": "2026-12-25T17:34:54Z",
   "files": {
     "1lLeU9v4Tv3PsG_AUMwXeEGQkLtufmCnT": {
       "drive_file_id": "1lLeU9v4Tv3PsG_AUMwXeEGQkLtufmCnT",
@@ -1270,6 +1270,15 @@
       "modified_time": "2026-12-25T16:36:16.320Z",
       "md5_checksum": "43815cc630240e501b14048a0f410aa4",
       "synced_at": "2026-12-25T17:04:43Z"
+    },
+    "1DR5shl-dymq0eZV1wIa9p9FXeetBwjTl": {
+      "drive_file_id": "1DR5shl-dymq0eZV1wIa9p9FXeetBwjTl",
+      "video_id": "C67slWPNcXw",
+      "parent_folder_name": "20251026_7160_C67slWPNcXw_【臺中U8】G7_北勢雷爵_vs_台中小海盜(白)",
+      "size_bytes": 31690,
+      "modified_time": "2026-12-25T17:13:45.157Z",
+      "md5_checksum": "c9d566482b5b986ad489c77c9b0db7cd",
+      "synced_at": "2026-12-25T17:34:54Z"
     }
   }
 }
