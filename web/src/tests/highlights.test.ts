@@ -2767,25 +2767,42 @@ describe("手機觀看播放佇列縮放改善（Phase 1 縮放平移 / Phase 2 
     expect(reqFs).toHaveBeenCalledTimes(1);
     nativePanel.destroy();
 
-    // B. 不支援 requestFullscreen 時自動切換劇院模式，按 cancel 優先退出劇院不關抽屜
+    // B1. 一般模式（非分享）：進入劇院/全螢幕時隱藏剪輯微調列，退出後恢復顯示
     const store = new HighlightsStore({ storage: null });
     store.hydrate(SAMPLE_DATASET);
     const drawer = createHighlightDrawer({ store, enableCloudPublish: false });
     const dialogEl = drawer.element as unknown as ReturnType<typeof makeZoomTestDom>["body"];
     body.append(dialogEl);
 
-    drawer.openWithQueue(makeClipsFromSample().slice(0, 2), "劇院測試", 0, {
-      isSharedQueue: true,
+    drawer.openWithQueue(makeClipsFromSample().slice(0, 2), "一般劇院測試", 0, {
+      isSharedQueue: false,
     });
+    const drawerTrimBar = dialogEl.queryAll((el) => el.className === "yt-trim-bar")[0]!;
     const drawerFsBtn = dialogEl.queryAll((el) => el.className.includes("yt-fullscreen-btn"))[0]!;
+    expect(drawerTrimBar.hidden).toBe(false);
+
     drawerFsBtn.dispatch("click");
     expect(dialogEl.dataset.theater).toBe("true");
     expect(drawerFsBtn.getAttribute("aria-pressed")).toBe("true");
+    expect(drawerTrimBar.hidden).toBe(true);
 
     const cancelEv = dialogEl.dispatch("cancel");
     expect(cancelEv.defaultPrevented).toBe(true);
     expect(dialogEl.dataset.theater).toBeUndefined();
     expect(dialogEl.open).toBe(true);
+    expect(drawerTrimBar.hidden).toBe(false);
+
+    // B2. 分享唯讀模式：退出劇院後仍維持剪輯微調列隱藏
+    drawer.openWithQueue(makeClipsFromSample().slice(0, 2), "劇院測試", 0, {
+      isSharedQueue: true,
+    });
+    expect(drawerTrimBar.hidden).toBe(true);
+    drawerFsBtn.dispatch("click");
+    expect(dialogEl.dataset.theater).toBe("true");
+    expect(drawerTrimBar.hidden).toBe(true);
+    drawerFsBtn.dispatch("click");
+    expect(dialogEl.dataset.theater).toBeUndefined();
+    expect(drawerTrimBar.hidden).toBe(true);
 
     // 關閉抽屜會重置劇院與縮放
     drawerFsBtn.dispatch("click");

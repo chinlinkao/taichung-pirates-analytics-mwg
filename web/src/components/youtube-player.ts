@@ -1081,14 +1081,22 @@ export function createYoutubePlayerPanel(
 
   // Phase 2：雙軌「全螢幕／劇院滿版模式」（原生 Fullscreen API + iOS/LINE 劇院降級）
   let theaterActive = false;
+  let trimControlsHiddenByMode = false;
 
   const isNativeFullscreen = (): boolean =>
     typeof document !== "undefined" && document.fullscreenElement === root;
+
+  const syncTrimBarVisibility = (): void => {
+    if (!trimBar) return;
+    trimBar.hidden =
+      trimControlsHiddenByMode || isNativeFullscreen() || theaterActive;
+  };
 
   const syncFullscreenButton = (): void => {
     const active = isNativeFullscreen() || theaterActive;
     fullscreenBtn.setAttribute("aria-pressed", active ? "true" : "false");
     fullscreenBtn.textContent = active ? "✕ 退出全螢幕" : "⛶ 全螢幕";
+    syncTrimBarVisibility();
   };
 
   const setTheaterState = (active: boolean): void => {
@@ -1468,9 +1476,8 @@ export function createYoutubePlayerPanel(
     },
     cancelPendingTrimReplay,
     setTrimControlsHidden: (hidden) => {
-      if (trimBar) {
-        trimBar.hidden = hidden;
-      }
+      trimControlsHiddenByMode = hidden;
+      syncTrimBarVisibility();
     },
     resetZoom,
     exitTheaterOrFullscreen,

@@ -1583,13 +1583,18 @@ dialog.highlight-drawer[data-theater="true"] .drawer-tab-panel-inner {
 .yt-player-panel[data-theater="true"] .yt-player-frame-wrap {
   inline-size: min(
     100%,
-    calc((100dvh - 8.5rem - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)) * 16 / 9)
+    calc((100dvh - 6.5rem - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)) * 16 / 9)
   );
   max-block-size: calc(
-    100dvh - 8.5rem - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)
+    100dvh - 6.5rem - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)
   );
   margin-inline: auto;
   border-color: rgb(255 255 255 / 0.2);
+}
+
+.yt-player-panel:fullscreen .yt-trim-bar,
+.yt-player-panel[data-theater="true"] .yt-trim-bar {
+  display: none;
 }
 
 .yt-player-panel:fullscreen .yt-now-playing,
