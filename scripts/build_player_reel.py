@@ -20,7 +20,7 @@ from tools.player_reel.assembler import assemble_reel
 from tools.player_reel.catalog import load_private_catalog, load_recipe, query_clips, save_recipe
 from tools.player_reel.graphics import DEFAULT_PRESETS_PATH, load_presets
 from tools.player_reel.logging_utils import RunLogger, format_metrics_summary
-from tools.player_reel.models import ClipRecord, ReelRecipe
+from tools.player_reel.models import ClipRecord, DEFAULT_VERTICAL_FIT, ReelRecipe
 from tools.player_reel.roster import (
     DEFAULT_LOCAL_ROSTER_PATH,
     DEFAULT_PUBLIC_ROSTER_PATH,
@@ -98,6 +98,17 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--subtitle", type=str, default=None)
     parser.add_argument("--mode", choices=["fast", "showcase"], default=None)
     parser.add_argument("--aspect", choices=["16:9", "9:16"], default=None)
+    parser.add_argument(
+        "--vertical-fit",
+        choices=["zoom_1_1", "zoom_4_5", "fill", "blur"],
+        default=None,
+        help="9:16 直式構圖模式（預設 zoom_1_1：智慧置中投打捕主審；可選 zoom_4_5 / fill / blur）",
+    )
+    parser.add_argument(
+        "--no-smart-framing",
+        action="store_true",
+        help="停用 9:16 投打捕主審智慧構圖定位（退回畫面正中央裁切）",
+    )
     parser.add_argument("--fps", type=int, default=None)
     parser.add_argument(
         "--hwaccel",
@@ -173,6 +184,7 @@ def main(argv: Optional[list[str]] = None) -> int:
             player_uid = recipe.player_uid
             mode = args.mode or recipe.mode
             aspect = args.aspect or recipe.aspect
+            vertical_fit = args.vertical_fit or recipe.vertical_fit
             fps = args.fps or recipe.fps
             loudnorm = args.loudnorm if args.loudnorm is not None else recipe.loudnorm
             include_intro = recipe.include_intro and not args.no_intro
@@ -204,6 +216,7 @@ def main(argv: Optional[list[str]] = None) -> int:
             )
             mode = args.mode or "fast"
             aspect = args.aspect or "16:9"
+            vertical_fit = args.vertical_fit or DEFAULT_VERTICAL_FIT
             fps = args.fps or 30
             loudnorm = args.loudnorm if args.loudnorm is not None else (mode == "showcase")
             include_intro = not args.no_intro
@@ -227,6 +240,7 @@ def main(argv: Optional[list[str]] = None) -> int:
                 subtitle=subtitle,
                 mode=mode,
                 aspect=aspect,
+                vertical_fit=vertical_fit,
                 fps=fps,
                 loudnorm=loudnorm,
                 include_intro=include_intro,
@@ -275,6 +289,8 @@ def main(argv: Optional[list[str]] = None) -> int:
             subtitle=subtitle,
             mode=mode,
             aspect=aspect,
+            vertical_fit=vertical_fit,
+            smart_framing=not args.no_smart_framing,
             fps=fps,
             hwaccel=args.hwaccel,
             loudnorm=loudnorm,

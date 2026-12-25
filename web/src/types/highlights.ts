@@ -12,6 +12,7 @@ export type HighlightRoleFilter = "all" | HighlightClipRole;
 export type ReelScope = "player" | "mixed";
 export type ReelMode = "fast" | "showcase";
 export type ReelAspect = "16:9" | "9:16";
+export type VerticalFitMode = "zoom_1_1" | "zoom_4_5" | "fill" | "blur";
 
 export interface HighlightGameMeta {
   date: string;
@@ -95,6 +96,7 @@ export interface ReelRecipeV11 {
   subtitle: string;
   mode: ReelMode;
   aspect: ReelAspect;
+  vertical_fit?: VerticalFitMode;
   fps: 30 | 60;
   loudnorm: boolean;
   include_intro: boolean;

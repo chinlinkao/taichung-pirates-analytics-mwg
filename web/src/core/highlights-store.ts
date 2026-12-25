@@ -23,6 +23,7 @@ import type {
   ReelRecipeV11,
   ReelScope,
   ResolvedHighlightClip,
+  VerticalFitMode,
 } from "../types/highlights";
 
 export const HIGHLIGHTS_INDEX_URL = "./data/highlights_index.json";
@@ -51,6 +52,7 @@ export interface BuildRecipeOptions {
   subtitle?: string;
   mode?: ReelMode;
   aspect?: ReelAspect;
+  vertical_fit?: VerticalFitMode;
   fps?: 30 | 60;
   loudnorm?: boolean;
   include_intro?: boolean;
@@ -1152,6 +1154,7 @@ export class HighlightsStore {
         ? `${scopeInfo.playerName} 精選個人精華`
         : "台中小海盜 精選合輯";
 
+    const aspect: ReelAspect = opts.aspect ?? "16:9";
     const recipe: ReelRecipeV11 = {
       schema_version: "1.1",
       created_at: now.toISOString(),
@@ -1160,7 +1163,10 @@ export class HighlightsStore {
       title: (opts.title ?? "").trim() || defaultTitle,
       subtitle: (opts.subtitle ?? "").trim() || "台中小海盜",
       mode: opts.mode ?? "showcase",
-      aspect: opts.aspect ?? "16:9",
+      aspect,
+      ...(aspect === "9:16"
+        ? { vertical_fit: opts.vertical_fit ?? "zoom_1_1" }
+        : {}),
       fps: opts.fps ?? 30,
       loudnorm: opts.loudnorm ?? true,
       include_intro: opts.include_intro ?? true,

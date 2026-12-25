@@ -993,14 +993,18 @@ describe("雲端剪輯上傳 YT 配方序列化與剪輯車面板", () => {
     const jsonCode = rootEl.findById("reel-cloud-recipe-json")!;
     const privacyHint = rootEl.findById("reel-title-privacy-hint")!;
     const titleInput = rootEl.queryAll((el) => el.tagName === "INPUT" && el.type === "text")[0]!;
-    const modeSelect = rootEl.queryAll((el) => el.tagName === "SELECT")[0]!;
-    const aspectSelect = rootEl.queryAll((el) => el.tagName === "SELECT")[1]!;
-    const fpsSelect = rootEl.queryAll((el) => el.tagName === "SELECT")[2]!;
+    const selects = rootEl.queryAll((el) => el.tagName === "SELECT");
+    const modeSelect = selects[0]!;
+    const aspectSelect = selects[1]!;
+    const fpsSelect = selects[2]!;
+    const verticalFitSelect = selects[3]!;
     const links = rootEl.queryAll((el) => el.tagName === "A");
 
     expect(cloudBtn).toBeTruthy();
     expect(cloudBtn.disabled).toBe(true);
     expect(cloudPanel.hidden).toBe(true);
+    expect(verticalFitSelect).toBeTruthy();
+    expect(verticalFitSelect.disabled).toBe(true);
     expect(privacyHint.textContent).toContain("遮罩名");
     expect(links.some((a) => a.href === CLOUD_REEL_WORKFLOW_URL && a.target === "_blank" && a.rel === "noopener noreferrer")).toBe(true);
     expect(links.some((a) => a.href === COLAB_REEL_NOTEBOOK_URL && a.target === "_blank" && a.rel === "noopener noreferrer")).toBe(true);
@@ -1017,15 +1021,17 @@ describe("雲端剪輯上傳 YT 配方序列化與剪輯車面板", () => {
     expect(writeText).toHaveBeenCalledTimes(1);
     const initialParsed = JSON.parse(jsonCode.textContent);
     expect(initialParsed.scope).toBe("player");
+    expect(initialParsed.vertical_fit).toBeUndefined();
     expect(initialParsed.clip_ids).toEqual(["101_PA01", "101_PA05"]);
 
-    // 修改標題、模式、比例、幀率應即時同步 JSON
+    // 修改標題、模式、比例、幀率應即時同步 JSON（切至 9:16 預設輸出 zoom_1_1）
     titleInput.value = "甲〇一長打特輯";
     titleInput.dispatchEvent(new Event("input"));
     modeSelect.value = "fast";
     modeSelect.dispatchEvent(new Event("change"));
     aspectSelect.value = "9:16";
     aspectSelect.dispatchEvent(new Event("change"));
+    expect(verticalFitSelect.disabled).toBe(false);
     fpsSelect.value = "60";
     fpsSelect.dispatchEvent(new Event("change"));
 
@@ -1033,7 +1039,23 @@ describe("雲端剪輯上傳 YT 配方序列化與剪輯車面板", () => {
     expect(updatedParsed.title).toBe("甲〇一長打特輯");
     expect(updatedParsed.mode).toBe("fast");
     expect(updatedParsed.aspect).toBe("9:16");
+    expect(updatedParsed.vertical_fit).toBe("zoom_1_1");
     expect(updatedParsed.fps).toBe(60);
+
+    // 切換直式構圖模式應即時同步至 recipe_json
+    verticalFitSelect.value = "zoom_4_5";
+    verticalFitSelect.dispatchEvent(new Event("change"));
+    expect(JSON.parse(jsonCode.textContent).vertical_fit).toBe("zoom_4_5");
+
+    verticalFitSelect.value = "fill";
+    verticalFitSelect.dispatchEvent(new Event("change"));
+    expect(JSON.parse(jsonCode.textContent).vertical_fit).toBe("fill");
+
+    // 切回 16:9 時應停用直式構圖選單且不輸出 vertical_fit
+    aspectSelect.value = "16:9";
+    aspectSelect.dispatchEvent(new Event("change"));
+    expect(verticalFitSelect.disabled).toBe(true);
+    expect(JSON.parse(jsonCode.textContent).vertical_fit).toBeUndefined();
 
     // 清空剪輯車應停用按鈕並自動收合面板
     store.clearCart();

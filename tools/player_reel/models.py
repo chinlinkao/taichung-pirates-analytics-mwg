@@ -31,6 +31,8 @@ ClipRole = Literal["batting", "pitching", "defense"]
 TimingConfidence = Literal["exact", "estimated"]
 ReelMode = Literal["fast", "showcase"]
 ReelAspect = Literal["16:9", "9:16"]
+VerticalFitMode = Literal["zoom_1_1", "zoom_4_5", "fill", "blur"]
+DEFAULT_VERTICAL_FIT: VerticalFitMode = "zoom_1_1"
 ReelScope = Literal["player", "mixed"]
 HwAccelMode = Literal["none", "auto", "nvenc", "videotoolbox"]
 
@@ -246,6 +248,7 @@ class ReelRecipe(BaseModel):
     subtitle: str = "台中小海盜"
     mode: ReelMode = "showcase"
     aspect: ReelAspect = "16:9"
+    vertical_fit: VerticalFitMode = DEFAULT_VERTICAL_FIT
     fps: int = 30
     loudnorm: bool = True
     include_intro: bool = True
@@ -272,6 +275,8 @@ class ReelRecipe(BaseModel):
             data["scope"] = "player" if data.get("player_uid") else "mixed"
         if data.get("fps") is None:
             data["fps"] = 30
+        if not data.get("vertical_fit"):
+            data["vertical_fit"] = DEFAULT_VERTICAL_FIT
         return data
 
     @model_validator(mode="after")
@@ -314,6 +319,7 @@ class PlacedClipReport(BaseModel):
     duration_s: float
     cache_hit: bool = False
     reencoded: bool = False
+    crop_center_x: Optional[float] = None
 
 
 class BuildReport(BaseModel):
@@ -327,6 +333,7 @@ class BuildReport(BaseModel):
     display_name_mode: str = "masked"
     mode: ReelMode
     aspect: ReelAspect
+    vertical_fit: Optional[VerticalFitMode] = None
     fps: int
     encoder: str = "libx264"
     loudnorm: bool

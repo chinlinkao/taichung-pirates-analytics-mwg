@@ -13,10 +13,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import pytest
 
 from tools.player_reel.assembler import assemble_reel
-from tools.player_reel.models import ClipRecord, SegmentRef
+from tools.player_reel.framing import compute_adaptive_fg_height, detect_baseball_framing
+from tools.player_reel.graphics import render_lower_third
+from tools.player_reel.models import ClipRecord, ProbeFingerprint, ReelRecipe, SegmentRef
 from tools.player_reel.probe import has_faststart, probe_media, read_mp4_duration_fast
 from tools.player_reel.storage import LocalMountBackend, fetch_clip_to_cache, frame_accurate_cut
-from tools.player_reel.transcoder import measure_loudness, mix_bgm, normalize_clip
+from tools.player_reel.transcoder import _build_video_filter, measure_loudness, mix_bgm, normalize_clip
 
 
 def _ff(args: list[str]) -> None:
@@ -272,7 +274,7 @@ def test_e2e_fast_and_showcase_16_9_and_9_16(media_fixtures: dict[str, Path], tm
     assert has_faststart(out_sc)
     assert rep_sc.duration_error_s < 0.5
 
-    # 3. Showcase 9:16 直式模式
+    # 3. Showcase 9:16 直式模式（預設 zoom_1_1、zoom_4_5 與 fill）
     out_v = tmp_path / "out_showcase_916.mp4"
     rep_v = assemble_reel(
         clips[:1],
@@ -288,7 +290,30 @@ def test_e2e_fast_and_showcase_16_9_and_9_16(media_fixtures: dict[str, Path], tm
     assert fp_v.width == 1080 and fp_v.height == 1920
     assert has_faststart(out_v)
     assert rep_v.duration_error_s < 0.5
-    assert json.loads(out_v.with_suffix(".report.json").read_text(encoding="utf-8"))["aspect"] == "9:16"
+    rep_v_json = json.loads(out_v.with_suffix(".report.json").read_text(encoding="utf-8"))
+    assert rep_v_json["aspect"] == "9:16"
+    assert rep_v_json["vertical_fit"] == "zoom_1_1"
+    assert rep_v_json["placed_clips"][0]["crop_center_x"] is not None
+
+    for vfit in ("zoom_4_5", "fill"):
+        out_vf = tmp_path / f"out_showcase_916_{vfit}.mp4"
+        rep_vf = assemble_reel(
+            clips[:1],
+            backend=backend,
+            output_path=out_vf,
+            cache_dir=cache_dir,
+            mode="showcase",
+            aspect="9:16",
+            vertical_fit=vfit,
+            fps=30,
+            loudnorm=False,
+        )
+        fp_vf = probe_media(out_vf)
+        assert fp_vf.width == 1080 and fp_vf.height == 1920
+        assert has_faststart(out_vf)
+        assert rep_vf.duration_error_s < 0.5
+        rep_vf_json = json.loads(out_vf.with_suffix(".report.json").read_text(encoding="utf-8"))
+        assert rep_vf_json["vertical_fit"] == vfit
 
 
 def test_concat_20_clips_av_sync_drift(media_fixtures: dict[str, Path], tmp_path: Path) -> None:
@@ -365,4 +390,127 @@ def test_read_mp4_duration_fast_matches_ffprobe(media_fixtures: dict[str, Path])
     fp = probe_media(target)
     assert fast_dur is not None
     assert abs(fast_dur - fp.duration_s) < 0.05
+
+
+def test_vertical_fit_recipe_and_video_filter() -> None:
+    # 舊配方無 vertical_fit 必須預設補齊 zoom_1_1
+    legacy = ReelRecipe.model_validate({"scope": "player", "player_uid": "高〇展_2015-10", "clip_ids": ["1_PA01"]})
+    assert legacy.vertical_fit == "zoom_1_1"
+    for mode in ("zoom_1_1", "zoom_4_5", "fill", "blur"):
+        r = ReelRecipe.model_validate({
+            "scope": "player",
+            "player_uid": "高〇展_2015-10",
+            "aspect": "9:16",
+            "vertical_fit": mode,
+            "clip_ids": ["1_PA01"],
+        })
+        assert r.vertical_fit == mode
+
+    fp = ProbeFingerprint(has_video=True, width=1280, height=720, video_duration_s=10.0, duration_s=10.0)
+    f_1_1 = _build_video_filter(fp=fp, target_aspect="9:16", target_fps=30, use_tonemap=False, has_overlay=False, fade_s=0.0, vertical_fit="zoom_1_1")
+    f_4_5 = _build_video_filter(fp=fp, target_aspect="9:16", target_fps=30, use_tonemap=False, has_overlay=False, fade_s=0.0, vertical_fit="zoom_4_5")
+    f_fill = _build_video_filter(fp=fp, target_aspect="9:16", target_fps=30, use_tonemap=False, has_overlay=False, fade_s=0.0, vertical_fit="fill")
+    f_blur = _build_video_filter(fp=fp, target_aspect="9:16", target_fps=30, use_tonemap=False, has_overlay=False, fade_s=0.0, vertical_fit="blur")
+
+    assert "scale=1080:1080:force_original_aspect_ratio=increase" in f_1_1
+    assert "crop=1080:1080" in f_1_1
+    assert "scale=1080:1350:force_original_aspect_ratio=increase" in f_4_5
+    assert "crop=1080:1350" in f_4_5
+    assert "boxblur" not in f_fill
+    assert "scale=1080:1920:force_original_aspect_ratio=increase" in f_fill
+    assert "scale=1080:1920:force_original_aspect_ratio=decrease" in f_blur
+
+
+def test_render_lower_third_9_16_no_right_overflow(tmp_path: Path) -> None:
+    from PIL import Image
+
+    clip = ClipRecord(
+        clip_id="139_PA31_pitching",
+        player_uid="高〇展_2015-10",
+        masked_name="高〇展",
+        match_id=139,
+        date="2026-05-02",
+        season=2026,
+        tournament="就是棒春季聯賽（臺中U12）小聯盟",
+        opponent="台中戰狼超級無敵棒球代表隊",
+        pa_id="PA_31",
+        pa_index=31,
+        inning="3下",
+        role="pitching",
+        event_type="K_PITCH",
+        desc="邱〇誠沒有出棒，遭到投手三振出局結束本半局",
+    )
+    out_png = tmp_path / "ov_916.png"
+    render_lower_third(out_png, clip=clip, display_name="高〇展", aspect="9:16")
+
+    img = Image.open(out_png).convert("RGBA")
+    assert img.size == (1080, 1920)
+    # 卡片右緣為 card_x1 = 1026，外部區域 x >= 1028 必須完全透明（alpha == 0）
+    pixels = img.load()
+    for y in range(1920):
+        for x in range(1028, 1080):
+            assert pixels[x, y][3] == 0, f"偵測到 9:16 Lower-Third 文字右側溢位：({x}, {y}) alpha={pixels[x, y][3]}"
+
+
+def test_smart_baseball_framing_and_adaptive_height(media_fixtures: dict[str, Path], tmp_path: Path) -> None:
+    # 1. 純色靜態夾具應回退至 0.5 / static_center
+    res_static = detect_baseball_framing(media_fixtures["pa3a"])
+    assert res_static.center_x == pytest.approx(0.5, abs=0.01)
+    assert res_static.method == "static_center"
+
+    # 2. 合成左側本壘＋中左投手、右側本壘＋中右投手影片（使用 cv2 直接畫出移動矩形，穩定且快速）
+    import cv2
+    import numpy as np
+
+    left_vid = tmp_path / "sim_left.mp4"
+    right_vid = tmp_path / "sim_right.mp4"
+
+    def _write_sim_clip(out_path: Path, hp_x0: int, pit_x0: int) -> None:
+        fourcc = cv2.VideoWriter_fourcc(*"mp4v")
+        writer = cv2.VideoWriter(str(out_path), fourcc, 15.0, (640, 360))
+        assert writer.isOpened()
+        for i in range(30):
+            frame = np.full((360, 640, 3), (34, 100, 34), dtype=np.uint8)
+            # 模擬本壘群組移動（y=200..330）
+            hx = hp_x0 + (i * 8) % 60
+            cv2.rectangle(frame, (hx, 200), (hx + 50, 330), (245, 245, 245), -1)
+            # 模擬投手丘移動（y=130..190）
+            px = pit_x0 + (i * 4) % 30
+            cv2.rectangle(frame, (px, 130), (px + 30, 190), (0, 230, 255), -1)
+            writer.write(frame)
+        writer.release()
+
+    _write_sim_clip(left_vid, hp_x0=60, pit_x0=260)
+    _write_sim_clip(right_vid, hp_x0=470, pit_x0=330)
+    res_left = detect_baseball_framing(left_vid)
+    res_right = detect_baseball_framing(right_vid)
+    assert res_left.method == "motion_battery_cluster"
+    assert res_left.center_x < 0.40, f"偏左夾具偵測錯誤：{res_left}"
+    assert res_right.method == "motion_battery_cluster"
+    assert res_right.center_x > 0.60, f"偏右夾具偵測錯誤：{res_right}"
+
+    # 3. 自適應前景高度（一般維持基準值；超寬跨度自動降為偶數保護高度且 >= 608）
+    assert compute_adaptive_fg_height("zoom_1_1", src_width=1280, src_height=720, span_w=0.45) == 1080
+    assert compute_adaptive_fg_height("zoom_4_5", src_width=1280, src_height=720, span_w=0.40) == 1350
+    wide_h = compute_adaptive_fg_height("zoom_4_5", src_width=1280, src_height=720, span_w=0.65)
+    assert wide_h is not None and 608 <= wide_h < 1350 and wide_h % 2 == 0
+    assert compute_adaptive_fg_height("fill", src_width=1280, src_height=720, span_w=0.65) is None
+    assert compute_adaptive_fg_height("blur", src_width=1280, src_height=720, span_w=0.65) is None
+
+    # 4. 濾鏡包含智慧水平裁切與自訂前景高度
+    fp = ProbeFingerprint(has_video=True, width=1280, height=720, video_duration_s=10.0, duration_s=10.0)
+    f_smart = _build_video_filter(
+        fp=fp,
+        target_aspect="9:16",
+        target_fps=30,
+        use_tonemap=False,
+        has_overlay=False,
+        fade_s=0.0,
+        vertical_fit="zoom_4_5",
+        crop_center_x=0.26,
+        fg_height=1168,
+    )
+    assert "x='clip(iw*0.2600-ow/2,0,iw-ow)'" in f_smart
+    assert "scale=1080:1168" in f_smart
+    assert "crop=1080:1168" in f_smart
 

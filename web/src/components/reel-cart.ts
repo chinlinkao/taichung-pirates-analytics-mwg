@@ -20,6 +20,7 @@ import type {
   ReelAspect,
   ReelMode,
   ResolvedHighlightClip,
+  VerticalFitMode,
 } from "../types/highlights";
 
 export interface ReelCartOptions {
@@ -233,6 +234,14 @@ export function createReelCart(options: ReelCartOptions): ReelCartController {
     `<option value="30">30 fps（推薦穩定）</option>` +
     `<option value="60">60 fps（高流暢選配）</option>`;
 
+  const verticalFitSelect = document.createElement("select");
+  verticalFitSelect.className = "select-input";
+  verticalFitSelect.innerHTML =
+    `<option value="zoom_1_1">1:1 智慧構圖（推薦・置中投打捕主審）</option>` +
+    `<option value="zoom_4_5">4:5 大畫面智慧構圖（置中投打捕主審）</option>` +
+    `<option value="fill">9:16 滿版智慧裁切（追蹤焦點）</option>` +
+    `<option value="blur">16:9 完整視野（上下模糊）</option>`;
+
   const makeLabeledField = (labelText: string, control: HTMLElement): HTMLElement => {
     const wrap = document.createElement("label");
     wrap.className = "reel-form-field";
@@ -272,12 +281,22 @@ export function createReelCart(options: ReelCartOptions): ReelCartController {
     overlayToggle.label
   );
 
+  const verticalFitField = makeLabeledField("直式構圖", verticalFitSelect);
+  const syncVerticalFitVisibility = (): void => {
+    const isVertical = aspectSelect.value === "9:16";
+    verticalFitField.hidden = !isVertical;
+    verticalFitSelect.disabled = !isVertical;
+  };
+  aspectSelect.addEventListener("change", syncVerticalFitVisibility);
+  syncVerticalFitVisibility();
+
   const selectGrid = document.createElement("div");
   selectGrid.className = "reel-select-grid";
   selectGrid.append(
     makeLabeledField("輸出模式", modeSelect),
     makeLabeledField("畫面比例", aspectSelect),
-    makeLabeledField("幀率", fpsSelect)
+    makeLabeledField("幀率", fpsSelect),
+    verticalFitField
   );
 
   formCard.append(formLegend, makeLabeledField("影片標題", titleInput));
@@ -333,17 +352,29 @@ export function createReelCart(options: ReelCartOptions): ReelCartController {
   cmdHint.textContent = "下載後將 JSON 放於專案根目錄，於 PowerShell 貼上上方指令即可離線產出個人精華影片。";
 
   let latestFilename: string | null = null;
-  const readRecipeOptions = () => ({
-    title: titleInput.value,
-    subtitle: subtitleInput.value,
-    mode: (modeSelect.value === "fast" ? "fast" : "showcase") as ReelMode,
-    aspect: (aspectSelect.value === "9:16" ? "9:16" : "16:9") as ReelAspect,
-    fps: (fpsSelect.value === "60" ? 60 : 30) as 30 | 60,
-    loudnorm: loudnormToggle.input.checked,
-    include_intro: introToggle.input.checked,
-    include_outro: outroToggle.input.checked,
-    overlay: overlayToggle.input.checked,
-  });
+  const parseVerticalFit = (raw: string): VerticalFitMode => {
+    if (raw === "zoom_4_5" || raw === "fill" || raw === "blur") {
+      return raw;
+    }
+    return "zoom_1_1";
+  };
+  const readRecipeOptions = () => {
+    const aspect: ReelAspect = aspectSelect.value === "9:16" ? "9:16" : "16:9";
+    return {
+      title: titleInput.value,
+      subtitle: subtitleInput.value,
+      mode: (modeSelect.value === "fast" ? "fast" : "showcase") as ReelMode,
+      aspect,
+      ...(aspect === "9:16"
+        ? { vertical_fit: parseVerticalFit(verticalFitSelect.value) }
+        : {}),
+      fps: (fpsSelect.value === "60" ? 60 : 30) as 30 | 60,
+      loudnorm: loudnormToggle.input.checked,
+      include_intro: introToggle.input.checked,
+      include_outro: outroToggle.input.checked,
+      overlay: overlayToggle.input.checked,
+    };
+  };
 
   // 僅於本機開發環境渲染雲端按鈕與內嵌執行面板（正式靜態部署隱藏）
   let cloudBtn: HTMLButtonElement | null = null;
@@ -567,6 +598,7 @@ export function createReelCart(options: ReelCartOptions): ReelCartController {
       modeSelect,
       aspectSelect,
       fpsSelect,
+      verticalFitSelect,
       loudnormToggle.input,
       introToggle.input,
       outroToggle.input,

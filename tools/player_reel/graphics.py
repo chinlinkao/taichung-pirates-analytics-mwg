@@ -99,6 +99,90 @@ def compute_graphics_hash(
     return hashlib.sha256(blob.encode("utf-8")).hexdigest()[:12]
 
 
+def _text_width(draw: ImageDraw.ImageDraw, text: str, font: Any) -> int:
+    if not text:
+        return 0
+    bbox = draw.textbbox((0, 0), text, font=font)
+    return max(0, bbox[2] - bbox[0])
+
+
+def _text_height(draw: ImageDraw.ImageDraw, text: str, font: Any) -> int:
+    if not text:
+        return 0
+    bbox = draw.textbbox((0, 0), text, font=font)
+    return max(0, bbox[3] - bbox[1])
+
+
+def _truncate_to_width(
+    draw: ImageDraw.ImageDraw,
+    text: str,
+    font: Any,
+    max_width: int,
+) -> str:
+    """若文字寬度超出 max_width，從尾端截斷並加上省略號「…」。"""
+    if _text_width(draw, text, font) <= max_width:
+        return text
+    ellipsis = "…"
+    if _text_width(draw, ellipsis, font) > max_width:
+        return ""
+    cur = text
+    while cur and _text_width(draw, cur + ellipsis, font) > max_width:
+        cur = cur[:-1]
+    return (cur.rstrip() + ellipsis) if cur else ellipsis
+
+
+def _fit_single_line_font(
+    draw: ImageDraw.ImageDraw,
+    text: str,
+    max_width: int,
+    start_size: int,
+    min_size: int,
+    presets: Optional[dict[str, Any]] = None,
+) -> tuple[Any, str]:
+    """逐步縮小字級以完整容納單行文字；若至 min_size 仍超寬則以省略號收尾。"""
+    for size in range(start_size, min_size - 1, -2):
+        font = load_cjk_font(size, presets)
+        if _text_width(draw, text, font) <= max_width:
+            return font, text
+    min_font = load_cjk_font(min_size, presets)
+    return min_font, _truncate_to_width(draw, text, min_font, max_width)
+
+
+def _wrap_cjk_lines(
+    draw: ImageDraw.ImageDraw,
+    text: str,
+    font: Any,
+    max_width: int,
+    max_lines: int = 2,
+) -> list[str]:
+    """逐字貪婪換行（適用繁中／英數混排），超過 max_lines 時將末行截斷加省略號。"""
+    if not text:
+        return []
+    if max_lines <= 1:
+        return [_truncate_to_width(draw, text, font, max_width)]
+
+    lines: list[str] = []
+    cur = ""
+    idx = 0
+    length = len(text)
+    while idx < length:
+        ch = text[idx]
+        candidate = cur + ch
+        if not cur or _text_width(draw, candidate, font) <= max_width:
+            cur = candidate
+            idx += 1
+        else:
+            lines.append(cur.rstrip())
+            cur = ""
+            if len(lines) == max_lines - 1:
+                remaining = text[idx:].lstrip()
+                lines.append(_truncate_to_width(draw, remaining, font, max_width))
+                return lines
+    if cur:
+        lines.append(cur.rstrip())
+    return lines
+
+
 def _draw_centered_text(
     draw: ImageDraw.ImageDraw,
     center_x: int,
@@ -147,8 +231,6 @@ def render_intro_card(
 
     f_sub = load_cjk_font(40 if aspect == "16:9" else 42, cfg)
     f_hero = load_cjk_font(108 if aspect == "16:9" else 92, cfg)
-    f_title = load_cjk_font(60 if aspect == "16:9" else 54, cfg)
-    f_stats = load_cjk_font(38 if aspect == "16:9" else 36, cfg)
 
     y_start = int(h * (0.24 if aspect == "16:9" else 0.30))
     _draw_centered_text(draw, cx, y_start, subtitle or "台中小海盜社區棒球隊", f_sub, gold)
@@ -167,14 +249,30 @@ def render_intro_card(
     draw.rectangle([cx - line_w // 2, y_line, cx + line_w // 2, y_line + 8], fill=gold)
 
     y_title = y_line + 42
-    _draw_centered_text(draw, cx, y_title, title, f_title, light)
+    max_intro_w = w - (160 if aspect == "16:9" else 120)
+    f_title, fitted_title = _fit_single_line_font(
+        draw,
+        title,
+        max_intro_w,
+        60 if aspect == "16:9" else 54,
+        34 if aspect == "16:9" else 30,
+        cfg,
+    )
+    _draw_centered_text(draw, cx, y_title, fitted_title, f_title, light)
 
     if stats_summary:
         y_box = y_title + (125 if aspect == "16:9" else 140)
-        bbox = draw.textbbox((0, 0), stats_summary, font=f_stats)
-        tw = bbox[2] - bbox[0]
-        th = bbox[3] - bbox[1]
         pad_x, pad_y = 44, 22
+        f_stats, fitted_stats = _fit_single_line_font(
+            draw,
+            stats_summary,
+            max_intro_w - pad_x * 2,
+            38 if aspect == "16:9" else 36,
+            24,
+            cfg,
+        )
+        tw = _text_width(draw, fitted_stats, f_stats)
+        th = _text_height(draw, fitted_stats, f_stats)
         draw.rounded_rectangle(
             [cx - tw // 2 - pad_x, y_box - pad_y, cx + tw // 2 + pad_x, y_box + th + pad_y],
             radius=16,
@@ -182,7 +280,7 @@ def render_intro_card(
             outline=gold,
             width=3,
         )
-        draw.text((cx - tw // 2, y_box), stats_summary, font=f_stats, fill=light)
+        draw.text((cx - tw // 2, y_box), fitted_stats, font=f_stats, fill=light)
 
     out_path = Path(out_png)
     out_path.parent.mkdir(parents=True, exist_ok=True)
@@ -270,32 +368,50 @@ def render_lower_third(
     line2 = _format_lower_third_event(clip, display_name)
 
     if aspect == "16:9":
-        f_top = load_cjk_font(30, cfg)
-        f_bot = load_cjk_font(40, cfg)
-        b1 = draw.textbbox((0, 0), line1, font=f_top)
-        b2 = draw.textbbox((0, 0), line2, font=f_bot)
-        box_w = min(w - 140, max(620, max(b1[2] - b1[0], b2[2] - b2[0]) + 84))
+        max_box_w = w - 140
+        max_text_w = max_box_w - 84
+        f_top, line1_fit = _fit_single_line_font(draw, line1, max_text_w, 30, 22, cfg)
+        f_bot, line2_fit = _fit_single_line_font(draw, line2, max_text_w, 40, 26, cfg)
+        box_w = min(
+            max_box_w,
+            max(620, max(_text_width(draw, line1_fit, f_top), _text_width(draw, line2_fit, f_bot)) + 84),
+        )
         box_h = 128
         x0 = 70
         y0 = h - 72 - box_h
         draw.rounded_rectangle([x0, y0, x0 + box_w, y0 + box_h], radius=12, fill=bg_alpha)
         draw.rectangle([x0, y0, x0 + 14, y0 + box_h], fill=gold)
-        draw.text((x0 + 36, y0 + 20), line1, font=f_top, fill=gold)
-        draw.text((x0 + 36, y0 + 62), line2, font=f_bot, fill=light)
+        draw.text((x0 + 36, y0 + 20), line1_fit, font=f_top, fill=gold)
+        draw.text((x0 + 36, y0 + 62), line2_fit, font=f_bot, fill=light)
     else:
-        # 9:16 上方球員標題帶＋下方賽事資訊條（避開中央主畫面）
-        f_head = load_cjk_font(54, cfg)
-        f_top = load_cjk_font(34, cfg)
-        f_bot = load_cjk_font(42, cfg)
-        draw.rounded_rectangle([54, 150, w - 54, 270], radius=18, fill=bg_alpha)
-        draw.rectangle([54, 150, w - 54, 160], fill=gold)
-        _draw_centered_text(draw, w // 2, 182, display_name, f_head, light)
+        # 9:16 上方球員標題帶（避開 zoom_4_5 y=285 與 zoom_1_1 y=420）＋下方自適應賽事資訊條
+        card_x0 = 54
+        card_x1 = w - 54
+        f_head, head_fit = _fit_single_line_font(draw, display_name, 880, 54, 34, cfg)
+        draw.rounded_rectangle([card_x0, 140, card_x1, 256], radius=18, fill=bg_alpha)
+        draw.rectangle([card_x0, 140, card_x1, 150], fill=gold)
+        head_h = _text_height(draw, head_fit, f_head)
+        _draw_centered_text(draw, w // 2, 150 + max(0, (106 - head_h) // 2 - 4), head_fit, f_head, light)
 
-        y_bot = h - 420
-        draw.rounded_rectangle([54, y_bot, w - 54, y_bot + 160], radius=18, fill=bg_alpha)
-        draw.rectangle([54, y_bot, 70, y_bot + 160], fill=gold)
-        draw.text((98, y_bot + 26), line1, font=f_top, fill=muted)
-        draw.text((98, y_bot + 80), line2, font=f_bot, fill=gold)
+        text_x = 96
+        max_text_w = card_x1 - text_x - 32  # 898px，嚴格限制於卡片內避免右側截斷
+        f_top, line1_fit = _fit_single_line_font(draw, line1, max_text_w, 30, 22, cfg)
+
+        f_bot_single = load_cjk_font(38, cfg)
+        if _text_width(draw, line2, f_bot_single) <= max_text_w:
+            f_bot = f_bot_single
+            line2_lines = [line2]
+        else:
+            f_bot = load_cjk_font(34, cfg)
+            line2_lines = _wrap_cjk_lines(draw, line2, f_bot, max_text_w, max_lines=2)
+
+        y_bot = h - 380  # y=1540，與 zoom_1_1 下緣 (y=1500) 保持 40px 安全間距
+        box_h = 156 if len(line2_lines) <= 1 else 204
+        draw.rounded_rectangle([card_x0, y_bot, card_x1, y_bot + box_h], radius=18, fill=bg_alpha)
+        draw.rectangle([card_x0, y_bot, card_x0 + 16, y_bot + box_h], fill=gold)
+        draw.text((text_x, y_bot + 26), line1_fit, font=f_top, fill=muted)
+        for i, l_txt in enumerate(line2_lines):
+            draw.text((text_x, y_bot + 78 + i * 46), l_txt, font=f_bot, fill=gold)
 
     out_path = Path(out_png)
     out_path.parent.mkdir(parents=True, exist_ok=True)

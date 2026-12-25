@@ -11,7 +11,13 @@ from pathlib import Path
 from typing import Optional
 
 from tools.player_reel.logging_utils import RunLogger
-from tools.player_reel.models import HwAccelMode, ProbeFingerprint, ReelAspect
+from tools.player_reel.models import (
+    DEFAULT_VERTICAL_FIT,
+    HwAccelMode,
+    ProbeFingerprint,
+    ReelAspect,
+    VerticalFitMode,
+)
 from tools.player_reel.probe import probe_media, resolve_binary
 
 _LOUDNORM_JSON_RE = re.compile(r"\{[^{}]*\"input_i\"[^{}]*\}", re.DOTALL)
@@ -190,8 +196,11 @@ def _build_video_filter(
     has_overlay: bool,
     fade_s: float,
     margin_s: float = 0.3,
+    vertical_fit: VerticalFitMode = DEFAULT_VERTICAL_FIT,
+    crop_center_x: float = 0.5,
+    fg_height: Optional[int] = None,
 ) -> str:
-    """組裝標準化視訊濾鏡圖（支援 HDR→SDR、16:9 / 9:16、Lower-Third 與淡入淡出）。"""
+    """組裝標準化視訊濾鏡圖（支援 HDR→SDR、16:9 / 9:16 四種直式構圖、Lower-Third 與淡入淡出）。"""
     hdr_prefix = ""
     if fp.is_hdr:
         if use_tonemap:
@@ -210,12 +219,40 @@ def _build_video_filter(
         fade_chain = f",fade=t=in:st=0:d={fade_s:.2f},fade=t=out:st={fade_out_start:.2f}:d={fade_s:.2f}"
 
     if target_aspect == "9:16":
-        base_graph = (
-            f"[0:v]{hdr_prefix}fps={target_fps},setsar=1,split=2[bgsrc][fgsrc];"
-            f"[bgsrc]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,boxblur=20:5[bg];"
-            f"[fgsrc]scale=1080:-2:force_original_aspect_ratio=decrease[fg];"
-            f"[bg][fg]overlay=(W-w)/2:(H-h)/2,format=yuv420p{fade_chain}[vbase]"
-        )
+        cx = min(1.0, max(0.0, float(crop_center_x)))
+        crop_pos = f"x='clip(iw*{cx:.4f}-ow/2,0,iw-ow)':y='(ih-oh)/2'"
+        if vertical_fit == "fill":
+            base_graph = (
+                f"[0:v]{hdr_prefix}fps={target_fps},setsar=1,"
+                f"scale=1080:1920:force_original_aspect_ratio=increase:flags=lanczos,"
+                f"crop=1080:1920:{crop_pos},format=yuv420p{fade_chain}[vbase]"
+            )
+        elif vertical_fit == "zoom_4_5":
+            fh = (int(fg_height) if (fg_height and fg_height > 0) else 1350) & ~1
+            base_graph = (
+                f"[0:v]{hdr_prefix}fps={target_fps},setsar=1,split=2[bgsrc][fgsrc];"
+                f"[bgsrc]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,boxblur=20:5[bg];"
+                f"[fgsrc]scale=1080:{fh}:force_original_aspect_ratio=increase:flags=lanczos,"
+                f"crop=1080:{fh}:{crop_pos}[fg];"
+                f"[bg][fg]overlay=(W-w)/2:(H-h)/2,format=yuv420p{fade_chain}[vbase]"
+            )
+        elif vertical_fit == "blur":
+            base_graph = (
+                f"[0:v]{hdr_prefix}fps={target_fps},setsar=1,split=2[bgsrc][fgsrc];"
+                f"[bgsrc]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,boxblur=20:5[bg];"
+                f"[fgsrc]scale=1080:1920:force_original_aspect_ratio=decrease:flags=lanczos[fg];"
+                f"[bg][fg]overlay=(W-w)/2:(H-h)/2,format=yuv420p{fade_chain}[vbase]"
+            )
+        else:
+            # 預設 zoom_1_1：智慧置中投打捕主審（基準 1080x1080，超寬時自動放寬保護視野）
+            fh = (int(fg_height) if (fg_height and fg_height > 0) else 1080) & ~1
+            base_graph = (
+                f"[0:v]{hdr_prefix}fps={target_fps},setsar=1,split=2[bgsrc][fgsrc];"
+                f"[bgsrc]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,boxblur=20:5[bg];"
+                f"[fgsrc]scale=1080:{fh}:force_original_aspect_ratio=increase:flags=lanczos,"
+                f"crop=1080:{fh}:{crop_pos}[fg];"
+                f"[bg][fg]overlay=(W-w)/2:(H-h)/2,format=yuv420p{fade_chain}[vbase]"
+            )
     else:
         base_graph = (
             f"[0:v]{hdr_prefix}"
@@ -241,6 +278,9 @@ def normalize_clip(
     fp: Optional[ProbeFingerprint] = None,
     target_aspect: ReelAspect = "16:9",
     target_fps: int = 30,
+    vertical_fit: VerticalFitMode = DEFAULT_VERTICAL_FIT,
+    crop_center_x: float = 0.5,
+    fg_height: Optional[int] = None,
     loudnorm: bool = True,
     overlay_png: Optional[Path | str] = None,
     fade_s: float = 0.0,
@@ -297,6 +337,9 @@ def normalize_clip(
             use_tonemap=use_tonemap,
             has_overlay=has_ov,
             fade_s=fade_s,
+            vertical_fit=vertical_fit,
+            crop_center_x=crop_center_x,
+            fg_height=fg_height,
         )
         if has_ov and ov_idx != 1:
             vfilter = vfilter.replace("[1:v]", f"[{ov_idx}:v]")
@@ -392,13 +435,19 @@ def normalize_clip(
         )
 
     if logger:
+        vfit_detail = ""
+        if target_aspect == "9:16":
+            vfit_detail = f",vfit={vertical_fit}"
+            if vertical_fit != "blur":
+                cx_log = min(1.0, max(0.0, float(crop_center_x)))
+                vfit_detail = f"{vfit_detail},cx={cx_log:.3f}"
         logger.log(
             "normalize",
             clip_id=clip_id,
             encoder=used_encoder,
             cache_hit=False,
             duration_ms=(time.monotonic() - t0) * 1000.0,
-            detail=f"aspect={target_aspect},fps={target_fps},loudnorm={ln_stats is not None}",
+            detail=f"aspect={target_aspect},fps={target_fps},loudnorm={ln_stats is not None}{vfit_detail}",
         )
     return dest
 

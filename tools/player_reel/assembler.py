@@ -21,6 +21,7 @@ from pathlib import Path
 from typing import Any, Literal, Optional
 
 from tools.player_reel.chapters import build_chapters
+from tools.player_reel.framing import compute_adaptive_fg_height, detect_baseball_framing
 from tools.player_reel.graphics import (
     compute_graphics_hash,
     load_presets,
@@ -32,6 +33,7 @@ from tools.player_reel.logging_utils import RunLogger, new_run_id
 from tools.player_reel.models import (
     BuildReport,
     ClipRecord,
+    DEFAULT_VERTICAL_FIT,
     HwAccelMode,
     PlacedClipReport,
     ProbeFingerprint,
@@ -39,6 +41,7 @@ from tools.player_reel.models import (
     ReelMode,
     ReelScope,
     SkippedClip,
+    VerticalFitMode,
 )
 from tools.player_reel.probe import (
     has_faststart,
@@ -62,9 +65,14 @@ def _compute_norm_cache_key(
     overlay_hash: str,
     template_version: str,
     encoder: str = "libx264",
+    vertical_fit: VerticalFitMode = DEFAULT_VERTICAL_FIT,
+    crop_center_x: float = 0.5,
+    fg_height: Optional[int] = None,
 ) -> str:
     st = src_path.stat()
     raw = f"{clip_id}|{st.st_size}|{st.st_mtime_ns}|{mode}|{aspect}|{fps}|{int(loudnorm)}|{overlay_hash}|{template_version}"
+    if aspect == "9:16":
+        raw = f"{raw}|vfit={vertical_fit}|sfv1|cx={crop_center_x:.3f}|fh={fg_height or 0}"
     if encoder and encoder != "libx264":
         raw = f"{raw}|{encoder}"
     return hashlib.sha256(raw.encode("utf-8")).hexdigest()[:16]
@@ -180,6 +188,8 @@ def assemble_reel(
     subtitle: str = "台中小海盜",
     mode: ReelMode = "fast",
     aspect: ReelAspect = "16:9",
+    vertical_fit: VerticalFitMode = DEFAULT_VERTICAL_FIT,
+    smart_framing: bool = True,
     fps: int = 30,
     hwaccel: HwAccelMode = "none",
     loudnorm: bool = True,
@@ -362,6 +372,20 @@ def assemble_reel(
                     if use_ov
                     else "none"
                 )
+                use_smart_crop = (aspect == "9:16") and (vertical_fit != "blur") and smart_framing
+                if use_smart_crop:
+                    framing = detect_baseball_framing(raw_path)
+                    crop_cx = framing.center_x
+                    fg_h = compute_adaptive_fg_height(
+                        vertical_fit,
+                        src_width=fp.width,
+                        src_height=fp.height,
+                        span_w=framing.span_w,
+                    )
+                else:
+                    crop_cx = 0.5
+                    fg_h = None
+
                 norm_key = _compute_norm_cache_key(
                     clip_id=clip.clip_id,
                     src_path=raw_path,
@@ -372,6 +396,9 @@ def assemble_reel(
                     overlay_hash=ov_hash,
                     template_version=template_version,
                     encoder=resolved_encoder,
+                    vertical_fit=vertical_fit,
+                    crop_center_x=crop_cx,
+                    fg_height=fg_h,
                 )
                 norm_path = norm_cache_dir / f"{clip.clip_id}_{norm_key}.mp4"
                 norm_hit = False
@@ -404,6 +431,9 @@ def assemble_reel(
                         fp=fp,
                         target_aspect=aspect,
                         target_fps=fps,
+                        vertical_fit=vertical_fit,
+                        crop_center_x=crop_cx,
+                        fg_height=fg_h,
                         loudnorm=(loudnorm if mode == "showcase" else False),
                         overlay_png=ov_png,
                         fade_s=0.25 if mode == "showcase" else 0.0,
@@ -429,6 +459,7 @@ def assemble_reel(
                         duration_s=round(seg_dur, 3),
                         cache_hit=raw_hit or norm_hit,
                         reencoded=not norm_hit,
+                        crop_center_x=round(crop_cx, 3) if (aspect == "9:16" and vertical_fit != "blur") else None,
                     )
                 )
                 ch_ev = (
@@ -512,6 +543,7 @@ def assemble_reel(
             display_name_mode=display_name_mode,
             mode=mode,
             aspect=aspect,
+            vertical_fit=vertical_fit if aspect == "9:16" else None,
             fps=fps,
             encoder=resolved_encoder,
             loudnorm=loudnorm,

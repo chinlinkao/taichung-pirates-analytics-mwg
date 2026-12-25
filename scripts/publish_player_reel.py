@@ -343,6 +343,7 @@ def publish_player_reel(
         subtitle=recipe.subtitle,
         mode=recipe.mode,
         aspect=recipe.aspect,
+        vertical_fit=recipe.vertical_fit,
         fps=recipe.fps,
         hwaccel=hwaccel,  # type: ignore[arg-type]
         loudnorm=recipe.loudnorm,
