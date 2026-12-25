@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0",
-  "updated_at": "2026-12-25T04:35:53Z",
+  "updated_at": "2026-12-25T06:35:03Z",
   "videos": {
     "-QAFr9fJXb4": {
       "chapter_count": 62,
@@ -890,6 +890,15 @@
       ],
       "status": "updated",
       "updated_at": "2026-12-24T08:48:18Z"
+    },
+    "oORHd23Fe2E": {
+      "chapter_count": 28,
+      "content_hash": "73b1ffadbb6e5f78",
+      "match_ids": [
+        "76"
+      ],
+      "status": "uploaded_with_chapters",
+      "updated_at": "2026-12-25T06:35:03Z"
     },
     "oRGQqB1yYkQ": {
       "chapter_count": 45,
