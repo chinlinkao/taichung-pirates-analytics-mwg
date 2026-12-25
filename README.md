@@ -32,12 +32,12 @@
 5. **靜態 JSON 匯出 (`src/export_json.py`, `src/export_clips_json.py`, `scripts/build_highlights_index.py`)**：
    - 從唯讀 SQLite 資料庫分別匯出 `web/public/data/pirates.json`（含預判 `pirate_side` 與 SQLite Views 基準值）、`web/public/data/player-clips.json`，以及雙層體積閘道保護之 `web/public/data/highlights_index.json`（搭配 `data/segment_durations_manifest.json` 確保 CI 離線重建 100% 位元一致）。
 6. **跨場個人精華 Player Reel（Phase 5 / Phase 3）、雲端發布 YT 雙通道與 YouTube 章節同步 (`tools/player_reel/`, `scripts/{build_player_reel,publish_player_reel,check_privacy_hygiene,sync_yt_chapters}.py`)**：
-   - 支援不可變 `clip_id` 契約（含 `_defense_F{1..9}` 無碰撞守位）、`ReelRecipe v1.1`（`player` / `mixed` scope）、Fast / Showcase 雙軌合成（`1080p30/60`、2-pass `loudnorm`、Pillow 轉播級圖卡、HDR→SDR、BGM 混音）、Phase 3 `--hwaccel` 硬體加速自動回退 `libx264`、`GDriveAPIBackend`（含型態 B 與 `uploaded/` 雙回退）、球季分片索引與 `--prune-cache` LRU 清理。
+   - 支援不可變 `clip_id` 契約（含 `_defense_F{1..9}` 無碰撞守位）、`ReelRecipe v1.1`（`player` / `mixed` scope 及可選 `clip_trims` 秒數微調裁切與獨立快取）、Fast / Showcase 雙軌合成（`1080p30/60`、2-pass `loudnorm`、Pillow 轉播級圖卡、HDR→SDR、9:16 投打捕主審智慧構圖 `framing.py`、BGM 混音）、Phase 3 `--hwaccel` 硬體加速自動回退 `libx264`、`GDriveAPIBackend`（含型態 B 與 `uploaded/` 雙回退）、球季分片索引與 `--prune-cache` LRU 清理。
    - 提供三棲發布引擎 `scripts/publish_player_reel.py` 支援 **GitHub Actions（`build-player-reel.yml`）** 與 **Google Colab（`colab_player_reel_publish.ipynb`）** 雙雲端通道：剪輯成片、上傳 YouTube（預設 `unlisted`＋自動查找／建立 `"Pirates Player Reels"` 播放清單）、經真名遮罩淨化登記至 `config/player_reels.yaml`、重建公開索引並通過隱私稽核部署網站。
    - 提供配額安全之 YouTube 逐打席章節批次同步（10 秒合併防呆、`<>` 清洗、手動時間戳防撞、`quotaExceeded` 即停），並以 `scripts/check_privacy_hygiene.py` 強制守護未成年球員隱私。
 7. **MWG 1.0 現代靜態前端戰情看板 (`web/`)**：
-   - 採用 **Vite + Vanilla TypeScript + Modern Web Guidance (MWG 1.0)** 實作（無重型框架），提供**六大頁籤**：賽程戰果與對手分析（含 Gameday／原片／精華連結）、球員影片集合、**精華影音剪輯（獨立分頁，含攻守投雙層篩選）**、球員跨屆成長檔案、投打排行榜、分隊戰情總覽。
-   - 內建原生 `<dialog>` 跨場連播抽屜、YouTube IFrame FSM 播放器、版本化 `localStorage` 挑片車（匯出 `ReelRecipe v1.1`；本機 DEV 模式限定顯示「☁️ 雲端剪輯上傳 YT」內嵌面板）、亮暗主題切換、可拖曳欄序數據表、IME 安全球員搜尋選單、URL Query 分享連結、GA4 流量與 SPA 頁籤切換追蹤（`web/index.html`、`web/src/core/analytics.ts`，`G-4XB8KK4G0M`）與 DEV 本機一鍵更新視窗。
+   - 採用 **Vite + Vanilla TypeScript + Modern Web Guidance (MWG 1.0)** 實作（無重型框架），提供**六大頁籤**：賽程戰果與對手分析（含 Gameday／原片／精華連結）、球員影片集合、**精華影音剪輯（獨立分頁，含攻守投雙層篩選、打擊「全壘打」篩選與「新到舊／舊到新」排序）**、球員跨屆成長檔案、投打排行榜、分隊戰情總覽。
+   - 內建原生 `<dialog>` 跨場連播抽屜、YouTube IFrame FSM 播放器（含邊看邊調 `.yt-trim-bar` 與佇列 `<details>` 秒數微調面板）、共用 MWG `copy-button` 模組（`core/clipboard-copy.ts`）、版本化 `localStorage` 挑片車與微調狀態（匯出 `ReelRecipe v1.1` 含 `clip_trims`；本機 DEV 模式限定顯示「☁️ 雲端剪輯上傳 YT」內嵌面板）、亮暗主題切換、可拖曳欄序數據表、IME 安全球員搜尋選單、URL Query 分享連結、GA4 流量與 SPA 頁籤切換追蹤（`web/index.html`、`web/src/core/analytics.ts`，`G-4XB8KK4G0M`）與 DEV 本機一鍵更新視窗。
 
 ---
 
@@ -136,7 +136,7 @@ npx modern-web-guidance@latest legacy-scan ./web/src
 ├── notebooks/                         # Colab GPU 辨識、全雲端同步、免費 CPU 合併與個人精華發布 (4 檔)
 ├── scripts/                           # 雙索引、個人精華/發布 CLI、隱私稽核、章節同步、Modal、GAS (19 檔)
 │   └── gas/                           #   雙 GAS 觸發器（trigger_update_data / trigger_sync_highlights）
-├── tools/player_reel/                 # Phase 5 / Phase 3 個人精華產生器與登記核心套件（12 檔）
+├── tools/player_reel/                 # Phase 5 / Phase 3 個人精華產生器、智慧構圖與登記核心套件（13 檔）
 ├── src/                               # Python 後端模組（24 檔）
 │   ├── seed_loader.py / discovery.py / fetch.py / parse.py / db.py / verify.py / export_json.py
 │   ├── youtube_sync.py / youtube_match.py

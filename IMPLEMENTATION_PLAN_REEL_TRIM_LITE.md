@@ -1,7 +1,7 @@
 # 實作計畫：輕量版（純前端）剪輯車／播放佇列秒數微調
 
-> 狀態：待確認（尚未開始實作）
-> 範圍：純前端 `web/src/`，不更動後端 Python、`highlights_index.json` 或 `ReelRecipe v1.1` 結構。
+> 狀態：已實作完成（commit `1bd40da`，並延伸支援將 `clip_trims` 寫入 `ReelRecipe v1.1` 由 `build_player_reel.py` / `publish_player_reel.py` 執行後端獨立快取精準裁切與 `trim_warnings` 輸出；另於 `web/src/core/clipboard-copy.ts` 抽出共用 MWG `copy-button` 模組，並於 `player-reel.ts` 新增打擊「全壘打」篩選與「新到舊／舊到新」排序）。
+> 原計畫範圍：純前端 `web/src/`，實際交付已同步涵蓋後端 `tools/player_reel/`、`scripts/` 與向下相容之 `ReelRecipe v1.1`（`clip_trims?` 選填欄位）。
 
 ---
 

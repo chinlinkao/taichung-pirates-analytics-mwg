@@ -2,7 +2,7 @@
 
 > **更新日期**：2026-12-25  
 > **專案根目錄**：`c:\Users\chinl\OneDrive\文件\就是棒MWG`  
-> **配套文件**：完整檔案清單與行數統計請參閱 [PROJECT_FILES.md](PROJECT_FILES.md)；開發規範與強制驗證閘道請參閱 [AGENTS.md](AGENTS.md)；精華自動上傳設定請參閱 [docs/HIGHLIGHTS_AUTO_UPLOAD_SETUP.md](docs/HIGHLIGHTS_AUTO_UPLOAD_SETUP.md)；新賽事自動入列 Google Sheet 與 Gemini 精華自動化設定請參閱 [docs/GEMINI_HIGHLIGHTS_AUTOMATION_SETUP.md](docs/GEMINI_HIGHLIGHTS_AUTOMATION_SETUP.md) 與 [IMPLEMENTATION_PLAN_GEMINI_HIGHLIGHTS_AUTOMATION.md](IMPLEMENTATION_PLAN_GEMINI_HIGHLIGHTS_AUTOMATION.md)；Player Reel（Phase 5 / Phase 3）與雲端剪輯發布計畫請參閱 [IMPLEMENTATION_PLAN_PLAYER_REEL.md](IMPLEMENTATION_PLAN_PLAYER_REEL.md)、[IMPLEMENTATION_PLAN_CLOUD_REEL_PUBLISH.md](IMPLEMENTATION_PLAN_CLOUD_REEL_PUBLISH.md) 與 [phase_5_v3_1_statcast_player_reel_spec.md](phase_5_v3_1_statcast_player_reel_spec.md)。
+> **配套文件**：完整檔案清單與行數統計請參閱 [PROJECT_FILES.md](PROJECT_FILES.md)；開發規範與強制驗證閘道請參閱 [AGENTS.md](AGENTS.md)；精華自動上傳設定請參閱 [docs/HIGHLIGHTS_AUTO_UPLOAD_SETUP.md](docs/HIGHLIGHTS_AUTO_UPLOAD_SETUP.md)；新賽事自動入列 Google Sheet 與 Gemini 精華自動化設定請參閱 [docs/GEMINI_HIGHLIGHTS_AUTOMATION_SETUP.md](docs/GEMINI_HIGHLIGHTS_AUTOMATION_SETUP.md) 與 [IMPLEMENTATION_PLAN_GEMINI_HIGHLIGHTS_AUTOMATION.md](IMPLEMENTATION_PLAN_GEMINI_HIGHLIGHTS_AUTOMATION.md)；Player Reel（Phase 5 / Phase 3）、雲端剪輯發布與秒數微調計畫請參閱 [IMPLEMENTATION_PLAN_PLAYER_REEL.md](IMPLEMENTATION_PLAN_PLAYER_REEL.md)、[IMPLEMENTATION_PLAN_CLOUD_REEL_PUBLISH.md](IMPLEMENTATION_PLAN_CLOUD_REEL_PUBLISH.md)、[IMPLEMENTATION_PLAN_REEL_TRIM_LITE.md](IMPLEMENTATION_PLAN_REEL_TRIM_LITE.md) 與 [phase_5_v3_1_statcast_player_reel_spec.md](phase_5_v3_1_statcast_player_reel_spec.md)。
 
 本文件以系統架構與端到端資料流視角，完整記錄「台中小海盜棒球數據庫」的**六大子系統**、跨專案 Google Sheet 三頁雙佇列自動派工閉環、三通道多段精華無損合併與防誤傳機制、多軌影片定位演算法、Player Reel 跨場個人精華與雲端發布自動登記（`build-player-reel.yml` ＋ Colab ＋ `publish_player_reel.py`）、YouTube 章節同步架構、雲端自動化與 Serverless GPU 排程、MWG 1.0 六頁籤靜態前端分層，以及 SQLite 資料庫 Schema（16 資料表 ＋ 2 生涯統計 Views）。
 
@@ -349,7 +349,7 @@ flowchart TD
 ### 5.3 核心契約、雙層體積閘道與隱私紅線
 - **不可變 `clip_id` 契約（`tools/player_reel/models.py`）**：打擊 `{match_id}_PA{pa:02d}`（代打 `_B{seq}`）、投球 `_pitching`、守備 `_defense_F{1..9}`（避免同打席多野手撞鍵）、非 PA 事件 `_EV{inning}{T|B}_{event_index:02d}_{role}`；嚴禁使用流水號或中文姓名。
 - **時長側車與雙層體積閘道（`scripts/build_highlights_index.py`）**：`data/segment_durations_manifest.json` 僅存相對檔名與數值秒數，確保 CI 與本機產出 100% 位元一致；公開索引 `web/public/data/highlights_index.json` 目前 **805.5 KB**（黃燈 `>1,024 KB`、紅燈硬上限 `<=2,048 KB`），超 200 場可由 `build_season_shards()` 切換球季分片。
-- **儲存後端、硬體編碼與章節同步**：`storage.py` 提供 `LocalMountBackend`、`RcloneBackend`、`GDriveAPIBackend` 與 `--prune-cache`；`transcoder.py` 支援 `--hwaccel` 探測與失敗回退 `libx264`；`scripts/sync_yt_chapters.py`（50 筆/次 `videos.list`、10s 合併、`<>` 清洗、手動時間戳防撞、`quotaExceeded` 即停）與 `src/highlights_sync.py` 共用 `tools/player_reel/chapters.py`，並由 `data/yt_chapter_backfill_state.json` 維護單一寫入責任。
+- **儲存後端、硬體編碼、智慧構圖與章節同步**：`storage.py` 提供 `LocalMountBackend`、`RcloneBackend`、`GDriveAPIBackend`、三層快取自動失效判定與 `--prune-cache`；`framing.py` 提供 9:16 直式投打捕主審智慧構圖定位；`transcoder.py` 支援 `--hwaccel` 探測與失敗回退 `libx264`；`scripts/sync_yt_chapters.py`（50 筆/次 `videos.list`、10s 合併、`<>` 清洗、手動時間戳防撞、`quotaExceeded` 即停）與 `src/highlights_sync.py` 共用 `tools/player_reel/chapters.py`，並由 `data/yt_chapter_backfill_state.json` 維護單一寫入責任。
 
 ### 5.4 YouTube IFrame 跨場連播有限狀態機（`web/src/components/youtube-player.ts`）
 
@@ -374,6 +374,46 @@ stateDiagram-v2
     ENDED --> [*]
     FALLBACK_LINK --> [*]
 ```
+
+### 5.5 剪輯車與播放佇列秒數微調架構（`clip_trims` 前後端端到端閉環）
+以 [IMPLEMENTATION_PLAN_REEL_TRIM_LITE.md](IMPLEMENTATION_PLAN_REEL_TRIM_LITE.md) 為基礎，於 `1bd40da` 完整實作並延伸打通 **前端即時預覽 → `ReelRecipe v1.1` 寫入 → 後端獨立快取精準裁切**：
+
+```mermaid
+flowchart LR
+    subgraph Frontend["前端微調與預覽層 (web/src/)"]
+        YTB["youtube-player.ts\n.yt-trim-bar 快調列\n(±2s/±1s + 📍設為起終點 + 300ms 防抖重播)"]
+        QTR["highlight-drawer.ts\n佇列原生 details 微調面板\n(expandedTrimIds 保開 / 焦點保留)"]
+        STR["core/highlights-store.ts\npirates-reel-clip-trims-v1\nclampClipTrim / resolveClipPlayback\nformatTrimReportText"]
+        CRT["reel-cart.ts\n同步總長與微調徽章\n+ 序列化 clip_trims"]
+        CPY["core/clipboard-copy.ts\n單一 CommandEvent / click 委派"]
+    end
+
+    subgraph Recipe["資料契約 (向下相容)"]
+        RCP["ReelRecipe v1.1\nclip_trims?: Record<clip_id, ClipTrimSpec>"]
+    end
+
+    subgraph Backend["後端精準裁切層 (tools/player_reel/ & scripts/)"]
+        MOD["models.py\nClipTrimSpec (-30~+30s)\nBuildReport.trim_warnings"]
+        STG["storage.py\n_trim_cache_tag() 10 碼雜湊獨立快取\n_clamp_trimmed_range() 邊界夾限警示"]
+        ASM["assembler.py\n_compute_norm_cache_key() 納入 trim"]
+        CLI["build_player_reel.py &\npublish_player_reel.py\n(輸出 [WARN] trim_warnings)"]
+    end
+
+    YTB --> STR
+    QTR --> STR
+    STR -->|"resolvePlayback + 250ms 守衛"| YTB
+    STR --> CRT
+    QTR --> CPY
+    CRT --> CPY
+    CRT --> RCP
+    RCP --> CLI
+    CLI --> MOD
+    CLI --> ASM
+    ASM --> STG
+```
+
+- **邊界與防呆設計**：前後端皆夾限 `start_delta_s` / `end_delta_s` 於 `[-30, +30]` 秒、有效片長至少 `1.0s`；單打席小檔若往前／往後超出可用邊界，由 `_clamp_trimmed_range()` 自動夾限並將提醒寫入 `BuildReport.trim_warnings` 輸出 `[WARN]`（不破壞原快取，亦不覆蓋無微調版切片）。
+- **MWG 互動規範**：佇列展開面板採原生 `<details>`（不設互斥 `name` 允許多球對照、`<summary>` 不置標題），剪貼簿複製邏輯統一抽離至 `web/src/core/clipboard-copy.ts`，採單一事件委派路徑（優先 Invoker Commands `CommandEvent`，不支援時退回 `click` 委派＋`legacyCopy`）。
 
 ---
 
@@ -442,6 +482,7 @@ flowchart LR
         STATS["stats.ts\nAVG/OBP/SLG/OPS/ERA/WHIP/K7"]
         CSV["csv.ts\nUTF-8 BOM CSV 下載"]
         ANA["analytics.ts\nGA4 頁籤切換 page_view"]
+        CPY["clipboard-copy.ts\n共用 MWG copy-button 委派"]
     end
 
     subgraph Analytics["外部流量分析（僅主看板 index.html）"]
@@ -455,9 +496,9 @@ flowchart LR
         TBL["data-table.ts (排序 + 凍結欄 + 拖曳欄序)"]
         CB["player-combobox.ts (IME 安全搜尋)"]
         CHT["charts.ts (Chart.js 樹搖折線圖)"]
-        DRW["highlight-drawer.ts (原生 dialog 跨場連播抽屜)"]
-        YTP["youtube-player.ts (IFrame FSM 播放器)"]
-        CART["reel-cart.ts (挑片車 + ReelRecipe v1.1 + DEV 雲端面板)"]
+        DRW["highlight-drawer.ts (原生 dialog 抽屜 + 佇列微調)"]
+        YTP["youtube-player.ts (IFrame FSM + 邊看邊調列)"]
+        CART["reel-cart.ts (挑片車 + clip_trims + DEV 雲端面板)"]
         LCU["local-clips-updater.ts (僅 DEV)"]
     end
 
@@ -488,6 +529,8 @@ flowchart LR
     YTP --> DRW
     CART --> DRW
     DRW --> Views
+    CPY --> DRW
+    CPY --> CART
     UI --> Views
     LCU -.->|"僅 import.meta.env.DEV"| MAIN
 ```
@@ -518,7 +561,7 @@ sequenceDiagram
 - **防止重複計數與安全降級**：由於 `AppStore` 採 `history.replaceState` 切換頁籤，不會觸發瀏覽器重新載入；`main.ts` 於初始掛載時以 `lastTrackedTab = initialState.tab` 避免重複送出首屏 `page_view`，僅在 `state.tab` 實際變更後由 `analytics.ts` 補送含 `?tab=...` 路徑與對應分頁標題之事件。若 `window.gtag` 不存在（如單元測試或遭廣告封鎖器擋下），`trackTabPageView()` 會安全略過回傳 `false`。
 
 ### 前端工程規範與六頁籤配置
-- **頁籤順序（`web/src/components/tabs.ts` `MAIN_TABS`）**：① 賽程戰果與對手分析（`opponents`）→ ② 球員影片集合（`clips`）→ ③ **精華影音剪輯（`reel`，獨立分頁）** → ④ 球員跨屆成長檔案（`player`）→ ⑤ 投打排行榜（`leaderboards`）→ ⑥ 分隊戰情總覽（`overview`）。
+- **頁籤順序（`web/src/components/tabs.ts` `MAIN_TABS`）**：① 賽程戰果與對手分析（`opponents`）→ ② 球員影片集合（`clips`）→ ③ **精華影音剪輯（`reel`，獨立分頁；含打擊「全壘打」子篩選與「新到舊／舊到新」排序）** → ④ 球員跨屆成長檔案（`player`）→ ⑤ 投打排行榜（`leaderboards`）→ ⑥ 分隊戰情總覽（`overview`）。預設選中球員為 `黃〇越_2016-11`。
 - **本機 DEV 限定雲端發布入口**：`reel-cart.ts` 透過 `enableCloudPublish: import.meta.env.DEV` 控管，「雲端剪輯上傳 YT」按鈕與內嵌 `#reel-cloud-panel`（含 `CLOUD_REEL_WORKFLOW_URL`、`COLAB_REEL_NOTEBOOK_URL` 與單行配方複製）**僅於本機開發模式顯示**，正式部署至 GitHub Pages 時自動隱藏。
 - **Baseline Widely available、IME 安全與 URL 同步**：亮暗模式以 Design Tokens 切換；行動端使用原生 `<dialog>` 附 Safari fallback；中文搜尋處理 `composition*` / `isComposing`；URL Query 雙向同步頁籤、篩選、`uid` 與 ERA 局數制。
 
