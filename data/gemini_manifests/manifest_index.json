@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "updated_at": "2026-12-25T15:04:36Z",
+  "updated_at": "2026-12-25T16:04:29Z",
   "files": {
     "1lLeU9v4Tv3PsG_AUMwXeEGQkLtufmCnT": {
       "drive_file_id": "1lLeU9v4Tv3PsG_AUMwXeEGQkLtufmCnT",
@@ -1243,6 +1243,15 @@
       "modified_time": "2026-12-25T14:56:49.635Z",
       "md5_checksum": "830321359c8fb8e6cb761d9b7bdcbfd4",
       "synced_at": "2026-12-25T15:04:36Z"
+    },
+    "1uvkNCkHaje2ZAY2mLka-UaRK_ZznKExa": {
+      "drive_file_id": "1uvkNCkHaje2ZAY2mLka-UaRK_ZznKExa",
+      "video_id": "frQwfWwbQsg",
+      "parent_folder_name": "20260606_8747_frQwfWwbQsg_【臺中U15_大聯盟】四強戰_G2_台中海盜_vs_熊快樂",
+      "size_bytes": 85195,
+      "modified_time": "2026-12-25T15:35:45.840Z",
+      "md5_checksum": "9340b177c254bd492e43ac38a35e400e",
+      "synced_at": "2026-12-25T16:04:29Z"
     }
   }
 }

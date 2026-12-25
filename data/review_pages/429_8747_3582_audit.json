@@ -10,7 +10,7 @@
     "total_events": 72,
     "total_clips": 49,
     "linked_events": 43,
-    "error": 3,
+    "error": 1,
     "warning": 2,
     "info": 1,
     "missing_clips": 1
@@ -26,7 +26,7 @@
         33550
       ],
       "title": "不同事件時間戳過近或堆疊",
-      "detail": "1局上 #03 (00:52) 與 #02 (00:51) 僅差 1s。",
+      "detail": "1局上 #03 (00:00) 與 #02 (00:00) 僅差 0s。",
       "pipeline_hint": "檢查是否為同秒堆疊 (VLM / Scorebug 未區分相鄰打席) 或半局首投掛在首打席造成。"
     },
     {
@@ -39,34 +39,8 @@
         33554
       ],
       "title": "不同事件時間戳過近或堆疊",
-      "detail": "1局上 #05 (01:00) 與 #03 (00:52) 僅差 8s。",
+      "detail": "1局上 #05 (00:00) 與 #03 (00:00) 僅差 0s。",
       "pipeline_hint": "檢查是否為同秒堆疊 (VLM / Scorebug 未區分相鄰打席) 或半局首投掛在首打席造成。"
-    },
-    {
-      "rule_id": "HALF_SWITCH_TOO_SHORT",
-      "severity": "error",
-      "inning": 2,
-      "half_side": "TOP",
-      "event_index": 1,
-      "clip_ids": [
-        33557
-      ],
-      "title": "跨半局換場間隔過短",
-      "detail": "1局下 #05 (10:54) 到 2局上 #01 (10:41) 僅相隔 -13s。",
-      "pipeline_hint": "軌道 A scorebug_half_start 常見於三出局當下計分板提前切換；若為 VLM/ASR，須加上跨半局攻守交換 >= 50s 約束。"
-    },
-    {
-      "rule_id": "HALF_SWITCH_TOO_SHORT",
-      "severity": "error",
-      "inning": 5,
-      "half_side": "TOP",
-      "event_index": 2,
-      "clip_ids": [
-        33564
-      ],
-      "title": "跨半局換場間隔過短",
-      "detail": "4局下 #07 (1:07:04) 到 5局上 #02 (1:07:14) 僅相隔 10s。",
-      "pipeline_hint": "軌道 A scorebug_half_start 常見於三出局當下計分板提前切換；若為 VLM/ASR，須加上跨半局攻守交換 >= 50s 約束。"
     },
     {
       "rule_id": "HALF_SWITCH_TOO_SHORT",
