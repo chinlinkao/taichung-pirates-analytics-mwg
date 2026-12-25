@@ -35,6 +35,8 @@ import {
   HighlightPlayerEngine,
   YOUTUBE_PLAYER_STATE,
   bindDialogClosePause,
+  createYoutubePlayerPanel,
+  preconnectYoutubeOrigins,
   type EngineTimerApi,
   type YoutubePlayerAdapter,
 } from "../components/youtube-player";
@@ -86,6 +88,9 @@ class FakeTimers implements EngineTimerApi {
       item.fn();
     }
   }
+  getTimeoutDelays(): number[] {
+    return [...this.timeouts.values()].map((item) => item.ms);
+  }
   get activeCount(): number {
     return this.intervals.size + this.timeouts.size;
   }
@@ -93,16 +98,24 @@ class FakeTimers implements EngineTimerApi {
 
 function makeFakeAdapter(initialTime = 0) {
   let currentTime = initialTime;
+  let muted = false;
   const calls = {
     loadVideoById: [] as Array<{ videoId: string; startSeconds: number; endSeconds?: number }>,
+    cueVideoById: [] as Array<{ videoId: string; startSeconds: number; endSeconds?: number }>,
     seekTo: [] as Array<{ seconds: number; allowSeekAhead: boolean }>,
     playVideo: 0,
     pauseVideo: 0,
+    mute: 0,
+    unMute: 0,
     destroy: 0,
   };
   const adapter: YoutubePlayerAdapter = {
     loadVideoById: (opts) => {
       calls.loadVideoById.push(opts);
+      currentTime = opts.startSeconds;
+    },
+    cueVideoById: (opts) => {
+      calls.cueVideoById.push(opts);
       currentTime = opts.startSeconds;
     },
     seekTo: (seconds, allowSeekAhead) => {
@@ -115,6 +128,15 @@ function makeFakeAdapter(initialTime = 0) {
     pauseVideo: () => {
       calls.pauseVideo += 1;
     },
+    mute: () => {
+      calls.mute += 1;
+      muted = true;
+    },
+    unMute: () => {
+      calls.unMute += 1;
+      muted = false;
+    },
+    isMuted: () => muted,
     getCurrentTime: () => currentTime,
     destroy: () => {
       calls.destroy += 1;
@@ -123,6 +145,7 @@ function makeFakeAdapter(initialTime = 0) {
   return {
     adapter,
     calls,
+    isMuted: () => muted,
     setTime: (t: number) => {
       currentTime = t;
     },
@@ -1504,25 +1527,22 @@ describe("純前端片段秒數微調 (ClipTrimSpec / Store / PlayerEngine / Ree
     expect(fake.calls.loadVideoById[0]).toEqual({
       videoId: "vidAAA00001",
       startSeconds: 6,
-      endSeconds: 26,
     });
+    expect("endSeconds" in fake.calls.loadVideoById[0]!).toBe(false);
 
-    // 僅調起點（新終點 <= 舊 loadedEndSec=26）應走 seekTo 無閃爍
+    // 僅調起點應走 seekTo 無閃爍
     store.setClipTrim("101_PA01", { start_delta_s: -2, end_delta_s: 0 }); // 有效 8..25
     engine.replayCurrentClip();
     expect(fake.calls.loadVideoById).toHaveLength(1);
     expect(fake.calls.seekTo).toHaveLength(1);
     expect(fake.calls.seekTo[0]).toEqual({ seconds: 8, allowSeekAhead: true });
 
-    // 延伸終點超出舊 loadedEndSec（26）應重新呼叫 loadVideoById 避免被舊 endSeconds 提早攔截
-    store.setClipTrim("101_PA01", { start_delta_s: -2, end_delta_s: 5 }); // 有效 8..30, endSec=31
+    // 延伸終點亦應維持同 yt_id seekTo 零重載（由 250ms 守衛控管結尾）
+    store.setClipTrim("101_PA01", { start_delta_s: -2, end_delta_s: 5 }); // 有效 8..30
     engine.replayCurrentClip();
-    expect(fake.calls.loadVideoById).toHaveLength(2);
-    expect(fake.calls.loadVideoById[1]).toEqual({
-      videoId: "vidAAA00001",
-      startSeconds: 8,
-      endSeconds: 31,
-    });
+    expect(fake.calls.loadVideoById).toHaveLength(1);
+    expect(fake.calls.seekTo).toHaveLength(2);
+    expect(fake.calls.seekTo[1]).toEqual({ seconds: 8, allowSeekAhead: true });
 
     // 250ms 守衛應在微調後結尾（30 - 0.1 = 29.9）自動推進
     engine.handleYoutubeState(YOUTUBE_PLAYER_STATE.PLAYING);
@@ -2196,5 +2216,242 @@ describe("方案 1：精華連播分享連結（#share_reel=）編解碼、分�
     expect(statusEl.textContent).toContain("帶入 1 球分享秒數");
 
     drawer.destroy();
+  });
+
+  it("BUFFERING (3) 延長 Watchdog 至 6000ms 不誤判；CUED (5) 立即轉 AUTOPLAY_BLOCKED", () => {
+    const clips = makeClipsFromSample().slice(0, 2);
+    const fake = makeFakeAdapter();
+    const timers = new FakeTimers();
+    const engine = new HighlightPlayerEngine({
+      adapter: fake.adapter,
+      timers,
+      autoplayWatchdogMs: 1800,
+      bufferingWatchdogMs: 6000,
+    });
+
+    engine.loadQueue(clips, 0, true);
+    expect(timers.getTimeoutDelays()).toEqual([1800]);
+
+    // 進入 BUFFERING 狀態應延長 Watchdog，避免慢網速誤判
+    engine.handleYoutubeState(YOUTUBE_PLAYER_STATE.BUFFERING);
+    expect(engine.getSnapshot().fsmState).toBe("BUFFERING");
+    expect(timers.getTimeoutDelays()).toEqual([6000]);
+
+    // 若退回 CUED，應立即辨識為自動播放受阻，不需乾等逾時
+    engine.handleYoutubeState(YOUTUBE_PLAYER_STATE.CUED);
+    expect(engine.getSnapshot().fsmState).toBe("AUTOPLAY_BLOCKED");
+    expect(engine.hasActiveTimers()).toBe(false);
+
+    // 即使隨後觸發 PAUSED 亦不可覆蓋 AUTOPLAY_BLOCKED
+    engine.handleYoutubeState(YOUTUBE_PLAYER_STATE.PAUSED);
+    expect(engine.getSnapshot().fsmState).toBe("AUTOPLAY_BLOCKED");
+  });
+
+  it("Seek 落地防誤跳：同影片由後段往回跳時，500ms 內殘留秒數不誤觸跳球", () => {
+    let nowMs = 1000;
+    const clips = makeClipsFromSample().slice(0, 2); // 101_PA01 (10..25), 101_PA05 (80..92)
+    const fake = makeFakeAdapter();
+    const timers = new FakeTimers();
+    const engine = new HighlightPlayerEngine({
+      adapter: fake.adapter,
+      timers,
+      seekGraceMs: 500,
+      nowFn: () => nowMs,
+    });
+
+    engine.loadQueue(clips, 1, true); // 從後段 80..92 開播
+    engine.handleYoutubeState(YOUTUBE_PLAYER_STATE.PLAYING);
+    fake.setTime(91.95);
+
+    // 往回跳至第 1 球（10..25），並模擬 YouTube 暫時仍回報殘留秒數 91.95
+    engine.prev();
+    fake.setTime(91.95);
+    engine.handleYoutubeState(YOUTUBE_PLAYER_STATE.PLAYING);
+
+    nowMs = 1200; // 距切換僅 200ms < 500ms
+    timers.tickIntervals();
+    expect(engine.getSnapshot().currentIndex).toBe(0);
+
+    // Seek 落地至 10.2 後恢復正常守衛，直到 24.92 才推進下一球
+    fake.setTime(10.2);
+    nowMs = 1350;
+    timers.tickIntervals();
+    expect(engine.getSnapshot().currentIndex).toBe(0);
+
+    fake.setTime(24.92);
+    nowMs = 1400;
+    timers.tickIntervals();
+    expect(engine.getSnapshot().currentIndex).toBe(1);
+  });
+
+  it("靜音自動播、一鍵開聲與被擋大按鈕 resume() 解除靜音行為正確", () => {
+    const clips = makeClipsFromSample().slice(0, 2);
+    const fake = makeFakeAdapter();
+    const timers = new FakeTimers();
+    const engine = new HighlightPlayerEngine({ adapter: fake.adapter, timers });
+
+    engine.loadQueue(clips, 0, true, { preferMutedAutoplay: true });
+    expect(engine.getSnapshot().isMutedAutoplay).toBe(true);
+    expect(fake.calls.mute).toBe(1);
+    expect(fake.isMuted()).toBe(true);
+
+    // 進入播放後點擊一鍵開聲
+    engine.handleYoutubeState(YOUTUBE_PLAYER_STATE.PLAYING);
+    engine.unmuteAndContinue();
+    expect(engine.getSnapshot().isMutedAutoplay).toBe(false);
+    expect(fake.calls.unMute).toBe(1);
+    expect(fake.isMuted()).toBe(false);
+
+    // 若再次以靜音冷啟動並遭擋下，點擊大按鈕 resume() 應同時解除靜音與播放
+    engine.loadQueue(clips, 0, true, { preferMutedAutoplay: true });
+    expect(fake.isMuted()).toBe(true);
+    timers.fireTimeouts();
+    expect(engine.getSnapshot().fsmState).toBe("AUTOPLAY_BLOCKED");
+
+    const playBefore = fake.calls.playVideo;
+    engine.resume();
+    expect(engine.getSnapshot().isMutedAutoplay).toBe(false);
+    expect(fake.isMuted()).toBe(false);
+    expect(fake.calls.playVideo).toBe(playBefore + 1);
+  });
+
+  it("createYoutubePlayerPanel 不預傳 videoId 避免雙重載入，且覆蓋層按鈕與狀態正確連動", async () => {
+    const { body } = makeSharedTestDom();
+    const playerConfigs: Array<{
+      videoId?: string;
+      playerVars?: Record<string, string | number>;
+      events?: {
+        onReady?: (ev: { target: YoutubePlayerAdapter & { getIframe: () => HTMLElement } }) => void;
+        onStateChange?: (ev: { data: number }) => void;
+      };
+    }> = [];
+    const fake = makeFakeAdapter();
+    const fakeIframe = document.createElement("iframe");
+
+    vi.stubGlobal("window", {
+      location: { origin: "https://example.github.io" },
+      YT: {
+        Player: class {
+          constructor(_el: unknown, cfg: (typeof playerConfigs)[number]) {
+            playerConfigs.push(cfg);
+            cfg.events?.onReady?.({
+              target: {
+                ...fake.adapter,
+                getIframe: () => fakeIframe,
+              },
+            });
+          }
+        },
+      },
+      setTimeout: globalThis.setTimeout.bind(globalThis),
+      clearTimeout: globalThis.clearTimeout.bind(globalThis),
+    });
+
+    const panel = createYoutubePlayerPanel();
+    const rootEl = panel.element as unknown as ReturnType<typeof makeSharedTestDom>["body"];
+    body.append(rootEl);
+
+    const clips = makeClipsFromSample().slice(0, 2);
+    panel.playQueue(clips, 0, true, { preferMutedAutoplay: true });
+    await Promise.resolve();
+    await Promise.resolve();
+
+    // 不預傳 videoId，且分享模式帶入 mute: 1，並只載入第一球 1 次
+    expect(playerConfigs).toHaveLength(1);
+    expect(playerConfigs[0]?.videoId).toBeUndefined();
+    expect(playerConfigs[0]?.playerVars?.mute).toBe(1);
+    expect(fake.calls.loadVideoById).toHaveLength(1);
+    expect(fakeIframe.getAttribute("title")).toBe("跨場精華連播影片播放器");
+
+    const unmutePill = rootEl.queryAll((el) => el.className === "yt-unmute-pill")[0]!;
+    const bufferingPill = rootEl.queryAll((el) => el.className === "yt-buffering-pill")[0]!;
+    const cover = rootEl.queryAll((el) => el.className === "yt-autoplay-cover")[0]!;
+    const coverBtn = rootEl.queryAll((el) => el.className.includes("yt-autoplay-cover-btn"))[0]!;
+
+    // 靜音緩衝中：顯示開聲膠囊與緩衝指示，隱藏大按鈕遮罩
+    playerConfigs[0]?.events?.onStateChange?.({ data: YOUTUBE_PLAYER_STATE.BUFFERING });
+    expect(unmutePill.hidden).toBe(false);
+    expect(bufferingPill.hidden).toBe(false);
+    expect(cover.hidden).toBe(true);
+
+    // 點擊一鍵開聲後隱藏膠囊
+    unmutePill.dispatch("click");
+    expect(fake.calls.unMute).toBe(1);
+    expect(unmutePill.hidden).toBe(true);
+
+    // 被擋（CUED）時顯示大按鈕遮罩，點擊大按鈕後解除播放
+    playerConfigs[0]?.events?.onStateChange?.({ data: YOUTUBE_PLAYER_STATE.CUED });
+    expect(cover.hidden).toBe(false);
+    const playBefore = fake.calls.playVideo;
+    coverBtn.dispatch("click");
+    expect(fake.calls.playVideo).toBe(playBefore + 1);
+    playerConfigs[0]?.events?.onStateChange?.({ data: YOUTUBE_PLAYER_STATE.PLAYING });
+    expect(cover.hidden).toBe(true);
+    expect(bufferingPill.hidden).toBe(true);
+
+    panel.destroy();
+  });
+
+  it("createHighlightDrawer 佇列 DOM 差異更新：切球時不重建 <li> 節點", () => {
+    const { body } = makeSharedTestDom();
+    const store = new HighlightsStore({ storage: null });
+    store.hydrate(SAMPLE_DATASET);
+
+    const drawer = createHighlightDrawer({ store, enableCloudPublish: false });
+    const dialogEl = drawer.element as unknown as ReturnType<typeof makeSharedTestDom>["body"];
+    body.append(dialogEl);
+
+    const clips = [store.getClipById("101_PA01")!, store.getClipById("101_PA05")!];
+    drawer.openWithQueue(clips, "差異更新測試", 0, { isSharedQueue: true });
+
+    const itemsBefore = dialogEl.queryAll((el) => el.className === "highlight-queue-item");
+    expect(itemsBefore).toHaveLength(2);
+    expect(itemsBefore[0]?.dataset.active).toBe("true");
+    expect(itemsBefore[1]?.dataset.active).toBeUndefined();
+
+    // 觸發切至下一球
+    const nextBtn = dialogEl.queryAll(
+      (el) => el.tagName === "BUTTON" && el.textContent.includes("下一球")
+    )[0]!;
+    nextBtn.dispatch("click");
+
+    const itemsAfter = dialogEl.queryAll((el) => el.className === "highlight-queue-item");
+    expect(itemsAfter).toHaveLength(2);
+    // 同一個 DOM 節點參考未被銷毀重建
+    expect(itemsAfter[0]).toBe(itemsBefore[0]);
+    expect(itemsAfter[1]).toBe(itemsBefore[1]);
+    expect(itemsAfter[0]?.dataset.active).toBeUndefined();
+    expect(itemsAfter[1]?.dataset.active).toBe("true");
+
+    drawer.destroy();
+  });
+
+  it("preconnectYoutubeOrigins 冪等注入：重複呼叫僅產生各 1 個 preconnect link", () => {
+    const { body } = makeSharedTestDom();
+    const head = document.createElement("head");
+    const links: Array<{ rel: string; href: string }> = [];
+    Object.assign(head, {
+      querySelector: (selector: string) => {
+        const m = selector.match(/href="([^"]+)"/);
+        const target = m?.[1];
+        return links.find((l) => l.href === target) ?? null;
+      },
+      append: (el: { rel: string; href: string }) => {
+        links.push(el);
+      },
+    });
+    vi.stubGlobal("document", {
+      ...document,
+      head,
+      body,
+    });
+
+    preconnectYoutubeOrigins();
+    preconnectYoutubeOrigins();
+
+    expect(links.map((l) => `${l.rel}:${l.href}`)).toEqual([
+      "preconnect:https://www.youtube.com",
+      "preconnect:https://i.ytimg.com",
+    ]);
   });
 });

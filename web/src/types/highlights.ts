@@ -127,6 +127,7 @@ export type PlayerFsmState =
   | "IDLE"
   | "LOADING_API"
   | "LOADING_CLIP"
+  | "BUFFERING"
   | "PLAYING"
   | "AUTOPLAY_BLOCKED"
   | "PAUSED"

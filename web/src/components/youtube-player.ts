@@ -1,9 +1,9 @@
 /**
  * YouTube IFrame 跨場連播有限狀態機與播放器面板 (components/youtube-player.ts)
  * - 將純狀態機引擎 HighlightPlayerEngine 與 DOM / YT.Player 綁定分離，支援 Node Vitest 精準測試
- * - 同 yt_id 切換使用 seekTo 無閃爍跳轉；跨 yt_id 使用 loadVideoById
- * - 250ms 時間守衛 + 1.8s iOS 自動播放攔截偵測 + 連續 3 次錯誤斷路器 (CIRCUIT_OPEN)
- * - 監聽原生 <dialog> close 事件同步暫停並清除守衛計時器
+ * - 同 yt_id 切換永遠使用 seekTo 無閃爍跳轉（不傳 endSeconds）；跨 yt_id 使用 loadVideoById
+ * - 250ms 時間守衛 + Seek 落地防誤跳 + BUFFERING/CUED 狀態感知 Watchdog + 靜音自動播／一鍵開聲／被擋大按鈕
+ * - 連續 3 次錯誤斷路器 (CIRCUIT_OPEN) 與原生 <dialog> close 事件暫停清除計時器
  */
 
 import {
@@ -25,11 +25,24 @@ export interface YoutubePlayerAdapter {
     startSeconds: number;
     endSeconds?: number;
   }) => void;
+  cueVideoById?: (opts: {
+    videoId: string;
+    startSeconds: number;
+    endSeconds?: number;
+  }) => void;
   seekTo: (seconds: number, allowSeekAhead: boolean) => void;
   playVideo: () => void;
   pauseVideo: () => void;
+  mute?: () => void;
+  unMute?: () => void;
+  isMuted?: () => boolean;
   getCurrentTime: () => number;
   destroy: () => void;
+}
+
+export interface LoadQueueOptions {
+  /** 是否優先以靜音方式自動播放（適用於分享連結無使用者手勢之冷啟動） */
+  preferMutedAutoplay?: boolean;
 }
 
 export interface HighlightPlayerSnapshot {
@@ -38,6 +51,7 @@ export interface HighlightPlayerSnapshot {
   currentIndex: number;
   currentClip: ResolvedHighlightClip | null;
   autoAdvance: boolean;
+  isMutedAutoplay: boolean;
   consecutiveErrors: number;
   lastErrorCode: number | null;
   errorClipIds: ReadonlySet<string>;
@@ -55,6 +69,9 @@ export interface HighlightPlayerEngineOptions {
   timers?: EngineTimerApi;
   guardIntervalMs?: number;
   autoplayWatchdogMs?: number;
+  bufferingWatchdogMs?: number;
+  seekGraceMs?: number;
+  nowFn?: () => number;
   circuitBreakerLimit?: number;
   resolvePlayback?: (clip: ResolvedHighlightClip) => EffectiveClipPlayback;
   onStateChange?: (snapshot: HighlightPlayerSnapshot) => void;
@@ -81,6 +98,9 @@ export class HighlightPlayerEngine {
   private readonly timers: EngineTimerApi;
   private readonly guardIntervalMs: number;
   private readonly autoplayWatchdogMs: number;
+  private readonly bufferingWatchdogMs: number;
+  private readonly seekGraceMs: number;
+  private readonly nowFn: () => number;
   private readonly circuitBreakerLimit: number;
   private readonly resolvePlayback: (clip: ResolvedHighlightClip) => EffectiveClipPlayback;
   private readonly listeners = new Set<(snapshot: HighlightPlayerSnapshot) => void>();
@@ -89,8 +109,10 @@ export class HighlightPlayerEngine {
   private queue: ResolvedHighlightClip[] = [];
   private currentIndex = 0;
   private autoAdvance = true;
+  private mutedAutoplay = false;
   private loadedVideoId: string | null = null;
-  private loadedEndSec: number | null = null;
+  private awaitingSeekLanding = false;
+  private seekStartedAtMs = 0;
   private consecutiveErrors = 0;
   private lastErrorCode: number | null = null;
   private readonly errorClipIds = new Set<string>();
@@ -105,6 +127,9 @@ export class HighlightPlayerEngine {
     this.timers = options.timers ?? DEFAULT_TIMERS;
     this.guardIntervalMs = options.guardIntervalMs ?? 250;
     this.autoplayWatchdogMs = options.autoplayWatchdogMs ?? 1800;
+    this.bufferingWatchdogMs = options.bufferingWatchdogMs ?? 6000;
+    this.seekGraceMs = options.seekGraceMs ?? 500;
+    this.nowFn = options.nowFn ?? (() => Date.now());
     this.circuitBreakerLimit = options.circuitBreakerLimit ?? 3;
     this.resolvePlayback =
       options.resolvePlayback ?? ((clip) => resolveClipPlayback(clip, null));
@@ -127,6 +152,7 @@ export class HighlightPlayerEngine {
       currentIndex: this.currentIndex,
       currentClip: this.queue[this.currentIndex] ?? null,
       autoAdvance: this.autoAdvance,
+      isMutedAutoplay: this.mutedAutoplay,
       consecutiveErrors: this.consecutiveErrors,
       lastErrorCode: this.lastErrorCode,
       errorClipIds: new Set(this.errorClipIds),
@@ -141,7 +167,7 @@ export class HighlightPlayerEngine {
     this.adapter = adapter;
     this.apiReady = adapter !== null;
     this.loadedVideoId = null;
-    this.loadedEndSec = null;
+    this.awaitingSeekLanding = false;
   }
 
   /** 讀取播放器目前秒數（未就緒或讀取失敗時回傳 null） */
@@ -180,13 +206,19 @@ export class HighlightPlayerEngine {
   loadQueue(
     clips: readonly ResolvedHighlightClip[],
     startIndex = 0,
-    autoStart = true
+    autoStart = true,
+    opts?: LoadQueueOptions
   ): void {
     this.clearTimers();
     this.queue = [...clips];
     this.errorClipIds.clear();
     this.consecutiveErrors = 0;
     this.lastErrorCode = null;
+    this.awaitingSeekLanding = false;
+    this.mutedAutoplay = Boolean(opts?.preferMutedAutoplay);
+    if (!this.mutedAutoplay && this.adapter?.isMuted?.()) {
+      this.adapter.unMute?.();
+    }
 
     if (this.queue.length === 0) {
       this.currentIndex = 0;
@@ -233,26 +265,32 @@ export class HighlightPlayerEngine {
     this.transition("LOADING_CLIP");
     const pb = this.resolvePlayback(clip);
     const startSec = Math.max(0, pb.startSec);
-    const endSec = Math.ceil(startSec + Math.max(1, pb.durationSec) + 1);
+    const clipEnd = startSec + Math.max(1, pb.durationSec);
+    const needsReload = this.loadedVideoId !== pb.videoId;
 
-    // 若同影片但新終點超出已載入的 endSeconds，須重新 loadVideoById 以免被 YouTube 提早攔截
-    const needsReload =
-      this.loadedVideoId !== pb.videoId ||
-      (this.loadedEndSec !== null &&
-        startSec < this.loadedEndSec &&
-        endSec > this.loadedEndSec);
+    if (this.mutedAutoplay) {
+      this.adapter.mute?.();
+    }
 
     if (!needsReload) {
+      // 同影片由結尾之後往回跳（或結尾重播）時，開啟落地保護避免讀取到上一球殘留秒數
+      const prevTime = this.getCurrentTime();
+      if (prevTime !== null && prevTime >= clipEnd - 0.1) {
+        this.awaitingSeekLanding = true;
+        this.seekStartedAtMs = this.nowFn();
+      } else {
+        this.awaitingSeekLanding = false;
+      }
       // 同影片無閃爍跳轉
       this.adapter.seekTo(startSec, true);
       this.adapter.playVideo();
     } else {
+      this.awaitingSeekLanding = false;
       this.loadedVideoId = pb.videoId;
-      this.loadedEndSec = endSec;
+      // 不傳 endSeconds：交由 250ms 時間守衛控管終點，確保同場切球永遠走 seekTo 零重載
       this.adapter.loadVideoById({
         videoId: pb.videoId,
         startSeconds: startSec,
-        endSeconds: endSec,
       });
     }
 
@@ -267,8 +305,20 @@ export class HighlightPlayerEngine {
     }
   }
 
-  /** 使用者手動點擊「繼續播放」解除 AUTOPLAY_BLOCKED 或恢復 PAUSED */
+  /** 使用者點擊「一鍵開聲」解除靜音並繼續播放 */
+  unmuteAndContinue(): void {
+    this.mutedAutoplay = false;
+    this.adapter?.unMute?.();
+    if (this.fsmState !== "PLAYING" && this.queue[this.currentIndex]) {
+      this.adapter?.playVideo();
+    }
+    this.emit();
+  }
+
+  /** 使用者手動點擊「繼續播放／開始連播」解除 AUTOPLAY_BLOCKED（同時解除靜音）或恢復 PAUSED */
   resume(): void {
+    this.mutedAutoplay = false;
+    this.adapter?.unMute?.();
     if (!this.adapter) {
       if (this.queue.length > 0) {
         this.transition("LOADING_API");
@@ -287,8 +337,15 @@ export class HighlightPlayerEngine {
       return;
     }
 
+    const pb = this.resolvePlayback(clip);
+    if (this.fsmState === "AUTOPLAY_BLOCKED" && this.loadedVideoId !== pb.videoId) {
+      this.playClipAt(this.currentIndex);
+      return;
+    }
+
     this.adapter.playVideo();
     this.startAutoplayWatchdog();
+    this.emit();
   }
 
   next(): void {
@@ -322,13 +379,35 @@ export class HighlightPlayerEngine {
       return;
     }
 
+    if (ytState === YOUTUBE_PLAYER_STATE.BUFFERING) {
+      if (
+        this.fsmState === "LOADING_CLIP" ||
+        this.fsmState === "PLAYING" ||
+        this.fsmState === "BUFFERING"
+      ) {
+        this.clearTimeGuard();
+        this.transition("BUFFERING");
+        this.startAutoplayWatchdog(this.bufferingWatchdogMs);
+      }
+      return;
+    }
+
+    if (ytState === YOUTUBE_PLAYER_STATE.CUED) {
+      if (this.fsmState === "LOADING_CLIP" || this.fsmState === "BUFFERING") {
+        this.clearTimers();
+        this.transition("AUTOPLAY_BLOCKED");
+      }
+      return;
+    }
+
     if (ytState === YOUTUBE_PLAYER_STATE.PAUSED) {
       this.clearTimeGuard();
       this.clearAutoplayWatchdog();
       if (
         this.fsmState !== "IDLE" &&
         this.fsmState !== "QUEUE_DONE" &&
-        this.fsmState !== "CIRCUIT_OPEN"
+        this.fsmState !== "CIRCUIT_OPEN" &&
+        this.fsmState !== "AUTOPLAY_BLOCKED"
       ) {
         this.transition("PAUSED");
       }
@@ -338,7 +417,11 @@ export class HighlightPlayerEngine {
     if (ytState === YOUTUBE_PLAYER_STATE.ENDED) {
       this.clearTimeGuard();
       this.clearAutoplayWatchdog();
-      if (this.fsmState === "PLAYING" || this.fsmState === "LOADING_CLIP") {
+      if (
+        this.fsmState === "PLAYING" ||
+        this.fsmState === "LOADING_CLIP" ||
+        this.fsmState === "BUFFERING"
+      ) {
         this.handleClipCompleted();
       }
     }
@@ -372,12 +455,14 @@ export class HighlightPlayerEngine {
   /** 抽屜觸發原生 close 事件時同步暫停播放器並清除守衛計時器 */
   pauseOnClose(): void {
     this.clearTimers();
+    this.awaitingSeekLanding = false;
     this.adapter?.pauseVideo();
     this.transition("IDLE");
   }
 
   destroy(): void {
     this.clearTimers();
+    this.awaitingSeekLanding = false;
     this.adapter?.destroy();
     this.adapter = null;
     this.apiReady = false;
@@ -411,6 +496,15 @@ export class HighlightPlayerEngine {
       const pb = this.resolvePlayback(clip);
       const clipEnd = Math.max(0, pb.startSec) + Math.max(1, pb.durationSec);
       const currentTime = this.adapter.getCurrentTime();
+      if (this.awaitingSeekLanding) {
+        if (currentTime < clipEnd - 0.1) {
+          this.awaitingSeekLanding = false;
+        } else if (this.nowFn() - this.seekStartedAtMs < this.seekGraceMs) {
+          return;
+        } else {
+          this.awaitingSeekLanding = false;
+        }
+      }
       if (currentTime >= clipEnd - 0.1) {
         this.clearTimeGuard();
         this.handleClipCompleted();
@@ -418,13 +512,13 @@ export class HighlightPlayerEngine {
     }, this.guardIntervalMs);
   }
 
-  private startAutoplayWatchdog(): void {
+  private startAutoplayWatchdog(timeoutMs = this.autoplayWatchdogMs): void {
     this.clearAutoplayWatchdog();
     this.autoplayTimer = this.timers.setTimeout(() => {
-      if (this.fsmState === "LOADING_CLIP") {
+      if (this.fsmState === "LOADING_CLIP" || this.fsmState === "BUFFERING") {
         this.transition("AUTOPLAY_BLOCKED");
       }
-    }, this.autoplayWatchdogMs);
+    }, timeoutMs);
   }
 
   private clearTimeGuard(): void {
@@ -483,10 +577,19 @@ interface YtPlayerInstance {
     startSeconds: number;
     endSeconds?: number;
   }) => void;
+  cueVideoById?: (opts: {
+    videoId: string;
+    startSeconds: number;
+    endSeconds?: number;
+  }) => void;
   seekTo: (seconds: number, allowSeekAhead: boolean) => void;
   playVideo: () => void;
   pauseVideo: () => void;
+  mute?: () => void;
+  unMute?: () => void;
+  isMuted?: () => boolean;
   getCurrentTime: () => number;
+  getIframe?: () => HTMLIFrameElement | null;
   destroy: () => void;
 }
 
@@ -510,6 +613,35 @@ declare global {
     YT?: YtNamespace;
     onYouTubeIframeAPIReady?: () => void;
   }
+}
+
+const YOUTUBE_PRECONNECT_ORIGINS = [
+  "https://www.youtube.com",
+  "https://i.ytimg.com",
+] as const;
+
+/** 冪等注入 YouTube 網域 preconnect 資源提示，加快分享連結冷啟動 TLS 握手 */
+export function preconnectYoutubeOrigins(): void {
+  if (typeof document === "undefined" || !document.head) return;
+  for (const href of YOUTUBE_PRECONNECT_ORIGINS) {
+    const existing =
+      typeof document.head.querySelector === "function"
+        ? document.head.querySelector(`link[rel="preconnect"][href="${href}"]`)
+        : null;
+    if (existing) continue;
+    const link = document.createElement("link");
+    link.rel = "preconnect";
+    link.href = href;
+    document.head.append(link);
+  }
+}
+
+/** 並行預載 YouTube IFrame API（僅於分享連結冷啟動時呼叫，避免一般訪客產生多餘連線） */
+export function preloadYoutubeIframeApi(): void {
+  preconnectYoutubeOrigins();
+  void loadYoutubeIframeApi(8000).catch(() => {
+    /* 預載失敗時保留後續實際開啟播放器時重試機會 */
+  });
 }
 
 let ytApiPromise: Promise<YtNamespace> | null = null;
@@ -588,7 +720,8 @@ export interface YoutubePlayerPanelController {
   playQueue: (
     clips: readonly ResolvedHighlightClip[],
     startIndex?: number,
-    autoStart?: boolean
+    autoStart?: boolean,
+    opts?: LoadQueueOptions
   ) => void;
   refreshDisplay: () => void;
   cancelPendingTrimReplay: () => void;
@@ -624,7 +757,42 @@ export function createYoutubePlayerPanel(
 
   const mountEl = document.createElement("div");
   mountEl.className = "yt-player-mount";
-  frameWrap.append(mountEl);
+
+  // 靜音自動播時顯示左上角一鍵開聲膠囊按鈕
+  const unmutePillBtn = document.createElement("button");
+  unmutePillBtn.type = "button";
+  unmutePillBtn.className = "yt-unmute-pill";
+  unmutePillBtn.textContent = "🔇 點一下開啟聲音";
+  unmutePillBtn.hidden = true;
+  unmutePillBtn.addEventListener("click", () => {
+    engine.unmuteAndContinue();
+  });
+
+  // 輕量緩衝指示（不掛 role="status" 以免慢網速時干擾螢幕報讀器）
+  const bufferingPill = document.createElement("div");
+  bufferingPill.className = "yt-buffering-pill";
+  bufferingPill.setAttribute("aria-hidden", "true");
+  bufferingPill.textContent = "⏳ 緩衝中…";
+  bufferingPill.hidden = true;
+
+  // 被瀏覽器阻擋自動播放時之滿版大按鈕遮罩
+  const autoplayCover = document.createElement("div");
+  autoplayCover.className = "yt-autoplay-cover";
+  autoplayCover.hidden = true;
+
+  const autoplayCoverBtn = document.createElement("button");
+  autoplayCoverBtn.type = "button";
+  autoplayCoverBtn.className = "btn btn-primary yt-autoplay-cover-btn";
+  autoplayCoverBtn.textContent = "▶ 點擊開始連播";
+  autoplayCoverBtn.addEventListener("click", () => {
+    engine.resume();
+  });
+
+  const autoplayCoverSub = document.createElement("span");
+  autoplayCoverSub.className = "yt-autoplay-cover-sub";
+  autoplayCover.append(autoplayCoverBtn, autoplayCoverSub);
+
+  frameWrap.append(mountEl, unmutePillBtn, bufferingPill, autoplayCover);
 
   const overlayBar = document.createElement("div");
   overlayBar.className = "yt-player-notice";
@@ -790,33 +958,45 @@ export function createYoutubePlayerPanel(
     if (playerCreated || initializing) return;
     initializing = true;
     engine.markApiLoading();
+    preconnectYoutubeOrigins();
 
     void loadYoutubeIframeApi(8000)
       .then((YT) => {
         if (playerCreated) return;
         const snap = engine.getSnapshot();
-        const firstYtId = snap.currentClip?.game.yt_id;
         const origin =
           typeof window !== "undefined" && window.location.origin
             ? window.location.origin
             : "";
 
+        // 刻意不預傳 videoId：由 onReady -> engine.onApiReady -> loadVideoById 統一載入，避免首次雙重載入
         rawPlayer = new YT.Player(mountEl, {
-          videoId: firstYtId,
           playerVars: {
             playsinline: 1,
             rel: 0,
+            enablejsapi: 1,
+            ...(snap.isMutedAutoplay ? { mute: 1 } : {}),
             ...(origin && origin !== "null" ? { origin } : {}),
           },
           events: {
             onReady: (ev) => {
               playerCreated = true;
               initializing = false;
+              const iframe = ev.target.getIframe?.();
+              if (iframe && !iframe.getAttribute("title")) {
+                iframe.setAttribute("title", "跨場精華連播影片播放器");
+              }
               const adapter: YoutubePlayerAdapter = {
                 loadVideoById: (opts) => ev.target.loadVideoById(opts),
+                cueVideoById: ev.target.cueVideoById
+                  ? (opts) => ev.target.cueVideoById?.(opts)
+                  : undefined,
                 seekTo: (sec, allow) => ev.target.seekTo(sec, allow),
                 playVideo: () => ev.target.playVideo(),
                 pauseVideo: () => ev.target.pauseVideo(),
+                mute: ev.target.mute ? () => ev.target.mute?.() : undefined,
+                unMute: ev.target.unMute ? () => ev.target.unMute?.() : undefined,
+                isMuted: ev.target.isMuted ? () => Boolean(ev.target.isMuted?.()) : undefined,
                 getCurrentTime: () => ev.target.getCurrentTime(),
                 destroy: () => ev.target.destroy(),
               };
@@ -887,6 +1067,21 @@ export function createYoutubePlayerPanel(
       }
     }
 
+    // 更新播放器畫面覆蓋層：一鍵開聲膠囊、緩衝徽章與被擋大按鈕遮罩
+    unmutePillBtn.hidden = !(
+      snap.isMutedAutoplay &&
+      (snap.fsmState === "PLAYING" ||
+        snap.fsmState === "BUFFERING" ||
+        snap.fsmState === "LOADING_CLIP")
+    );
+    bufferingPill.hidden = snap.fsmState !== "BUFFERING";
+    const showAutoplayCover = snap.fsmState === "AUTOPLAY_BLOCKED" && clip !== null;
+    autoplayCover.hidden = !showAutoplayCover;
+    if (showAutoplayCover) {
+      autoplayCoverSub.textContent =
+        `第 ${snap.currentIndex + 1}/${snap.queue.length} 球・點擊後有聲自動連播`;
+    }
+
     overlayBar.hidden = true;
     noticeActionBtn.hidden = true;
     noticeExternalLink.hidden = true;
@@ -900,7 +1095,8 @@ export function createYoutubePlayerPanel(
       case "AUTOPLAY_BLOCKED":
         overlayBar.hidden = false;
         overlayBar.dataset.state = "warning";
-        noticeText.textContent = "瀏覽器限制自動播放，請點擊繼續播放下一球。";
+        noticeText.textContent =
+          "瀏覽器限制自動播放，請點擊畫面中央「開始連播」以有聲播放。";
         noticeActionBtn.hidden = false;
         noticeActionBtn.textContent = "▶ 繼續播放";
         break;
@@ -938,9 +1134,9 @@ export function createYoutubePlayerPanel(
     element: root,
     engine,
     ensurePlayerReady,
-    playQueue: (clips, startIndex = 0, autoStart = true) => {
+    playQueue: (clips, startIndex = 0, autoStart = true, playOpts) => {
       cancelPendingTrimReplay();
-      engine.loadQueue(clips, startIndex, autoStart);
+      engine.loadQueue(clips, startIndex, autoStart, playOpts);
       if (autoStart && clips.length > 0 && !playerCreated) {
         ensurePlayerReady();
       }

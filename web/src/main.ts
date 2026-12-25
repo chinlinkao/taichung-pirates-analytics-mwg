@@ -17,6 +17,7 @@ import {
 import { createHeader } from "./components/header";
 import { createHighlightDrawer } from "./components/highlight-drawer";
 import { createTabs } from "./components/tabs";
+import { preloadYoutubeIframeApi } from "./components/youtube-player";
 import {
   computeOpponents,
   computeOverview,
@@ -118,11 +119,15 @@ async function fetchDataset(forceReload = false): Promise<PiratesDataset> {
   return data;
 }
 
-function mountApp(root: HTMLElement, dataset: PiratesDataset): void {
+function mountApp(
+  root: HTMLElement,
+  dataset: PiratesDataset,
+  preloadedHighlights?: { store: HighlightsStore; loadPromise: Promise<boolean> }
+): void {
   let currentDataset = dataset;
   let currentIndex = createDatasetIndex(dataset);
   const store = new AppStore(dataset);
-  const highlightsStore = new HighlightsStore();
+  const highlightsStore = preloadedHighlights?.store ?? new HighlightsStore();
   const highlightDrawer = createHighlightDrawer({
     store: highlightsStore,
     enableCloudPublish: import.meta.env.DEV,
@@ -496,7 +501,9 @@ function mountApp(root: HTMLElement, dataset: PiratesDataset): void {
     });
   };
 
-  void highlightsStore.load().then((ok) => {
+  const highlightsLoadPromise =
+    preloadedHighlights?.loadPromise ?? highlightsStore.load();
+  void highlightsLoadPromise.then((ok) => {
     if (ok) {
       void tryOpenSharedReelFromHash();
     }
@@ -514,10 +521,26 @@ async function bootstrap(): Promise<void> {
     return;
   }
 
+  // 若為分享連播連結冷啟動，立即並行預載 YouTube IFrame API 與精華索引，縮短開播等待
+  const hasSharedReelHash =
+    typeof window !== "undefined" &&
+    window.location.hash.startsWith("#share_reel=");
+  let preloadedHighlights:
+    | { store: HighlightsStore; loadPromise: Promise<boolean> }
+    | undefined;
+  if (hasSharedReelHash) {
+    preloadYoutubeIframeApi();
+    const highlightsStore = new HighlightsStore();
+    preloadedHighlights = {
+      store: highlightsStore,
+      loadPromise: highlightsStore.load(),
+    };
+  }
+
   renderLoadingSkeleton(appRoot);
   try {
     const dataset = await fetchDataset();
-    mountApp(appRoot, dataset);
+    mountApp(appRoot, dataset, preloadedHighlights);
   } catch (err) {
     const message =
       err instanceof Error ? err.message : "載入靜態資料時發生未知錯誤。";

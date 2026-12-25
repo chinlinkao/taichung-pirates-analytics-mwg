@@ -44,6 +44,8 @@ export interface OpenQueueOptions {
   isSharedQueue?: boolean;
   sharedReadOnlyTrims?: Readonly<Record<string, ClipTrimSpec>> | null;
   missingCount?: number;
+  /** 是否優先使用靜音自動播（未指定時，分享佇列預設為 true） */
+  preferMutedAutoplay?: boolean;
 }
 
 export interface HighlightDrawerController {
@@ -358,8 +360,64 @@ export function createHighlightDrawer(
     return row;
   };
 
-  const renderQueueList = (snap: HighlightPlayerSnapshot | null): void => {
+  interface RenderedQueueRow {
+    clipId: string;
+    li: HTMLLIElement;
+    evText: HTMLSpanElement;
+    baseEvLabel: string;
+    hasErrorMark: boolean;
+  }
+
+  let renderedQueueKey = "";
+  let lastActiveIndex = -1;
+  let renderedRows: RenderedQueueRow[] = [];
+
+  const syncQueueHighlights = (snap: HighlightPlayerSnapshot | null): void => {
+    const nextIdx = snap?.currentIndex ?? -1;
+    if (nextIdx !== lastActiveIndex) {
+      const prevRow = renderedRows[lastActiveIndex];
+      if (prevRow) {
+        delete prevRow.li.dataset.active;
+      }
+      const nextRow = renderedRows[nextIdx];
+      if (nextRow) {
+        nextRow.li.dataset.active = "true";
+        if (typeof nextRow.li.scrollIntoView === "function") {
+          nextRow.li.scrollIntoView({ block: "nearest" });
+        }
+      }
+      lastActiveIndex = nextIdx;
+    }
+
+    for (const row of renderedRows) {
+      const isError = snap?.errorClipIds.has(row.clipId) ?? false;
+      if (isError !== row.hasErrorMark) {
+        row.hasErrorMark = isError;
+        if (isError) {
+          row.li.dataset.error = "true";
+        } else {
+          delete row.li.dataset.error;
+        }
+        row.evText.textContent = isError
+          ? `${row.baseEvLabel}（不可播）`
+          : row.baseEvLabel;
+      }
+    }
+  };
+
+  const renderQueueList = (
+    snap: HighlightPlayerSnapshot | null,
+    forceRebuild = false
+  ): void => {
     const queue = snap?.queue ?? [];
+    const queueKey = `${isSharedQueue ? "S" : "N"}:${queue.map((c) => c.clip_id).join(",")}`;
+
+    // 同佇列且非 store 變更：僅做 O(1)/輕量差異更新，避免切球整批銷毀重建 DOM 導致手機掉幀
+    if (!forceRebuild && queueKey === renderedQueueKey) {
+      syncQueueHighlights(snap);
+      return;
+    }
+
     queueCountText.textContent = `佇列共 ${queue.length} 球`;
     addAllQueueBtn.disabled = queue.length === 0;
 
@@ -389,6 +447,9 @@ export function createHighlightDrawer(
     }
 
     if (queue.length === 0) {
+      renderedQueueKey = queueKey;
+      renderedRows = [];
+      lastActiveIndex = -1;
       queueListEl.replaceChildren();
       return;
     }
@@ -400,6 +461,7 @@ export function createHighlightDrawer(
         ? activeEl.getAttribute("data-trim-focus")
         : null;
 
+    const nextRows: RenderedQueueRow[] = [];
     const frag = document.createDocumentFragment();
     queue.forEach((clip, idx) => {
       const pb = getActiveEffectivePlayback(clip);
@@ -428,8 +490,17 @@ export function createHighlightDrawer(
       roleBadge.textContent = getClipRoleLabel(clip.role);
       const evText = document.createElement("span");
       const evBadge = `${getClipEventLabel(clip)}${clip.rbi > 0 ? ` ${clip.rbi}打點` : ""}`;
-      evText.textContent = `${idx + 1}. ${clip.player_name} · ${evBadge}${isError ? "（不可播）" : ""}`;
+      const baseEvLabel = `${idx + 1}. ${clip.player_name} · ${evBadge}`;
+      evText.textContent = isError ? `${baseEvLabel}（不可播）` : baseEvLabel;
       line1.append(roleBadge, evText);
+
+      nextRows.push({
+        clipId: clip.clip_id,
+        li,
+        evText,
+        baseEvLabel,
+        hasErrorMark: isError,
+      });
 
       const line2 = document.createElement("div");
       line2.className = "highlight-queue-meta";
@@ -555,6 +626,9 @@ export function createHighlightDrawer(
     });
 
     queueListEl.replaceChildren(frag);
+    renderedQueueKey = queueKey;
+    renderedRows = nextRows;
+    lastActiveIndex = snap?.currentIndex ?? -1;
 
     if (prevFocusKey) {
       const escapedKey = prevFocusKey.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
@@ -578,7 +652,7 @@ export function createHighlightDrawer(
   const playerPanel = createYoutubePlayerPanel({
     onSnapshot: (snap) => {
       latestSnapshot = snap;
-      renderQueueList(snap);
+      renderQueueList(snap, false);
     },
     resolvePlayback: (clip) => getActiveEffectivePlayback(clip),
     onAdjustCurrentTrim: (clip, delta) => {
@@ -719,7 +793,7 @@ export function createHighlightDrawer(
   const syncCartBadge = (): void => {
     cartTabBtn.textContent = `🛒 精華剪輯車 (${store.getCartCount()})`;
     playerPanel.refreshDisplay();
-    renderQueueList(latestSnapshot);
+    renderQueueList(latestSnapshot, true);
     cartPanelCtrl.render();
   };
   const unsubscribeStore = store.subscribe(syncCartBadge);
@@ -737,6 +811,7 @@ export function createHighlightDrawer(
         : {};
       sharedMissingCount = isSharedQueue ? (openOpts?.missingCount ?? 0) : 0;
       sharedStatusEl.textContent = "";
+      renderedQueueKey = "";
       playerPanel.setTrimControlsHidden(isSharedQueue);
       currentQueueTitle = title;
       titleEl.textContent = title;
@@ -744,7 +819,8 @@ export function createHighlightDrawer(
       if (!dialog.open) {
         dialog.showModal();
       }
-      playerPanel.playQueue(clips, startIndex, true);
+      const preferMutedAutoplay = openOpts?.preferMutedAutoplay ?? isSharedQueue;
+      playerPanel.playQueue(clips, startIndex, true, { preferMutedAutoplay });
     },
     openCart: () => {
       titleEl.textContent = "精華剪輯車與配方匯出";

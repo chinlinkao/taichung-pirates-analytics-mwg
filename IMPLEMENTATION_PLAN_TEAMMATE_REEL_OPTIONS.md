@@ -1,7 +1,8 @@
 # 隊友自助挑選與剪輯精華片段 — 四方案實作計畫 (IMPLEMENTATION_PLAN_TEAMMATE_REEL_OPTIONS.md)
 
 > **建立日期**：2026-12-25  
-> **版本狀態**：v1.1（**方案 1** `#share_reel=` 連播分享連結已於 `bbf2f2f` 實作、**方案 2** 隊友公開模式送件介面已於 `33d0311` 實作；方案 3A / 3B / 4 維持規劃階段）  
+> **最後更新**：2026-12-26  
+> **版本狀態**：v1.3（**方案 1** `#share_reel=` 連播分享連結已於 `bbf2f2f` 實作，並於 v1.3 完成 **P0＋P1 播放流暢化與行動端自動播放改善**；**方案 2** 隊友公開模式送件介面已於 `33d0311` 實作；方案 3A / 3B / 4 維持規劃階段）  
 > **適用環境**：Vanilla TypeScript 前端（Vite 6 / MWG 1.0）＋ Python 3.11+ 剪輯引擎 ＋ GitHub Actions / Google Colab ＋ Cloudflare Worker（選配）＋ Windows 可攜式打包（選配）  
 > **核心目標**：釐清目前靜態網站與私有原始切片之權限邊界，並提供 4 套從「零後端即時分享」到「隊友本機離線出片」之完整可落地實作藍圖，供球隊依維運成本與使用頻率分階段導入。
 
@@ -90,6 +91,62 @@ npx.cmd modern-web-guidance@latest legacy-scan ./web/src
 1. 在「精華影音剪輯」挑 3–5 球（含中文標題與 1 球秒數微調）→ 點擊「🔗 複製連播分享連結」。
 2. 開啟無痕視窗貼上連結 → 確認自動彈出影音抽屜、依序連播、微調秒數生效且不污染無痕視窗剪輯車。
 3. 確認原本 URL Query 篩選參數（如 `?tab=player&uid=...`）未被破壞。
+
+### 5. 播放卡頓與手機瀏覽器自動播放受限 — 根因診斷與改善藍圖（v1.2 補充）
+
+#### 5.1 手機瀏覽器無法自動播放之根因與對策
+
+1. **無使用者手勢（No User Gesture）冷啟動**：
+   - **根因**：[main.ts](file:///c:/Users/chinl/OneDrive/文件/就是棒MWG/web/src/main.ts) 在非同步載入 `pirates.json` 與 `highlightsStore.load()` 後自動開啟抽屜並呼叫 `openWithQueue(..., autoStart = true)` 嘗試有聲播放。於 iOS Safari、Android Chrome 及家長最常使用的 LINE 內建瀏覽器（WKWebView / Android WebView）中，缺乏使用者點擊手勢的有聲自動播放會遭 Autoplay Policy 封鎖；iOS 低耗電模式更連靜音自動播放亦會禁止。
+   - **改善對策（二擇一或混合）**：
+     - **選項 A — Tap-to-Start 開播封面按鈕（最穩、LINE 友善）**：偵測 `#share_reel=` 冷啟動時，先以 `cueVideoById` 備妥第一球，並於播放器上方覆蓋清楚的 **「▶ 開始連播（共 N 球）」大按鈕**。使用者點擊一次即取得原生手勢授權，第一球立即有聲開播，且因同一個 IFrame 已解鎖，後續第 2～N 球自動接續播放之成功率大幅提升。
+     - **選項 B — 靜音自動播＋顯眼一鍵開聲浮標**：冷啟動時設 `playerVars: { playsinline: 1, mute: 1 }` 先讓畫面開播，同時於角落顯示 **「🔇 點一下開啟聲音」** 按鈕；若連靜音也被系統（如 iOS 低耗電模式）擋下，則立即退回顯示「▶ 開始連播」大按鈕封面。
+2. **1.8 秒 Watchdog 忽略 `BUFFERING (3)` 與 `CUED (5)` 造成誤判**：
+   - **根因**：[youtube-player.ts](file:///c:/Users/chinl/OneDrive/文件/就是棒MWG/web/src/components/youtube-player.ts) 目前設定 `autoplayWatchdogMs = 1800`，且 `handleYoutubeState()` 僅處理 `PLAYING / PAUSED / ENDED`。手機 4G/5G 跨場換片緩衝常需 2–4 秒，逾時即誤判為 `AUTOPLAY_BLOCKED`。
+   - **改善對策**：
+     - 補齊監聽 `YOUTUBE_PLAYER_STATE.BUFFERING (3)`：進入緩衝時延長 Watchdog（建議 5–6 秒）並顯示「緩衝中…」，避免慢網速被誤判成自動播放受阻。
+     - 補齊監聽 `YOUTUBE_PLAYER_STATE.CUED (5)`：若已觸發播放卻退回 `CUED`，可明確辨識為瀏覽器攔截，直接呈現開播按鈕，無須乾等逾時。
+
+#### 5.2 播放卡頓與切球延遲之 5 大程式根因與對策
+
+1. **首次開啟「第一球雙重載入」**：
+   - **根因**：建立 `new YT.Player(mountEl, { videoId: firstYtId })` 時已讓 IFrame 從 `0:00` 開始載入整支影片；待 `onReady` 觸發後又因 `loadedVideoId === null` 再呼叫一次 `loadVideoById({ videoId: firstYtId, startSeconds })`，導致第一球載入兩次。
+   - **對策**：建構 `YT.Player` 時不要預傳 `videoId`（或於 `playerVars` 同步傳入 `start` 並記錄 `loadedVideoId = firstYtId`），避免開播即重載兩次。
+2. **`loadVideoById` 傳入 `endSeconds` 導致同場重載，且缺少 Seek 落地保護**：
+   - **根因**：專案已有 250ms 時間守衛控管結束秒數，但 `playClipAt()` 仍將 `endSeconds` 傳給 YouTube，導致同影片往回跳或微調延長時被迫再次呼叫 `loadVideoById` 造成黑屏與重緩衝。此外，剛執行 `seekTo` 後短暫時間內 `getCurrentTime()` 可能仍回傳上一球殘留秒數，易誤觸 `currentTime >= clipEnd` 造成連跳。
+   - **對策**：移除 `loadVideoById` 的 `endSeconds` 參數，讓同 `yt_id` 所有切球永遠走 `seekTo(startSec, true)` 零黑屏、零重緩衝；並加上約 500ms（或須先觀測到秒數進入合理區間）之 **Seek 落地防誤跳窗口**，消除誤判跳球與卡頓感。
+3. **切球時整批重建佇列 DOM 造成掉幀**：
+   - **根因**：每次切球會觸發 `ADVANCING → LOADING_CLIP → PLAYING` 多次 `onSnapshot`，[highlight-drawer.ts](file:///c:/Users/chinl/OneDrive/文件/就是棒MWG/web/src/components/highlight-drawer.ts) 的 `renderQueueList()` 每次皆以 `queueListEl.replaceChildren(frag)` 全數銷毀重建所有 `<li>` 與事件監聽器，手機主執行緒負擔過重。
+   - **對策**：拆離「佇列更換整批渲染」與「切球差異更新」：單純切換目前球或錯誤標記時，僅更新前後兩筆 `<li>` 的 `dataset.active` / `dataset.error`，並以 `scrollIntoView({ block: 'nearest' })` 捲動至可視範圍。
+4. **冷啟動串行載入過長**：
+   - **根因**：[index.html](file:///c:/Users/chinl/OneDrive/文件/就是棒MWG/web/index.html) 未設定 YouTube 網域 `preconnect`，且 [main.ts](file:///c:/Users/chinl/OneDrive/文件/就是棒MWG/web/src/main.ts) 需等待 `pirates.json` → `highlightsStore.load()` → 分片 JSON 全部完成後才插入 `https://www.youtube.com/iframe_api`。
+   - **對策**：`bootstrap()` 啟動時若偵測到 `window.location.hash.startsWith("#share_reel=")`，立即並行預載 `youtube/iframe_api` 並動態注入 `<link rel="preconnect">`（`https://www.youtube.com`、`https://i.ytimg.com`），預期縮短冷啟動 1–2 秒。
+5. **跨場（不同 `yt_id`）切球黑屏**：
+   - **對策 A（通用・零風險）**：提供選配開關 **「依場次合併播放」**（將原本 A→B→A→C 改為 A→A→B→C），降低跨 `yt_id` 切換次數，手機與桌面皆有效。
+   - **對策 B（僅限桌面端進階）**：採用雙播放器接力（Active + Standby IFrame），於播第 N 球時背景對第 N+1 球呼叫 `cueVideoById` 預熱。
+     > [!WARNING]
+     > **行動端必須維持單一 IFrame**：iOS Safari 的使用者手勢授權綁定於單一 IFrame，手機切換至未被點擊的第二個 IFrame 反而會再度觸發自動播放封鎖。
+
+#### 5.3 分階段實施優先順序（P0 / P1 / P2）與涉及檔案矩陣
+
+| 優先級 | 改善項目 | 狀態 | 預期體感改善 | 涉及檔案 |
+| :--- | :--- | :--- | :--- | :--- |
+| **P0** | 1. 分享冷啟動改採**靜音自動播＋一鍵開聲膠囊，被擋時顯示大按鈕遮罩**<br>2. 補齊 `BUFFERING (3)` / `CUED (5)` 狀態與 Watchdog 延長（6000ms）<br>3. 修正首次雙重載入 ＋ 移除 `endSeconds` ＋ Seek 落地防誤跳（500ms） | ✅ 已實作（v1.3） | 解決手機卡在無法播放、誤報自動播放受阻與開播慢 | [youtube-player.ts](file:///c:/Users/chinl/OneDrive/文件/就是棒MWG/web/src/components/youtube-player.ts)、[highlight-drawer.ts](file:///c:/Users/chinl/OneDrive/文件/就是棒MWG/web/src/components/highlight-drawer.ts)、[components.css](file:///c:/Users/chinl/OneDrive/文件/就是棒MWG/web/src/styles/components.css) |
+| **P1** | 4. `renderQueueList()` 改為差異更新（不整批重建 DOM）<br>5. `#share_reel=` 偵測時並行預載 `iframe_api` ＋ `preconnect` | ✅ 已實作（v1.3） | 切球不掉幀、點開分享連結速度加快 1–2 秒 | [highlight-drawer.ts](file:///c:/Users/chinl/OneDrive/文件/就是棒MWG/web/src/components/highlight-drawer.ts)、[main.ts](file:///c:/Users/chinl/OneDrive/文件/就是棒MWG/web/src/main.ts)、[youtube-player.ts](file:///c:/Users/chinl/OneDrive/文件/就是棒MWG/web/src/components/youtube-player.ts) |
+| **P2** | 6. 提供「依場次合併播放」開關（進階：僅桌面端啟用雙播放器預熱） | 規劃中 | 跨場多球連播之黑屏等待次數大幅減少 | [highlight-drawer.ts](file:///c:/Users/chinl/OneDrive/文件/就是棒MWG/web/src/components/highlight-drawer.ts)、[youtube-player.ts](file:///c:/Users/chinl/OneDrive/文件/就是棒MWG/web/src/components/youtube-player.ts)、[components.css](file:///c:/Users/chinl/OneDrive/文件/就是棒MWG/web/src/styles/components.css) |
+
+#### 5.4 補充測試與行動端實機驗證清單
+
+- **Vitest 單元測試（[highlights.test.ts](file:///c:/Users/chinl/OneDrive/文件/就是棒MWG/web/src/tests/highlights.test.ts)）**：
+  - `BUFFERING (3)` 進入緩衝時延長 Watchdog 不誤判 `AUTOPLAY_BLOCKED`；`CUED (5)` 正確切換為需使用者點擊開播狀態。
+  - 同 `yt_id` 切球（含往回跳與微調延長）皆僅呼叫 `seekTo` 而非重新 `loadVideoById`，且 `loadVideoById` 呼叫不含 `endSeconds`。
+  - Seek 落地防誤跳窗口內即使 `getCurrentTime()` 回傳上一球殘留秒數，亦不會誤判播完而跳至下一球。
+  - 首次初始化僅觸發單次載入，無「先帶 `videoId` 建構再呼叫 `loadVideoById`」之雙重載入行為。
+- **行動端實機驗證**：
+  - **iOS Safari**：點開 `#share_reel=` 分享連結 → 確認開播體驗順暢、有聲播放正常、後續第 2～N 球自動連播不中斷。
+  - **LINE 內建瀏覽器（iOS / Android）**：確認於 WKWebView / Android WebView 下無卡死或黑屏，點擊封面或開聲鈕可正常接續連播。
+  - **iOS 低耗電模式**：確認即使系統封鎖靜音自動播放，仍能即時呈現清楚的「▶ 開始連播」封面按鈕。
+  - **4G 慢速網路跨場連播**：確認跨 `yt_id` 緩衝期間顯示「緩衝中…」而非誤報自動播放受阻，切球時佇列高亮切換順暢無明顯掉幀。
 
 ---
 
