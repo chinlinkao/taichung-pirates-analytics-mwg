@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-25T01:41:36Z",
+  "updated_at": "2026-12-25T08:07:36Z",
   "videos": {
     "-Onb2HuiG6M": {
       "video_id": "-Onb2HuiG6M",
@@ -528,6 +528,22 @@
       "part_label": null,
       "is_match_video": 0,
       "fetched_at": "2026-11-25T06:15:28Z"
+    },
+    "6sN3l86GleQ": {
+      "video_id": "6sN3l86GleQ",
+      "channel_id": "UCZBmgBnKf1GOFEGq1tMdJcg",
+      "channel_handle": "@就是棒-臺中桃園高雄",
+      "source_tab": "streams",
+      "title": "【臺中U15】G30 台中戰狼 vs 台中海盜",
+      "url": "https://www.youtube.com/watch?v=6sN3l86GleQ",
+      "duration_sec": 5549,
+      "is_live_content": 1,
+      "broadcast_start_utc": null,
+      "broadcast_date_iso": "2026-12-25",
+      "broadcast_time": null,
+      "part_label": null,
+      "is_match_video": 1,
+      "fetched_at": "2026-12-25T08:07:36Z"
     },
     "6xXd2diDd-o": {
       "video_id": "6xXd2diDd-o",
@@ -2177,6 +2193,22 @@
       "is_match_video": 1,
       "fetched_at": "2026-11-25T06:15:28Z"
     },
+    "T98KBb22UGU": {
+      "video_id": "T98KBb22UGU",
+      "channel_id": "UCZBmgBnKf1GOFEGq1tMdJcg",
+      "channel_handle": "@就是棒-臺中桃園高雄",
+      "source_tab": "streams",
+      "title": "【臺中U12 大聯盟】G19 台中遊艇 vs 台中小海盜",
+      "url": "https://www.youtube.com/watch?v=T98KBb22UGU",
+      "duration_sec": 5071,
+      "is_live_content": 1,
+      "broadcast_start_utc": null,
+      "broadcast_date_iso": "2026-12-25",
+      "broadcast_time": null,
+      "part_label": null,
+      "is_match_video": 1,
+      "fetched_at": "2026-12-25T08:07:36Z"
+    },
     "TVsNh0T-8P0": {
       "video_id": "TVsNh0T-8P0",
       "channel_id": "UCZBmgBnKf1GOFEGq1tMdJcg",
@@ -2208,6 +2240,22 @@
       "part_label": null,
       "is_match_video": 1,
       "fetched_at": "2026-11-25T06:15:28Z"
+    },
+    "T_XMpAd7bTI": {
+      "video_id": "T_XMpAd7bTI",
+      "channel_id": "UCZBmgBnKf1GOFEGq1tMdJcg",
+      "channel_handle": "@就是棒-臺中桃園高雄",
+      "source_tab": "streams",
+      "title": "【臺中U12 大聯盟】G37 台中小海盜 vs 北勢雷爵",
+      "url": "https://www.youtube.com/watch?v=T_XMpAd7bTI",
+      "duration_sec": 5874,
+      "is_live_content": 1,
+      "broadcast_start_utc": null,
+      "broadcast_date_iso": "2026-12-25",
+      "broadcast_time": null,
+      "part_label": null,
+      "is_match_video": 1,
+      "fetched_at": "2026-12-25T08:07:36Z"
     },
     "Tuf5Coqr6XQ": {
       "video_id": "Tuf5Coqr6XQ",
@@ -3064,7 +3112,7 @@
       "source_tab": "streams",
       "title": "【臺中U15】G29 台中海盜 vs 東海河馬",
       "url": "https://www.youtube.com/watch?v=fNdwtZohKIo",
-      "duration_sec": null,
+      "duration_sec": 8167,
       "is_live_content": 1,
       "broadcast_start_utc": null,
       "broadcast_date_iso": "2026-12-25",
