@@ -18,6 +18,7 @@ import {
   buildSharedReelUrl,
   formatClipSeconds,
   formatDurationPrecise,
+  formatTeammateSubmissionText,
   formatTrimBadge,
   formatTrimReportText,
   getClipEventLabel,
@@ -122,15 +123,13 @@ export function createReelCart(options: ReelCartOptions): ReelCartController {
   titleInput.className = "select-input";
   titleInput.placeholder = "留空將自動依球員或合輯命名";
 
-  let titlePrivacyHint: HTMLParagraphElement | null = null;
-  if (enableCloudPublish) {
-    titleInput.setAttribute("aria-describedby", "reel-title-privacy-hint");
-    titlePrivacyHint = document.createElement("p");
-    titlePrivacyHint.id = "reel-title-privacy-hint";
-    titlePrivacyHint.className = "reel-privacy-hint";
-    titlePrivacyHint.textContent =
-      '若要公開登記至「🏆 年度個人精華」，建議標題使用遮罩名（如 高〇展）；YouTube 預設上傳為不公開並加入 "Pirates Player Reels" 播放清單。';
-  }
+  titleInput.setAttribute("aria-describedby", "reel-title-privacy-hint");
+  const titlePrivacyHint = document.createElement("p");
+  titlePrivacyHint.id = "reel-title-privacy-hint";
+  titlePrivacyHint.className = "reel-privacy-hint";
+  titlePrivacyHint.textContent = enableCloudPublish
+    ? '若要公開登記至「🏆 年度個人精華」，建議標題使用遮罩名（如 高〇展）；YouTube 預設上傳為不公開並加入 "Pirates Player Reels" 播放清單。'
+    : "為保護隊員隱私，建議標題使用遮罩名（如 高〇展）；剪輯完成後將上傳不公開 YouTube 並登記至「🏆 年度個人精華」。";
 
   const subtitleInput = document.createElement("input");
   subtitleInput.type = "text";
@@ -220,11 +219,10 @@ export function createReelCart(options: ReelCartOptions): ReelCartController {
     verticalFitField
   );
 
-  formCard.append(formLegend, makeLabeledField("影片標題", titleInput));
-  if (titlePrivacyHint) {
-    formCard.append(titlePrivacyHint);
-  }
   formCard.append(
+    formLegend,
+    makeLabeledField("影片標題", titleInput),
+    titlePrivacyHint,
     makeLabeledField("副標題", subtitleInput),
     selectGrid,
     togglesRow
@@ -278,27 +276,7 @@ export function createReelCart(options: ReelCartOptions): ReelCartController {
   const downloadBtn = document.createElement("button");
   downloadBtn.type = "button";
   downloadBtn.className = "btn btn-primary";
-  downloadBtn.textContent = "⬇️ 下載配方檔";
-
-  const copyWrap = document.createElement("span");
-  copyWrap.className = "copy";
-
-  const copyBtn = document.createElement("button");
-  copyBtn.type = "button";
-  copyBtn.className = "btn copy-button";
-  copyBtn.setAttribute("command", "--copy");
-  copyBtn.setAttribute("commandfor", "reel-cli-command");
-
-  const copyIcon = document.createElement("span");
-  copyIcon.className = "copy-icon";
-  copyIcon.setAttribute("aria-hidden", "true");
-  copyBtn.append(copyIcon, document.createTextNode("複製剪片指令"));
-
-  const copyTip = document.createElement("span");
-  copyTip.className = "copy-tip";
-  copyTip.setAttribute("role", "status");
-
-  copyWrap.append(copyBtn, copyTip);
+  downloadBtn.textContent = enableCloudPublish ? "⬇️ 下載配方檔" : "⬇️ 下載精華配方檔";
 
   // 方案 1：純前端連播分享連結（沿用同一 MWG copy-button 委派路徑）
   const shareUrlTextarea = document.createElement("textarea");
@@ -333,17 +311,74 @@ export function createReelCart(options: ReelCartOptions): ReelCartController {
   shareLimitHint.setAttribute("role", "status");
   shareLimitHint.hidden = true;
 
-  exportBtnRow.append(downloadBtn, copyWrap, shareCopyWrap);
+  let cmdCode: HTMLElement | null = null;
+  let cmdHint: HTMLParagraphElement | null = null;
+  let teammateSubmissionTextarea: HTMLTextAreaElement | null = null;
+  let teammateCopyBtn: HTMLButtonElement | null = null;
 
-  const cmdCode = document.createElement("code");
-  cmdCode.id = "reel-cli-command";
-  cmdCode.className = "clips-cmd-preview";
-  cmdCode.textContent = 'python scripts/build_player_reel.py --recipe "./reel_recipe_YYYYMMDD_HHMMSS.json"';
+  if (enableCloudPublish) {
+    const copyWrap = document.createElement("span");
+    copyWrap.className = "copy";
 
-  const cmdHint = document.createElement("p");
-  cmdHint.className = "brand-subtitle";
-  cmdHint.textContent =
-    "下載後將 JSON 放於專案根目錄，於 PowerShell 貼上上方指令即可離線產出個人精華影片（配方已自動包含已設定之秒數微調）。";
+    const copyBtn = document.createElement("button");
+    copyBtn.type = "button";
+    copyBtn.className = "btn copy-button";
+    copyBtn.setAttribute("command", "--copy");
+    copyBtn.setAttribute("commandfor", "reel-cli-command");
+
+    const copyIcon = document.createElement("span");
+    copyIcon.className = "copy-icon";
+    copyIcon.setAttribute("aria-hidden", "true");
+    copyBtn.append(copyIcon, document.createTextNode("複製剪片指令"));
+
+    const copyTip = document.createElement("span");
+    copyTip.className = "copy-tip";
+    copyTip.setAttribute("role", "status");
+
+    copyWrap.append(copyBtn, copyTip);
+    exportBtnRow.append(downloadBtn, copyWrap, shareCopyWrap);
+
+    cmdCode = document.createElement("code");
+    cmdCode.id = "reel-cli-command";
+    cmdCode.className = "clips-cmd-preview";
+    cmdCode.textContent = 'python scripts/build_player_reel.py --recipe "./reel_recipe_YYYYMMDD_HHMMSS.json"';
+
+    cmdHint = document.createElement("p");
+    cmdHint.className = "brand-subtitle";
+    cmdHint.textContent =
+      "下載後將 JSON 放於專案根目錄，於 PowerShell 貼上上方指令即可離線產出個人精華影片（配方已自動包含已設定之秒數微調）。";
+  } else {
+    teammateSubmissionTextarea = document.createElement("textarea");
+    teammateSubmissionTextarea.id = "reel-teammate-submission";
+    teammateSubmissionTextarea.className = "sr-only";
+    teammateSubmissionTextarea.readOnly = true;
+    teammateSubmissionTextarea.tabIndex = -1;
+    teammateSubmissionTextarea.setAttribute("aria-hidden", "true");
+
+    const teammateCopyWrap = document.createElement("span");
+    teammateCopyWrap.className = "copy";
+
+    teammateCopyBtn = document.createElement("button");
+    teammateCopyBtn.type = "button";
+    teammateCopyBtn.className = "btn copy-button";
+    teammateCopyBtn.setAttribute("command", "--copy");
+    teammateCopyBtn.setAttribute("commandfor", "reel-teammate-submission");
+
+    const teammateCopyIcon = document.createElement("span");
+    teammateCopyIcon.className = "copy-icon";
+    teammateCopyIcon.setAttribute("aria-hidden", "true");
+    teammateCopyBtn.append(
+      teammateCopyIcon,
+      document.createTextNode("複製精華配方（傳給管理員）")
+    );
+
+    const teammateCopyTip = document.createElement("span");
+    teammateCopyTip.className = "copy-tip";
+    teammateCopyTip.setAttribute("role", "status");
+
+    teammateCopyWrap.append(teammateCopyBtn, teammateCopyTip);
+    exportBtnRow.append(downloadBtn, teammateCopyWrap, shareCopyWrap);
+  }
 
   let latestFilename: string | null = null;
   const parseVerticalFit = (raw: string): VerticalFitMode => {
@@ -513,7 +548,10 @@ export function createReelCart(options: ReelCartOptions): ReelCartController {
       cloudPrivacyNote
     );
 
-    exportBox.append(exportBtnRow, shareUrlTextarea, shareLimitHint, cloudPanel, cmdCode, cmdHint);
+    exportBox.append(exportBtnRow, shareUrlTextarea, shareLimitHint, cloudPanel);
+    if (cmdCode && cmdHint) {
+      exportBox.append(cmdCode, cmdHint);
+    }
 
     let lastCloudStatusAnnouncement = "";
     const announceCloudStatus = (baseMessage: string): void => {
@@ -537,7 +575,7 @@ export function createReelCart(options: ReelCartOptions): ReelCartController {
       }
       const bundle = store.buildRecipe(readRecipeOptions());
       codeEl.textContent = bundle.compactJson;
-      if (!latestFilename) {
+      if (!latestFilename && cmdCode) {
         cmdCode.textContent = bundle.cliCommand;
       }
       return bundle;
@@ -570,38 +608,35 @@ export function createReelCart(options: ReelCartOptions): ReelCartController {
         }
       }
     });
-
-    const handleRecipeFieldChange = (event: Event): void => {
-      if ("isComposing" in event && (event as InputEvent).isComposing) {
-        return;
-      }
-      if (!panelEl.hidden && store.getCartItems().length > 0) {
-        syncCloudPanelRecipe?.();
-      }
-    };
-
-    for (const textInput of [titleInput, subtitleInput]) {
-      textInput.addEventListener("input", handleRecipeFieldChange);
-      textInput.addEventListener("compositionend", () => {
-        if (!panelEl.hidden && store.getCartItems().length > 0) {
-          syncCloudPanelRecipe?.();
-        }
-      });
-    }
-    for (const ctrl of [
-      modeSelect,
-      aspectSelect,
-      fpsSelect,
-      verticalFitSelect,
-      loudnormToggle.input,
-      introToggle.input,
-      outroToggle.input,
-      overlayToggle.input,
-    ]) {
-      ctrl.addEventListener("change", handleRecipeFieldChange);
-    }
   } else {
-    exportBox.append(exportBtnRow, shareUrlTextarea, shareLimitHint, cmdCode, cmdHint);
+    const teammateGuide = document.createElement("section");
+    teammateGuide.className = "reel-teammate-guide";
+    teammateGuide.setAttribute("aria-labelledby", "reel-teammate-guide-heading");
+
+    const guideHeading = document.createElement("h2");
+    guideHeading.id = "reel-teammate-guide-heading";
+    guideHeading.className = "reel-teammate-guide-heading";
+    guideHeading.textContent = "🎬 如何產出高畫質個人精華影片？";
+
+    const guideSteps = document.createElement("ol");
+    guideSteps.className = "reel-teammate-steps";
+    const stepTexts = [
+      "確認上方影片標題（建議使用遮罩名，如 高〇展）與輸出畫面比例（16:9 或 9:16）。",
+      "點擊「複製精華配方（傳給管理員）」或「⬇️ 下載精華配方檔」；若只想傳給親友即時觀看，可直接點「複製連播分享連結」。",
+      "將配方文字或 JSON 檔傳給球隊影片管理員，完成雲端 1080p 含字卡剪輯後將上架至對應球員的「🏆 年度個人精華」。",
+    ];
+    for (const stepText of stepTexts) {
+      const li = document.createElement("li");
+      li.textContent = stepText;
+      guideSteps.append(li);
+    }
+
+    teammateGuide.append(guideHeading, guideSteps);
+    exportBox.append(exportBtnRow, shareUrlTextarea);
+    if (teammateSubmissionTextarea) {
+      exportBox.append(teammateSubmissionTextarea);
+    }
+    exportBox.append(shareLimitHint, teammateGuide);
   }
 
   const syncShareUrl = (): void => {
@@ -636,25 +671,75 @@ export function createReelCart(options: ReelCartOptions): ReelCartController {
     }
   };
 
-  // 不論是否開啟雲端發布面板，標題異動（避開 IME 組字中）皆即時同步分享連結
-  titleInput.addEventListener("input", (event) => {
+  const syncTeammateSubmission = (): void => {
+    if (!teammateSubmissionTextarea || !teammateCopyBtn) return;
+    const items = store.getCartItems();
+    if (items.length === 0) {
+      teammateSubmissionTextarea.value = "";
+      teammateCopyBtn.disabled = true;
+      return;
+    }
+    const bundle = store.buildRecipe(readRecipeOptions());
+    teammateSubmissionTextarea.value = formatTeammateSubmissionText(
+      bundle,
+      items,
+      (id) => store.getClipTrim(id)
+    );
+    teammateCopyBtn.disabled = false;
+  };
+
+  const syncAllDynamicOutputs = (): void => {
+    syncShareUrl();
+    syncTeammateSubmission();
+    if (cloudPanel && !cloudPanel.hidden && store.getCartItems().length > 0) {
+      syncCloudPanelRecipe?.();
+    }
+  };
+
+  // 雙模式統一監聽表單異動（避開中文 IME 組字中誤觸）
+  const handleRecipeFieldChange = (event: Event): void => {
     if ("isComposing" in event && (event as InputEvent).isComposing) {
       return;
     }
-    syncShareUrl();
-  });
-  titleInput.addEventListener("compositionend", () => {
-    syncShareUrl();
-  });
+    syncAllDynamicOutputs();
+  };
+
+  for (const textInput of [titleInput, subtitleInput]) {
+    textInput.addEventListener("input", handleRecipeFieldChange);
+    textInput.addEventListener("compositionend", () => {
+      syncAllDynamicOutputs();
+    });
+  }
+  for (const ctrl of [
+    modeSelect,
+    aspectSelect,
+    fpsSelect,
+    verticalFitSelect,
+    loudnormToggle.input,
+    introToggle.input,
+    outroToggle.input,
+    overlayToggle.input,
+  ]) {
+    ctrl.addEventListener("change", handleRecipeFieldChange);
+  }
 
   downloadBtn.addEventListener("click", () => {
     const items = store.getCartItems();
     if (items.length === 0) return;
     const bundle = store.buildRecipe(readRecipeOptions());
     latestFilename = bundle.filename;
-    cmdCode.textContent = bundle.cliCommand;
+    if (cmdCode) {
+      cmdCode.textContent = bundle.cliCommand;
+    }
     if (cloudRecipeCode) {
       cloudRecipeCode.textContent = bundle.compactJson;
+    }
+    if (teammateSubmissionTextarea) {
+      teammateSubmissionTextarea.value = formatTeammateSubmissionText(
+        bundle,
+        items,
+        (id) => store.getClipTrim(id)
+      );
     }
     triggerJsonDownload(bundle.filename, bundle.recipe);
   });
@@ -688,8 +773,9 @@ export function createReelCart(options: ReelCartOptions): ReelCartController {
     trimReportTextarea.value = trimReport;
     trimNoticeBox.hidden = trimmedCountInCart === 0;
     if (trimmedCountInCart > 0) {
-      trimNoticeText.textContent =
-        `車內有 ${trimmedCountInCart} 球含秒數微調，將自動寫入下載的配方檔（clip_trims），本機執行上方剪片指令或雲端剪輯皆會直接套用。往內縮短適用所有切片；單打席小檔若需往外拉長補畫面，可複製微調清單改由原始整場影片重切。`;
+      trimNoticeText.textContent = enableCloudPublish
+        ? `車內有 ${trimmedCountInCart} 球含秒數微調，將自動寫入下載的配方檔（clip_trims），本機執行上方剪片指令或雲端剪輯皆會直接套用。往內縮短適用所有切片；單打席小檔若需往外拉長補畫面，可複製微調清單改由原始整場影片重切。`
+        : `車內有 ${trimmedCountInCart} 球含秒數微調，將自動寫入下載的配方檔（clip_trims）與送件文字，交由管理員雲端剪輯時會直接套用。往內縮短適用所有切片；單打席小檔若需往外拉長補畫面，可複製微調清單一併提供。`;
     }
 
     const hasItems = items.length > 0;
@@ -699,6 +785,7 @@ export function createReelCart(options: ReelCartOptions): ReelCartController {
     emptyHint.hidden = hasItems;
     listEl.hidden = !hasItems;
     syncShareUrl();
+    syncTeammateSubmission();
 
     if (cloudBtn && cloudPanel && cloudRecipeCode) {
       cloudBtn.disabled = !hasItems;
@@ -710,7 +797,7 @@ export function createReelCart(options: ReelCartOptions): ReelCartController {
       }
     }
 
-    if (!latestFilename) {
+    if (cmdCode && !latestFilename) {
       cmdCode.textContent =
         'python scripts/build_player_reel.py --recipe "./reel_recipe_YYYYMMDD_HHMMSS.json"';
     }

@@ -86,6 +86,45 @@ export function serializeCompactRecipe(recipe: ReelRecipeV11): string {
   return JSON.stringify(recipe);
 }
 
+/** 產生適合隊友直接貼上 LINE／Email 送交管理員的精華剪輯申請文字（末行固定為單行 compactJson） */
+export function formatTeammateSubmissionText(
+  bundle: BuiltRecipeBundle,
+  clips: readonly ResolvedHighlightClip[],
+  getTrim?: (clipId: string) => ClipTrimSpec | null
+): string {
+  if (clips.length === 0) return "";
+  let totalSec = 0;
+  let trimmedCount = 0;
+  for (const clip of clips) {
+    const pb = resolveClipPlayback(clip, getTrim?.(clip.clip_id) ?? null);
+    totalSec += pb.durationSec;
+    if (pb.isTrimmed) {
+      trimmedCount += 1;
+    }
+  }
+
+  const scopeLabel =
+    bundle.recipe.scope === "player"
+      ? `個人精華（${clips[0]?.player_name ?? bundle.recipe.player_uid ?? ""}）`
+      : "團隊／跨球員合輯";
+  const trimNote = trimmedCount > 0 ? `（含 ${trimmedCount} 球秒數微調）` : "";
+  const modeLabel = bundle.recipe.mode === "fast" ? "Fast" : "Showcase";
+  const verticalNote =
+    bundle.recipe.aspect === "9:16" && bundle.recipe.vertical_fit
+      ? `・${bundle.recipe.vertical_fit}`
+      : "";
+  const specLabel = `${bundle.recipe.aspect}・${modeLabel}・${bundle.recipe.fps}fps${verticalNote}`;
+
+  return [
+    "【台中小海盜 精華剪輯申請】",
+    `標題：${bundle.recipe.title}`,
+    `範圍：${scopeLabel}｜共 ${clips.length} 球・預估 ${formatClipSeconds(totalSec)}${trimNote}`,
+    `規格：${specLabel}`,
+    "配方 JSON（管理員請複製以下整行貼入雲端剪輯）：",
+    bundle.compactJson,
+  ].join("\n");
+}
+
 const BASE64_CHUNK_SIZE = 0x8000;
 const BASE64URL_PATTERN = /^[A-Za-z0-9_-]+$/;
 const MATCH_ID_PREFIX_PATTERN = /^(\d+)_/;

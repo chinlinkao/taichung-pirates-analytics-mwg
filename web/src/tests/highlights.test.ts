@@ -15,6 +15,7 @@ import {
   formatDurationPrecise,
   formatRecipeFilename,
   formatSignedDeltaSec,
+  formatTeammateSubmissionText,
   formatTrimBadge,
   formatTrimReportText,
   getClipEventLabel,
@@ -1083,7 +1084,7 @@ describe("雲端剪輯上傳 YT 配方序列化與剪輯車面板", () => {
     expect(cloudPanel.hidden).toBe(true);
     expect(cloudBtn.getAttribute("aria-expanded")).toBe("false");
 
-    // 正式靜態建置（enableCloudPublish: false）：不渲染雲端按鈕、面板與隱私提示
+    // 正式靜態建置（enableCloudPublish: false）：顯示隊友送件介面，隱藏雲端面板與 Python CLI
     const prodCart = createReelCart({
       store,
       onPlayCart: vi.fn(),
@@ -1094,15 +1095,268 @@ describe("雲端剪輯上傳 YT 配方序列化與剪輯車面板", () => {
       prodRoot.queryAll((el) => el.tagName === "BUTTON" && el.textContent.includes("☁️ 雲端剪輯上傳 YT"))
     ).toHaveLength(0);
     expect(prodRoot.findById("reel-cloud-panel")).toBeNull();
-    expect(prodRoot.findById("reel-title-privacy-hint")).toBeNull();
-    const prodTitleInput = prodRoot.queryAll((el) => el.tagName === "INPUT" && el.type === "text")[0]!;
-    expect(prodTitleInput.getAttribute("aria-describedby")).toBeNull();
-    expect(
-      prodRoot.queryAll((el) => el.tagName === "BUTTON" && el.textContent.includes("⬇️ 下載配方檔"))
-    ).toHaveLength(1);
+    expect(prodRoot.findById("reel-cli-command")).toBeNull();
     expect(
       prodRoot.queryAll((el) => el.tagName === "BUTTON" && el.textContent.includes("複製剪片指令"))
+    ).toHaveLength(0);
+    expect(prodRoot.textContent).not.toContain("python scripts/build_player_reel.py");
+    expect(prodRoot.findById("reel-title-privacy-hint")).not.toBeNull();
+    const prodTitleInput = prodRoot.queryAll((el) => el.tagName === "INPUT" && el.type === "text")[0]!;
+    expect(prodTitleInput.getAttribute("aria-describedby")).toBe("reel-title-privacy-hint");
+    expect(
+      prodRoot.queryAll((el) => el.tagName === "BUTTON" && el.textContent.includes("⬇️ 下載精華配方檔"))
     ).toHaveLength(1);
+    expect(
+      prodRoot.queryAll((el) => el.tagName === "BUTTON" && el.textContent.includes("複製精華配方（傳給管理員）"))
+    ).toHaveLength(1);
+    expect(
+      prodRoot.queryAll((el) => el.className === "reel-teammate-guide")
+    ).toHaveLength(1);
+    // 開發維護模式（enableCloudPublish: true）不渲染隊友送件說明卡，且保留 Python CLI
+    expect(rootEl.findById("reel-cli-command")).not.toBeNull();
+    expect(
+      rootEl.queryAll((el) => el.tagName === "BUTTON" && el.textContent.includes("複製剪片指令"))
+    ).toHaveLength(1);
+    expect(
+      rootEl.queryAll((el) => el.className === "reel-teammate-guide")
+    ).toHaveLength(0);
+  });
+});
+
+describe("方案 2：隊友配方送交介面與 formatTeammateSubmissionText", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  function makeSubmissionTestDom() {
+    class FakeNode {
+      parentNode: FakeElement | null = null;
+    }
+    class FakeText extends FakeNode {
+      constructor(public data: string) {
+        super();
+      }
+      get textContent(): string {
+        return this.data;
+      }
+    }
+    class FakeFragment extends FakeNode {
+      children: FakeNode[] = [];
+      append(...nodes: Array<FakeNode | string>): void {
+        for (const n of nodes) {
+          this.children.push(typeof n === "string" ? new FakeText(n) : n);
+        }
+      }
+    }
+    class FakeElement extends FakeNode {
+      tagName: string;
+      id = "";
+      className = "";
+      type = "";
+      value = "";
+      placeholder = "";
+      checked = false;
+      disabled = false;
+      hidden = false;
+      readOnly = false;
+      tabIndex = 0;
+      href = "";
+      target = "";
+      rel = "";
+      innerHTML = "";
+      style: Record<string, string> = {};
+      attrs = new Map<string, string>();
+      children: FakeNode[] = [];
+      listeners = new Map<string, Array<(ev: Event) => void>>();
+
+      constructor(tag: string) {
+        super();
+        this.tagName = tag.toUpperCase();
+      }
+      get textContent(): string {
+        return this.children
+          .map((c) => (c instanceof FakeText || c instanceof FakeElement ? c.textContent : ""))
+          .join("");
+      }
+      set textContent(val: string) {
+        this.children = val ? [new FakeText(val)] : [];
+      }
+      setAttribute(k: string, v: string): void {
+        this.attrs.set(k, v);
+        if (k === "id") this.id = v;
+      }
+      getAttribute(k: string): string | null {
+        return this.attrs.get(k) ?? null;
+      }
+      removeAttribute(k: string): void {
+        this.attrs.delete(k);
+      }
+      append(...nodes: Array<FakeNode | string>): void {
+        for (const n of nodes) {
+          if (n instanceof FakeFragment) {
+            for (const fc of n.children) this.append(fc);
+          } else {
+            const node = typeof n === "string" ? new FakeText(n) : n;
+            node.parentNode = this;
+            this.children.push(node);
+          }
+        }
+      }
+      replaceChildren(...nodes: Array<FakeNode | string>): void {
+        this.children = [];
+        this.append(...nodes);
+      }
+      addEventListener(type: string, fn: (ev: Event) => void): void {
+        const list = this.listeners.get(type) ?? [];
+        list.push(fn);
+        this.listeners.set(type, list);
+      }
+      dispatch(type: string, extra: Record<string, unknown> = {}): void {
+        const ev = { type, target: this, preventDefault: vi.fn(), ...extra } as unknown as Event;
+        for (const fn of this.listeners.get(type) ?? []) {
+          fn(ev);
+        }
+      }
+      findById(targetId: string): FakeElement | null {
+        if (this.id === targetId) return this;
+        for (const c of this.children) {
+          if (c instanceof FakeElement) {
+            const hit = c.findById(targetId);
+            if (hit) return hit;
+          }
+        }
+        return null;
+      }
+      queryAll(pred: (el: FakeElement) => boolean, out: FakeElement[] = []): FakeElement[] {
+        if (pred(this)) out.push(this);
+        for (const c of this.children) {
+          if (c instanceof FakeElement) c.queryAll(pred, out);
+        }
+        return out;
+      }
+    }
+
+    const body = new FakeElement("body");
+    vi.stubGlobal("document", {
+      activeElement: null,
+      body,
+      createElement: (tag: string) => new FakeElement(tag),
+      createTextNode: (t: string) => new FakeText(t),
+      createDocumentFragment: () => new FakeFragment(),
+      getElementById: (id: string) => body.findById(id),
+    });
+    vi.stubGlobal("window", {
+      CommandEvent: class {},
+      setTimeout: globalThis.setTimeout.bind(globalThis),
+      clearTimeout: globalThis.clearTimeout.bind(globalThis),
+    });
+    vi.stubGlobal("HTMLElement", FakeElement);
+    vi.stubGlobal("HTMLButtonElement", FakeElement);
+    vi.stubGlobal("HTMLInputElement", FakeElement);
+    vi.stubGlobal("HTMLTextAreaElement", FakeElement);
+    vi.stubGlobal("Element", FakeElement);
+
+    return { body };
+  }
+
+  it("formatTeammateSubmissionText 空清單回傳空字串，有片段時末行輸出可解析單行 JSON", () => {
+    const store = new HighlightsStore({ storage: null });
+    store.hydrate(SAMPLE_DATASET);
+    expect(formatTeammateSubmissionText(store.buildRecipe(), [])).toBe("");
+
+    store.addToCart(["101_PA01", "101_PA05"]);
+    store.setClipTrim("101_PA01", { start_delta_s: -2, end_delta_s: 3 }); // 15 + 5 = 20, + 12 = 32s
+    const bundle = store.buildRecipe({
+      title: "甲〇一 長打精選",
+      aspect: "9:16",
+      vertical_fit: "zoom_4_5",
+      mode: "showcase",
+      fps: 60,
+    });
+    const text = formatTeammateSubmissionText(
+      bundle,
+      store.getCartItems(),
+      (id) => store.getClipTrim(id)
+    );
+    expect(text).toContain("【台中小海盜 精華剪輯申請】");
+    expect(text).toContain("標題：甲〇一 長打精選");
+    expect(text).toContain("個人精華（甲〇一）");
+    expect(text).toContain("共 2 球・預估 0:32（含 1 球秒數微調）");
+    expect(text).toContain("規格：9:16・Showcase・60fps・zoom_4_5");
+
+    const lines = text.split("\n");
+    const lastLine = lines[lines.length - 1]!;
+    expect(lastLine).toBe(bundle.compactJson);
+    const parsed = JSON.parse(lastLine);
+    expect(parsed.schema_version).toBe("1.1");
+    expect(parsed.clip_trims).toEqual({
+      "101_PA01": { start_delta_s: -2, end_delta_s: 3 },
+    });
+  });
+
+  it("createReelCart 隊友模式空車停用、即時同步表單與中文 IME，並隱藏 Python CLI", () => {
+    const { body } = makeSubmissionTestDom();
+    const store = new HighlightsStore({ storage: null });
+    store.hydrate(SAMPLE_DATASET);
+
+    const cart = createReelCart({
+      store,
+      onPlayCart: vi.fn(),
+      enableCloudPublish: false,
+      getShareBaseUrl: () => "https://example.github.io/pirates/",
+    });
+    const rootEl = cart.element as unknown as ReturnType<typeof makeSubmissionTestDom>["body"];
+    body.append(rootEl);
+
+    const subSource = rootEl.findById("reel-teammate-submission")!;
+    const subBtn = rootEl.queryAll(
+      (el) => el.getAttribute("commandfor") === "reel-teammate-submission"
+    )[0]!;
+    const titleInput = rootEl.queryAll(
+      (el) => el.tagName === "INPUT" && el.type === "text"
+    )[0]!;
+    const selects = rootEl.queryAll((el) => el.tagName === "SELECT");
+    const modeSelect = selects[0]!;
+    const aspectSelect = selects[1]!;
+
+    // 空車停用
+    expect(subBtn.disabled).toBe(true);
+    expect(subSource.value).toBe("");
+    expect(rootEl.textContent).not.toContain("python scripts/build_player_reel.py");
+
+    // 加入片段後自動產生送件文字並啟用按鈕
+    store.addToCart(["101_PA01", "101_PA05"]);
+    cart.render();
+    expect(subBtn.disabled).toBe(false);
+    expect(subSource.value).toContain("共 2 球・預估 0:27");
+
+    // 中文 IME 組字中不觸發更新
+    const prevVal = subSource.value;
+    titleInput.value = "ㄍㄠ";
+    titleInput.dispatch("input", { isComposing: true });
+    expect(subSource.value).toBe(prevVal);
+
+    // 組字結束與切換下拉選單立即同步
+    titleInput.value = "高〇展年度精華";
+    titleInput.dispatch("compositionend");
+    modeSelect.value = "fast";
+    modeSelect.dispatch("change");
+    aspectSelect.value = "9:16";
+    aspectSelect.dispatch("change");
+
+    expect(subSource.value).toContain("標題：高〇展年度精華");
+    expect(subSource.value).toContain("規格：9:16・Fast・30fps");
+    const jsonLine = subSource.value.split("\n").pop()!;
+    const parsed = JSON.parse(jsonLine);
+    expect(parsed.title).toBe("高〇展年度精華");
+    expect(parsed.mode).toBe("fast");
+    expect(parsed.aspect).toBe("9:16");
+
+    // 清空剪輯車後再次停用並清空文字
+    store.clearCart();
+    cart.render();
+    expect(subBtn.disabled).toBe(true);
+    expect(subSource.value).toBe("");
   });
 });
 
