@@ -16,6 +16,7 @@ import {
 } from "./components/filter-bar";
 import { createHeader } from "./components/header";
 import { createHighlightDrawer } from "./components/highlight-drawer";
+import { createInlineReelStage } from "./components/inline-reel-stage";
 import { createTabs } from "./components/tabs";
 import { preloadYoutubeIframeApi } from "./components/youtube-player";
 import {
@@ -128,10 +129,44 @@ function mountApp(
   let currentIndex = createDatasetIndex(dataset);
   const store = new AppStore(dataset);
   const highlightsStore = preloadedHighlights?.store ?? new HighlightsStore();
+  let inlineReelStage!: ReturnType<typeof createInlineReelStage>;
   const highlightDrawer = createHighlightDrawer({
     store: highlightsStore,
     enableCloudPublish: import.meta.env.DEV,
+    onSwitchToInlineStage: (handoff) => {
+      inlineReelStage.open(handoff);
+    },
   });
+  inlineReelStage = createInlineReelStage({
+    store: highlightsStore,
+    onReturnToDrawer: (handoff) => {
+      highlightDrawer.openWithQueue(
+        handoff.clips,
+        handoff.title,
+        handoff.currentIndex,
+        {
+          isSharedQueue: handoff.isSharedQueue,
+          sharedReadOnlyTrims: handoff.sharedReadOnlyTrims,
+          missingCount: handoff.missingCount,
+          preferMutedAutoplay: false,
+          resumeStartSec: handoff.resumeStartSec,
+          autoAdvance: handoff.autoAdvance,
+        }
+      );
+    },
+  });
+
+  const openDrawerQueue: typeof highlightDrawer.openWithQueue = (
+    clips,
+    title,
+    startIndex = 0,
+    openOpts
+  ) => {
+    if (inlineReelStage.isOpen()) {
+      inlineReelStage.close();
+    }
+    highlightDrawer.openWithQueue(clips, title, startIndex, openOpts);
+  };
 
   const overviewView = createOverviewView();
   const leaderboardsView = createLeaderboardsView({
@@ -165,9 +200,10 @@ function mountApp(
       store.setState({ selectedPlayerUid: playerUid });
     },
     onOpenClipsQueue: (clips, title, startIndex = 0) => {
-      highlightDrawer.openWithQueue(clips, title, startIndex);
+      openDrawerQueue(clips, title, startIndex);
     },
     onOpenCart: () => {
+      if (inlineReelStage.isOpen()) inlineReelStage.close();
       highlightDrawer.openCart();
     },
   });
@@ -185,7 +221,7 @@ function mountApp(
         const title = first
           ? `${first.game.date} vs ${first.game.opponent} 精華連播`
           : "單場精華連播";
-        highlightDrawer.openWithQueue(clips, title, 0);
+        openDrawerQueue(clips, title, 0);
       };
       if (highlightsStore.isSharded()) {
         void highlightsStore.loadMatchSeason(matchId).then(openQueue);
@@ -246,7 +282,7 @@ function mountApp(
   const playerClipsView = createPlayerClipsView({
     highlightsStore,
     onOpenClipsQueue: (clips, title, startIndex = 0) => {
-      highlightDrawer.openWithQueue(clips, title, startIndex);
+      openDrawerQueue(clips, title, startIndex);
     },
     onSelectPlayer: (playerUid) => {
       store.setState({ selectedPlayerUid: playerUid });
@@ -332,7 +368,12 @@ function mountApp(
   const main = document.createElement("main");
   main.id = "main-content";
   main.className = "app-main";
-  main.append(filterBar.desktopElement, emptyBanner, tabs.element);
+  main.append(
+    inlineReelStage.element,
+    filterBar.desktopElement,
+    emptyBanner,
+    tabs.element
+  );
 
   const footer = document.createElement("footer");
   footer.className = "site-footer";
@@ -494,7 +535,7 @@ function mountApp(
     lastOpenedSharedHash = rawHash;
     const resolved = await highlightsStore.resolveSharedReelClips(decoded);
     if (resolved.clips.length === 0) return;
-    highlightDrawer.openWithQueue(resolved.clips, resolved.title, 0, {
+    openDrawerQueue(resolved.clips, resolved.title, 0, {
       isSharedQueue: true,
       sharedReadOnlyTrims: resolved.trims,
       missingCount: resolved.missingCount,

@@ -25,6 +25,10 @@ import {
   type StorageLike,
 } from "../core/highlights-store";
 import { createHighlightDrawer } from "../components/highlight-drawer";
+import {
+  createInlineReelStage,
+  type ReelStageHandoff,
+} from "../components/inline-reel-stage";
 import { createReelCart } from "../components/reel-cart";
 import {
   parseStateFromSearch,
@@ -35,6 +39,7 @@ import {
   HighlightPlayerEngine,
   YOUTUBE_PLAYER_STATE,
   bindDialogClosePause,
+  clampPanOffset,
   createYoutubePlayerPanel,
   preconnectYoutubeOrigins,
   type EngineTimerApi,
@@ -2453,5 +2458,445 @@ describe("方案 1：精華連播分享連結（#share_reel=）編解碼、分�
       "preconnect:https://www.youtube.com",
       "preconnect:https://i.ytimg.com",
     ]);
+  });
+});
+
+describe("手機觀看播放佇列縮放改善（Phase 1 縮放平移 / Phase 2 雙軌全螢幕劇院 / Phase 3 頁面檢視交接）", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  function makeZoomTestDom() {
+    class FakeNode {
+      parentNode: FakeElement | null = null;
+    }
+    class FakeText extends FakeNode {
+      constructor(public data: string) {
+        super();
+      }
+      get textContent(): string {
+        return this.data;
+      }
+    }
+    class FakeFragment extends FakeNode {
+      children: FakeNode[] = [];
+      append(...nodes: Array<FakeNode | string>): void {
+        for (const n of nodes) {
+          this.children.push(typeof n === "string" ? new FakeText(n) : n);
+        }
+      }
+    }
+    class FakeElement extends FakeNode {
+      tagName: string;
+      id = "";
+      className = "";
+      type = "";
+      value = "";
+      placeholder = "";
+      checked = false;
+      disabled = false;
+      hidden = false;
+      open = false;
+      readOnly = false;
+      allowFullscreen = false;
+      tabIndex = 0;
+      href = "";
+      target = "";
+      rel = "";
+      innerHTML = "";
+      returnValue = "";
+      dataset: Record<string, string> = {};
+      style: Record<string, string> = {};
+      attrs = new Map<string, string>();
+      children: FakeNode[] = [];
+      listeners = new Map<string, Array<(ev: Event) => void>>();
+      requestFullscreen?: () => Promise<void>;
+
+      constructor(tag: string) {
+        super();
+        this.tagName = tag.toUpperCase();
+      }
+      get textContent(): string {
+        return this.children
+          .map((c) => (c instanceof FakeText || c instanceof FakeElement ? c.textContent : ""))
+          .join("");
+      }
+      set textContent(val: string) {
+        this.children = val ? [new FakeText(val)] : [];
+      }
+      setAttribute(k: string, v: string): void {
+        this.attrs.set(k, v);
+        if (k === "id") this.id = v;
+      }
+      getAttribute(k: string): string | null {
+        return this.attrs.get(k) ?? null;
+      }
+      removeAttribute(k: string): void {
+        this.attrs.delete(k);
+      }
+      getBoundingClientRect() {
+        return { width: 400, height: 225, left: 0, top: 0, right: 400, bottom: 225 };
+      }
+      append(...nodes: Array<FakeNode | string>): void {
+        for (const n of nodes) {
+          if (n instanceof FakeFragment) {
+            for (const fc of n.children) this.append(fc);
+          } else {
+            const node = typeof n === "string" ? new FakeText(n) : n;
+            node.parentNode = this;
+            this.children.push(node);
+          }
+        }
+      }
+      replaceChildren(...nodes: Array<FakeNode | string>): void {
+        this.children = [];
+        this.append(...nodes);
+      }
+      addEventListener(type: string, fn: (ev: Event) => void): void {
+        const list = this.listeners.get(type) ?? [];
+        list.push(fn);
+        this.listeners.set(type, list);
+      }
+      removeEventListener(type: string, fn: (ev: Event) => void): void {
+        const list = this.listeners.get(type);
+        if (!list) return;
+        this.listeners.set(type, list.filter((item) => item !== fn));
+      }
+      dispatch(type: string, extra: Record<string, unknown> = {}): Event {
+        let defaultPrevented = false;
+        const ev = {
+          type,
+          target: this,
+          preventDefault: () => {
+            defaultPrevented = true;
+          },
+          get defaultPrevented() {
+            return defaultPrevented;
+          },
+          ...extra,
+        } as unknown as Event;
+        for (const fn of this.listeners.get(type) ?? []) {
+          fn(ev);
+        }
+        return ev;
+      }
+      showModal(): void {
+        this.open = true;
+      }
+      close(): void {
+        this.open = false;
+        this.dispatch("close");
+      }
+      contains(target: unknown): boolean {
+        if (target === this) return true;
+        for (const c of this.children) {
+          if (c instanceof FakeElement && c.contains(target)) return true;
+        }
+        return false;
+      }
+      focus(): void {}
+      scrollIntoView(): void {}
+      findById(targetId: string): FakeElement | null {
+        if (this.id === targetId) return this;
+        for (const c of this.children) {
+          if (c instanceof FakeElement) {
+            const hit = c.findById(targetId);
+            if (hit) return hit;
+          }
+        }
+        return null;
+      }
+      queryAll(pred: (el: FakeElement) => boolean, out: FakeElement[] = []): FakeElement[] {
+        if (pred(this)) out.push(this);
+        for (const c of this.children) {
+          if (c instanceof FakeElement) c.queryAll(pred, out);
+        }
+        return out;
+      }
+    }
+
+    const body = new FakeElement("body");
+    const fakeDoc = {
+      activeElement: null,
+      body,
+      fullscreenElement: null as unknown,
+      createElement: (tag: string) => new FakeElement(tag),
+      createTextNode: (t: string) => new FakeText(t),
+      createDocumentFragment: () => new FakeFragment(),
+      getElementById: (id: string) => body.findById(id),
+      querySelector: () => null,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      exitFullscreen: vi.fn().mockResolvedValue(undefined),
+    };
+    vi.stubGlobal("document", fakeDoc);
+    vi.stubGlobal("window", {
+      CommandEvent: class {},
+      location: { origin: "https://example.github.io" },
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      setTimeout: globalThis.setTimeout.bind(globalThis),
+      clearTimeout: globalThis.clearTimeout.bind(globalThis),
+    });
+    vi.stubGlobal("HTMLElement", FakeElement);
+    vi.stubGlobal("HTMLButtonElement", FakeElement);
+    vi.stubGlobal("HTMLInputElement", FakeElement);
+    vi.stubGlobal("HTMLTextAreaElement", FakeElement);
+    vi.stubGlobal("HTMLDialogElement", { prototype: { closedBy: "" } });
+    vi.stubGlobal("Element", FakeElement);
+
+    return { body, fakeDoc, FakeElement };
+  }
+
+  it("clampPanOffset 精準夾限四方向邊界、1× 歸零且無 -0", () => {
+    expect(clampPanOffset({ x: 50, y: -50 }, 1, 400, 200)).toEqual({ x: 0, y: 0 });
+    expect(clampPanOffset({ x: 50, y: -50 }, 2, 0, 200)).toEqual({ x: 0, y: 0 });
+    // 1.5x -> maxX = 400 * 0.5 / 2 = 100, maxY = 200 * 0.5 / 2 = 50
+    expect(clampPanOffset({ x: 180, y: -90 }, 1.5, 400, 200)).toEqual({ x: 100, y: -50 });
+    expect(clampPanOffset({ x: -180, y: 90 }, 1.5, 400, 200)).toEqual({ x: -100, y: 50 });
+    // 2x -> maxX = 200, maxY = 100
+    const res = clampPanOffset({ x: -0, y: 40 }, 2, 400, 200);
+    expect(Object.is(res.x, -0)).toBe(false);
+    expect(res).toEqual({ x: 0, y: 40 });
+  });
+
+  it("播放器縮放循環 1×→1.5×→2×→1×、鍵盤平移、切球保留倍率與復位歸零", () => {
+    const { body } = makeZoomTestDom();
+    const panel = createYoutubePlayerPanel();
+    const rootEl = panel.element as unknown as ReturnType<typeof makeZoomTestDom>["body"];
+    body.append(rootEl);
+
+    const clips = makeClipsFromSample().slice(0, 2);
+    panel.playQueue(clips, 0, false);
+
+    const stage = rootEl.queryAll((el) => el.className === "yt-player-stage")[0]!;
+    const panLayer = rootEl.queryAll((el) => el.className === "yt-pan-layer")[0]!;
+    const resetPill = rootEl.queryAll((el) => el.className === "yt-zoom-reset-pill")[0]!;
+    const zoomBtn = rootEl.queryAll((el) => el.className.includes("yt-zoom-btn"))[0]!;
+
+    // 初始 1x：隱藏平移層與復位鈕
+    expect(panLayer.hidden).toBe(true);
+    expect(resetPill.hidden).toBe(true);
+    expect(zoomBtn.getAttribute("aria-pressed")).toBe("false");
+
+    // 切換 1.5x
+    zoomBtn.dispatch("click");
+    expect(zoomBtn.textContent).toBe("🔍 1.5×");
+    expect(zoomBtn.getAttribute("aria-pressed")).toBe("true");
+    expect(panLayer.hidden).toBe(false);
+    expect(resetPill.hidden).toBe(false);
+    expect(stage.style.transform).toBe("translate3d(0px, 0px, 0) scale(1.5)");
+
+    // 鍵盤方向鍵平移（向右按鍵畫面左移 -40px）
+    panLayer.dispatch("keydown", { key: "ArrowRight" });
+    expect(stage.style.transform).toBe("translate3d(-40px, 0px, 0) scale(1.5)");
+
+    // 切換至 2x 並驗證切球保留倍率
+    zoomBtn.dispatch("click");
+    expect(zoomBtn.textContent).toBe("🔍 2×");
+    panel.engine.next();
+    expect(zoomBtn.textContent).toBe("🔍 2×");
+    expect(panLayer.hidden).toBe(false);
+
+    // 點擊復位膠囊立即歸回 1x
+    resetPill.dispatch("click");
+    expect(zoomBtn.textContent).toBe("🔍 1×");
+    expect(stage.style.transform).toBe("");
+    expect(panLayer.hidden).toBe(true);
+    expect(resetPill.hidden).toBe(true);
+
+    // 再次放大後按鍵盤 0 鍵復位
+    zoomBtn.dispatch("click");
+    panLayer.dispatch("keydown", { key: "0" });
+    expect(zoomBtn.textContent).toBe("🔍 1×");
+
+    panel.destroy();
+  });
+
+  it("雙軌全螢幕：YT.Player 含 fs:1/allowFullscreen，原生 API 與 iOS 劇院降級＋Esc 優先退出正常", async () => {
+    const { body } = makeZoomTestDom();
+    const playerConfigs: Array<{
+      playerVars?: Record<string, string | number>;
+      events?: {
+        onReady?: (ev: { target: YoutubePlayerAdapter & { getIframe: () => HTMLElement } }) => void;
+      };
+    }> = [];
+    const fake = makeFakeAdapter();
+    const fakeIframe = document.createElement("iframe") as unknown as ReturnType<
+      typeof makeZoomTestDom
+    >["body"];
+
+    vi.stubGlobal("window", {
+      CommandEvent: class {},
+      location: { origin: "https://example.github.io" },
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      YT: {
+        Player: class {
+          constructor(_el: unknown, cfg: (typeof playerConfigs)[number]) {
+            playerConfigs.push(cfg);
+            cfg.events?.onReady?.({
+              target: {
+                ...fake.adapter,
+                getIframe: () => fakeIframe as unknown as HTMLElement,
+              },
+            });
+          }
+        },
+      },
+      setTimeout: globalThis.setTimeout.bind(globalThis),
+      clearTimeout: globalThis.clearTimeout.bind(globalThis),
+    });
+
+    // A. 支援 requestFullscreen 時呼叫原生 API
+    const nativePanel = createYoutubePlayerPanel();
+    const nativeRoot = nativePanel.element as unknown as ReturnType<typeof makeZoomTestDom>["body"];
+    const reqFs = vi.fn().mockResolvedValue(undefined);
+    nativeRoot.requestFullscreen = reqFs;
+    body.append(nativeRoot);
+    nativePanel.playQueue(makeClipsFromSample().slice(0, 1), 0, true);
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(playerConfigs[0]?.playerVars?.fs).toBe(1);
+    expect(fakeIframe.allowFullscreen).toBe(true);
+    expect(fakeIframe.getAttribute("allow")).toContain("fullscreen");
+
+    const nativeFsBtn = nativeRoot.queryAll((el) => el.className.includes("yt-fullscreen-btn"))[0]!;
+    nativeFsBtn.dispatch("click");
+    expect(reqFs).toHaveBeenCalledTimes(1);
+    nativePanel.destroy();
+
+    // B. 不支援 requestFullscreen 時自動切換劇院模式，按 cancel 優先退出劇院不關抽屜
+    const store = new HighlightsStore({ storage: null });
+    store.hydrate(SAMPLE_DATASET);
+    const drawer = createHighlightDrawer({ store, enableCloudPublish: false });
+    const dialogEl = drawer.element as unknown as ReturnType<typeof makeZoomTestDom>["body"];
+    body.append(dialogEl);
+
+    drawer.openWithQueue(makeClipsFromSample().slice(0, 2), "劇院測試", 0, {
+      isSharedQueue: true,
+    });
+    const drawerFsBtn = dialogEl.queryAll((el) => el.className.includes("yt-fullscreen-btn"))[0]!;
+    drawerFsBtn.dispatch("click");
+    expect(dialogEl.dataset.theater).toBe("true");
+    expect(drawerFsBtn.getAttribute("aria-pressed")).toBe("true");
+
+    const cancelEv = dialogEl.dispatch("cancel");
+    expect(cancelEv.defaultPrevented).toBe(true);
+    expect(dialogEl.dataset.theater).toBeUndefined();
+    expect(dialogEl.open).toBe(true);
+
+    // 關閉抽屜會重置劇院與縮放
+    drawerFsBtn.dispatch("click");
+    expect(dialogEl.dataset.theater).toBe("true");
+    const drawerZoomBtn = dialogEl.queryAll((el) => el.className.includes("yt-zoom-btn"))[0]!;
+    drawerZoomBtn.dispatch("click");
+    drawer.close();
+    expect(dialogEl.dataset.theater).toBeUndefined();
+    expect(drawerZoomBtn.textContent).toBe("🔍 1×");
+
+    drawer.destroy();
+  });
+
+  it("HighlightPlayerEngine 支援 resumeStartSec 一次性續播並夾限於合法片段範圍", () => {
+    const clips = makeClipsFromSample().slice(0, 2); // 101_PA01 (10..25), 101_PA05 (80..92)
+    const fake = makeFakeAdapter();
+    const timers = new FakeTimers();
+    const engine = new HighlightPlayerEngine({ adapter: fake.adapter, timers });
+
+    engine.loadQueue(clips, 0, true, { resumeStartSec: 17.5 });
+    expect(fake.calls.loadVideoById[0]).toEqual({
+      videoId: "vidAAA00001",
+      startSeconds: 17.5,
+    });
+
+    // 推進下一球時不可殘留前次 resumeStartSec
+    engine.next();
+    expect(fake.calls.seekTo[0]).toEqual({ seconds: 80, allowSeekAhead: true });
+
+    // 超出範圍之續播秒數應夾限至 [clipStart, clipEnd - 0.5]
+    engine.loadQueue(clips, 1, true, { resumeStartSec: 999 });
+    expect(fake.calls.seekTo[1]).toEqual({ seconds: 91.5, allowSeekAhead: true });
+  });
+
+  it("抽屜 ↔ inlineReelStage 雙向狀態交接：保留球次與唯讀微調且不污染 localStorage", () => {
+    const { body } = makeZoomTestDom();
+    const storage = new MemoryStorage();
+    const store = new HighlightsStore({ storage });
+    store.hydrate(SAMPLE_DATASET);
+
+    const captured: { handoff: ReelStageHandoff | null } = { handoff: null };
+    let stageCtrl!: ReturnType<typeof createInlineReelStage>;
+    const drawer = createHighlightDrawer({
+      store,
+      enableCloudPublish: false,
+      onSwitchToInlineStage: (handoff) => {
+        captured.handoff = handoff;
+        stageCtrl.open(handoff);
+      },
+    });
+    stageCtrl = createInlineReelStage({
+      store,
+      onReturnToDrawer: (handoff) => {
+        drawer.openWithQueue(handoff.clips, handoff.title, handoff.currentIndex, {
+          isSharedQueue: handoff.isSharedQueue,
+          sharedReadOnlyTrims: handoff.sharedReadOnlyTrims,
+          missingCount: handoff.missingCount,
+          preferMutedAutoplay: false,
+          resumeStartSec: handoff.resumeStartSec,
+          autoAdvance: handoff.autoAdvance,
+        });
+      },
+    });
+
+    const dialogEl = drawer.element as unknown as ReturnType<typeof makeZoomTestDom>["body"];
+    const stageEl = stageCtrl.element as unknown as ReturnType<typeof makeZoomTestDom>["body"];
+    body.append(stageEl, dialogEl);
+
+    const clips = [store.getClipById("101_PA01")!, store.getClipById("101_PA05")!];
+    drawer.openWithQueue(clips, "分享交接測試", 1, {
+      isSharedQueue: true,
+      sharedReadOnlyTrims: {
+        "101_PA01": { start_delta_s: -2, end_delta_s: 3 },
+      },
+      missingCount: 1,
+    });
+
+    expect(dialogEl.open).toBe(true);
+    expect(stageEl.hidden).toBe(true);
+    const trimsBefore = storage.getItem(REEL_CLIP_TRIMS_STORAGE_KEY);
+
+    // 點擊「⤢ 頁面檢視」
+    const switchBtn = dialogEl.queryAll((el) =>
+      el.className.includes("drawer-inline-switch-btn")
+    )[0]!;
+    expect(switchBtn.disabled).toBe(false);
+    switchBtn.dispatch("click");
+
+    expect(dialogEl.open).toBe(false);
+    expect(stageEl.hidden).toBe(false);
+    expect(stageCtrl.isOpen()).toBe(true);
+    expect(captured.handoff?.currentIndex).toBe(1);
+    expect(captured.handoff?.isSharedQueue).toBe(true);
+    expect(captured.handoff?.sharedReadOnlyTrims["101_PA01"]).toEqual({
+      start_delta_s: -2,
+      end_delta_s: 3,
+    });
+    expect(storage.getItem(REEL_CLIP_TRIMS_STORAGE_KEY)).toBe(trimsBefore);
+
+    // 點擊「↩ 回到抽屜」
+    const returnBtn = stageEl.queryAll(
+      (el) => el.tagName === "BUTTON" && el.textContent.includes("回到抽屜")
+    )[0]!;
+    returnBtn.dispatch("click");
+
+    expect(stageCtrl.isOpen()).toBe(false);
+    expect(stageEl.hidden).toBe(true);
+    expect(dialogEl.open).toBe(true);
+    expect(storage.getItem(REEL_CLIP_TRIMS_STORAGE_KEY)).toBe(trimsBefore);
+
+    drawer.destroy();
+    stageCtrl.destroy();
   });
 });

@@ -2,7 +2,7 @@
 
 > **建立日期**：2026-12-25  
 > **最後更新**：2026-12-26  
-> **版本狀態**：v1.3（**方案 1** `#share_reel=` 連播分享連結已於 `bbf2f2f` 實作，並於 v1.3 完成 **P0＋P1 播放流暢化與行動端自動播放改善**；**方案 2** 隊友公開模式送件介面已於 `33d0311` 實作；方案 3A / 3B / 4 維持規劃階段）  
+> **版本狀態**：v1.5（**方案 1** `#share_reel=` 連播分享連結已於 `bbf2f2f` 實作、P0＋P1 播放流暢化與行動端自動播放改善於 `e0ac9b0` 完成，並於 **v1.5 完成手機端畫面縮放／雙軌全螢幕與劇院滿版／頁面檢視模式 Phase 1＋2＋3**；**方案 2** 隊友公開模式送件介面已於 `33d0311` 實作；方案 3A / 3B / 4 維持規劃階段）  
 > **適用環境**：Vanilla TypeScript 前端（Vite 6 / MWG 1.0）＋ Python 3.11+ 剪輯引擎 ＋ GitHub Actions / Google Colab ＋ Cloudflare Worker（選配）＋ Windows 可攜式打包（選配）  
 > **核心目標**：釐清目前靜態網站與私有原始切片之權限邊界，並提供 4 套從「零後端即時分享」到「隊友本機離線出片」之完整可落地實作藍圖，供球隊依維運成本與使用頻率分階段導入。
 
@@ -147,6 +147,90 @@ npx.cmd modern-web-guidance@latest legacy-scan ./web/src
   - **LINE 內建瀏覽器（iOS / Android）**：確認於 WKWebView / Android WebView 下無卡死或黑屏，點擊封面或開聲鈕可正常接續連播。
   - **iOS 低耗電模式**：確認即使系統封鎖靜音自動播放，仍能即時呈現清楚的「▶ 開始連播」封面按鈕。
   - **4G 慢速網路跨場連播**：確認跨 `yt_id` 緩衝期間顯示「緩衝中…」而非誤報自動播放受阻，切球時佇列高亮切換順暢無明顯掉幀。
+
+### 6. 手機觀看播放佇列無法縮放畫面 — 根因與三方向實作計畫（v1.4 規劃）
+
+#### 6.1 根因摘要
+
+1. **YouTube 嵌入式 `<iframe>` 攔截觸控手勢**：播放器容器（[components.css](file:///c:/Users/chinl/OneDrive/文件/就是棒MWG/web/src/styles/components.css) `.yt-player-frame-wrap`）內嵌跨網域 YouTube `<iframe>`，其內部會攔截單擊／雙擊／長按等手勢，導致手指放在影片區雙指捏合時，外層手機瀏覽器收不到縮放手勢。
+2. **原生 `<dialog>` Modal（Top Layer）限制雙指縮放與平移**：抽屜使用 `dialog.showModal()` 並設定滿版 `position: fixed` 尺寸（`inline-size: min(100vw, 42rem)`、`block-size: 100dvh`）與內部 `overflow-y: auto`；在 iOS Safari、Android Chrome 尤其是 LINE 內建瀏覽器（WebView）中，容易讓頁面文字與清單的雙指縮放受阻或無法順暢平移。
+3. **`playsinline: 1` 與固定 `16:9` / `overflow: hidden` 外框限制放大行為**：為確保手機連播切球不中斷而啟用 `playsinline: 1`，在部分 iPhone／LINE 瀏覽器會讓 YouTube 原生全螢幕按鈕難以觸發或切球時退出全螢幕，且手機直拿時畫面偏小、缺少內建放大／劇院滿版切換。
+
+#### 6.2 三方向協同總覽
+
+| 階段 | 對應方向 | 狀態 | 核心解決痛點 | 適用情境 |
+| :--- | :--- | :--- | :--- | :--- |
+| **Phase 1** | **方向 1：播放器內建縮放（`1× / 1.5× / 2×`）＋ 拖曳平移** | ✅ 已實作（v1.5） | 繞過 YouTube `<iframe>` 攔截雙指捏合手勢 | 手機看打擊姿勢、守備接傳、邊線判決細節；切下一球維持放大 |
+| **Phase 2** | **方向 2：雙軌「⛶ 全螢幕／劇院滿版模式」** | ✅ 已實作（v1.5） | 解決手機直／橫拿 16:9 小框與 iOS／LINE 全螢幕按鈕失靈 | 橫屏滿版看整球、連播切換不中斷全螢幕 |
+| **Phase 3** | **方向 3：抽屜安全區優化 ＋ 「⤢ 頁面檢視」模式（脫離 Top Layer）** | ✅ 已實作（v1.5） | 解決滿版 `fixed` `<dialog>` 在手機／LINE 阻礙雙指縮放文字與介面 | 原生雙指縮放整個佇列文字、秒數微調面板與清單 |
+
+#### 6.3 分階段詳細設計與涉及檔案
+
+##### Phase 1 — 播放器內建畫面縮放（`1× / 1.5× / 2×`）＋ 拖曳平移
+
+- **純函式縮放計算**（新增於 [youtube-player.ts](file:///c:/Users/chinl/OneDrive/文件/就是棒MWG/web/src/components/youtube-player.ts)，支援 Vitest 離線單測）：
+  - 定義 `ZoomScale = 1 | 1.5 | 2` 與 `PanOffset = { x: number; y: number }`。
+  - 實作 `clampPanOffset(offset, scale, frameWidth, frameHeight)`：`maxX = Math.max(0, (frameWidth * (scale - 1)) / 2)`、`maxY = Math.max(0, (frameHeight * (scale - 1)) / 2)`，防止拖出黑邊。
+  - 切換倍率時自動重新 clamp 現有座標，切回 `1×` 時立即歸零。
+- **零衝突觸控手勢層（`.yt-pan-layer`）與控制列**：
+  - `1×` 時設為 `hidden`（完全不阻擋點擊與原生控制列）；`1.5× / 2×` 時顯示透明覆蓋層（底部預留約 `48px` 讓出 YouTube 進度條／播放控制列），僅於該層啟用 `touch-action: none`。
+  - 使用 Baseline Widely available 的 **Pointer Events**（`pointerdown` / `pointermove` / `pointerup` / `pointercancel` ＋ `setPointerCapture`）支援單指與滑鼠拖曳平移，並套用 `transform: translate3d(Xpx, Ypx, 0) scale(S)` 於內層 `.yt-player-stage`（避免直接對 `<iframe>` 變形引起閃爍）。
+  - 支援鍵盤微調視角（`tabindex="0"`、`aria-label` 說明方向鍵移動 `40px`、`0` 鍵歸位），並於右上角顯示 **「↺ 1× 復位」** 浮動按鈕（最小高度 `var(--target-size)`）。
+  - 於 `.yt-controls` 新增循環按鈕 **「🔍 1×」→「🔍 1.5×」→「🔍 2×」**；連播切球維持倍率與偏移，僅於關閉抽屜（`pauseOnClose`）時歸回 `1×`，視窗旋轉／縮放時透過 `ResizeObserver`（或 `resize`）重新 clamp。
+- **涉及檔案**：
+  - **[MODIFY]** [youtube-player.ts](file:///c:/Users/chinl/OneDrive/文件/就是棒MWG/web/src/components/youtube-player.ts)
+  - **[MODIFY]** [components.css](file:///c:/Users/chinl/OneDrive/文件/就是棒MWG/web/src/styles/components.css)
+
+##### Phase 2 — 雙軌「⛶ 全螢幕／劇院滿版模式」（含 iOS / LINE 降級）
+
+- **補齊原生全螢幕權限**：`playerVars` 明確設定 `fs: 1`；`onReady` 取得 `iframe` 後設定 `iframe.allowFullscreen = true`，並確保 `allow` 屬性含 `fullscreen`（保留原有 `autoplay; encrypted-media; picture-in-picture`）。
+- **雙軌控制鈕（`.yt-fullscreen-btn`）**：
+  - **軌跡 A（桌面 & Android Chrome — 原生 Fullscreen API）**：優先對整個 `.yt-player-panel` 呼叫 `requestFullscreen()`，讓全螢幕模式下仍可使用縮放、一鍵開聲與上下球連播，且切球不退出全螢幕；監聽 `fullscreenchange` 同步狀態並於 `destroy()` 移除監聽器。
+  - **軌跡 B（iOS Safari / LINE 內建瀏覽器 — 劇院滿版降級）**：不支援 `requestFullscreen` 或 Promise reject 時，透過回呼在 `<dialog>` 切換 `data-theater="true"`：隱藏 `.drawer-header`、`.drawer-tablist`、分享橫幅與下方佇列清單，讓播放器最大化置中（橫屏依 `100dvh` 計算 16:9，四邊預留 `env(safe-area-inset-*)` 安全區）。
+  - 監聽 `<dialog>` 之 `cancel` 事件：劇院模式開啟中按 `Escape` 時優先退出劇院模式回到一般抽屜，而非直接關閉整個抽屜；關閉抽屜時自動重置劇院模式。
+- **涉及檔案**：
+  - **[MODIFY]** [youtube-player.ts](file:///c:/Users/chinl/OneDrive/文件/就是棒MWG/web/src/components/youtube-player.ts)
+  - **[MODIFY]** [highlight-drawer.ts](file:///c:/Users/chinl/OneDrive/文件/就是棒MWG/web/src/components/highlight-drawer.ts)
+  - **[MODIFY]** [components.css](file:///c:/Users/chinl/OneDrive/文件/就是棒MWG/web/src/styles/components.css)
+
+##### Phase 3 — 抽屜安全區優化 ＋ 「⤢ 頁面檢視」模式（脫離 Top Layer）
+
+- **抽屜本身行動適配優化**：
+  - 嚴守 MWG `prevent-page-scroll-under-modal-dialog` 規範，保留 `dialog:modal { overscroll-behavior: contain; }` 與 `dialog::backdrop { overflow: hidden; overscroll-behavior: contain; }`。
+  - 為 `.drawer-header` 與 `.highlight-drawer-body` 補齊 `env(safe-area-inset-*)` 安全區內距，並將 `.highlight-drawer-shell` 上重複寫死的 `block-size: 100dvh; max-block-size: 100dvh;` 調整為 `block-size: 100%; min-block-size: 0;`，避免網址列伸縮或放大縮放時產生雙層高度計算錯位。
+- **新增「⤢ 頁面檢視（自由縮放）」切換模式**：
+  - 於抽屜標題列新增 **「⤢ 頁面檢視」** 按鈕；點擊後透過狀態交接（`queue`、`currentIndex`、目前播放秒數 `resumeSec`、分享模式旗標與唯讀微調）關閉 `<dialog>`，改將播放器與差異更新佇列渲染於主頁 `<main>` 頂部的一般文件流 `<section id="inline-reel-stage">`（非 `position: fixed`、非 Top Layer）。
+  - 使用者在 iOS Safari、Android Chrome 與 LINE 內建瀏覽器皆可原生雙指自由縮放文字、按鈕與佇列清單；頂部工具列提供 **「↩ 回到抽屜」** 與 **「✕ 關閉連播」**。
+  - 雙向切換採「狀態交接續播」而不硬搬運行中 `<iframe>` 節點，避免跨瀏覽器重載黑屏。
+- **涉及檔案**：
+  - **[MODIFY]** [highlight-drawer.ts](file:///c:/Users/chinl/OneDrive/文件/就是棒MWG/web/src/components/highlight-drawer.ts)
+  - **[NEW]** `web/src/components/inline-reel-stage.ts`
+  - **[MODIFY]** [main.ts](file:///c:/Users/chinl/OneDrive/文件/就是棒MWG/web/src/main.ts)
+  - **[MODIFY]** [components.css](file:///c:/Users/chinl/OneDrive/文件/就是棒MWG/web/src/styles/components.css)
+
+#### 6.4 MWG 合規防呆與風險對策
+
+- **不使用 Volatile API**：不採用單一引擎實驗性的 `scroll-axis-lock`（MWG `2d-panning` 已標記為 volatile），拖曳平移全面採用 Baseline Widely available 之 Pointer Events ＋ CSS `transform: translate3d() scale()`。
+- **不破壞 Modal 背景防滾動**：保留 `dialog:modal` 與 `dialog::backdrop` 之 `overscroll-behavior: contain` 與 `overflow: hidden`，禁止對 `html` / `body` 設定 `overflow: hidden` 或 `position: fixed`。
+- **跨瀏覽器 `<iframe>` 續播**：抽屜 ↔ 頁面檢視切換一律透過狀態交接（`queue`、`currentIndex`、`resumeSec`）重建並跳轉續播，避免 Safari / Chrome 因搬動執行中 `<iframe>` 造成白屏重載。
+- **觸控目標與安全區**：所有新增按鈕最小尺寸綁定 `var(--target-size)`（觸控裝置 `44×44px`），貼邊工具列均套用 `env(safe-area-inset-*)`，鍵盤 `:focus-visible` 提供 `3px` 高對比外框。
+
+#### 6.5 單元測試與驗證計畫
+
+- **Vitest 單元測試（[highlights.test.ts](file:///c:/Users/chinl/OneDrive/文件/就是棒MWG/web/src/tests/highlights.test.ts)）**：
+  - `clampPanOffset()` 邊界夾限：`1×` 恆為 `(0, 0)`，`1.5×` 與 `2×` 在四方向超界皆精準夾限不露黑邊。
+  - 縮放循環切換：`1× → 1.5× → 2× → 1×`，驗證 `.yt-pan-layer` 顯隱狀態、切球維持倍率、關閉抽屜重置為 `1×`。
+  - 雙軌全螢幕：支援 `requestFullscreen` 時呼叫原生 API；不支援或 reject 時切換 `data-theater="true"`，且 `cancel` 事件優先退出劇院模式而非關閉抽屜。
+  - 抽屜 ↔ 頁面檢視交接：保留 `queue`、`currentIndex` 與唯讀分享微調，不污染訪客 `localStorage`。
+  - `YT.Player` 建立設定：驗證 `playerVars.fs === 1` 與 `iframe.allowFullscreen === true`。
+- **強制驗證閘道（依 `AGENTS.md`）**：
+  ```powershell
+  Set-Location web; npm.cmd run typecheck; npm.cmd test; npm.cmd run build
+  Set-Location ..; npx.cmd modern-web-guidance@latest legacy-scan ./web/src
+  ```
+- **手機實機驗證清單**：
+  - **iPhone Safari & LINE 內建瀏覽器**：驗證 `1.5× / 2×` 單指拖曳看細節（切球維持放大且底部進度條可點）、劇院滿版橫拿不撞動態島／底部手勢條、切換「⤢ 頁面檢視」後可原生雙指縮放文字與佇列清單。
+  - **Android Chrome**：驗證原生全螢幕下切球不退出全螢幕，且縮放與連播控制列皆可正常操作。
 
 ---
 

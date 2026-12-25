@@ -40,9 +40,43 @@ export interface YoutubePlayerAdapter {
   destroy: () => void;
 }
 
+export type ZoomScale = 1 | 1.5 | 2;
+
+export interface PanOffset {
+  x: number;
+  y: number;
+}
+
+export const ZOOM_SCALES: readonly ZoomScale[] = [1, 1.5, 2];
+
+/** 依容器尺寸與縮放倍率夾限平移距離，避免拖出黑邊且消除 -0 */
+export function clampPanOffset(
+  offset: PanOffset,
+  scale: number,
+  frameWidth: number,
+  frameHeight: number
+): PanOffset {
+  if (!Number.isFinite(scale) || scale <= 1 || frameWidth <= 0 || frameHeight <= 0) {
+    return { x: 0, y: 0 };
+  }
+  const maxX = Math.max(0, (frameWidth * (scale - 1)) / 2);
+  const maxY = Math.max(0, (frameHeight * (scale - 1)) / 2);
+  const clampAxis = (v: number, limit: number): number => {
+    const safe = Number.isFinite(v) ? v : 0;
+    const clamped = Math.max(-limit, Math.min(limit, safe));
+    return clamped === 0 ? 0 : Math.round(clamped * 100) / 100;
+  };
+  return {
+    x: clampAxis(offset.x, maxX),
+    y: clampAxis(offset.y, maxY),
+  };
+}
+
 export interface LoadQueueOptions {
   /** 是否優先以靜音方式自動播放（適用於分享連結無使用者手勢之冷啟動） */
   preferMutedAutoplay?: boolean;
+  /** 一次性續播起點秒數（例如抽屜 ↔ 頁面檢視交接），會夾限於該球合法區間內 */
+  resumeStartSec?: number;
 }
 
 export interface HighlightPlayerSnapshot {
@@ -113,6 +147,7 @@ export class HighlightPlayerEngine {
   private loadedVideoId: string | null = null;
   private awaitingSeekLanding = false;
   private seekStartedAtMs = 0;
+  private pendingResumeStartSec: number | null = null;
   private consecutiveErrors = 0;
   private lastErrorCode: number | null = null;
   private readonly errorClipIds = new Set<string>();
@@ -215,6 +250,12 @@ export class HighlightPlayerEngine {
     this.consecutiveErrors = 0;
     this.lastErrorCode = null;
     this.awaitingSeekLanding = false;
+    this.pendingResumeStartSec =
+      typeof opts?.resumeStartSec === "number" &&
+      Number.isFinite(opts.resumeStartSec) &&
+      opts.resumeStartSec >= 0
+        ? opts.resumeStartSec
+        : null;
     this.mutedAutoplay = Boolean(opts?.preferMutedAutoplay);
     if (!this.mutedAutoplay && this.adapter?.isMuted?.()) {
       this.adapter.unMute?.();
@@ -264,8 +305,16 @@ export class HighlightPlayerEngine {
 
     this.transition("LOADING_CLIP");
     const pb = this.resolvePlayback(clip);
-    const startSec = Math.max(0, pb.startSec);
-    const clipEnd = startSec + Math.max(1, pb.durationSec);
+    const clipStart = Math.max(0, pb.startSec);
+    const clipEnd = clipStart + Math.max(1, pb.durationSec);
+    let startSec = clipStart;
+    if (this.pendingResumeStartSec !== null) {
+      startSec = Math.max(
+        clipStart,
+        Math.min(this.pendingResumeStartSec, Math.max(clipStart, clipEnd - 0.5))
+      );
+      this.pendingResumeStartSec = null;
+    }
     const needsReload = this.loadedVideoId !== pb.videoId;
 
     if (this.mutedAutoplay) {
@@ -456,6 +505,7 @@ export class HighlightPlayerEngine {
   pauseOnClose(): void {
     this.clearTimers();
     this.awaitingSeekLanding = false;
+    this.pendingResumeStartSec = null;
     this.adapter?.pauseVideo();
     this.transition("IDLE");
   }
@@ -704,6 +754,7 @@ function loadYoutubeIframeApi(timeoutMs = 8000): Promise<YtNamespace> {
 export interface YoutubePlayerPanelOptions {
   onSnapshot?: (snapshot: HighlightPlayerSnapshot) => void;
   resolvePlayback?: (clip: ResolvedHighlightClip) => EffectiveClipPlayback;
+  onTheaterChange?: (active: boolean) => void;
   onAdjustCurrentTrim?: (clip: ResolvedHighlightClip, delta: Partial<ClipTrimSpec>) => void;
   onSetCurrentPoint?: (
     clip: ResolvedHighlightClip,
@@ -726,6 +777,9 @@ export interface YoutubePlayerPanelController {
   refreshDisplay: () => void;
   cancelPendingTrimReplay: () => void;
   setTrimControlsHidden: (hidden: boolean) => void;
+  resetZoom: () => void;
+  exitTheaterOrFullscreen: () => void;
+  isTheaterActive: () => boolean;
   destroy: () => void;
 }
 
@@ -755,8 +809,31 @@ export function createYoutubePlayerPanel(
   const frameWrap = document.createElement("div");
   frameWrap.className = "yt-player-frame-wrap";
 
+  // 內層變形舞台：對包裹 div 套用 transform scale/translate，避免直接變形 iframe 造成閃爍
+  const stageEl = document.createElement("div");
+  stageEl.className = "yt-player-stage";
+
   const mountEl = document.createElement("div");
   mountEl.className = "yt-player-mount";
+  stageEl.append(mountEl);
+
+  // 放大模式專屬觸控拖曳平移層（1x 時 hidden 不阻擋 YouTube 原生控制列；底部保留 48px 讓出進度條）
+  const panLayer = document.createElement("div");
+  panLayer.className = "yt-pan-layer";
+  panLayer.hidden = true;
+  panLayer.tabIndex = 0;
+  panLayer.setAttribute("role", "application");
+  panLayer.setAttribute(
+    "aria-label",
+    "放大畫面平移區域，拖曳或使用方向鍵移動視角，按 0 歸位"
+  );
+
+  // 放大期間顯示右上角一鍵復位膠囊
+  const zoomResetPillBtn = document.createElement("button");
+  zoomResetPillBtn.type = "button";
+  zoomResetPillBtn.className = "yt-zoom-reset-pill";
+  zoomResetPillBtn.textContent = "↺ 1× 復位";
+  zoomResetPillBtn.hidden = true;
 
   // 靜音自動播時顯示左上角一鍵開聲膠囊按鈕
   const unmutePillBtn = document.createElement("button");
@@ -792,7 +869,14 @@ export function createYoutubePlayerPanel(
   autoplayCoverSub.className = "yt-autoplay-cover-sub";
   autoplayCover.append(autoplayCoverBtn, autoplayCoverSub);
 
-  frameWrap.append(mountEl, unmutePillBtn, bufferingPill, autoplayCover);
+  frameWrap.append(
+    stageEl,
+    panLayer,
+    zoomResetPillBtn,
+    unmutePillBtn,
+    bufferingPill,
+    autoplayCover
+  );
 
   const overlayBar = document.createElement("div");
   overlayBar.className = "yt-player-notice";
@@ -832,6 +916,19 @@ export function createYoutubePlayerPanel(
   nextBtn.textContent = "下一球 ⏭";
   nextBtn.addEventListener("click", () => engine.next());
 
+  const zoomBtn = document.createElement("button");
+  zoomBtn.type = "button";
+  zoomBtn.className = "btn yt-zoom-btn";
+  zoomBtn.setAttribute("aria-pressed", "false");
+  zoomBtn.setAttribute("aria-label", "目前畫面倍率 1 倍，點擊切換");
+  zoomBtn.textContent = "🔍 1×";
+
+  const fullscreenBtn = document.createElement("button");
+  fullscreenBtn.type = "button";
+  fullscreenBtn.className = "btn yt-fullscreen-btn";
+  fullscreenBtn.setAttribute("aria-pressed", "false");
+  fullscreenBtn.textContent = "⛶ 全螢幕";
+
   const autoLabel = document.createElement("label");
   autoLabel.className = "filter-option yt-auto-advance";
   const autoCheckbox = document.createElement("input");
@@ -850,7 +947,211 @@ export function createYoutubePlayerPanel(
   openExtLink.rel = "noopener noreferrer";
   openExtLink.textContent = "YouTube ↗";
 
-  controls.append(prevBtn, nextBtn, autoLabel, openExtLink);
+  controls.append(prevBtn, nextBtn, zoomBtn, fullscreenBtn, autoLabel, openExtLink);
+
+  // Phase 1：播放器內建畫面縮放（1x / 1.5x / 2x）與 Pointer Events 平移控制
+  let zoomScale: ZoomScale = 1;
+  let panOffset: PanOffset = { x: 0, y: 0 };
+  let activePointerId: number | null = null;
+  let dragOriginX = 0;
+  let dragOriginY = 0;
+  let dragBasePan: PanOffset = { x: 0, y: 0 };
+
+  const getFrameSize = (): { width: number; height: number } => {
+    if (typeof frameWrap.getBoundingClientRect === "function") {
+      const rect = frameWrap.getBoundingClientRect();
+      if (rect.width > 0 && rect.height > 0) {
+        return { width: rect.width, height: rect.height };
+      }
+    }
+    return { width: 320, height: 180 };
+  };
+
+  const applyZoomTransform = (): void => {
+    const { width, height } = getFrameSize();
+    panOffset = clampPanOffset(panOffset, zoomScale, width, height);
+    if (zoomScale === 1) {
+      stageEl.style.transform = "";
+      panLayer.hidden = true;
+      zoomResetPillBtn.hidden = true;
+      zoomBtn.setAttribute("aria-pressed", "false");
+    } else {
+      stageEl.style.transform =
+        `translate3d(${panOffset.x}px, ${panOffset.y}px, 0) scale(${zoomScale})`;
+      panLayer.hidden = false;
+      zoomResetPillBtn.hidden = false;
+      zoomBtn.setAttribute("aria-pressed", "true");
+    }
+    zoomBtn.textContent = `🔍 ${zoomScale}×`;
+    zoomBtn.setAttribute("aria-label", `目前畫面倍率 ${zoomScale} 倍，點擊切換`);
+  };
+
+  const resetZoom = (): void => {
+    zoomScale = 1;
+    panOffset = { x: 0, y: 0 };
+    activePointerId = null;
+    delete panLayer.dataset.dragging;
+    applyZoomTransform();
+  };
+
+  zoomBtn.addEventListener("click", () => {
+    const idx = ZOOM_SCALES.indexOf(zoomScale);
+    const nextScale = ZOOM_SCALES[(idx + 1) % ZOOM_SCALES.length] ?? 1;
+    zoomScale = nextScale;
+    if (nextScale === 1) {
+      panOffset = { x: 0, y: 0 };
+    }
+    applyZoomTransform();
+  });
+
+  zoomResetPillBtn.addEventListener("click", resetZoom);
+
+  panLayer.addEventListener("pointerdown", (ev) => {
+    if (zoomScale <= 1) return;
+    activePointerId = ev.pointerId;
+    dragOriginX = ev.clientX;
+    dragOriginY = ev.clientY;
+    dragBasePan = { ...panOffset };
+    panLayer.dataset.dragging = "true";
+    if (typeof panLayer.setPointerCapture === "function") {
+      try {
+        panLayer.setPointerCapture(ev.pointerId);
+      } catch {
+        /* 模擬或非支援指標事件忽略 */
+      }
+    }
+  });
+
+  panLayer.addEventListener("pointermove", (ev) => {
+    if (activePointerId === null || ev.pointerId !== activePointerId) return;
+    const dx = ev.clientX - dragOriginX;
+    const dy = ev.clientY - dragOriginY;
+    panOffset = { x: dragBasePan.x + dx, y: dragBasePan.y + dy };
+    applyZoomTransform();
+  });
+
+  const endPanDrag = (ev: PointerEvent): void => {
+    if (activePointerId !== null && ev.pointerId !== activePointerId) return;
+    activePointerId = null;
+    delete panLayer.dataset.dragging;
+    if (typeof panLayer.releasePointerCapture === "function") {
+      try {
+        panLayer.releasePointerCapture(ev.pointerId);
+      } catch {
+        /* 忽略已釋放之 pointer */
+      }
+    }
+  };
+  panLayer.addEventListener("pointerup", endPanDrag);
+  panLayer.addEventListener("pointercancel", endPanDrag);
+  panLayer.addEventListener("dblclick", resetZoom);
+
+  panLayer.addEventListener("keydown", (ev) => {
+    if (zoomScale <= 1) return;
+    const step = 40;
+    switch (ev.key) {
+      case "ArrowLeft":
+        ev.preventDefault();
+        panOffset = { x: panOffset.x + step, y: panOffset.y };
+        applyZoomTransform();
+        break;
+      case "ArrowRight":
+        ev.preventDefault();
+        panOffset = { x: panOffset.x - step, y: panOffset.y };
+        applyZoomTransform();
+        break;
+      case "ArrowUp":
+        ev.preventDefault();
+        panOffset = { x: panOffset.x, y: panOffset.y + step };
+        applyZoomTransform();
+        break;
+      case "ArrowDown":
+        ev.preventDefault();
+        panOffset = { x: panOffset.x, y: panOffset.y - step };
+        applyZoomTransform();
+        break;
+      case "0":
+        ev.preventDefault();
+        resetZoom();
+        break;
+      default:
+        break;
+    }
+  });
+
+  // Phase 2：雙軌「全螢幕／劇院滿版模式」（原生 Fullscreen API + iOS/LINE 劇院降級）
+  let theaterActive = false;
+
+  const isNativeFullscreen = (): boolean =>
+    typeof document !== "undefined" && document.fullscreenElement === root;
+
+  const syncFullscreenButton = (): void => {
+    const active = isNativeFullscreen() || theaterActive;
+    fullscreenBtn.setAttribute("aria-pressed", active ? "true" : "false");
+    fullscreenBtn.textContent = active ? "✕ 退出全螢幕" : "⛶ 全螢幕";
+  };
+
+  const setTheaterState = (active: boolean): void => {
+    if (theaterActive === active) {
+      syncFullscreenButton();
+      return;
+    }
+    theaterActive = active;
+    if (active) {
+      root.dataset.theater = "true";
+    } else {
+      delete root.dataset.theater;
+    }
+    opts.onTheaterChange?.(active);
+    syncFullscreenButton();
+    applyZoomTransform();
+  };
+
+  const exitTheaterOrFullscreen = (): void => {
+    if (isNativeFullscreen() && typeof document.exitFullscreen === "function") {
+      void Promise.resolve(document.exitFullscreen()).catch(() => {});
+    }
+    if (theaterActive) {
+      setTheaterState(false);
+    } else {
+      syncFullscreenButton();
+    }
+  };
+
+  fullscreenBtn.addEventListener("click", () => {
+    if (isNativeFullscreen() || theaterActive) {
+      exitTheaterOrFullscreen();
+      return;
+    }
+    if (typeof root.requestFullscreen === "function") {
+      void Promise.resolve(root.requestFullscreen())
+        .then(() => {
+          syncFullscreenButton();
+          applyZoomTransform();
+        })
+        .catch(() => {
+          setTheaterState(true);
+        });
+    } else {
+      setTheaterState(true);
+    }
+  });
+
+  const onFullscreenChange = (): void => {
+    syncFullscreenButton();
+    applyZoomTransform();
+  };
+  const onViewportResize = (): void => {
+    if (zoomScale > 1) {
+      applyZoomTransform();
+    }
+  };
+  if (typeof document !== "undefined" && typeof document.addEventListener === "function") {
+    document.addEventListener("fullscreenchange", onFullscreenChange);
+  }
+  if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
+    window.addEventListener("resize", onViewportResize);
+  }
 
   let trimReplayTimer: ReturnType<typeof setTimeout> | null = null;
   const cancelPendingTrimReplay = (): void => {
@@ -973,6 +1274,7 @@ export function createYoutubePlayerPanel(
         rawPlayer = new YT.Player(mountEl, {
           playerVars: {
             playsinline: 1,
+            fs: 1,
             rel: 0,
             enablejsapi: 1,
             ...(snap.isMutedAutoplay ? { mute: 1 } : {}),
@@ -983,8 +1285,28 @@ export function createYoutubePlayerPanel(
               playerCreated = true;
               initializing = false;
               const iframe = ev.target.getIframe?.();
-              if (iframe && !iframe.getAttribute("title")) {
-                iframe.setAttribute("title", "跨場精華連播影片播放器");
+              if (iframe) {
+                if (!iframe.getAttribute("title")) {
+                  iframe.setAttribute("title", "跨場精華連播影片播放器");
+                }
+                iframe.allowFullscreen = true;
+                iframe.setAttribute("allowfullscreen", "");
+                const existingAllow = iframe.getAttribute("allow") ?? "";
+                const allowTokens = existingAllow
+                  .split(";")
+                  .map((tok) => tok.trim())
+                  .filter(Boolean);
+                for (const required of [
+                  "autoplay",
+                  "encrypted-media",
+                  "picture-in-picture",
+                  "fullscreen",
+                ]) {
+                  if (!allowTokens.some((tok) => tok.split(/\s+/)[0] === required)) {
+                    allowTokens.push(required);
+                  }
+                }
+                iframe.setAttribute("allow", allowTokens.join("; "));
               }
               const adapter: YoutubePlayerAdapter = {
                 loadVideoById: (opts) => ev.target.loadVideoById(opts),
@@ -1150,8 +1472,24 @@ export function createYoutubePlayerPanel(
         trimBar.hidden = hidden;
       }
     },
+    resetZoom,
+    exitTheaterOrFullscreen,
+    isTheaterActive: () => theaterActive,
     destroy: () => {
       cancelPendingTrimReplay();
+      exitTheaterOrFullscreen();
+      if (
+        typeof document !== "undefined" &&
+        typeof document.removeEventListener === "function"
+      ) {
+        document.removeEventListener("fullscreenchange", onFullscreenChange);
+      }
+      if (
+        typeof window !== "undefined" &&
+        typeof window.removeEventListener === "function"
+      ) {
+        window.removeEventListener("resize", onViewportResize);
+      }
       engine.destroy();
       rawPlayer = null;
       void rawPlayer;

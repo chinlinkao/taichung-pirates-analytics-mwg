@@ -27,17 +27,21 @@ import type {
   ResolvedHighlightClip,
 } from "../types/highlights";
 import { createReelCart } from "./reel-cart";
+import type { ReelStageHandoff } from "./inline-reel-stage";
 import {
   bindDialogClosePause,
   createYoutubePlayerPanel,
   type HighlightPlayerSnapshot,
 } from "./youtube-player";
 
+export type { ReelStageHandoff };
+
 export type DrawerTabId = "queue" | "cart";
 
 export interface HighlightDrawerOptions {
   store: HighlightsStore;
   enableCloudPublish?: boolean;
+  onSwitchToInlineStage?: (handoff: ReelStageHandoff) => void;
 }
 
 export interface OpenQueueOptions {
@@ -46,6 +50,10 @@ export interface OpenQueueOptions {
   missingCount?: number;
   /** 是否優先使用靜音自動播（未指定時，分享佇列預設為 true） */
   preferMutedAutoplay?: boolean;
+  /** 一次性續播秒數（例如自頁面檢視切回抽屜） */
+  resumeStartSec?: number | null;
+  /** 同步自動連播開關狀態 */
+  autoAdvance?: boolean;
 }
 
 export interface HighlightDrawerController {
@@ -85,6 +93,23 @@ export function createHighlightDrawer(
   titleEl.className = "highlight-drawer-title";
   titleEl.textContent = "跨場精華連播";
 
+  const headerActions = document.createElement("div");
+  headerActions.className = "drawer-header-actions";
+
+  let switchInlineBtn: HTMLButtonElement | null = null;
+  if (options.onSwitchToInlineStage) {
+    switchInlineBtn = document.createElement("button");
+    switchInlineBtn.type = "button";
+    switchInlineBtn.className = "btn btn-ghost drawer-inline-switch-btn";
+    switchInlineBtn.textContent = "⤢ 頁面檢視";
+    switchInlineBtn.setAttribute(
+      "aria-label",
+      "切換為頁面檢視模式（脫離彈窗以利手機雙指縮放）"
+    );
+    switchInlineBtn.disabled = true;
+    headerActions.append(switchInlineBtn);
+  }
+
   const closeBtn = document.createElement("button");
   closeBtn.type = "button";
   closeBtn.className = "btn btn-ghost";
@@ -97,7 +122,8 @@ export function createHighlightDrawer(
     closeBtn.addEventListener("click", () => dialog.close());
   }
 
-  header.append(titleEl, closeBtn);
+  headerActions.append(closeBtn);
+  header.append(titleEl, headerActions);
 
   // 2. 無障礙雙頁籤（不加 aria-controls）
   const tablist = document.createElement("div");
@@ -652,7 +678,18 @@ export function createHighlightDrawer(
   const playerPanel = createYoutubePlayerPanel({
     onSnapshot: (snap) => {
       latestSnapshot = snap;
+      if (switchInlineBtn) {
+        const onQueueTab = queueTabBtn.getAttribute("aria-selected") === "true";
+        switchInlineBtn.disabled = !onQueueTab || snap.queue.length === 0;
+      }
       renderQueueList(snap, false);
+    },
+    onTheaterChange: (active) => {
+      if (active) {
+        dialog.dataset.theater = "true";
+      } else {
+        delete dialog.dataset.theater;
+      }
     },
     resolvePlayback: (clip) => getActiveEffectivePlayback(clip),
     onAdjustCurrentTrim: (clip, delta) => {
@@ -699,6 +736,11 @@ export function createHighlightDrawer(
     cartTabBtn.tabIndex = isQueue ? -1 : 0;
     queuePanel.hidden = !isQueue;
     cartPanel.hidden = isQueue;
+    if (switchInlineBtn) {
+      const hasQueue = (latestSnapshot?.queue.length ?? 0) > 0;
+      switchInlineBtn.hidden = !isQueue;
+      switchInlineBtn.disabled = !isQueue || !hasQueue;
+    }
 
     if (focusTab) {
       (isQueue ? queueTabBtn : cartTabBtn).focus();
@@ -782,10 +824,43 @@ export function createHighlightDrawer(
     });
   }
 
-  // 7. 監聽原生 close 事件：統一暫停播放器、清除守衛計時器並重設 returnValue
+  if (switchInlineBtn && options.onSwitchToInlineStage) {
+    const onSwitch = options.onSwitchToInlineStage;
+    switchInlineBtn.addEventListener("click", () => {
+      const snap = playerPanel.engine.getSnapshot();
+      if (snap.queue.length === 0) return;
+      const handoff: ReelStageHandoff = {
+        clips: [...snap.queue],
+        title: currentQueueTitle,
+        currentIndex: snap.currentIndex,
+        resumeStartSec: playerPanel.engine.getCurrentTime(),
+        autoAdvance: snap.autoAdvance,
+        isSharedQueue,
+        sharedReadOnlyTrims: { ...sharedReadOnlyTrims },
+        missingCount: sharedMissingCount,
+      };
+      if (dialog.open) {
+        dialog.close();
+      }
+      onSwitch(handoff);
+    });
+  }
+
+  // 7. 監聽原生 cancel / close 事件：劇院模式按 Esc 優先退出劇院，關閉時暫停並重置縮放與劇院狀態
+  const onCancelDialog = (ev: Event): void => {
+    if (playerPanel.isTheaterActive()) {
+      ev.preventDefault();
+      playerPanel.exitTheaterOrFullscreen();
+    }
+  };
+  dialog.addEventListener("cancel", onCancelDialog);
+
   const unbindClose = bindDialogClosePause(dialog, playerPanel.engine);
   const onCloseReset = (): void => {
     playerPanel.cancelPendingTrimReplay();
+    playerPanel.exitTheaterOrFullscreen();
+    playerPanel.resetZoom();
+    delete dialog.dataset.theater;
     dialog.returnValue = "";
   };
   dialog.addEventListener("close", onCloseReset);
@@ -819,8 +894,14 @@ export function createHighlightDrawer(
       if (!dialog.open) {
         dialog.showModal();
       }
+      if (openOpts?.autoAdvance !== undefined) {
+        playerPanel.engine.setAutoAdvance(openOpts.autoAdvance);
+      }
       const preferMutedAutoplay = openOpts?.preferMutedAutoplay ?? isSharedQueue;
-      playerPanel.playQueue(clips, startIndex, true, { preferMutedAutoplay });
+      playerPanel.playQueue(clips, startIndex, true, {
+        preferMutedAutoplay,
+        resumeStartSec: openOpts?.resumeStartSec ?? undefined,
+      });
     },
     openCart: () => {
       titleEl.textContent = "精華剪輯車與配方匯出";
@@ -838,6 +919,7 @@ export function createHighlightDrawer(
     refresh: syncCartBadge,
     destroy: () => {
       unbindClose();
+      dialog.removeEventListener("cancel", onCancelDialog);
       dialog.removeEventListener("close", onCloseReset);
       unsubscribeStore();
       playerPanel.destroy();
