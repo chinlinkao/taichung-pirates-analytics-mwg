@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "updated_at": "2026-12-25T16:04:59Z",
+  "updated_at": "2026-12-25T16:35:49Z",
   "videos": {
     "ChHOF5wt_6A": {
       "video_id": "ChHOF5wt_6A",
@@ -1933,6 +1933,20 @@
       "match_date_hint": "2026-06-06",
       "part_label": null,
       "uploaded_at": "2026-12-25T16:04:59Z"
+    },
+    "xMDT-jFENVU": {
+      "video_id": "xMDT-jFENVU",
+      "drive_file_id": "1KynXKWFmRoMBBHZveYprhPK_K3kuEW56",
+      "drive_file_name": "20260523_8606_SfnhVieas0s_【臺中U15】G17_台中海盜_vs_熊快樂.mp4",
+      "parent_folder_name": "20260523_8606_SfnhVieas0s_【臺中U15】G17_台中海盜_vs_熊快樂",
+      "channel_id": "UCO1r585Go1bAsMtptACjEbw",
+      "title": "【2026春季 U15】台中海盜 vs 熊快樂 賽事精華",
+      "url": "https://www.youtube.com/watch?v=xMDT-jFENVU",
+      "privacy_status": "unlisted",
+      "duration_sec": null,
+      "match_date_hint": "2026-05-23",
+      "part_label": null,
+      "uploaded_at": "2026-12-25T16:35:49Z"
     }
   }
 }
