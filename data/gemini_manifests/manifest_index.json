@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "updated_at": "2026-12-25T01:34:33Z",
+  "updated_at": "2026-12-25T03:05:01Z",
   "files": {
     "1lLeU9v4Tv3PsG_AUMwXeEGQkLtufmCnT": {
       "drive_file_id": "1lLeU9v4Tv3PsG_AUMwXeEGQkLtufmCnT",
@@ -1135,6 +1135,15 @@
       "modified_time": "2026-12-25T01:26:23.847Z",
       "md5_checksum": "5a92c7fcde5bb7eb22b1c8a4b4c5dc04",
       "synced_at": "2026-12-25T01:34:33Z"
+    },
+    "1OwEmkSkwgAGkmdASx_Du_XfpDtIs6Lcq": {
+      "drive_file_id": "1OwEmkSkwgAGkmdASx_Du_XfpDtIs6Lcq",
+      "video_id": "uoY1ppPKARo",
+      "parent_folder_name": "20251019_7135_uoY1ppPKARo_【臺中U15】G15_台中海盜_vs_健行小牛",
+      "size_bytes": 59951,
+      "modified_time": "2026-12-25T02:33:51.540Z",
+      "md5_checksum": "cafa7acbb41fd9c2e3d49ed430d1f9f8",
+      "synced_at": "2026-12-25T03:05:01Z"
     }
   }
 }
