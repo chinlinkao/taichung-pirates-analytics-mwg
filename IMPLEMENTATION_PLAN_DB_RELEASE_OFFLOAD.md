@@ -38,6 +38,21 @@
 - **引用盤點補充**：除原列核心腳本外，額外盤點到 `web/src/tests/local-clips-plugin.test.ts`、`scripts/sync_colab_outputs.py`、`tests/test_sync_colab_outputs.py`、`tools/player_reel/roster.py`、`scripts/export_match_links.py`、`scripts/download_match_audios.py`、`scripts/download_match_videos.py` 需同步納入第 4.4 節。
 - **配套治理計畫**：幽靈提交止血、JSON 冷熱分片與 CI 體積閘道詳見 [IMPLEMENTATION_PLAN_F01_GIT_BLOAT_REMEDIATION.md](IMPLEMENTATION_PLAN_F01_GIT_BLOAT_REMEDIATION.md)。
 
+### 0.2 2026-12-26 Carbon 開工前審核裁決紀錄（已定稿納入正文）
+
+- **實測壓縮與驗證基準**：`data/pirates.db`（5,537,792 bytes / 5.28 MiB，`freelist` 0.4%，`integrity_check=ok`，`fk_errors=0`）經 `gzip`（level=6, `mtime=0`）壓縮後為 **1.44 MiB**（1,512,126 bytes）；`data/segment_durations_manifest.json`（工作區 CRLF 2,474,119 bytes / 純 LF 2,417,652 bytes）壓縮後為 **141.6 KiB**（145,003 bytes）；兩者合計僅 **1.58 MiB**（壓縮耗時 **138 ms**）。
+- **遠端 Releases 現況與本機憑證**：目前 GitHub Releases 為 `0` 個；本機環境變數與 `.env` 皆未設 GitHub Token，但已安裝並登入 `gh` CLI（`gh auth status` 返回 `0`）。
+- **已拍板納入正文之 5 項 P0 修正與 4 項 P1 補強**：
+  - **P0-1**：禁用 `conn.iterdump()` 計算 `db` 內容指紋（實測含 `sqlite_sequence` 無異動 `UPSERT` 遞增至 803,317 與葉節點 `id` 漂移），改為動態依外鍵保留 `matches.id`、排除 7 張葉節點明細表純流水號 `id` 之確定性業務欄位 SHA-256。
+  - **P0-2**：修正孤兒資產與 Exit 5 矛盾——樂觀併發檢核改對照遠端 `main` 分支 `data/pipeline_state.json`（`404` 視為 `0`），資產版號取 `max(local, remote_main, remote_release_max) + 1` 自動跳號，`prune` 加入 30 分鐘上傳寬限期。
+  - **P0-3**：Phase 1 即於 `.gitignore` 補上 `!data/pipeline_state.json`；CI Shadow Mode 中 `state_store.py push` 必置於 `detect` 之後並加 `if: steps.detect.outputs.data_changed == 'true'`，`commit` 步驟同步 `git add data/pipeline_state.json`。
+  - **P0-4**：Token 解析鏈擴充支援 `.env` 同名變數與 `gh auth token` CLI fallback（嚴禁印出 Token）。
+  - **P0-5**：`durations` 文字型 JSON 資產於雜湊、壓縮、快取比對與寫盤前一律正規化為 **UTF-8 `LF` (`\n`) bytes**，並排除頂層 `updated_at` 計算指紋；新增 `.gitattributes` 鎖定 `*.json text eol=lf`。
+  - **P1-1**：驟降保護分級（`players_count` 零容忍；`matches_count` 減 1–3 筆告警放行相容雨延改期去重、減 > 3 筆或 > 5% 阻斷；`raw_bytes` 驟降 > 20% 阻斷）；`clips_count` 對齊實際表名 `player_video_clips`。
+  - **P1-2**：GitHub Releases API 三項防護（`Authorization` 僅放單次 `Request` 並跨 `netloc` 剝離 `headers` 與 `unredirected_hdrs`；列表帶 `?per_page=100` 且上傳遇 `422`/重試先比對或清理殘留半成品；建 Release 帶 `prerelease: true, make_latest: "false"`）。
+  - **P1-3**：Phase 1 將 `data/pipeline_state.json` 納入 `check_privacy_hygiene.py` `DEFAULT_PUBLIC_FILES`；Phase 2 改採 SQLite 結構化文字欄真名反向掃描（不將 `.db` 當純文字掃描以免誤報 `drive_file_id` 欄位名與 `coach_pitch_888`）。
+  - **P1-4**：`tests/test_state_store.py` 必測案例擴充為 **15 項**，全數覆蓋上述 P0/P1 邊界。
+
 ---
 
 ## 1. 需求對齊、範圍邊界與預設假設
@@ -55,7 +70,7 @@
 ### 1.2 非功能性需求與約束（Non-Functional Requirements）
 - **預算上限**：嚴格維持 **NT$ 0 / 月**，不新增第三方雲端服務或付費帳號。
 - **依賴最小化**：`scripts/state_store.py` **嚴禁引入第三方套件**（僅使用 Python 3.11+ 標準庫：`sqlite3`, `gzip`, `hashlib`, `json`, `urllib`, `pathlib`, `tempfile`, `os`, `time`, `argparse`），確保於最小環境（如 Modal CPU 守門、CI `pip install` 之前、乾淨本機）皆可直接執行。
-- **效能目標**：`pirates.db`（5.26 MB）與 `segment_durations_manifest.json`（2.23 MB）經 `gzip` 壓縮後合計預估 ~2.0–2.8 MB，CI `pull` 耗時應 **< 5 秒**，本機命中快取時 **< 0.3 秒**。
+- **效能目標**：`pirates.db`（5.28 MiB）與 `segment_durations_manifest.json`（2.31–2.36 MiB）經 `gzip` 壓縮後實測合計僅 **1.58 MiB**（DB 1.44 MiB ＋ 時長側車 141.6 KiB，壓縮耗時 138 ms），CI `pull` 耗時應 **< 5 秒**，本機命中快取時 **< 0.3 秒**。
 - **語言與規範**：嚴格遵守 `AGENTS.md`——繁體中文註解與訊息、SQLite `PRAGMA foreign_keys = ON`、不破壞既有棒球數據不變量。
 
 ### 1.3 範圍邊界（In-Scope vs Out-of-Scope）
@@ -152,15 +167,17 @@ sequenceDiagram
         Store-->>Caller: 跳過上傳，輸出 skipped_no_change (Exit 0)
     else 存在實質異動
         Store->>Store: gzip 壓縮 (mtime=0 確定性壓縮)，產出 {key}-r{rev}-{sha8}.{ext}.gz
-        Store->>Rel: GET /releases/tags/data-latest (不存在則自動建立)
-        Store->>Rel: 樂觀檢查：確認遠端最新 revision 不高於本機基準 (除非 --force)
-        Store->>Rel: POST 上傳新版本化資產 (附指數退避重試)
-        Store->>Rel: 驗證上傳回傳之 asset_id、size 與下載 URL
-        Store->>Ptr: 原子寫入更新 data/pipeline_state.json (新 asset_name / sha256 / revision++)
+        Store->>Rel: GET /releases/tags/data-latest (不存在則以 prerelease=true, make_latest="false" 建立)
+        Store->>Rel: GET /contents/data/pipeline_state.json?ref=main (404 視為 rev=0)
+        Store->>Store: 併發檢查：僅 remote_main_rev > local_pointer_rev 時中止 (Exit 5)
+        Store->>Store: 分配版號 next_rev = max(local_rev, remote_main_rev, release_max_rev) + 1
+        Store->>Rel: POST 上傳新版本化資產 (遇 422/逾時先查 ?per_page=100 清理半成品再重傳)
+        Store->>Rel: 驗證上傳回傳之 asset_id、state=="uploaded" 與 size
+        Store->>Ptr: 原子寫入更新 data/pipeline_state.json (新 asset_name / sha256 / next_rev)
         opt 本月尚無 data-backup-YYYY-MM Tag
-            Store->>Rel: 建立不可變月度備份 Release 並上傳本次資產
+            Store->>Rel: 建立不可變月度備份 Release (prerelease=true, make_latest="false") 並上傳
         end
-        Store->>Rel: 清理 data-latest 中每個 key 超過保留數 (keep=5) 之最舊資產
+        Store->>Rel: 清理超額舊資產 (保護指標版 + 近 keep=5 版 + 上傳未滿 30 分鐘資產)
         Store-->>Caller: 輸出結構化 JSON 摘要 (Exit 0)
         Note over Caller: 呼叫端隨後將 data/pipeline_state.json 與其他靜態異動一同 commit & push main
     end
@@ -192,9 +209,9 @@ sequenceDiagram
       "content_fingerprint": "9f8e7d6c...",
       "sqlite_meta": {
         "schema_tables": 16,
-        "matches_count": 191,
+        "matches_count": 194,
         "players_count": 268,
-        "clips_count": 4820
+        "clips_count": 7597
       },
       "updated_at": "2026-12-25T09:45:00+08:00"
     },
@@ -203,9 +220,9 @@ sequenceDiagram
       "asset_name": "segment_durations-r000001-7c6b5a49.json.gz",
       "codec": "gzip",
       "raw_sha256": "7c6b5a49...",
-      "raw_bytes": 2338304,
+      "raw_bytes": 2417652,
       "gzip_sha256": "11223344...",
-      "gzip_bytes": 312840,
+      "gzip_bytes": 145003,
       "content_fingerprint": "7c6b5a49...",
       "updated_at": "2026-12-25T09:45:00+08:00"
     }
@@ -215,12 +232,17 @@ sequenceDiagram
 ```
 
 #### 關鍵契約欄位說明
-- **`content_fingerprint`（SQLite 內容指紋，防止無意義重傳的關鍵機制）**：
-  - SQLite 檔即使重跑 `parse.py` 寫入完全相同的列，也可能因頁配置或 header counter 不同導致 `raw_sha256` 改變。
-  - 計算 `db` 的 `content_fingerprint` 時，以唯讀 SQLite 連線透過確定性 SQL dump（如 `iterdump()` 雜湊，5.26 MB DB 耗時 < 0.4 秒）或依表名字母序遍歷所有使用者表計算 SHA-256。
-  - **實作判定**：若 `content_fingerprint` 與既有 `pipeline_state.json` 完全一致，即使檔案 mtime 或 SQLite 內部空頁改變，也判定為「無實質異動」跳過上傳，避免無效 Release 噪音。
+- **`sqlite_meta.clips_count`**：對應實際資料表 `player_video_clips` 之筆數（`SELECT COUNT(*) FROM player_video_clips`）。
+- **`db` 之 `content_fingerprint`（嚴禁使用 `conn.iterdump()`！）**：
+  - 實測 `conn.iterdump()` 會包含系統表 `sqlite_sequence`——即使執行完全無變更的 `INSERT ... ON CONFLICT DO UPDATE`，`sqlite_sequence` 仍會遞增（實庫 `match_events` 僅 15,454 列，序列號已達 803,317），再加上 Track M 重匯引發葉節點 `id` 漂移，將導致指紋 **100% 失真失效**。
+  - **正式演算法**：以唯讀 SQLite 連線依表名字母序讀取所有使用者表（排除 `sqlite_*`，共 16 張）之建表 DDL，並透過 `PRAGMA foreign_key_list` 動態辨識被外鍵引用之目標欄（實庫僅 `matches.id`、`leagues.league_id`、`teams.team_id`、`players.player_uid`、`youtube_videos.video_id`、`highlight_videos.video_id` 6 欄）。
+  - 對於**未被任何外鍵引用**之 7 張明細表（`match_events`、`match_lineups`、`player_video_clips`、`team_batting_stats`、`team_pitching_stats`、`team_rosters`、`video_transcript_segments`），查詢時**排除純代理主鍵 `id`**（**但務必保留被外鍵引用的 `matches.id`**），將所有業務欄位 `ORDER BY` 確定性排序（建議搭配 NULL 安全排序／JSON 逐列序列化）後計算 SHA-256。
+  - **實作判定**：若 `content_fingerprint` 與既有 `pipeline_state.json` 完全一致，即使檔案 mtime、空頁或 `sqlite_sequence` 改變，也判定為「無實質異動」跳過上傳。
+- **`durations` 跨平台換行正規化與 `content_fingerprint`**：
+  - 因 Windows `core.autocrlf=true` 會產生 `CRLF`（2,474,119 bytes）而 Ubuntu CI 為 `LF`（2,417,652 bytes），`state_store.py` 處理 `durations` 等文字型 JSON 資產時，於計算 `raw_sha256`、`raw_bytes`、gzip 壓縮、本機快取命中比對與 `pull` 解壓寫盤前，**一律正規化為 UTF-8 `LF`（`\n`）bytes**。
+  - `durations` 的 `content_fingerprint` 採「解析 JSON → 排除頂層 `"updated_at"` → `json.dumps(..., ensure_ascii=False, sort_keys=True)` 之 SHA-256」，避免僅時間戳刷新觸發重複上傳。
 - **`raw_sha256` 與 `gzip_sha256`**：
-  - `pull` 時先比對本機既有檔的 `raw_sha256`，命中則直接跳過下載；下載完成後依序驗證 `gzip_sha256`（確認傳輸無損）與解壓後的 `raw_sha256`（確認解壓一致）。
+  - `pull` 時先比對本機既有檔（`durations` 先做 LF 正規化）的 `raw_sha256`，命中則直接跳過下載；下載完成後依序驗證 `gzip_sha256`（確認傳輸無損）與解壓（及正規化）後的 `raw_sha256`（確認解壓一致）。
 - **路徑安全約束**：`local_path` 一律為相對於專案根目錄的 POSIX 相對路徑，且驗證禁止 `..` 或絕對路徑（防 Path Traversal）。
 
 ### 4.2 核心模組設計（`scripts/state_store.py`）
@@ -243,12 +265,21 @@ def create_verified_sqlite_snapshot(src_db: Path, dst_db: Path) -> dict[str, int
     使用 sqlite3.Connection.backup() 建立一致性快照（自動收斂 WAL），
     強制開啟 PRAGMA foreign_keys = ON，執行 PRAGMA integrity_check 與
     PRAGMA foreign_key_check；失敗則拋出 StateIntegrityError。
-    回傳 sqlite_meta（schema_tables / matches_count / players_count / clips_count）。
+    回傳 sqlite_meta（schema_tables / matches_count / players_count / clips_count，
+    其中 clips_count 查詢 player_video_clips 表）。
     """
 
 
 def compute_sqlite_content_fingerprint(db_path: Path) -> str:
-    """透過唯讀連線以確定性順序計算全表內容 SHA-256 指紋，忽略頁碎片與空閒頁差異。"""
+    """
+    禁用 iterdump()！透過唯讀連線依表名字母序讀取所有使用者表 DDL（排除 sqlite_*），
+    以 PRAGMA foreign_key_list 動態辨識被引用的主鍵（保留 matches.id 等 6 欄），
+    排除未被外鍵引用之明細表純代理主鍵 id，將所有業務欄位排序後計算確定性 SHA-256。
+    """
+
+
+def compute_json_content_fingerprint(json_bytes_lf: bytes, *, ignore_top_keys: Sequence[str] = ("updated_at",)) -> str:
+    """對已正規化為 UTF-8 LF 之 JSON 內容排除指定頂層時間戳欄位，計算 canonical JSON SHA-256。"""
 
 
 def pull_state_assets(
@@ -262,9 +293,10 @@ def pull_state_assets(
 ) -> dict:
     """
     依 data/pipeline_state.json 下載指定資產並原子替換至本機目標路徑。
-    - 本機已存在且 raw_sha256 相符（且非 force）→ 跳過下載。
-    - 下載至系統 `%TEMP%`（避開 OneDrive 同步鎖檔）暫存檔 → 驗算 gzip_sha256 → 解壓至 `.tmp` → 驗算 raw_sha256
-      → 若為 db 則移除殘留 -wal/-shm 並跑 quick_check → os.replace() 原子替換（Windows 遇 `PermissionError`/`OSError` 最多重試 5 次，退避 `0.2s–1.6s`）。
+    - 本機已存在且 raw_sha256 相符（durations 先正規化為 UTF-8 LF；且非 force）→ 跳過下載。
+    - 下載至系統 `%TEMP%`（避開 OneDrive 同步鎖檔）暫存檔 → 驗算 gzip_sha256 → 解壓至 `.tmp`
+      （durations 統一轉 LF）→ 驗算 raw_sha256 → 若為 db 則移除殘留 -wal/-shm 並跑 quick_check
+      → os.replace() 原子替換（Windows 遇 `PermissionError`/`OSError` 最多重試 5 次，退避 `0.2s–1.6s`）。
     - 若指標檔缺失，拋出明確 StatePointerMissingError。
     """
 
@@ -283,14 +315,20 @@ def push_state_assets(
 ) -> dict:
     """
     Copy-on-Write 推送本機異動資產至 GitHub Release data-latest：
-    1. 驗證每個資產（db 必經 create_verified_sqlite_snapshot；durations 必為合法 JSON）。
-    2. 檢查驟降保護：若非 allow_shrink 且 matches_count / players_count 減少或 raw_bytes
-       驟降 > 20%，拋出 StateIntegrityError 阻斷上傳。
-    3. 計算 content_fingerprint，僅上傳有實質異動（或 force=True）之資產。
-    4. 樂觀併發檢核：讀取遠端 data-latest 之最新 revision 資產標記，若遠端已有更高
-       revision 且未設 force，拋出 StateConflictError（防止覆寫更新版資料）。
-    5. 上傳不可變檔名資產 → 原子寫入 data/pipeline_state.json → 選配建立月度封存
-       → 清理超出 keep_versions 之舊資產（永遠保護目前指標指向版本）。
+    1. 驗證每個資產（db 必經 create_verified_sqlite_snapshot；durations 必為合法 JSON 且正規化為 LF）。
+    2. 分級驟降保護（除非 allow_shrink=True）：
+       - players_count 減少 >= 1 筆 → 拋出 StateIntegrityError (Exit 3)。
+       - matches_count 減少 1–3 筆（<= 5%）→ 印出 ::warning:: 放行（相容雨延改期去重）；
+         減少 > 3 筆或 > 5% → 拋出 StateIntegrityError (Exit 3)。
+       - raw_bytes 驟降 > 20% → 拋出 StateIntegrityError (Exit 3)。
+    3. 計算 content_fingerprint（排除 sqlite_sequence／葉節點 id／updated_at），僅上傳實質異動資產。
+    4. 樂觀併發檢核與跳號防撞：透過 GET /contents/data/pipeline_state.json?ref=main 取得
+       remote_main_rev（404 視為 0）；僅當 remote_main_rev > local_pointer_rev（且未設 force）
+       時拋出 StateConflictError (Exit 5)。新資產版號取
+       next_rev = max(local_pointer_rev, remote_main_rev, remote_release_max_rev) + 1。
+    5. 上傳不可變檔名資產（遇 422/逾時先查詢 ?per_page=100 清理殘留半成品或驗收已傳完檔）
+       → 原子寫入 data/pipeline_state.json → 選配建立月度封存（prerelease=true, make_latest="false"）
+       → 清理超出 keep_versions 之舊資產（永遠保護目前指標指向版本＋上傳未滿 30 分鐘之資產）。
     """
 
 
@@ -338,16 +376,24 @@ def rollback_state_asset(
 | `2` | 參數錯誤或 `data/pipeline_state.json` 缺失／格式毀損 | 立即中止並修復指標檔 |
 | `3` | 完整性驗證失敗（SHA-256 不符 / SQLite `integrity_check` 失敗 / 驟降保護觸發） | 立即中止，絕不覆寫本機或遠端 |
 | `4` | 憑證缺失或權限不足（HTTP 401/403） | 立即中止並提示設定 `GH_TOKEN` / `contents: write` |
-| `5` | 樂觀併發衝突（遠端 `data-latest` 存在更新 revision） | 立即中止，提示先 `git pull` 與 `state_store.py pull` |
+| `5` | 樂觀併發衝突（遠端 `main` 分支 `data/pipeline_state.json` 存在更高 `revision`） | 立即中止，提示先 `git pull` 與 `state_store.py pull` |
 | `6` | 外部網路／GitHub API 重試耗盡（5xx / Timeout / 429） | 中止該次排程，待下次重試或觸發告警 |
 
 ### 4.3 GitHub API 實作契約（零第三方依賴 ＋ Public/Private 雙容錯）
-- **Token 解析順序**：`--token` > `os.environ["GITHUB_TOKEN"]` > `os.environ["GH_TOKEN"]` > `os.environ["GITHUB_PAT"]`。
+- **Token 解析順序**（嚴禁於任何 log、例外訊息或 JSON 摘要中印出 Token）：
+  1. `--token`
+  2. 環境變數 `GITHUB_TOKEN` > `GH_TOKEN` > `GITHUB_PAT`
+  3. 專案根目錄 `.env` 內同名變數（`GITHUB_TOKEN` > `GH_TOKEN` > `GITHUB_PAT`）
+  4. 本機已安裝並登入之 GitHub CLI：`subprocess.run(["gh", "auth", "token"], capture_output=True, text=True, timeout=5)`（若存在且 returncode=0）
 - **Repo 識別順序**：`--repo` > `os.environ["GITHUB_REPOSITORY"]` > `data/pipeline_state.json["repository"]` > `DEFAULT_REPO`。
 - **下載路徑策略（相容 Public 與 Private Repo）**：
   - 若**未提供 Token（Public Repo 本機免認證快速下載）**：直接下載 `https://github.com/{repo}/releases/download/{tag}/{asset_name}`（`urllib.request` 自動跟隨 302 轉址至 GitHub CDN）。
-  - 若**有提供 Token（CI 內建或 Private Repo）**：透過 `GET https://api.github.com/repos/{repo}/releases/tags/{tag}` 取得 `asset_id`，再以 `Accept: application/octet-stream` ＋ `Authorization: Bearer {token}` 下載。**必須自訂 `HTTPRedirectHandler`，於跨主機 302 轉址至外部物件儲存（S3/Azure Blob）時剝離 `Authorization` Header**，否則外部物件儲存會回傳 `400 Bad Request` 並有憑證外洩風險。
-- **上傳路徑**：`POST https://uploads.github.com/repos/{repo}/releases/{release_id}/assets?name={asset_name}`，設定 `Content-Type: application/gzip` 與 `Content-Length`。
+  - 若**有提供 Token（CI 內建或 Private Repo）**：透過 `GET https://api.github.com/repos/{repo}/releases/tags/{tag}` 取得 `asset_id`，再以 `Accept: application/octet-stream` ＋ `Authorization: Bearer {token}` 下載。**嚴禁將 `Authorization` 放在 `opener.addheaders`；必須僅設於單次 `Request`，並以自訂 `SafeRedirectHandler` 於跨 `netloc` 302 轉址至外部物件儲存（S3/Azure Blob）時同時剝離 `headers` 與 `unredirected_hdrs` 中的 `Authorization` Header**，否則外部物件儲存會回傳 `400 Bad Request` 並有憑證外洩風險。
+- **建立 Release 策略**：自動建立 `data-latest` 或 `data-backup-YYYY-MM` Release 時，固定帶 `"prerelease": True, "make_latest": "false"`，避免佔據 GitHub Repo 首頁的「Latest Release」欄位。
+- **資產列表與上傳冪等防護**：
+  - 查詢 Release 資產列表一律帶 `?per_page=100`（防止超過預設 30 筆截斷漏刪或漏判）。
+  - 上傳路徑：`POST https://uploads.github.com/repos/{repo}/releases/{release_id}/assets?name={asset_name}`，設定 `Content-Type: application/gzip` 與 `Content-Length`。
+  - **遇 `HTTP 422 already_exists` 或逾時重試前**：先重查資產列表；若同名資產已存在且 `state == "uploaded"` 與 `size == gzip_bytes` 則直接視為上傳成功；若為殘留半成品（`state != "uploaded"` 或 size 不符）則先 `DELETE` 再重傳。
 - **重試與退避**：對 HTTP `429`, `500`, `502`, `503`, `504` 與 `URLError`/`TimeoutError` 最多重試 4 次（退避 `2s, 4s, 8s, 16s` ＋ jitter；若含 `Retry-After` Header 則優先遵從）。
 
 ### 4.4 專案異動檔案總覽
@@ -356,8 +402,9 @@ def rollback_state_asset(
 | :---: | :--- | :--- |
 | **[新增]** | `scripts/state_store.py` | 狀態資產同步引擎（純標準庫，含 pull/push/verify/prune/rollback/monthly backup） |
 | **[新增]** | `data/pipeline_state.json` | 納入 Git 版控之權威狀態指標檔（取代二進位檔在 Git 內的歷史追蹤） |
-| **[新增]** | `tests/test_state_store.py` | 完整離線單元與整合測試（Mock GitHub API、SQLite WAL backup、指紋去重、驟降攔截、併發衝突、回滾、轉址剝離 Auth） |
-| **[修改]** | `.gitignore` | Phase 2 正式切換時加入 `data/pirates.db`、`data/pirates.db-wal`、`data/pirates.db-shm`、`data/segment_durations_manifest.json`（並保留 `!data/pipeline_state.json`） |
+| **[新增]** | `tests/test_state_store.py` | 完整離線單元與整合測試（15 項必測案例：Mock GitHub API、WAL backup、非 `iterdump` 指紋去重、孤兒跳號、LF/CRLF 一致性、分級驟降攔截、422 殘留清理、併發衝突、回滾、轉址剝離 Auth） |
+| **[新增]** | `.gitattributes` | 鎖定 `*.json text eol=lf`，避免 Windows `CRLF` 與 Ubuntu `LF` 造成 SHA-256 跨平台差異 |
+| **[修改]** | `.gitignore` | Phase 1 先加入 `!data/pipeline_state.json`；Phase 2 正式切換時再加入 `data/pirates.db`、`data/pirates.db-wal`、`data/pirates.db-shm`、`data/segment_durations_manifest.json` |
 | **[修改]** | `.github/workflows/update-data.yml` | 管線前 `pull --assets db,durations`；驗證通過後 `push --assets db`；`git add` 目標改為 `data/pipeline_state.json` |
 | **[修改]** | `.github/workflows/sync-highlights.yml` | 管線前 `pull --assets db,durations`；驗證與隱私稽核通過後 `push --assets db,durations`；`git add` 移除 `.db` 與側車檔改加 `data/pipeline_state.json` |
 | **[修改]** | `.github/workflows/build-player-reel.yml` | 管線前 `pull --assets db,durations`（本流程不改寫 `.db`，若未改動則不需 `push`） |
@@ -369,7 +416,7 @@ def rollback_state_asset(
 | **[修改]** | `scripts/sync_colab_outputs.py`、`tests/test_sync_colab_outputs.py` | 本機同步 Colab 產出後改以 `state_store.py push --assets db` 同步快照，不再引導 `git add data/pirates.db`；同步更新對應單元測試 |
 | **[修改]** | `tools/player_reel/roster.py`、`scripts/export_match_links.py`、`scripts/download_match_audios.py`、`scripts/download_match_videos.py` | 啟動檢查若缺少 `data/pirates.db`，輸出明確 `python scripts/state_store.py pull` 操作指引 |
 | **[修改]** | `web/vite-plugin-local-clips.ts`、`web/src/tests/local-clips-plugin.test.ts` | 本機更新白名單同步將 `data/pirates.db` 替換為 `data/pipeline_state.json`（並於推送前呼叫 `state_store.py push`）；同步更新第 104 行測試斷言 |
-| **[修改]** | `scripts/check_privacy_hygiene.py` | Phase 2 切換後將 `data/pirates.db` 與 `data/segment_durations_manifest.json` 加入「禁止被 Git 追蹤」黑名單，同時保留對本機 DB 檔案之隱私驗證 |
+| **[修改]** | `scripts/check_privacy_hygiene.py` | Phase 1 將 `data/pipeline_state.json` 納入 `DEFAULT_PUBLIC_FILES`；Phase 2 將 `data/pirates.db` 與 `data/segment_durations_manifest.json` 納入「禁止被 Git 追蹤」黑名單，並改以結構化方式掃描 SQLite 使用者表文字欄位真名（不可把 `.db` 當純文字掃禁詞，以免誤報 `drive_file_id` 欄位名與 `coach_pitch_888`） |
 | **[修改]** | `tests/test_phase3_automation.py` | 同步更新 workflow 契約驗證測試，確保涵蓋 `state_store.py` 呼叫與 `pipeline_state.json` 暫存檢查 |
 | **[修改]** | `AGENTS.md`、`README.md`、`ARCHITECTURE.md` | 更新架構說明、本機初次開發指令（`state_store.py pull`）與驗證閘道 |
 
@@ -379,24 +426,27 @@ def rollback_state_asset(
 
 ### 5.1 GitHub Actions 整合模式（以 `update-data.yml` 與 `sync-highlights.yml` 為例）
 1. **權限確認**：確保 `permissions: contents: write` 已存在（`GITHUB_TOKEN` 自動具備建立／更新 Releases 與 Push `main` 權限，**零新增 Secrets**）。
-2. **步驟順序（嚴格遵守順序，防止未驗算的資料汙染 Release！）**：
+2. **步驟順序（嚴格遵守順序，防止未驗算的資料汙染 Release，也避免 `data_changed == false` 時指標與 Release 脫鉤！）**：
    ```yaml
-   # Step A：管線開始前（在 actions/checkout 之後即可執行，不依賴 pip install）
+   # Step A：管線開始前（Phase 2 起啟用；在 actions/checkout 之後即可執行，不依賴 pip install）
    - name: 拉取最新狀態快照 (pirates.db 與時長側車)
      env:
        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
      run: python scripts/state_store.py pull --assets db,durations
 
    # ...（執行既有 run_pipeline.py / highlights_sync.py / clips_pipeline.py / verify.py / check_privacy_hygiene.py）...
+   # ...（執行既有 detect 步驟，寫出 steps.detect.outputs.data_changed）...
 
-   # Step B：必須在 verify.py 與 check_privacy_hygiene.py 雙雙通過之後，才可推送至 Release！
+   # Step B：必須在 verify.py、check_privacy_hygiene.py 與 detect 通過之後，且確認有實質異動才推送！
    - name: 推送更新後之狀態快照至 GitHub Releases
+     if: steps.detect.outputs.data_changed == 'true'
      env:
        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
      run: python scripts/state_store.py push --assets db,durations --source "github-actions:${{ github.workflow }}" --json-summary
 
-   # Step C：提交純文字與輕量靜態異動（嚴禁再 git add data/pirates.db 或 segment_durations_manifest.json）
+   # Step C：提交純文字與輕量靜態異動（Phase 1 雙寫期就必須同步納入 data/pipeline_state.json；Phase 2 起嚴禁再 git add .db 或側車檔）
    - name: 檢查並提交變更
+     if: steps.detect.outputs.data_changed == 'true'
      run: |
        git add data/pipeline_state.json web/public/ ...
        if ! git diff --cached --quiet; then
@@ -431,10 +481,10 @@ def rollback_state_asset(
 | :--- | :--- | :--- |
 | **SQLite WAL 未落盤導致壓縮毀檔** | 直接 `gzip data/pirates.db` 漏掉 `-wal` 中最新寫入，線上 DB 毀損 | `create_verified_sqlite_snapshot()` 強制透過 `sqlite3.backup()` 匯出並跑 `integrity_check` ＋ `foreign_key_check` |
 | **下載中斷毀壞本機既有 DB** | 寫入到一半斷網，本機 `pirates.db` 變成殘檔 | 下載至 `%TEMP%` 暫存檔 → 雙重 SHA-256 驗算 → `quick_check` → 刪除舊 `-wal/-shm` → `os.replace()` 原子覆寫（含 Windows `PermissionError` 5 次退避重試 `0.2s–1.6s`） |
-| **上傳成功但 `git push main` 失敗（孤兒資產）** | Release 多了一個未被 `pipeline_state.json` 指向的資產 | 無害安全失效（Fail-Safe）：`pipeline_state.json` 仍指向舊版有效資產，零服務中斷；下次 `prune` 會自動清理（同時永遠保護目前指標指向版本＋最新 `keep` 版） |
-| **外部 Worker（Colab/Modal）與 GHA 同時 `push`** | 舊快照覆蓋剛更新完的新版 DB（Lost Update） | `push` 前檢查遠端 `data-latest` 資產清單中的最高 `r{rev}`；若 `remote_max_rev > local_pointer_rev`，直接以 Exit 5 拒絕覆寫 |
-| **異常空庫／截斷庫誤推覆蓋線上** | 爬蟲失敗清空資料表後被誤推送至 Release | 內建驟降保護：`matches_count`、`players_count` 減少或 `raw_bytes` 驟降 > 20% 即以 Exit 3 阻斷（除非明確帶 `--allow-shrink`） |
-| **302 轉址帶出 `Authorization` Header** | GitHub API 下載資產轉址至 S3/Azure 時帶入 Token 遭拒或洩密 | 自訂 `HTTPRedirectHandler`，跨主機轉址強制剝離 `Authorization` Header |
+| **上傳成功但 `git push main` 失敗（孤兒資產）** | Release 多了一個未被 `pipeline_state.json` 指向的資產 | 無害安全失效（Fail-Safe）：`main` 指標仍指向舊版有效資產，零服務中斷；下次 `push` 以 `max(local, remote_main, release_max) + 1` **自動跳號不卡死 Exit 5**，超過保留期與 30 分鐘寬限期後由 `prune` 自動清理 |
+| **外部 Worker（Colab/Modal）與 GHA 同時 `push`** | 舊快照覆蓋剛更新完的新版 DB（Lost Update） | `push` 前查詢遠端 `main` 分支之 `data/pipeline_state.json`（`404` 視為 `0`）；若 `remote_main_rev > local_pointer_rev`，直接以 Exit 5 拒絕覆寫（不以 Release 資產版號誤判） |
+| **異常空庫／截斷庫誤推覆蓋線上** | 爬蟲失敗清空資料表後被誤推送至 Release | 分級驟降保護：`players_count` 減少 ≥ 1 筆、`matches_count` 減少 > 3 筆（或 > 5%；減 1–3 筆告警放行以相容雨延改期去重）或 `raw_bytes` 驟降 > 20% 即以 Exit 3 阻斷（除非明確帶 `--allow-shrink`） |
+| **302 轉址帶出 `Authorization` Header** | GitHub API 下載資產轉址至 S3/Azure 時帶入 Token 遭拒或洩密 | `Authorization` 僅設於單次 `Request`（禁用 `opener.addheaders`）；自訂 `SafeRedirectHandler` 於跨 `netloc` 轉址時同時剝離 `headers` 與 `unredirected_hdrs` |
 | **GitHub API 限流（429）或 5xx 瞬斷** | CI 排程因偶發網路異常失敗 | 指數退避重試（最多 4 次）＋ 尊重 `Retry-After`；快取命中時 0 API 呼叫 |
 | **誤將 `pirates.db` 重新加入 Git 追蹤** | 日後誤下 `git add -f` 讓二進位檔死灰復燃 | Phase 2 切換後，由 `.gitignore` ＋ `check_privacy_hygiene.py` 雙重阻擋，CI 直接紅燈攔截 |
 
@@ -447,7 +497,7 @@ def rollback_state_asset(
 
 ### 6.3 安全性與隱私邊界
 - **Token 零洩漏**：任何 log、例外訊息或 JSON 摘要嚴禁印出 `token` 或 `Authorization` Header。
-- **隱私防線不退化**：因 Public Repo 之 GitHub Releases 亦屬公開存取，**`data/pirates.db` 必須維持 100% 無未成年真實姓名**；於 `push` 推送前強制先通過 `scripts/check_privacy_hygiene.py`。
+- **隱私防線不退化**：因 Public Repo 之 GitHub Releases 亦屬公開存取，**`data/pirates.db` 必須維持 100% 無未成年真實姓名**；於 `push` 推送前強制先通過 `scripts/check_privacy_hygiene.py`（Phase 1 納管 `data/pipeline_state.json`；Phase 2 起對 DB 採結構化使用者表文字欄位真名反向掃描，不對二進位 `.db` 做純文字禁詞比對，以免誤報 `highlight_videos.drive_file_id` 欄位名與既有 `coach_pitch_888` 列）。
 - **白名單資產保護**：`state_store.py` 採嚴格資產白名單（僅 `db` 與 `durations`），物理上不可能將 `.env`、`*.local.yaml` 或 `data/private_clip_catalog.json` 上傳至 Releases。
 
 ---
@@ -460,25 +510,30 @@ def rollback_state_asset(
 **目標**：完成 `scripts/state_store.py` 開發、完整離線測試、初始化 `data-latest` Release 與 `data/pipeline_state.json`，並在**暫時保留 Git 追蹤**的前提下先於 CI 驗證雙寫運作正常。
 
 - **Step-by-step 施工步驟**：
-  1. 依第 0 節完成 5 項 Discovery 核查。
-  2. 實作 `scripts/state_store.py`（純標準庫、完整 7 個子命令、SQLite `backup()` ＋ 內容指紋 ＋ 驟降保護 ＋ 跨主機轉址剝離 Auth）。
-  3. 撰寫 `tests/test_state_store.py`，覆蓋以下必測案例：
-     - SQLite WAL 模式下建立快照能完整保留尚未 checkpoint 的交易資料；
-     - 損毀 SQLite 檔觸發 Exit 3 攔截；
-     - 重跑寫入相同內容之 SQLite 檔產生相同 `content_fingerprint` 並跳過重複上傳；
-     - `matches_count` 驟減遭防呆阻斷（帶 `--allow-shrink` 才放行）；
-     - `pull` 本機 SHA-256 命中時發送 0 次 HTTP 請求；
-     - `pull` 下載中途失敗／SHA-256 損毀時，本機既有 `pirates.db` 毫髮無傷；
-     - `push` 偵測遠端較高 revision 觸發 Exit 5 衝突保護；
-     - 跨主機 302 轉址剝離 `Authorization` Header；
-     - `prune` 保留最新 `keep=5` 版且絕不刪除目前指標所指版本；
-     - `rollback` 正確還原前一版與更新指標檔。
-  4. 本機執行一次初始化推送，建立遠端 `data-latest` 與首個 `data-backup-2026-12` Release，產出初始 `data/pipeline_state.json`：
+  1. 依第 0 節完成 Discovery 核查（已完成於 0.1／0.2），並新增 `.gitattributes`（`*.json text eol=lf`）、於 `.gitignore` 加入 `!data/pipeline_state.json`、於 `scripts/check_privacy_hygiene.py` 之 `DEFAULT_PUBLIC_FILES` 加入 `data/pipeline_state.json`。
+  2. 實作 `scripts/state_store.py`（純標準庫、完整 7 個子命令、SQLite `backup()` ＋ 排除 `sqlite_sequence`／葉節點 `id` 之確定性內容指紋 ＋ LF 正規化 ＋ 分級驟降保護 ＋ 遠端 `main` 樂觀併發與孤兒跳號 ＋ Token CLI fallback ＋ `SafeRedirectHandler` ＋ `422`/半成品清理 ＋ `prerelease: true, make_latest: "false"` ＋ `%TEMP%` 與 Windows `PermissionError` 5 次重試）。
+  3. 撰寫 `tests/test_state_store.py`，完整覆蓋以下 **15 項必測案例**：
+     1. SQLite WAL 模式下建立快照能完整保留尚未 checkpoint 的交易資料；
+     2. 損毀 SQLite 檔觸發 Exit 3 攔截；
+     3. 重跑無異動 `UPSERT` 遞增 `sqlite_sequence` 或葉節點明細表（如 `player_video_clips`）`id` 漂移時，`content_fingerprint` 保持不變並跳過重複上傳；
+     4. 被外鍵引用之 `matches.id` 改變時，`content_fingerprint` 必須改變（不可誤忽略）；
+     5. `players_count` 減少 ≥ 1 筆立即觸發 Exit 3 阻斷；
+     6. `matches_count` 減少 1 筆時發 `::warning::` 放行（相容雨延改期去重），減少 5 筆（> 3 筆或 > 5%）時觸發 Exit 3 阻斷（帶 `--allow-shrink` 才放行）；
+     7. `raw_bytes` 驟降 > 20% 觸發 Exit 3 阻斷；
+     8. Windows `CRLF` 與 Linux `LF` 對 `durations` 產生完全一致之 `raw_sha256`、`gzip_sha256` 與 `content_fingerprint`（且忽略頂層 `updated_at` 變化）；
+     9. `pull` 本機 SHA-256 命中時發送 0 次 HTTP 請求；
+     10. `pull` 下載中途失敗／SHA-256 損毀時，本機既有 `pirates.db` 毫髮無傷；
+     11. Release 存在未提交孤兒資產 `r000002`（而遠端 `main` 指標為 `rev=1`）時，**不誤報 Exit 5** 且自動跳號發布 `r000003`；
+     12. 遠端 `main` 分支 `data/pipeline_state.json` 存在更高 `revision`（`remote_main_rev > local_pointer_rev`）時觸發 Exit 5 衝突保護；
+     13. 跨 `netloc` 302 轉址同時剝離 `headers` 與 `unredirected_hdrs` 之 `Authorization` Header；
+     14. 上傳遇 `HTTP 422` 或殘留半成品（`state="starter"`）時自動清理重傳（若 `state="uploaded"` 且 size 吻合則直接視為成功）；
+     15. `prune` 保留最新 `keep=5` 版、目前指標所指版本與上傳未滿 30 分鐘資產，且 `rollback` 正確還原前一版與更新指標檔。
+  4. 本機執行一次初始化推送（自動透過既有 `gh auth token`），建立遠端 `data-latest` 與首個 `data-backup-2026-12` Release，產出初始 `data/pipeline_state.json`：
      ```powershell
      .venv\Scripts\python.exe scripts/state_store.py push --assets db,durations --source "local:init-adr01" --force
      .venv\Scripts\python.exe scripts/state_store.py verify --assets db,durations
      ```
-  5. 於 `update-data.yml` 與 `sync-highlights.yml` 掛載 `state_store.py push`（Shadow Mode：暫不從 Git 移除 `.db`，觀察 2–3 次自動排程確認零報錯）。
+  5. 於 `update-data.yml` 與 `sync-highlights.yml` 掛載 Shadow Mode 雙寫（暫不從 Git 移除 `.db`）：`state_store.py push` 必置於 `detect` 之後並加 `if: steps.detect.outputs.data_changed == 'true'`，`commit` 步驟**同步將 `data/pipeline_state.json` 納入 `git add`**，觀察 2–3 次自動排程確認零報錯且指標與 Release 一致。
 - **Phase 1 驗收標準（DoD）**：
   - `pytest tests/test_state_store.py` 100% 全綠通過；
   - GitHub Releases 頁面上可見 `data-latest` 與 `data-backup-2026-12`，內含預期 `.gz` 資產；
@@ -559,7 +614,7 @@ def rollback_state_asset(
 - **若 Repo 為 Private（非 Public）**：
   - 本機免 Token 下載將回傳 `404`；必須要求本機 `.env` 配置唯讀 `GH_TOKEN`（具 `contents: read` Fine-grained PAT），且 `state_store.py` 走 API `Accept: application/octet-stream` 路徑下載，不可走公開 `releases/download` URL。
 - **若 `data/pirates.db` 未來增長至 > 100 MB**：
-  - `iterdump()` 計算 `content_fingerprint` 耗時將上升至數秒以上；屆時應改為「依核心業務表之 `COUNT(*)` ＋ `MAX(rowid)` ＋ 關鍵彙總 checksum」計算快速指紋。
+  - 逐表排序計算 `content_fingerprint` 耗時將上升至數秒以上；屆時應改為「依核心業務表之 `COUNT(*)` ＋ `MAX(rowid)` ＋ 關鍵彙總 checksum」計算快速指紋。
 - **若本專案在 Phase 2 之前尚未從 OneDrive 搬出**：
   - 務必先完成本機工作目錄搬離 OneDrive；`state_store.py` 亦已預設將下載與解壓暫存檔建於系統 `%TEMP%`（非 OneDrive 同步目錄內），並於原子替換 `os.replace()` 時針對 Windows `PermissionError`／`OSError` 實作最多 5 次指數退避重試（`0.2s, 0.4s, 0.8s, 1.6s, 1.6s`）。
 
