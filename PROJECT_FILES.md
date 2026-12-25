@@ -3,7 +3,7 @@
 > **整理時間**：2026-12-25  
 > **專案根目錄**：`c:\Users\chinl\OneDrive\文件\就是棒MWG`  
 > **配套文件**：系統架構、六大子系統流程圖與資料庫 ER 圖請參閱 [ARCHITECTURE.md](ARCHITECTURE.md)；開發規範與強制驗證閘道請參閱 [AGENTS.md](AGENTS.md)；Player Reel 與雲端剪輯發布計畫請參閱 [IMPLEMENTATION_PLAN_PLAYER_REEL.md](IMPLEMENTATION_PLAN_PLAYER_REEL.md) 與 [IMPLEMENTATION_PLAN_CLOUD_REEL_PUBLISH.md](IMPLEMENTATION_PLAN_CLOUD_REEL_PUBLISH.md)；新賽事自動入列 Google Sheet 與精華自動化設定請參閱 [docs/GEMINI_HIGHLIGHTS_AUTOMATION_SETUP.md](docs/GEMINI_HIGHLIGHTS_AUTOMATION_SETUP.md)。  
-> **技術架構**：Python 3.11+ 賽事數據／Google Sheet 三頁雙佇列自動入列／三通道多段精華無損合併與上傳／四模式球員影片定位／Player Reel 個人精華產生器、雙雲端發布自動登記與 YouTube 章節同步管線 ＋ SQLite（16 資料表 ＋ 2 生涯統計 Views）＋ GitHub Actions（5 Workflows）/ Google Apps Script / Modal Serverless GPU / Google Colab（4 Notebooks）＋ Vite / Vanilla TypeScript / MWG 1.0 六頁籤戰情看板與 GameDay 靜態複盤網頁
+> **技術架構**：Python 3.11+ 賽事數據／Google Sheet 三頁雙佇列自動入列／三通道多段精華無損合併與上傳／四模式球員影片定位／Player Reel 個人精華產生器、雙雲端發布自動登記與 YouTube 章節同步管線 ＋ Gemini App 雲端雙技能封裝包（`gemini_skills/` 2 支 ZIP）＋ SQLite（16 資料表 ＋ 2 生涯統計 Views）＋ GitHub Actions（5 Workflows）/ Google Apps Script / Modal Serverless GPU / Google Colab（4 Notebooks）＋ Vite / Vanilla TypeScript / MWG 1.0 六頁籤戰情看板與 GameDay 靜態複盤網頁
 
 ---
 
@@ -12,7 +12,7 @@
 本專案針對「台中就是棒社區棒球聯賽 (2024–2026)」台中小海盜隊（U8 / U10 / U12 / U15）建立端到端數據與影音分析平台，核心由五大區塊構成：
 
 1. **核心賽事數據與 YouTube 配對管線（`run_pipeline.py` ＋ `src/` 核心模組）**：自動探索並禮貌爬取 `myscore.games` 網頁、離線解析入庫 SQLite（含同 `boxscore_url` 官網改期去重防呆）、同步兩個 YouTube 頻道並完成賽程配對、執行交叉驗算閘道，匯出純靜態 `pirates.json`。
-2. **新賽事自動入列 Google Sheet、三通道精華無損合併與上傳閉環（`src/batch_queue_enqueue.py`、`src/highlights_merge.py`、`src/highlights_sync.py`、`src/highlights_match.py`、`notebooks/colab_highlights_merge.ipynb`、`scripts/gas/trigger_sync_highlights.gs`）**：每日偵測新完賽且具實質逐打席文字紀錄場次，經跨雙分頁聯集去重後追加至 `new_games_queue`（`N001+`）；再透過三通道複用 `highlights_merge.py` 無損合併多段精華並收攏型態 B 碎段，搭配 P0 碎段防誤傳過濾上傳 YouTube（上限 25 支/輪）、回寫 `Q`/`R` 欄並同步去敏 `pa_clips_manifest.json`。
+2. **新賽事自動入列 Google Sheet、Gemini App 雲端技能派工、三通道精華無損合併與上傳閉環（`src/batch_queue_enqueue.py`、`gemini_skills/`、`src/highlights_merge.py`、`src/highlights_sync.py`、`src/highlights_match.py`、`notebooks/colab_highlights_merge.ipynb`、`scripts/gas/trigger_sync_highlights.gs`）**：每日偵測新完賽且具實質逐打席文字紀錄場次，經跨雙分頁聯集去重後追加至 `new_games_queue`（`N001+`）；交由納管於 `gemini_skills/` 的雙技能包（外層調度器 `baseball-pa-batch-dispatcher.zip` ＋ 內層多階段剪輯核心 `baseball-pa-highlight-clipper-gemini-vm.zip`）在 Gemini App VM 內執行零付費 API 剪輯與 16 道硬卡控對帳；再透過三通道複用 `highlights_merge.py` 無損合併多段精華並收攏型態 B 碎段，搭配 P0 碎段防誤傳過濾上傳 YouTube（上限 25 支/輪）、回寫 `Q`/`R` 欄並同步去敏 `pa_clips_manifest.json`。
 3. **球員影片片段多軌定位、審核、GameDay 與雲端 GPU 編排（`src/match_events.py`、`src/clips_*.py`、`src/audit_match_clips.py`、`src/export_pbp_review.py`、`scripts/`、`notebooks/`、`.github/workflows/`）**：以純標準庫 Track M（Manifest 快速通道）為優先，保留軌道 A（Scorebug OCR）、軌道 B（`faster-whisper` ASR）、軌道 C（Gemini VLM ＋ OpenCV 微調）完整 GPU 備援；產出審核報告、191 場 MWG 靜態 GameDay 複盤頁與 `player-clips.json`。
 4. **跨場個人精華 Player Reel（Phase 5 / Phase 3）、雲端剪輯發布 YT 雙通道與 YouTube 章節同步（`config/`、`tools/player_reel/`、`scripts/{build_highlights_index,build_player_reel,publish_player_reel,check_privacy_hygiene,sync_yt_chapters}.py`、`.github/workflows/build-player-reel.yml`、`notebooks/colab_player_reel_publish.ipynb`）**：建置位元一致的雙索引與時長側車（`highlights_index.json` ＋ `segment_durations_manifest.json` ＋ 私有 `private_clip_catalog.json`）；透過本機 CLI、GitHub Actions（`gdrive_api` 動態重建私有目錄）或 Google Colab（T4/L4 GPU ＋ Drive 備份）一鍵剪輯成片、上傳至 `"Pirates Player Reels"` 播放清單、經真名遮罩淨化登記至 `config/player_reels.yaml` 並通過隱私稽核部署網站。
 5. **MWG 1.0 六頁籤靜態戰情看板與本機開發外掛（`web/`）**：無重型框架（Vite ＋ Vanilla TypeScript），純唯讀載入 `pirates.json`、`player-clips.json` 與 `highlights_index.json` 部署於 GitHub Pages；第 3 順位提供獨立分頁「🎞️ 精華影音剪輯」與原生 `<dialog>` 跨場連播抽屜、YouTube IFrame FSM 播放器及挑片車（本機 DEV 模式限定顯示「☁️ 雲端剪輯上傳 YT」內嵌面板）。
@@ -28,6 +28,7 @@
 | 雲端排程、編排、索引與工具腳本（`scripts/`，含 `scripts/gas/`） | 19 | 12,714 行（519.1 KB） | 全數已追蹤 |
 | 自動化測試（`tests/` 29 檔 ＋ `web/src/tests/` 4 檔） | 33 | 17,303 行（Python 15,247L ＋ TypeScript 2,056L） | 32 已追蹤 ＋ 1 新增（`analytics.test.ts`） |
 | Notebooks 與操作手冊（`notebooks/` 4 檔 ＋ `docs/` 3 檔） | 7 | 2,012 行（106.5 KB） | 全數已追蹤 |
+| Gemini App 技能封裝包（`gemini_skills/`） | 2 | 110.0 KB（112,594 B；內含 17 份 `.md`/`.py`，共 5,821 行） | 全數已追蹤 |
 | CI/CD 工作流程（`.github/workflows/`） | 5 | 1,080 行（42.4 KB） | 全數已追蹤 |
 | 前端組態、外掛與靜態 JSON（`web/` 根目錄 6 檔 ＋ `favicon.svg` ＋ `public/data/` 3 檔） | 10 | 組態與外掛 2,630 行（85.1 KB）；`pirates.json` 449.2 KB、`player-clips.json` 4.08 MB、`highlights_index.json` 805.5 KB | 全數已追蹤（`node_modules/`、`dist/`、`.vite/` 忽略） |
 | 前端原始碼（`web/src/`，不含測試） | 29 | 14,959 行（452.4 KB） | 28 已追蹤 ＋ 1 新增（`core/analytics.ts`） |
@@ -38,7 +39,7 @@
 | 專案技能庫（`.agents/skills/`） | 216 | 2.07 MB（4 套技能） | 全數已追蹤 |
 | 本地快取與成品輸出（`.gitignore` 忽略） | 1,036 | 約 2,666.4 MB（含 `.cache/player_reel/` 1,444.9 MB、`data/audios_export/` 1,019.5 MB、`outputs/reels/` 17.2 MB） | `.gitignore` 忽略 |
 
-> 目前 Git 儲存庫共追蹤 **893** 個檔案；另有 **3** 個工作區未追蹤檔案（不含 `.gitignore` 項目與 `.env`）與 **1,036** 個 `.gitignore` 忽略之本地快取／實驗／輸出檔案，以及 `.venv/` 與 `web/node_modules/`。
+> 目前 Git 儲存庫共追蹤 **918** 個檔案（含新增納管之 `gemini_skills/` 2 支 ZIP 技能包、GA4 追蹤模組及遠端自動同步 Manifest）；另有 **2** 個工作區未追蹤檔案（`data/match_video_pbp_links.{csv,json}`，不含 `.gitignore` 項目與 `.env`）與 `.gitignore` 忽略之本地快取／實驗／輸出檔案。
 
 ---
 
@@ -97,6 +98,9 @@
 │   ├── GEMINI_HIGHLIGHTS_AUTOMATION_SETUP.md # [版控] 新場次入列 Sheet 與 Sheets API 授權指南
 │   ├── HIGHLIGHTS_AUTO_UPLOAD_SETUP.md   # [版控] Google OAuth、雙 Token 與精華自動上傳設定手冊
 │   └── phase_5_discovery_notes.md        # [版控] Phase 5 倉庫盤點與未知項核對筆記
+├── gemini_skills/                        # [版控] Gemini App 雲端技能封裝包 (2 ZIP / 110.0 KB)
+│   ├── baseball-pa-batch-dispatcher.zip  #   外層雙佇列單場隔離調度與狀態回寫技能 (7.5 KB)
+│   └── baseball-pa-highlight-clipper-gemini-vm.zip # 內層 Stage 0–3 剪輯與 16 道硬卡控核心技能 (102.5 KB)
 ├── notebooks/
 │   ├── colab_clips_auto_sync.ipynb       # [版控] 全雲端 Colab GPU + Muse 影片自動同步發布 (13 cells)
 │   ├── colab_highlights_merge.ipynb      # [版控] Colab 免費 CPU 多段精華一鍵批次合併 (13 cells)
@@ -425,6 +429,19 @@
 | `docs/GEMINI_HIGHLIGHTS_AUTOMATION_SETUP.md` | 156L / 9.8 KB | 三頁雙佇列總覽、Sheets API 啟用、重跑 OAuth 授權與 `batch_queue_enqueue.py` 維運指南 |
 | `docs/phase_5_discovery_notes.md` | 47L / 3.9 KB | Phase 5 開發前倉庫實測盤點與未知項核對筆記 |
 
+#### 3.5.1 Gemini App 雲端技能封裝包（`gemini_skills/`，2 檔 / 全數已追蹤）
+
+供上傳至 Gemini App 執行「零付費外部 API、僅消耗 Google AI Pro 訂閱額度」雲端自動剪輯工作流程之版本控制封裝包（由 `3299cb0` 納入版控）：
+
+| 封裝檔案 | 大小 / 內容規模 | 版控 | 角色與關鍵內容 |
+| :--- | :---: | :---: | :--- |
+| `gemini_skills/baseball-pa-batch-dispatcher.zip` | 7.5 KB（7,659 B）｜1 份 `SKILL.md`（141L / 18.8 KB） | 已追蹤 | **外層雙佇列單場調度技能**：監聽 `[BASEBALL_PA_JOB]`／`[BASEBALL_PA_NEW]`／`[BPA_GXXX]`／`[BPA_NXXX]` Gmail Monitor 郵件或單場領單；強制單次 Task 僅處理 1 場、固定單一主模型、單回合最多 1 條 VM 指令、Google Drive 冪等防重工、`/tmp` 隔離與磁碟清理、逾時殘留 `ffmpeg` 檢查、回寫精準分頁狀態並維護 `CONFIG!CONSECUTIVE_FAILS` 熔斷計數 |
+| `gemini_skills/baseball-pa-highlight-clipper-gemini-vm.zip` | 102.5 KB（104,935 B）｜2 份 `.md` ＋ 13 支 `.py`（共 5,680L） | 已追蹤 | **內層多階段 VM 剪輯核心技能**：實作 Stage 0（代理／雙模態預篩／半局優先分段）→ Stage 1（波次隔離 Subagent 與純視覺兩段式追蹤）→ Stage 1.5（跨段驗證與 3 格總覽圖）→ Stage 1.6（官方 `show_text.php` 對帳與 16 道硬卡控）→ Stage 2A/2B（硬卡控 1080p 高畫質渲染與 0.25x 慢動作抽取）→ Stage 3（Google Drive 歸檔與大檔無損分段備援） |
+
+> **`baseball-pa-highlight-clipper-gemini-vm.zip` 內含模組明細**：
+> - 文件：`SKILL.md`（217L / 49.3 KB）、`baseball_pa_highlight_clipper_architecture.md`（286L / 28.0 KB）
+> - 腳本（`scripts/`，13 支）：`config.py`（693L）、`download_drive_source.py`（110L）、`download_hq_source.py`（89L）、`parse_myscore_pbp.py`（237L）、`stage0_prepare_and_proxy.py`（1,030L）、`stage0_vm_proxy.py`（125L）、`stage1_visual_zoom_and_frames.py`（340L）、`stage15_validate_and_contact_sheet.py`（542L）、`stage16_official_reconcile.py`（1,174L）、`stage2a_render_1080p60.py`（53L）、`stage2a_render_highlights.py`（404L）、`stage2b_slowmo_mechanics.py`（55L）、`stage3_lossless_segment.py`（325L）
+
 ---
 
 ### 3.6 前端戰情看板與本機開發外掛（`web/`）
@@ -596,7 +613,7 @@ flowchart LR
     subgraph Sub2["雙佇列入列、無損合併與精華同步"]
         DB --> ENQ["batch_queue_enqueue.py"]
         ENQ --> SHEET["Google Sheet 三頁雙佇列 (N001+)"]
-        SHEET <--> GEM["跨專案 Code.gs + Gmail Monitor"]
+        SHEET <--> GEM["跨專案 Code.gs + Gmail Monitor + gemini_skills/*.zip"]
         GEM --> DRV["Google Drive highlights/"]
         DRV --> MRG["highlights_merge.py (三通道)"]
         MRG --> HLS["highlights_sync + match"]

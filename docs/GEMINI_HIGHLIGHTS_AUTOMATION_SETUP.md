@@ -16,6 +16,10 @@
 
 > [!NOTE]
 > `src/batch_queue_enqueue.py` 寫入前會**同時讀取 `new_games_queue` 與 `baseball_pa_batch_queue` 聯集去重**（比對 `yt_video_id`、`youtube_url`、`youtube_url_2` 與 `official_game_id`），並排除本地 `data/gemini_manifests/` 已有快取或資料庫 `match_highlights` 已有精華的場次，絕不重複入列舊比賽。
+>
+> **對應 Gemini App 技能封裝包（已納入版控）**：
+> - `gemini_skills/baseball-pa-batch-dispatcher.zip`（外層雙佇列單場隔離調度與回寫）
+> - `gemini_skills/baseball-pa-highlight-clipper-gemini-vm.zip`（內層 Stage 0–3 剪輯與 16 道硬卡控核心）
 
 ---
 

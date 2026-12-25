@@ -15,7 +15,7 @@
 | 子系統 | 主要入口／模組 | 執行環境 | 核心產出物 | 觸發方式 |
 | :--- | :--- | :--- | :--- | :--- |
 | **1. 核心賽事數據與賽程影片配對** | `run_pipeline.py`、`src/{discovery,fetch,parse,youtube_sync,youtube_match,verify,export_json}.py` | GitHub Actions / 本機 `.venv` | `data/pirates.db`、`data/youtube_videos.json`、`web/public/data/pirates.json` | 每日 09:41 排程 / GAS (`trigger_update_data.gs`) / 手動 / `update_all.bat` |
-| **2. 新賽事入列、三通道精華無損合併與上傳閉環** | `src/batch_queue_enqueue.py`、`src/highlights_merge.py`、`src/highlights_sync.py`、`src/highlights_match.py`、`notebooks/colab_highlights_merge.ipynb` | GitHub Actions / Colab 免費 CPU / GAS / 本機 `.venv` | 線上 Google Sheet `new_games_queue` (`N001+`)、`{folder_name}.mp4`、`data/highlight_videos.json`、`data/gemini_manifests/`、`match_highlights` 表 | `update-data.yml` 條件式入列 / `sync-highlights.yml` 每 3 小時排程 / GAS (`trigger_sync_highlights.gs`) / Colab 一鍵批次 |
+| **2. 新賽事入列、Gemini App 技能派工、三通道精華無損合併與上傳閉環** | `src/batch_queue_enqueue.py`、`gemini_skills/*.zip`、`src/highlights_merge.py`、`src/highlights_sync.py`、`src/highlights_match.py`、`notebooks/colab_highlights_merge.ipynb` | GitHub Actions / Gemini App VM / Colab 免費 CPU / GAS / 本機 `.venv` | 線上 Google Sheet `new_games_queue` (`N001+`)、`{folder_name}.mp4`、`pa_clips_manifest.json`、`data/highlight_videos.json`、`data/gemini_manifests/`、`match_highlights` 表 | `update-data.yml` 條件式入列 / Gmail Monitor 觸發 `gemini_skills/` / `sync-highlights.yml` 每 3 小時排程 / GAS (`trigger_sync_highlights.gs`) / Colab 一鍵批次 |
 | **3. 球員影片片段多軌定位與 GameDay** | `src/match_events.py`、`src/clips_{manifest,scorebug,asr,vlm_fallback,pipeline}.py`、`src/{audit_match_clips,export_pbp_review,export_clips_json}.py` | Track M：輕量 CI；Track A/B/C：GPU / 本機 | `player_video_clips`、`data/review_pages/`、`web/public/gameday/*.html` (191 場)、`web/public/data/player-clips.json` | CI Track M（預設 `only`） / Modal L4 GPU / Colab / 本機 Vite 外掛 |
 | **4. Player Reel 跨場個人精華、雲端發布與 YouTube 章節同步** | `config/*.yaml`、`tools/player_reel/*.py`（含 `registry.py`）、`scripts/{build_highlights_index,build_player_reel,publish_player_reel,check_privacy_hygiene,sync_yt_chapters}.py`、`.github/workflows/build-player-reel.yml`、`notebooks/colab_player_reel_publish.ipynb` | CI（離線索引＋隱私稽核＋雲端發布）；Colab（GPU 剪輯備份）；本機 CLI | `data/segment_durations_manifest.json`、`web/public/data/highlights_index.json`（與分片）、`config/player_reels.yaml`、`"Pirates Player Reels"` 播放清單、`data/yt_chapter_backfill_state.json`、`outputs/reels/` | 本機 DEV 剪輯車複製配方 → Actions / Colab 雲端發布 / 本機 CLI 合成與章節回填 |
 | **5. 雲端排程、Serverless GPU 與本機編排** | `.github/workflows/*.yml` (5 支)、`scripts/{modal_clips_scheduler,cloud_clips_update}.py`、`scripts/gas/trigger_*.gs`、`notebooks/*.ipynb` (4 支)、`web/vite-plugin-local-clips.ts` | GitHub Actions / Modal / Colab / GAS / 本機 DEV | 推送 `main` 分支、備份快取至 Google Drive、觸發 Pages 部署 | 排程 / `workflow_dispatch` / GAS 事件 / 本機瀏覽器視窗 |
@@ -27,7 +27,7 @@ flowchart TB
         MS["myscore.games (賽程/攻守/文字紀錄)"]
         YT["YouTube 兩頻道 (比賽原片/精華/章節/Reels 播放清單)"]
         SHEET["線上 Google Sheet 三頁雙佇列 (CONFIG / new_games_queue / baseball_pa_batch_queue)"]
-        GEM["跨專案 Code.gs + Gemini Gmail Monitor + 剪輯 Skills"]
+        GEM["跨專案 Code.gs + Gemini Gmail Monitor + gemini_skills/*.zip"]
         GDRV["Google Drive (pirates_baseball/highlights 分段與 Manifest)"]
         GD_MUSE["Google Drive (Meta Muse 未開賽影片池)"]
     end
@@ -157,7 +157,7 @@ flowchart LR
     CFG["CONFIG 分頁\n(共用配額/熔斷 + 優先參數)"] <--> GAS
     GAS -->|"sheet_name=new_games_queue\n[BASEBALL_PA_NEW]"| M_NEW["常駐 Gmail Monitor (1/25)"]
     GAS -->|"sheet_name=baseball_pa_batch_queue\n[BPA_GXXX]"| M_OLD["舊賽波次 Monitor (24/25)"]
-    M_NEW --> SKILL["batch-dispatcher + clipper Skill"]
+    M_NEW --> SKILL["gemini_skills/\nbaseball-pa-batch-dispatcher.zip\n→ baseball-pa-highlight-clipper-gemini-vm.zip"]
     M_OLD --> SKILL
     SKILL -->|"依 sheet_name 回寫 DONE / NEEDS_REVIEW"| NEWQ
     SKILL -->|"依 sheet_name 回寫 DONE / NEEDS_REVIEW"| OLDQ
@@ -208,6 +208,30 @@ flowchart LR
 - **三層權威排序**：`segments_manifest.json` 數值 `part` → 純文字 `concat_list.txt`（忽略 `.gdoc` 只取 basename）→ 自然數值檔名排序。
 - **Colab FUSE 防雷兩段式暫存**：`notebooks/colab_highlights_merge.ipynb` 強制搭配 `--stage-local-dir /content/merge_stage`，本機 SSD 合併驗收後原子寫回 Drive。
 - **OAuth 雙 Token 與共用播放清單 Helper**：`scripts/setup_google_oauth.py` 之 `--mode drive` 採最小 `DRIVE_SCOPES`（含 `drive` ＋ `spreadsheets`），上傳至品牌帳戶使用獨立 `--mode youtube` 取得之 `YOUTUBE_REFRESH_TOKEN`；`src/highlights_sync.py` 另提供共用 `ensure_youtube_playlist()` 供個人精華發布流程自動查找或建立 `"Pirates Player Reels"` 播放清單。
+
+### 3.3 Gemini App 技能封裝包納管架構（`gemini_skills/`）
+
+專案已將部署於 Gemini App 的兩份技能 ZIP 封裝包納入 Git 版控（`gemini_skills/`，詳見 [PROJECT_FILES.md](PROJECT_FILES.md) 3.5.1 節），負責雲端剪輯與單一真相清單 `pa_clips_manifest.json` 產出：
+
+```mermaid
+flowchart LR
+    MAIL["Gmail Monitor 任務郵件\n[BASEBALL_PA_NEW] / [BPA_GXXX] / [BPA_NXXX]"] --> DISP["外層調度器\nbaseball-pa-batch-dispatcher.zip\n(6 步隔離流程 / 固定單一主模型 / 單指令循序)"]
+    DISP -->|"1. 讀寫精準分頁\n2. Drive 冪等防重工\n3. 失敗回寫 CONSECUTIVE_FAILS"| SHEET["Google Sheet 三頁雙佇列\n& CONFIG 熔斷表"]
+    DISP -->|"委派單場執行"| CLIP["內層剪輯核心\nbaseball-pa-highlight-clipper-gemini-vm.zip"]
+    subgraph ClipperStages["Gemini App VM 多階段剪輯管線 (13 支 scripts/)"]
+        direction LR
+        S0["Stage 0\n代理/雙模態預篩/半局分段"] --> S1["Stage 1\n波次隔離 Subagent\n純視覺兩段式追蹤"]
+        S1 --> S15["Stage 1.5\n跨段驗證 & 3 格總覽圖"]
+        S15 --> S16["Stage 1.6\n官方 PBP 16 道硬卡控"]
+        S16 --> S2["Stage 2A/2B\n1080p 渲染 / 0.25x 慢動作"]
+        S2 --> S3["Stage 3\nDrive 歸檔 & 無損分段"]
+    end
+    CLIP --> ClipperStages
+    S3 -->|"上傳分段 mp4 + pa_clips_manifest.json"| GDRV["Google Drive\npirates_baseball/highlights/"]
+```
+
+- **外層與內層職責解耦**：`baseball-pa-batch-dispatcher.zip` 專門處理郵件領單、跨雙分頁精準回寫、單場隔離、Drive 冪等檢查、逾時殘留 `ffmpeg` 清理與熔斷計數；`baseball-pa-highlight-clipper-gemini-vm.zip` 專注媒體處理、官方 `show_text.php` 對帳（16 道硬卡控不可弱化）、高畫質渲染與 `pa_clips_manifest.json` 輸出。
+- **與主倉庫銜接邊界**：兩支技能包皆不依賴任何付費外部 API（免 `GEMINI_API_KEY`）；產出落地至 Google Drive 後，即由本倉庫子系統二 B（`src/highlights_merge.py`、`src/highlights_sync.py`）接手無損合併、防誤傳上傳 YouTube、回寫 `Q`/`R` 欄並去敏同步至 `data/gemini_manifests/` 供 Track M 與 Player Reel 消費。
 
 ---
 

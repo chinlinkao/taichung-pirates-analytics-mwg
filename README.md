@@ -23,7 +23,7 @@
    - 投球局數一律轉換為整數出局數（`outs = round(float(ip) * 3)`），並完整保留 0 局責失紀錄；精準判定海盜內戰勝負視角並排除教練拋打（`coach_pitch_888`）。
 3. **YouTube 比賽影片、新賽事自動入列、多段精華無損合併與上傳 (`src/youtube_*.py`, `src/batch_queue_enqueue.py`, `src/highlights_*.py`)**：
    - 自動同步兩頻道「海盜」比賽影片並進行多維度賽程配對（內建抗 Bot 多層備援與人工覆寫表），並於 `parse.py` 支援同 `boxscore_url` 官網改期去重原地更新。
-   - 每日偵測新完賽且具實質逐打席文字紀錄（`match_events > 0`）的場次，經跨雙分頁聯集去重後自動入列線上 Google Sheet 優先分頁 **`new_games_queue`（`N001+`）**，交由跨專案 `Code.gs` 與 Gemini App Gmail Monitor 優先派工剪輯（零付費 Gemini API）。
+   - 每日偵測新完賽且具實質逐打席文字紀錄（`match_events > 0`）的場次，經跨雙分頁聯集去重後自動入列線上 Google Sheet 優先分頁 **`new_games_queue`（`N001+`）**，交由跨專案 `Code.gs`、Gemini App Gmail Monitor 與納管於 `gemini_skills/` 的雙技能包（`baseball-pa-batch-dispatcher.zip` ＋ `baseball-pa-highlight-clipper-gemini-vm.zip`）優先派工剪輯（零付費 Gemini API）。
    - 透過三通道（GitHub Actions `sync-highlights.yml`、Colab 免費 CPU `colab_highlights_merge.ipynb`、本機 CLI）共用 `src/highlights_merge.py` 無損合併多段精華並自動收攏型態 B 碎段；`src/highlights_sync.py` 內建 P0 碎段防誤傳過濾，支援 OAuth 雙 Token 上傳至品牌帳戶（預設上限 `25` 支/輪）、雙分頁聯掃回寫 `Q`/`R` 欄，並增量同步白名單去敏之 `pa_clips_manifest.json` 至 `data/gemini_manifests/`。
 4. **球員影片片段多軌定位與 GameDay 靜態複盤頁 (`src/clips_*.py`, `src/audit_match_clips.py`, `src/export_pbp_review.py`)**：
    - **Track M 免三軌快速通道優先**（`src/clips_manifest.py`，純標準庫、零 GPU，可直接於 GitHub Actions 執行）。
@@ -132,6 +132,7 @@ npx modern-web-guidance@latest legacy-scan ./web/src
 │   └── deploy-web.yml                 #   建置 web/ 並部署 GitHub Pages
 ├── config/                            # Player Reel 設定與公開遮罩名冊（3 檔）
 ├── docs/                              # 操作設定手冊與 Phase 5 盤點筆記（3 檔）
+├── gemini_skills/                     # Gemini App 雲端雙技能 ZIP 封裝包（2 檔：調度器與 Stage 0–3 剪輯核心）
 ├── notebooks/                         # Colab GPU 辨識、全雲端同步、免費 CPU 合併與個人精華發布 (4 檔)
 ├── scripts/                           # 雙索引、個人精華/發布 CLI、隱私稽核、章節同步、Modal、GAS (19 檔)
 │   └── gas/                           #   雙 GAS 觸發器（trigger_update_data / trigger_sync_highlights）
