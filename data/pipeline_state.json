@@ -1,0 +1,39 @@
+{
+  "schema_version": "1.0",
+  "repository": "chinlinkao/taichung-pirates-analytics-mwg",
+  "release_tag": "data-latest",
+  "revision": 2,
+  "updated_at": "2026-12-26T01:09:28+08:00",
+  "updated_by": "local:init-adr01-rebase",
+  "assets": {
+    "db": {
+      "local_path": "data/pirates.db",
+      "asset_name": "pirates-r000002-0cfee1e6.db.gz",
+      "codec": "gzip",
+      "raw_sha256": "0cfee1e60ed8763a3b122242f62e105b6315a9dc94ee2218009d9d59f33018f8",
+      "raw_bytes": 5537792,
+      "gzip_sha256": "10c457a6829176431709abae2c1e8308f9a713c001e431fbb208e95a0746d63e",
+      "gzip_bytes": 1515049,
+      "content_fingerprint": "73b21a3829699db378debe22a24908395feabda645759c96054ac8b731bb4c79",
+      "updated_at": "2026-12-26T01:09:28+08:00",
+      "sqlite_meta": {
+        "schema_tables": 16,
+        "matches_count": 202,
+        "players_count": 269,
+        "clips_count": 7597
+      }
+    },
+    "durations": {
+      "local_path": "data/segment_durations_manifest.json",
+      "asset_name": "segment_durations-r000001-0b2a183f.json.gz",
+      "codec": "gzip",
+      "raw_sha256": "0b2a183f2e2c363849e48e2552239fa95b7c35f7dfd1d0afce5faf88479951a7",
+      "raw_bytes": 2417652,
+      "gzip_sha256": "fd6c26ae9d095dcf24304e11ee484ea01e81dc0cee6313cfac1ffedfba837029",
+      "gzip_bytes": 144402,
+      "content_fingerprint": "8394a80d6e2f84b93cc38aab640ceabf9c273fc8c6912b474c26884aa3abb49f",
+      "updated_at": "2026-12-26T01:06:28+08:00"
+    }
+  },
+  "last_monthly_backup_tag": "data-backup-2026-12"
+}

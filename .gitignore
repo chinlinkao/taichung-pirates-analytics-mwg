@@ -69,3 +69,6 @@ config/roster_mapping.local.yaml
 .cache/player_reel/
 outputs/reels/
 
+# ADR-01 Phase 1: 權威狀態指標檔納入 Git 版控（pirates.db 與側車檔留待 Phase 2 移出）
+!data/pipeline_state.json
+

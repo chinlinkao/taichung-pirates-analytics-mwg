@@ -397,6 +397,12 @@ jobs:
               write_output("data_changed", "false")
           EOF
 
+      - name: Shadow Mode 推送狀態快照至 GitHub Releases
+        if: steps.detect.outputs.data_changed == 'true' && inputs.dry_run != true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python -u scripts/state_store.py push --assets db,durations --source "github-actions:sync-highlights" --json-summary
+
       - name: 提交並推送最新精華數據至 main
         id: commit
         if: steps.detect.outputs.data_changed == 'true'
@@ -407,6 +413,7 @@ jobs:
           shopt -s nullglob
           candidates=(
             "data/pirates.db"
+            "data/pipeline_state.json"
             "web/public/data/pirates.json"
             "web/public/data/player-clips.json"
             "web/public/data/highlights_index.json"

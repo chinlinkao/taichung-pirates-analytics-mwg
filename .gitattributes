@@ -1,0 +1,2 @@
+# ADR-01 (P0-5): 鎖定 JSON 檔案為 UTF-8 LF，避免 Windows CRLF 與 Ubuntu LF 造成雜湊與快取差異
+*.json text eol=lf
