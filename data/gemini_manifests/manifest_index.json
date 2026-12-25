@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "updated_at": "2026-12-25T16:04:29Z",
+  "updated_at": "2026-12-25T16:26:21Z",
   "files": {
     "1lLeU9v4Tv3PsG_AUMwXeEGQkLtufmCnT": {
       "drive_file_id": "1lLeU9v4Tv3PsG_AUMwXeEGQkLtufmCnT",
@@ -123,10 +123,10 @@
       "drive_file_id": "1yO8bKliRX0Z-c-SzFSc2FXr49gG8Z6y-",
       "video_id": "CaC1hDNpx2A",
       "parent_folder_name": "20261107_9825_CaC1hDNpx2A_【臺中U10_大聯盟】G14_種子棒球學校_vs_台中小海盜",
-      "size_bytes": 82318,
-      "modified_time": "2026-12-18T14:37:33.933Z",
-      "md5_checksum": "91a575ee5e367d9549e771eb5ca218e1",
-      "synced_at": "2026-12-18T17:08:36Z"
+      "size_bytes": 84242,
+      "modified_time": "2026-12-25T11:58:34.016Z",
+      "md5_checksum": "d396a5814ff1c9cc70398358a7b1603e",
+      "synced_at": "2026-12-25T16:26:21Z"
     },
     "14yVoiaMWttTb8d4mIcknI2dMcmsbMolX": {
       "drive_file_id": "14yVoiaMWttTb8d4mIcknI2dMcmsbMolX",
@@ -1252,6 +1252,15 @@
       "modified_time": "2026-12-25T15:35:45.840Z",
       "md5_checksum": "9340b177c254bd492e43ac38a35e400e",
       "synced_at": "2026-12-25T16:04:29Z"
+    },
+    "1L_WHJDyeGNCEebq9mbM7sQwO0A_QDBvw": {
+      "drive_file_id": "1L_WHJDyeGNCEebq9mbM7sQwO0A_QDBvw",
+      "video_id": "SfnhVieas0s",
+      "parent_folder_name": "20260523_8606_SfnhVieas0s_【臺中U15】G17_台中海盜_vs_熊快樂",
+      "size_bytes": 65962,
+      "modified_time": "2026-12-25T16:02:03.872Z",
+      "md5_checksum": "bf2960258a78eb1d7f1fdafa689234b6",
+      "synced_at": "2026-12-25T16:26:21Z"
     }
   }
 }

@@ -1,9 +1,9 @@
 {
-  "generated_at": "2026-12-25T16:05:20Z",
+  "generated_at": "2026-12-25T16:27:33Z",
   "totals": {
-    "total_matches_in_db": 194,
+    "total_matches_in_db": 202,
     "generated_matches": 191,
-    "skipped_matches": 3,
+    "skipped_matches": 11,
     "total_events": 15454,
     "total_clips": 7597,
     "total_error": 179,
@@ -45,6 +45,94 @@
       "match_date_iso": "2026-12-19",
       "away_team": "台中小道奇(白)",
       "home_team": "台中小海盜(白)",
+      "reason": "no_match_events"
+    },
+    {
+      "match_id": 10197,
+      "league_id": 467,
+      "site_match_id": "10277",
+      "team_id": 4011,
+      "team_name": "台中小海盜",
+      "match_date_iso": "2026-12-25",
+      "away_team": "台中遊艇",
+      "home_team": "台中小海盜",
+      "reason": "no_match_events"
+    },
+    {
+      "match_id": 10198,
+      "league_id": 467,
+      "site_match_id": "10278",
+      "team_id": 4011,
+      "team_name": "台中小海盜",
+      "match_date_iso": "2026-12-25",
+      "away_team": "台中小海盜",
+      "home_team": "北勢雷爵",
+      "reason": "no_match_events"
+    },
+    {
+      "match_id": 10238,
+      "league_id": 470,
+      "site_match_id": "10279",
+      "team_id": 4037,
+      "team_name": "台中小海盜(白)",
+      "match_date_iso": "2026-12-26",
+      "away_team": "台中小海盜(白)",
+      "home_team": "台中戰狼",
+      "reason": "no_match_events"
+    },
+    {
+      "match_id": 10239,
+      "league_id": 470,
+      "site_match_id": "10281",
+      "team_id": 4037,
+      "team_name": "台中小海盜(白)",
+      "match_date_iso": "2026-12-26",
+      "away_team": "IT洲際虎",
+      "home_team": "台中小海盜(白)",
+      "reason": "no_match_events"
+    },
+    {
+      "match_id": 10297,
+      "league_id": 466,
+      "site_match_id": "10271",
+      "team_id": 4001,
+      "team_name": "台中海盜",
+      "match_date_iso": "2026-12-25",
+      "away_team": "台中海盜",
+      "home_team": "東海河馬",
+      "reason": "no_match_events"
+    },
+    {
+      "match_id": 10298,
+      "league_id": 466,
+      "site_match_id": "10272",
+      "team_id": 4001,
+      "team_name": "台中海盜",
+      "match_date_iso": "2026-12-25",
+      "away_team": "台中戰狼",
+      "home_team": "台中海盜",
+      "reason": "no_match_events"
+    },
+    {
+      "match_id": 10299,
+      "league_id": 466,
+      "site_match_id": "10284",
+      "team_id": 4001,
+      "team_name": "台中海盜",
+      "match_date_iso": "2026-12-27",
+      "away_team": "健行小牛C",
+      "home_team": "台中海盜",
+      "reason": "no_match_events"
+    },
+    {
+      "match_id": 10300,
+      "league_id": 466,
+      "site_match_id": "10285",
+      "team_id": 4001,
+      "team_name": "台中海盜",
+      "match_date_iso": "2026-12-27",
+      "away_team": "台中海盜",
+      "home_team": "台中向上A",
       "reason": "no_match_events"
     }
   ],
