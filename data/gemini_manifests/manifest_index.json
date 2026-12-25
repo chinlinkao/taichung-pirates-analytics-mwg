@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "updated_at": "2026-12-24T23:34:28Z",
+  "updated_at": "2026-12-25T00:35:00Z",
   "files": {
     "1lLeU9v4Tv3PsG_AUMwXeEGQkLtufmCnT": {
       "drive_file_id": "1lLeU9v4Tv3PsG_AUMwXeEGQkLtufmCnT",
@@ -1117,6 +1117,15 @@
       "modified_time": "2026-12-24T23:06:21.242Z",
       "md5_checksum": "95300b5ddc4ba7cf13322ab68faf7b51",
       "synced_at": "2026-12-24T23:34:28Z"
+    },
+    "1NpTdEimockTXn_mBnCxKfzWulTwvTkMf": {
+      "drive_file_id": "1NpTdEimockTXn_mBnCxKfzWulTwvTkMf",
+      "video_id": "FbVtN_ktrqY",
+      "parent_folder_name": "20251025_7152_FbVtN_ktrqY_【臺中U12_小聯盟】G15_台中小海盜(黑)_vs_北勢雷爵",
+      "size_bytes": 62926,
+      "modified_time": "2026-12-25T00:14:48.940Z",
+      "md5_checksum": "2b1c240bb90a80b795e46ace6267d63f",
+      "synced_at": "2026-12-25T00:35:00Z"
     }
   }
 }
