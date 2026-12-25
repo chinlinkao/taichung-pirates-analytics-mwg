@@ -6,8 +6,18 @@
  * - 監聽原生 <dialog> close 事件同步暫停並清除守衛計時器
  */
 
-import { buildYoutubeClipUrl, formatClipSeconds } from "../core/highlights-store";
-import type { PlayerFsmState, ResolvedHighlightClip } from "../types/highlights";
+import {
+  buildYoutubeClipUrl,
+  formatClipSeconds,
+  formatTrimBadge,
+  resolveClipPlayback,
+} from "../core/highlights-store";
+import type {
+  ClipTrimSpec,
+  EffectiveClipPlayback,
+  PlayerFsmState,
+  ResolvedHighlightClip,
+} from "../types/highlights";
 
 export interface YoutubePlayerAdapter {
   loadVideoById: (opts: {
@@ -46,6 +56,7 @@ export interface HighlightPlayerEngineOptions {
   guardIntervalMs?: number;
   autoplayWatchdogMs?: number;
   circuitBreakerLimit?: number;
+  resolvePlayback?: (clip: ResolvedHighlightClip) => EffectiveClipPlayback;
   onStateChange?: (snapshot: HighlightPlayerSnapshot) => void;
 }
 
@@ -71,6 +82,7 @@ export class HighlightPlayerEngine {
   private readonly guardIntervalMs: number;
   private readonly autoplayWatchdogMs: number;
   private readonly circuitBreakerLimit: number;
+  private readonly resolvePlayback: (clip: ResolvedHighlightClip) => EffectiveClipPlayback;
   private readonly listeners = new Set<(snapshot: HighlightPlayerSnapshot) => void>();
 
   private fsmState: PlayerFsmState = "IDLE";
@@ -78,6 +90,7 @@ export class HighlightPlayerEngine {
   private currentIndex = 0;
   private autoAdvance = true;
   private loadedVideoId: string | null = null;
+  private loadedEndSec: number | null = null;
   private consecutiveErrors = 0;
   private lastErrorCode: number | null = null;
   private readonly errorClipIds = new Set<string>();
@@ -93,6 +106,8 @@ export class HighlightPlayerEngine {
     this.guardIntervalMs = options.guardIntervalMs ?? 250;
     this.autoplayWatchdogMs = options.autoplayWatchdogMs ?? 1800;
     this.circuitBreakerLimit = options.circuitBreakerLimit ?? 3;
+    this.resolvePlayback =
+      options.resolvePlayback ?? ((clip) => resolveClipPlayback(clip, null));
     if (options.onStateChange) {
       this.listeners.add(options.onStateChange);
     }
@@ -126,6 +141,25 @@ export class HighlightPlayerEngine {
     this.adapter = adapter;
     this.apiReady = adapter !== null;
     this.loadedVideoId = null;
+    this.loadedEndSec = null;
+  }
+
+  /** 讀取播放器目前秒數（未就緒或讀取失敗時回傳 null） */
+  getCurrentTime(): number | null {
+    if (!this.adapter) return null;
+    try {
+      const t = this.adapter.getCurrentTime();
+      return Number.isFinite(t) ? t : null;
+    } catch {
+      return null;
+    }
+  }
+
+  /** 依最新 resolvePlayback 重新定位並播放目前這球 */
+  replayCurrentClip(): void {
+    if (this.queue.length === 0) return;
+    if (this.currentIndex < 0 || this.currentIndex >= this.queue.length) return;
+    this.playClipAt(this.currentIndex);
   }
 
   markApiLoading(): void {
@@ -197,17 +231,26 @@ export class HighlightPlayerEngine {
     }
 
     this.transition("LOADING_CLIP");
-    const startSec = Math.max(0, clip.t);
-    const endSec = Math.ceil(startSec + Math.max(1, clip.d) + 1);
+    const pb = this.resolvePlayback(clip);
+    const startSec = Math.max(0, pb.startSec);
+    const endSec = Math.ceil(startSec + Math.max(1, pb.durationSec) + 1);
 
-    if (this.loadedVideoId === clip.game.yt_id) {
+    // 若同影片但新終點超出已載入的 endSeconds，須重新 loadVideoById 以免被 YouTube 提早攔截
+    const needsReload =
+      this.loadedVideoId !== pb.videoId ||
+      (this.loadedEndSec !== null &&
+        startSec < this.loadedEndSec &&
+        endSec > this.loadedEndSec);
+
+    if (!needsReload) {
       // 同影片無閃爍跳轉
       this.adapter.seekTo(startSec, true);
       this.adapter.playVideo();
     } else {
-      this.loadedVideoId = clip.game.yt_id;
+      this.loadedVideoId = pb.videoId;
+      this.loadedEndSec = endSec;
       this.adapter.loadVideoById({
-        videoId: clip.game.yt_id,
+        videoId: pb.videoId,
         startSeconds: startSec,
         endSeconds: endSec,
       });
@@ -365,7 +408,8 @@ export class HighlightPlayerEngine {
       if (this.fsmState !== "PLAYING" || !this.adapter) return;
       const clip = this.queue[this.currentIndex];
       if (!clip) return;
-      const clipEnd = Math.max(0, clip.t) + Math.max(1, clip.d);
+      const pb = this.resolvePlayback(clip);
+      const clipEnd = Math.max(0, pb.startSec) + Math.max(1, pb.durationSec);
       const currentTime = this.adapter.getCurrentTime();
       if (currentTime >= clipEnd - 0.1) {
         this.clearTimeGuard();
@@ -525,6 +569,18 @@ function loadYoutubeIframeApi(timeoutMs = 8000): Promise<YtNamespace> {
   return ytApiPromise;
 }
 
+export interface YoutubePlayerPanelOptions {
+  onSnapshot?: (snapshot: HighlightPlayerSnapshot) => void;
+  resolvePlayback?: (clip: ResolvedHighlightClip) => EffectiveClipPlayback;
+  onAdjustCurrentTrim?: (clip: ResolvedHighlightClip, delta: Partial<ClipTrimSpec>) => void;
+  onSetCurrentPoint?: (
+    clip: ResolvedHighlightClip,
+    boundary: "start" | "end",
+    currentTimeSec: number
+  ) => void;
+  onResetCurrentTrim?: (clip: ResolvedHighlightClip) => void;
+}
+
 export interface YoutubePlayerPanelController {
   element: HTMLElement;
   engine: HighlightPlayerEngine;
@@ -534,15 +590,29 @@ export interface YoutubePlayerPanelController {
     startIndex?: number,
     autoStart?: boolean
   ) => void;
+  refreshDisplay: () => void;
+  cancelPendingTrimReplay: () => void;
   destroy: () => void;
 }
 
 export function createYoutubePlayerPanel(
-  onSnapshot?: (snapshot: HighlightPlayerSnapshot) => void
+  onSnapshotOrOptions?:
+    | ((snapshot: HighlightPlayerSnapshot) => void)
+    | YoutubePlayerPanelOptions
 ): YoutubePlayerPanelController {
-  const engine = new HighlightPlayerEngine();
-  if (onSnapshot) {
-    engine.subscribe(onSnapshot);
+  const opts: YoutubePlayerPanelOptions =
+    typeof onSnapshotOrOptions === "function"
+      ? { onSnapshot: onSnapshotOrOptions }
+      : (onSnapshotOrOptions ?? {});
+  const resolvePlayback =
+    opts.resolvePlayback ?? ((clip) => resolveClipPlayback(clip, null));
+  const hasTrimControls = Boolean(
+    opts.onAdjustCurrentTrim || opts.onSetCurrentPoint || opts.onResetCurrentTrim
+  );
+
+  const engine = new HighlightPlayerEngine({ resolvePlayback });
+  if (opts.onSnapshot) {
+    engine.subscribe(opts.onSnapshot);
   }
 
   const root = document.createElement("div");
@@ -612,7 +682,104 @@ export function createYoutubePlayerPanel(
   openExtLink.textContent = "YouTube ↗";
 
   controls.append(prevBtn, nextBtn, autoLabel, openExtLink);
+
+  let trimReplayTimer: ReturnType<typeof setTimeout> | null = null;
+  const cancelPendingTrimReplay = (): void => {
+    if (trimReplayTimer !== null) {
+      globalThis.clearTimeout(trimReplayTimer);
+      trimReplayTimer = null;
+    }
+  };
+  const scheduleTrimReplay = (targetClipId: string): void => {
+    cancelPendingTrimReplay();
+    engine.setAutoAdvance(false);
+    trimReplayTimer = globalThis.setTimeout(() => {
+      trimReplayTimer = null;
+      const cur = engine.getSnapshot();
+      if (cur.currentClip?.clip_id === targetClipId && cur.fsmState !== "IDLE") {
+        engine.replayCurrentClip();
+      }
+    }, 300);
+  };
+
+  let trimBar: HTMLElement | null = null;
+  const trimActionButtons: HTMLButtonElement[] = [];
+  let trimResetBtn: HTMLButtonElement | null = null;
+
+  if (hasTrimControls) {
+    trimBar = document.createElement("div");
+    trimBar.className = "yt-trim-bar";
+    trimBar.setAttribute("role", "group");
+    trimBar.setAttribute("aria-label", "目前片段秒數快調");
+
+    const startLabel = document.createElement("span");
+    startLabel.className = "yt-trim-label";
+    startLabel.textContent = "起點";
+    trimBar.append(startLabel);
+
+    for (const step of [-2, -1, 1, 2]) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "btn yt-trim-btn";
+      btn.textContent = step > 0 ? `+${step}s` : `${step}s`;
+      btn.addEventListener("click", () => {
+        const clip = engine.getSnapshot().currentClip;
+        if (!clip || !opts.onAdjustCurrentTrim) return;
+        opts.onAdjustCurrentTrim(clip, { start_delta_s: step });
+        scheduleTrimReplay(clip.clip_id);
+      });
+      trimActionButtons.push(btn);
+      trimBar.append(btn);
+    }
+
+    const setStartBtn = document.createElement("button");
+    setStartBtn.type = "button";
+    setStartBtn.className = "btn yt-trim-btn";
+    setStartBtn.textContent = "📍設為起點";
+    setStartBtn.addEventListener("click", () => {
+      const clip = engine.getSnapshot().currentClip;
+      if (!clip || !opts.onSetCurrentPoint) return;
+      const curTime = engine.getCurrentTime();
+      if (curTime === null) return;
+      opts.onSetCurrentPoint(clip, "start", curTime);
+      scheduleTrimReplay(clip.clip_id);
+    });
+    trimActionButtons.push(setStartBtn);
+
+    const setEndBtn = document.createElement("button");
+    setEndBtn.type = "button";
+    setEndBtn.className = "btn yt-trim-btn";
+    setEndBtn.textContent = "📍設為終點";
+    setEndBtn.addEventListener("click", () => {
+      const clip = engine.getSnapshot().currentClip;
+      if (!clip || !opts.onSetCurrentPoint) return;
+      const curTime = engine.getCurrentTime();
+      if (curTime === null) return;
+      opts.onSetCurrentPoint(clip, "end", curTime);
+      scheduleTrimReplay(clip.clip_id);
+    });
+    trimActionButtons.push(setEndBtn);
+
+    trimResetBtn = document.createElement("button");
+    trimResetBtn.type = "button";
+    trimResetBtn.className = "btn btn-ghost yt-trim-btn";
+    trimResetBtn.textContent = "↺ 還原";
+    trimResetBtn.addEventListener("click", () => {
+      const clip = engine.getSnapshot().currentClip;
+      if (!clip || !opts.onResetCurrentTrim) return;
+      cancelPendingTrimReplay();
+      opts.onResetCurrentTrim(clip);
+      engine.setAutoAdvance(false);
+      engine.replayCurrentClip();
+    });
+
+    trimBar.append(setStartBtn, setEndBtn, trimResetBtn);
+  }
+
   root.append(frameWrap, overlayBar, nowPlaying, controls);
+  if (trimBar) {
+    root.append(trimBar);
+  }
 
   let initializing = false;
   let playerCreated = false;
@@ -684,7 +851,8 @@ export function createYoutubePlayerPanel(
     autoCheckbox.checked = snap.autoAdvance;
 
     if (clip) {
-      const extUrl = buildYoutubeClipUrl(clip.game.yt_id, clip.t);
+      const pb = resolvePlayback(clip);
+      const extUrl = buildYoutubeClipUrl(pb.videoId, pb.startSec);
       openExtLink.href = extUrl;
       openExtLink.hidden = false;
       noticeExternalLink.href = extUrl;
@@ -695,13 +863,27 @@ export function createYoutubePlayerPanel(
           : clip.game.timing_confidence === "estimated"
             ? "約略秒數"
             : "精準秒數";
+      const trimNote = pb.isTrimmed ? ` · 已微調 ${formatTrimBadge(pb.trim)}` : "";
       nowPlaying.textContent =
         `第 ${snap.currentIndex + 1}/${snap.queue.length} 球：` +
         `${clip.game.date} vs ${clip.game.opponent} · ${clip.inn} ${clip.player_name} ${clip.ev}` +
-        `（${formatClipSeconds(clip.t)}，${sourceNote}）`;
+        `（${formatClipSeconds(pb.startSec)}，${sourceNote}${trimNote}）`;
+
+      for (const btn of trimActionButtons) {
+        btn.disabled = false;
+      }
+      if (trimResetBtn) {
+        trimResetBtn.disabled = !pb.isTrimmed;
+      }
     } else {
       openExtLink.hidden = true;
       nowPlaying.textContent = "目前播放佇列為空，請從賽程或球員頁面選擇精華片段。";
+      for (const btn of trimActionButtons) {
+        btn.disabled = true;
+      }
+      if (trimResetBtn) {
+        trimResetBtn.disabled = true;
+      }
     }
 
     overlayBar.hidden = true;
@@ -756,12 +938,18 @@ export function createYoutubePlayerPanel(
     engine,
     ensurePlayerReady,
     playQueue: (clips, startIndex = 0, autoStart = true) => {
+      cancelPendingTrimReplay();
       engine.loadQueue(clips, startIndex, autoStart);
       if (autoStart && clips.length > 0 && !playerCreated) {
         ensurePlayerReady();
       }
     },
+    refreshDisplay: () => {
+      renderSnapshot(engine.getSnapshot());
+    },
+    cancelPendingTrimReplay,
     destroy: () => {
+      cancelPendingTrimReplay();
       engine.destroy();
       rawPlayer = null;
       void rawPlayer;

@@ -6,6 +6,8 @@
  */
 
 import type {
+  ClipTrimSpec,
+  EffectiveClipPlayback,
   HighlightClipRole,
   HighlightGameMeta,
   HighlightMetaPlayerSummary,
@@ -29,6 +31,9 @@ import type {
 export const HIGHLIGHTS_INDEX_URL = "./data/highlights_index.json";
 export const HIGHLIGHTS_META_URL = "./data/highlights_meta.json";
 export const REEL_CART_STORAGE_KEY = "pirates-reel-cart-v1";
+export const REEL_CLIP_TRIMS_STORAGE_KEY = "pirates-reel-clip-trims-v1";
+export const MIN_TRIM_DURATION_SEC = 1;
+export const MAX_TRIM_DELTA_SEC = 30;
 export const CLOUD_REEL_WORKFLOW_URL =
   "https://github.com/chinlinkao/taichung-pirates-analytics-mwg/actions/workflows/build-player-reel.yml";
 export const COLAB_REEL_NOTEBOOK_URL =
@@ -157,6 +162,11 @@ function matchesPreset(
         clip.role === "batting" &&
         (XBH_EVENTS.has(clip.ev) || clip.tags.includes("xbh"))
       );
+    case "hr":
+      return (
+        clip.role === "batting" &&
+        (clip.ev === "HR" || clip.tags.includes("hr"))
+      );
     case "rbi":
       return (
         clip.role === "batting" &&
@@ -282,6 +292,177 @@ export function formatClipSeconds(seconds: number): string {
   return `${m}:${String(s).padStart(2, "0")}`;
 }
 
+function normalizeZero(val: number): number {
+  return val === 0 ? 0 : val;
+}
+
+function roundHalfSec(val: number): number {
+  if (!Number.isFinite(val)) return 0;
+  return normalizeZero(Math.round(val * 2) / 2);
+}
+
+/** 格式化帶符號的偏移秒數（例如 `-4s`、`+0s`、`+2.5s`） */
+export function formatSignedDeltaSec(delta: number): string {
+  const r = roundHalfSec(delta);
+  const abs = Math.abs(r);
+  const numStr = Number.isInteger(abs) ? String(abs) : abs.toFixed(1);
+  return `${r < 0 ? "-" : "+"}${numStr}s`;
+}
+
+/** 格式化含十分位秒數之片長（整數如 `0:19`，含小數如 `0:19.5`） */
+export function formatDurationPrecise(seconds: number): string {
+  const safe = Math.max(0, Number.isFinite(seconds) ? Math.round(seconds * 10) / 10 : 0);
+  const whole = Math.floor(safe);
+  const frac = Math.round((safe - whole) * 10);
+  if (frac === 0) {
+    return formatClipSeconds(whole);
+  }
+  return `${formatClipSeconds(whole)}.${frac}`;
+}
+
+/** 將單一片段微調偏移量夾限於合理播放邊界（0.5s 刻度、起點 >= 0、片長 >= 1s、偏移 [-30, 30]） */
+export function clampClipTrim(
+  clip: Pick<ResolvedHighlightClip, "t" | "d">,
+  raw: Partial<ClipTrimSpec>,
+  anchor?: "start" | "end"
+): ClipTrimSpec {
+  const baseStart = Number.isFinite(clip.t) && clip.t > 0 ? clip.t : 0;
+  const baseDur =
+    Number.isFinite(clip.d) && clip.d > 0 ? clip.d : MIN_TRIM_DURATION_SEC;
+
+  let startDelta = Math.max(
+    -MAX_TRIM_DELTA_SEC,
+    Math.min(MAX_TRIM_DELTA_SEC, roundHalfSec(raw.start_delta_s ?? 0))
+  );
+  let endDelta = Math.max(
+    -MAX_TRIM_DELTA_SEC,
+    Math.min(MAX_TRIM_DELTA_SEC, roundHalfSec(raw.end_delta_s ?? 0))
+  );
+
+  // 確保實際起點不小於 0
+  const minStartDelta = Math.max(
+    -MAX_TRIM_DELTA_SEC,
+    normalizeZero(Math.ceil(-baseStart * 2) / 2)
+  );
+  if (startDelta < minStartDelta) {
+    startDelta = minStartDelta;
+  }
+
+  // 確保有效片長不小於 MIN_TRIM_DURATION_SEC
+  if (baseDur + endDelta - startDelta < MIN_TRIM_DURATION_SEC) {
+    const preferStart =
+      anchor === "start" ||
+      (anchor === undefined &&
+        (raw.end_delta_s === undefined || (endDelta === 0 && startDelta > 0)));
+    if (preferStart) {
+      startDelta = Math.max(
+        minStartDelta,
+        Math.floor((baseDur + endDelta - MIN_TRIM_DURATION_SEC) * 2) / 2
+      );
+      if (baseDur + endDelta - startDelta < MIN_TRIM_DURATION_SEC) {
+        endDelta = Math.min(
+          MAX_TRIM_DELTA_SEC,
+          Math.ceil((MIN_TRIM_DURATION_SEC - baseDur + startDelta) * 2) / 2
+        );
+      }
+    } else {
+      endDelta = Math.min(
+        MAX_TRIM_DELTA_SEC,
+        Math.ceil((MIN_TRIM_DURATION_SEC - baseDur + startDelta) * 2) / 2
+      );
+      if (baseDur + endDelta - startDelta < MIN_TRIM_DURATION_SEC) {
+        startDelta = Math.max(
+          minStartDelta,
+          Math.floor((baseDur + endDelta - MIN_TRIM_DURATION_SEC) * 2) / 2
+        );
+      }
+    }
+  }
+
+  return {
+    start_delta_s: normalizeZero(startDelta),
+    end_delta_s: normalizeZero(endDelta),
+  };
+}
+
+/** 計算單一片段套用微調後的實際播放參數 */
+export function resolveClipPlayback(
+  clip: ResolvedHighlightClip,
+  trim?: ClipTrimSpec | null
+): EffectiveClipPlayback {
+  const baseStart = Math.max(0, Number.isFinite(clip.t) ? clip.t : 0);
+  const baseDur = Number.isFinite(clip.d) && clip.d > 0 ? clip.d : 10;
+
+  if (!trim) {
+    return {
+      videoId: clip.game.yt_id,
+      startSec: baseStart,
+      durationSec: Math.max(MIN_TRIM_DURATION_SEC, baseDur),
+      isTrimmed: false,
+      trim: { start_delta_s: 0, end_delta_s: 0 },
+    };
+  }
+
+  const clamped = clampClipTrim(clip, trim);
+  const isTrimmed = clamped.start_delta_s !== 0 || clamped.end_delta_s !== 0;
+  if (!isTrimmed) {
+    return {
+      videoId: clip.game.yt_id,
+      startSec: baseStart,
+      durationSec: Math.max(MIN_TRIM_DURATION_SEC, baseDur),
+      isTrimmed: false,
+      trim: clamped,
+    };
+  }
+
+  const startSec = Math.max(0, Math.round((baseStart + clamped.start_delta_s) * 100) / 100);
+  const durationSec = Math.max(
+    MIN_TRIM_DURATION_SEC,
+    Math.round((baseDur + clamped.end_delta_s - clamped.start_delta_s) * 100) / 100
+  );
+  return {
+    videoId: clip.game.yt_id,
+    startSec,
+    durationSec,
+    isTrimmed: true,
+    trim: clamped,
+  };
+}
+
+/** 產生精簡微調徽章文字（無微調回傳空字串，例如 `起-4s` 或 `起-4s 終+2s`） */
+export function formatTrimBadge(trim: ClipTrimSpec): string {
+  const parts: string[] = [];
+  if (trim.start_delta_s !== 0) {
+    parts.push(`起${formatSignedDeltaSec(trim.start_delta_s)}`);
+  }
+  if (trim.end_delta_s !== 0) {
+    parts.push(`終${formatSignedDeltaSec(trim.end_delta_s)}`);
+  }
+  return parts.join(" ");
+}
+
+/** 產生可直接貼上的標準化微調回報清單（依傳入順序去重，無微調片段時回傳空字串） */
+export function formatTrimReportText(
+  clips: readonly ResolvedHighlightClip[],
+  getTrim: (id: string) => ClipTrimSpec | null
+): string {
+  const seen = new Set<string>();
+  const lines: string[] = [];
+  for (const clip of clips) {
+    if (seen.has(clip.clip_id)) continue;
+    const trim = getTrim(clip.clip_id);
+    if (!trim) continue;
+    const pb = resolveClipPlayback(clip, trim);
+    if (!pb.isTrimmed) continue;
+    seen.add(clip.clip_id);
+    lines.push(
+      `${lines.length + 1}. ${clip.game.date} vs ${clip.game.opponent} · ${clip.inn} ${clip.player_name} ${clip.ev} (clip_id: ${clip.clip_id})｜起點 ${formatSignedDeltaSec(pb.trim.start_delta_s)}、終點 ${formatSignedDeltaSec(pb.trim.end_delta_s)}（原 ${formatClipSeconds(clip.t)} 長 ${formatDurationPrecise(clip.d)} → 調後 ${formatClipSeconds(pb.startSec)} 長 ${formatDurationPrecise(pb.durationSec)}）`
+    );
+  }
+  if (lines.length === 0) return "";
+  return `微調片段：\n${lines.join("\n")}`;
+}
+
 /** 組裝單一片段之 YouTube 含起始秒數外開網址 */
 export function buildYoutubeClipUrl(ytId: string, startSec: number): string {
   const safeStart = Math.max(0, Math.floor(startSec));
@@ -348,6 +529,73 @@ function writeStoredCartIds(storage: StorageLike | null, ids: readonly string[])
   }
 }
 
+function readStoredTrims(storage: StorageLike | null): Map<string, ClipTrimSpec> {
+  const out = new Map<string, ClipTrimSpec>();
+  if (!storage) return out;
+  try {
+    const raw = storage.getItem(REEL_CLIP_TRIMS_STORAGE_KEY);
+    if (!raw) return out;
+    const parsed: unknown = JSON.parse(raw);
+    if (!isPlainObject(parsed) || !isPlainObject(parsed.trims)) return out;
+    for (const [clipId, entry] of Object.entries(parsed.trims)) {
+      if (!clipId.trim() || !isPlainObject(entry)) continue;
+      const startDelta = Math.max(
+        -MAX_TRIM_DELTA_SEC,
+        Math.min(
+          MAX_TRIM_DELTA_SEC,
+          roundHalfSec(typeof entry.start_delta_s === "number" ? entry.start_delta_s : 0)
+        )
+      );
+      const endDelta = Math.max(
+        -MAX_TRIM_DELTA_SEC,
+        Math.min(
+          MAX_TRIM_DELTA_SEC,
+          roundHalfSec(typeof entry.end_delta_s === "number" ? entry.end_delta_s : 0)
+        )
+      );
+      if (startDelta === 0 && endDelta === 0) continue;
+      out.set(clipId, {
+        start_delta_s: normalizeZero(startDelta),
+        end_delta_s: normalizeZero(endDelta),
+      });
+    }
+  } catch {
+    return out;
+  }
+  return out;
+}
+
+function writeStoredTrims(
+  storage: StorageLike | null,
+  trims: ReadonlyMap<string, ClipTrimSpec>
+): void {
+  if (!storage) return;
+  try {
+    if (trims.size === 0) {
+      storage.removeItem(REEL_CLIP_TRIMS_STORAGE_KEY);
+    } else {
+      const obj: Record<string, ClipTrimSpec> = {};
+      for (const [clipId, spec] of trims.entries()) {
+        if (spec.start_delta_s === 0 && spec.end_delta_s === 0) continue;
+        obj[clipId] = {
+          start_delta_s: normalizeZero(spec.start_delta_s),
+          end_delta_s: normalizeZero(spec.end_delta_s),
+        };
+      }
+      if (Object.keys(obj).length === 0) {
+        storage.removeItem(REEL_CLIP_TRIMS_STORAGE_KEY);
+      } else {
+        storage.setItem(
+          REEL_CLIP_TRIMS_STORAGE_KEY,
+          JSON.stringify({ version: 1, trims: obj })
+        );
+      }
+    }
+  } catch {
+    /* 瀏覽器封鎖 storage 寫入時靜默降級 */
+  }
+}
+
 export class HighlightsStore {
   private readonly storage: StorageLike | null;
   private readonly fetchFn: typeof fetch | undefined;
@@ -359,6 +607,7 @@ export class HighlightsStore {
   private clipsByPlayerUid = new Map<string, ResolvedHighlightClip[]>();
   private reelsByPlayerUid = new Map<string, PlayerReelEntry[]>();
   private cartClipIds: string[] = [];
+  private clipTrims = new Map<string, ClipTrimSpec>();
   private readonly listeners = new Set<() => void>();
 
   // 按球季分片（lazy-load）狀態
@@ -382,6 +631,7 @@ export class HighlightsStore {
         ? (input, init) => globalThis.fetch(input, init)
         : undefined);
     this.cartClipIds = readStoredCartIds(this.storage);
+    this.clipTrims = readStoredTrims(this.storage);
   }
 
   getStatus(): HighlightsStoreStatus {
@@ -436,6 +686,34 @@ export class HighlightsStore {
     this.cartClipIds = cleaned;
     if (changed) {
       writeStoredCartIds(this.storage, cleaned);
+    }
+
+    // 同步清理已失效之片段微調紀錄並依最新片段重新夾限
+    const storedTrims = readStoredTrims(this.storage);
+    const nextTrims = new Map<string, ClipTrimSpec>();
+    let trimsChanged = false;
+    for (const [clipId, rawTrim] of storedTrims.entries()) {
+      const clip = this.clipById.get(clipId);
+      if (!clip) {
+        trimsChanged = true;
+        continue;
+      }
+      const clamped = clampClipTrim(clip, rawTrim);
+      if (clamped.start_delta_s === 0 && clamped.end_delta_s === 0) {
+        trimsChanged = true;
+        continue;
+      }
+      if (
+        clamped.start_delta_s !== rawTrim.start_delta_s ||
+        clamped.end_delta_s !== rawTrim.end_delta_s
+      ) {
+        trimsChanged = true;
+      }
+      nextTrims.set(clipId, clamped);
+    }
+    this.clipTrims = nextTrims;
+    if (trimsChanged) {
+      writeStoredTrims(this.storage, nextTrims);
     }
   }
 
@@ -1034,8 +1312,9 @@ export class HighlightsStore {
     const roleFilter = filter.role ?? "all";
     const query = (filter.query ?? "").trim().toLowerCase();
     const preset = filter.preset ?? "all";
+    const sortOrder = filter.sort ?? "asc";
 
-    return clips.filter((clip) => {
+    const result = clips.filter((clip) => {
       if (season !== null && clip.game.season !== season) {
         return false;
       }
@@ -1053,6 +1332,11 @@ export class HighlightsStore {
       }
       return true;
     });
+
+    if (sortOrder === "desc") {
+      result.sort((a, b) => compareClipsByGameTime(b, a));
+    }
+    return result;
   }
 
   getCartItems(): ResolvedHighlightClip[] {
@@ -1123,6 +1407,103 @@ export class HighlightsStore {
     this.emit();
   }
 
+  getClipTrim(clipId: string): ClipTrimSpec | null {
+    const existing = this.clipTrims.get(clipId);
+    if (!existing) return null;
+    return {
+      start_delta_s: existing.start_delta_s,
+      end_delta_s: existing.end_delta_s,
+    };
+  }
+
+  getEffectivePlayback(clip: ResolvedHighlightClip): EffectiveClipPlayback {
+    return resolveClipPlayback(clip, this.clipTrims.get(clip.clip_id) ?? null);
+  }
+
+  setClipTrim(
+    clipId: string,
+    trim: Partial<ClipTrimSpec>,
+    anchor?: "start" | "end"
+  ): ClipTrimSpec | null {
+    const prev = this.clipTrims.get(clipId) ?? { start_delta_s: 0, end_delta_s: 0 };
+    const merged: Partial<ClipTrimSpec> = {
+      start_delta_s: trim.start_delta_s ?? prev.start_delta_s,
+      end_delta_s: trim.end_delta_s ?? prev.end_delta_s,
+    };
+    const clip = this.clipById.get(clipId);
+    const nextSpec: ClipTrimSpec = clip
+      ? clampClipTrim(clip, merged, anchor)
+      : {
+          start_delta_s: Math.max(
+            -MAX_TRIM_DELTA_SEC,
+            Math.min(MAX_TRIM_DELTA_SEC, roundHalfSec(merged.start_delta_s ?? 0))
+          ),
+          end_delta_s: Math.max(
+            -MAX_TRIM_DELTA_SEC,
+            Math.min(MAX_TRIM_DELTA_SEC, roundHalfSec(merged.end_delta_s ?? 0))
+          ),
+        };
+
+    const isZero = nextSpec.start_delta_s === 0 && nextSpec.end_delta_s === 0;
+    const prevEntry = this.clipTrims.get(clipId);
+    if (isZero) {
+      if (prevEntry) {
+        this.clipTrims.delete(clipId);
+        writeStoredTrims(this.storage, this.clipTrims);
+        this.emit();
+      }
+      return null;
+    }
+
+    const changed =
+      !prevEntry ||
+      prevEntry.start_delta_s !== nextSpec.start_delta_s ||
+      prevEntry.end_delta_s !== nextSpec.end_delta_s;
+    if (changed) {
+      this.clipTrims.set(clipId, nextSpec);
+      writeStoredTrims(this.storage, this.clipTrims);
+      this.emit();
+    }
+    return { ...nextSpec };
+  }
+
+  adjustClipTrim(
+    clipId: string,
+    delta: Partial<ClipTrimSpec>
+  ): ClipTrimSpec | null {
+    const prev = this.clipTrims.get(clipId) ?? { start_delta_s: 0, end_delta_s: 0 };
+    const hasStart = delta.start_delta_s !== undefined && delta.start_delta_s !== 0;
+    const hasEnd = delta.end_delta_s !== undefined && delta.end_delta_s !== 0;
+    const anchor: "start" | "end" | undefined =
+      hasStart && !hasEnd ? "start" : hasEnd && !hasStart ? "end" : undefined;
+    return this.setClipTrim(
+      clipId,
+      {
+        start_delta_s: prev.start_delta_s + (delta.start_delta_s ?? 0),
+        end_delta_s: prev.end_delta_s + (delta.end_delta_s ?? 0),
+      },
+      anchor
+    );
+  }
+
+  resetClipTrim(clipId: string): void {
+    if (!this.clipTrims.has(clipId)) return;
+    this.clipTrims.delete(clipId);
+    writeStoredTrims(this.storage, this.clipTrims);
+    this.emit();
+  }
+
+  clearAllTrims(): void {
+    if (this.clipTrims.size === 0) return;
+    this.clipTrims.clear();
+    writeStoredTrims(this.storage, this.clipTrims);
+    this.emit();
+  }
+
+  getTrimmedCount(): number {
+    return this.clipTrims.size;
+  }
+
   deriveCartScope(): CartScopeInfo {
     const items = this.getCartItems();
     if (items.length === 0) {
@@ -1155,6 +1536,17 @@ export class HighlightsStore {
         : "台中小海盜 精選合輯";
 
     const aspect: ReelAspect = opts.aspect ?? "16:9";
+    const recipeTrims: Record<string, ClipTrimSpec> = {};
+    for (const item of items) {
+      const pb = resolveClipPlayback(item, this.clipTrims.get(item.clip_id) ?? null);
+      if (pb.isTrimmed) {
+        recipeTrims[item.clip_id] = {
+          start_delta_s: pb.trim.start_delta_s,
+          end_delta_s: pb.trim.end_delta_s,
+        };
+      }
+    }
+
     const recipe: ReelRecipeV11 = {
       schema_version: "1.1",
       created_at: now.toISOString(),
@@ -1173,6 +1565,7 @@ export class HighlightsStore {
       include_outro: opts.include_outro ?? true,
       overlay: opts.overlay ?? true,
       clip_ids: items.map((item) => item.clip_id),
+      ...(Object.keys(recipeTrims).length > 0 ? { clip_trims: recipeTrims } : {}),
     };
 
     const cliCommand = `python scripts/build_player_reel.py --recipe "./${filename}"`;

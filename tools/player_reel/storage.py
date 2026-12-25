@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import abc
 import concurrent.futures
+import hashlib
 import os
 import re
 import shutil
@@ -22,10 +23,11 @@ from pathlib import Path
 from typing import Any, Optional
 
 from tools.player_reel.logging_utils import RunLogger
-from tools.player_reel.models import ClipRecord, SkippedClip
+from tools.player_reel.models import ClipRecord, ClipTrimSpec, SkippedClip
 from tools.player_reel.probe import probe_media, resolve_binary
 
 COPY_CHUNK_SIZE = 8 * 1024 * 1024
+MIN_TRIMMED_DURATION_S = 1.0
 
 _PATH_LOCKS_GUARD = threading.Lock()
 _PATH_LOCKS: dict[str, threading.Lock] = {}
@@ -793,6 +795,76 @@ def frame_accurate_cut(
         raise
 
 
+def _trim_cache_tag(trim: ClipTrimSpec) -> str:
+    """依起訖微調偏移計算確定性 10 碼雜湊標籤，避免覆寫原快取。"""
+    payload = f"{trim.start_delta_s:.2f}|{trim.end_delta_s:.2f}".encode("utf-8")
+    digest = hashlib.sha256(payload).hexdigest()[:10]
+    return f"trim_{digest}"
+
+
+def _clamp_trimmed_range(
+    clip_id: str,
+    *,
+    base_start_s: float,
+    base_end_s: float,
+    start_delta_s: float,
+    end_delta_s: float,
+    min_bound_s: float,
+    max_bound_s: Optional[float],
+    kind_label: str,
+    warnings_out: Optional[list[str]] = None,
+) -> tuple[float, float]:
+    """依素材可讀邊界夾限微調後起訖秒數，並記錄外擴或觸底警示。"""
+    new_start = base_start_s + start_delta_s
+    new_end = base_end_s + end_delta_s
+
+    if new_start < min_bound_s:
+        if warnings_out is not None:
+            warnings_out.append(
+                f"{clip_id} ({kind_label}) 起點微調 {start_delta_s:+.1f}s 超出可用開頭，"
+                f"已夾限於 {min_bound_s:.1f}s"
+                + ("（單打席小檔無法往外補前面畫面，若需補回請改由原始整場影片重切）" if kind_label in ("single_file", "split_subparts") else "")
+            )
+        new_start = min_bound_s
+
+    if max_bound_s is not None and max_bound_s > 0 and new_end > max_bound_s:
+        if warnings_out is not None:
+            warnings_out.append(
+                f"{clip_id} ({kind_label}) 終點微調 {end_delta_s:+.1f}s 超出可用尾端，"
+                f"已夾限於 {max_bound_s:.1f}s"
+                + ("（單打席小檔無法往外補後面畫面，若需補回請改由原始整場影片重切）" if kind_label in ("single_file", "split_subparts") else "")
+            )
+        new_end = max_bound_s
+
+    total_avail = (max_bound_s - min_bound_s) if (max_bound_s is not None and max_bound_s > min_bound_s) else None
+    if total_avail is not None and total_avail <= MIN_TRIMMED_DURATION_S:
+        return min_bound_s, max_bound_s  # type: ignore[return-value]
+
+    if new_end - new_start < MIN_TRIMMED_DURATION_S:
+        if warnings_out is not None:
+            warnings_out.append(
+                f"{clip_id} ({kind_label}) 微調後片長小於 {MIN_TRIMMED_DURATION_S:.1f}s，"
+                f"已自動夾限保留至少 {MIN_TRIMMED_DURATION_S:.1f}s"
+            )
+        if abs(start_delta_s) > 1e-6 and abs(end_delta_s) <= 1e-6:
+            new_start = max(min_bound_s, new_end - MIN_TRIMMED_DURATION_S)
+            if new_end - new_start < MIN_TRIMMED_DURATION_S:
+                new_end = (
+                    min(max_bound_s, new_start + MIN_TRIMMED_DURATION_S)
+                    if (max_bound_s is not None and max_bound_s > 0)
+                    else new_start + MIN_TRIMMED_DURATION_S
+                )
+        else:
+            candidate_end = new_start + MIN_TRIMMED_DURATION_S
+            if max_bound_s is not None and max_bound_s > 0 and candidate_end > max_bound_s:
+                new_end = max_bound_s
+                new_start = max(min_bound_s, new_end - MIN_TRIMMED_DURATION_S)
+            else:
+                new_end = candidate_end
+
+    return new_start, new_end
+
+
 def fetch_clip_to_cache(
     clip: ClipRecord,
     backend: ClipStorageBackend,
@@ -800,9 +872,12 @@ def fetch_clip_to_cache(
     *,
     retries: int = 3,
     logger: Optional[RunLogger] = None,
+    trim: Optional[ClipTrimSpec] = None,
+    warnings_out: Optional[list[str]] = None,
 ) -> tuple[Path, bool]:
     """依 `clip.segment` 4 種型態將單一打席抽取並原子快取至 `<cache_dir>/raw/<clip_id>.mp4`。
 
+    若提供非零 `trim`，將輸出至獨立快取 `<clip_id>_trim_<hex10>.mp4`，絕不覆寫原快取。
     回傳 `(local_path, cache_hit)`。
     """
     t0 = time.monotonic()
@@ -815,6 +890,145 @@ def fetch_clip_to_cache(
     raw_dir.mkdir(parents=True, exist_ok=True)
 
     seg = clip.segment
+    has_trim = trim is not None and trim.is_nonzero()
+
+    # 若含秒數微調，走獨立快取路徑與邊界夾限邏輯
+    if has_trim and trim is not None:
+        sd = float(trim.start_delta_s)
+        ed = float(trim.end_delta_s)
+        dest = raw_dir / f"{clip.clip_id}_{_trim_cache_tag(trim)}.mp4"
+
+        if seg.kind in ("multi_pa_slice", "whole_game_slice"):
+            if seg.slice_start_s is None or seg.slice_end_s is None or seg.slice_end_s <= seg.slice_start_s:
+                raise ValueError(
+                    f"切片 {clip.clip_id} ({seg.kind}) 缺少合法 slice_start_s/slice_end_s"
+                )
+            with _get_path_lock(dest):
+                for p in raw_dir.glob(f".{dest.stem}.tmp.*"):
+                    try:
+                        p.unlink()
+                    except OSError:
+                        pass
+                src_stat = backend.source_stat(seg.folder_name, seg.rel_paths[0])
+                stale = _is_cache_stale_against_source(dest, src_stat, check_size=False)
+                if not stale and _is_valid_cached_mp4(dest):
+                    try:
+                        os.utime(dest, None)
+                    except OSError:
+                        pass
+                    if logger:
+                        logger.log(
+                            "fetch",
+                            clip_id=clip.clip_id,
+                            match_id=clip.match_id,
+                            backend=backend.name,
+                            cache_hit=True,
+                            duration_ms=(time.monotonic() - t0) * 1000.0,
+                        )
+                    return dest, True
+
+                if dest.exists():
+                    try:
+                        dest.unlink()
+                    except OSError:
+                        pass
+
+                src_cached = _fetch_segment_cached(
+                    backend, seg.folder_name, seg.rel_paths[0], segs_dir, retries=retries
+                )
+                src_fp = probe_media(src_cached, timeout=30)
+                new_start, new_end = _clamp_trimmed_range(
+                    clip.clip_id,
+                    base_start_s=float(seg.slice_start_s),
+                    base_end_s=float(seg.slice_end_s),
+                    start_delta_s=sd,
+                    end_delta_s=ed,
+                    min_bound_s=0.0,
+                    max_bound_s=(src_fp.duration_s if src_fp.duration_s > 0 else None),
+                    kind_label=seg.kind,
+                    warnings_out=warnings_out,
+                )
+                frame_accurate_cut(src_cached, dest, start_s=new_start, end_s=new_end)
+
+            if logger:
+                logger.log(
+                    "fetch",
+                    clip_id=clip.clip_id,
+                    match_id=clip.match_id,
+                    backend=backend.name,
+                    cache_hit=False,
+                    duration_ms=(time.monotonic() - t0) * 1000.0,
+                )
+            return dest, False
+
+        if seg.kind in ("single_file", "split_subparts"):
+            # 先取得未微調基底檔（不可在持有 dest 鎖時呼叫）
+            base_path, base_hit = fetch_clip_to_cache(
+                clip, backend, cache_dir, retries=retries, logger=logger, trim=None
+            )
+            base_fp = probe_media(base_path, timeout=30)
+            base_dur = float(base_fp.duration_s)
+            cut_start, cut_end = _clamp_trimmed_range(
+                clip.clip_id,
+                base_start_s=0.0,
+                base_end_s=base_dur,
+                start_delta_s=sd,
+                end_delta_s=ed,
+                min_bound_s=0.0,
+                max_bound_s=base_dur,
+                kind_label=seg.kind,
+                warnings_out=warnings_out,
+            )
+
+            # 單純請求外擴而無實際內縮 → 直接沿用基底檔免重複轉碼
+            if cut_start <= 1e-3 and cut_end >= base_dur - 1e-3:
+                return base_path, base_hit
+
+            bst = base_path.stat()
+            base_stat = (bst.st_size, bst.st_mtime_ns)
+            with _get_path_lock(dest):
+                for p in raw_dir.glob(f".{dest.stem}.tmp.*"):
+                    try:
+                        p.unlink()
+                    except OSError:
+                        pass
+                stale = _is_cache_stale_against_source(dest, base_stat, check_size=False)
+                if not stale and _is_valid_cached_mp4(dest):
+                    try:
+                        os.utime(dest, None)
+                    except OSError:
+                        pass
+                    if logger:
+                        logger.log(
+                            "fetch",
+                            clip_id=clip.clip_id,
+                            match_id=clip.match_id,
+                            backend=backend.name,
+                            cache_hit=True,
+                            duration_ms=(time.monotonic() - t0) * 1000.0,
+                        )
+                    return dest, True
+
+                if dest.exists():
+                    try:
+                        dest.unlink()
+                    except OSError:
+                        pass
+
+                frame_accurate_cut(base_path, dest, start_s=cut_start, end_s=cut_end)
+
+            if logger:
+                logger.log(
+                    "fetch",
+                    clip_id=clip.clip_id,
+                    match_id=clip.match_id,
+                    backend=backend.name,
+                    cache_hit=False,
+                    duration_ms=(time.monotonic() - t0) * 1000.0,
+                )
+            return dest, False
+
+        raise ValueError(f"未知的切片型態：{seg.kind!r}")
     raw_expected_size: Optional[int] = (
         int(seg.file_size_bytes)
         if (seg.kind == "single_file" and seg.file_size_bytes and seg.file_size_bytes > 0)
@@ -928,6 +1142,8 @@ def fetch_clips_parallel(
     max_workers: int = 4,
     retries: int = 3,
     logger: Optional[RunLogger] = None,
+    clip_trims: Optional[dict[str, ClipTrimSpec]] = None,
+    warnings_out: Optional[list[str]] = None,
 ) -> tuple[dict[str, tuple[Path, bool]], list[SkippedClip]]:
     """平行抓取所有選定切片，單片失敗優雅記錄於 `skipped_clips` 不中斷整批。"""
     ready: dict[str, tuple[Path, bool]] = {}
@@ -935,6 +1151,8 @@ def fetch_clips_parallel(
     if not clips:
         return ready, skipped
 
+    trims_map = clip_trims or {}
+    per_clip_warnings: dict[str, list[str]] = {c.clip_id: [] for c in clips}
     workers = max(1, min(max_workers, len(clips)))
     with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as pool:
         fut_to_clip = {
@@ -945,6 +1163,8 @@ def fetch_clips_parallel(
                 cache_dir,
                 retries=retries,
                 logger=logger,
+                trim=trims_map.get(clip.clip_id),
+                warnings_out=per_clip_warnings[clip.clip_id],
             ): clip
             for clip in clips
         }
@@ -967,4 +1187,7 @@ def fetch_clips_parallel(
                         error_code="FETCH_FAILED",
                         detail=str(err)[:300],
                     )
+    if warnings_out is not None:
+        for clip in clips:
+            warnings_out.extend(per_clip_warnings.get(clip.clip_id, ()))
     return ready, skipped

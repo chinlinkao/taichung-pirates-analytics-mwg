@@ -622,3 +622,211 @@ def test_fetch_clip_invalidates_stale_segment_and_raw_cache(
     seg_cache_b = cache_b / "segments" / "game_b" / "part01_PA01.mp4"
     assert seg_cache_b.stat().st_size == new_size
 
+
+def test_reel_recipe_clip_trims_validation() -> None:
+    """驗證 ReelRecipe.clip_trims 解析、歸零過濾、範圍檢查與向下相容。"""
+    from pydantic import ValidationError
+
+    from tools.player_reel.models import ClipTrimSpec
+
+    # 無 clip_trims 向下相容
+    legacy = ReelRecipe.model_validate(
+        {"player_uid": "蔡〇宇_2015-11", "clip_ids": ["100_PA01"]}
+    )
+    assert legacy.clip_trims == {}
+
+    # 過濾空白 key 與雙 0 項目，正規化 -0.0
+    parsed = ReelRecipe.model_validate(
+        {
+            "player_uid": "蔡〇宇_2015-11",
+            "clip_ids": ["100_PA01", "100_PA02"],
+            "clip_trims": {
+                "100_PA01": {"start_delta_s": -2.5, "end_delta_s": 0.0},
+                "100_PA02": {"start_delta_s": 0.0, "end_delta_s": -0.0},
+                "   ": {"start_delta_s": 1.0, "end_delta_s": 1.0},
+            },
+        }
+    )
+    assert list(parsed.clip_trims.keys()) == ["100_PA01"]
+    assert parsed.clip_trims["100_PA01"] == ClipTrimSpec(
+        start_delta_s=-2.5, end_delta_s=0.0
+    )
+
+    # 超出 [-30, 30] 範圍應拒絕
+    with pytest.raises(ValidationError):
+        ReelRecipe.model_validate(
+            {
+                "player_uid": "蔡〇宇_2015-11",
+                "clip_ids": ["100_PA01"],
+                "clip_trims": {
+                    "100_PA01": {"start_delta_s": -31.0, "end_delta_s": 0.0}
+                },
+            }
+        )
+
+
+def test_clip_trims_single_file_and_multi_pa_e2e(
+    media_fixtures: dict[str, Path],
+    tmp_path: Path,
+) -> None:
+    """驗證 single_file 內縮不覆寫原快取、single_file 外擴警告、以及 multi_pa_slice 外擴精準裁切。"""
+    from tools.player_reel.models import ClipTrimSpec
+
+    backend = LocalMountBackend(media_fixtures["root"])
+    cache_dir = tmp_path / "cache_trim"
+
+    # 1. single_file（12s）先建立未微調快取
+    single_clip = _make_clip_record(
+        "100_PA01",
+        "game1",
+        ["mp4_segments/clip_normal_1080p60.mp4"],
+        kind="single_file",
+        pa_index=1,
+    )
+    base_path, hit_base = fetch_clip_to_cache(single_clip, backend, cache_dir)
+    assert hit_base is False
+    base_size_before = base_path.stat().st_size
+    base_dur_before = probe_media(base_path).duration_s
+    assert abs(base_dur_before - 12.0) < 0.3
+
+    # 2. single_file 往內縮短：start=+2, end=-3 -> 約 7.0s，且未覆寫原快取
+    out_shrink = tmp_path / "single_shrink.mp4"
+    rep_shrink = assemble_reel(
+        [single_clip],
+        backend=backend,
+        output_path=out_shrink,
+        cache_dir=cache_dir,
+        mode="fast",
+        aspect="16:9",
+        clip_trims={"100_PA01": ClipTrimSpec(start_delta_s=2.0, end_delta_s=-3.0)},
+    )
+    assert rep_shrink.trim_warnings == []
+    assert abs(rep_shrink.output_duration_s - 7.0) < 0.4
+    assert base_path.stat().st_size == base_size_before
+
+    # 3. single_file 往外擴展：start=-4, end=+2 -> 維持原長並產生 trim_warnings
+    out_expand_warn = tmp_path / "single_expand_warn.mp4"
+    rep_expand_warn = assemble_reel(
+        [single_clip],
+        backend=backend,
+        output_path=out_expand_warn,
+        cache_dir=cache_dir,
+        mode="fast",
+        aspect="16:9",
+        clip_trims={"100_PA01": ClipTrimSpec(start_delta_s=-4.0, end_delta_s=2.0)},
+    )
+    assert abs(rep_expand_warn.output_duration_s - 12.0) < 0.4
+    assert len(rep_expand_warn.trim_warnings) == 2
+    assert any("起點微調" in w for w in rep_expand_warn.trim_warnings)
+    assert any("終點微調" in w for w in rep_expand_warn.trim_warnings)
+
+    # 4. multi_pa_slice（12s 原區間 [4, 8]）往外擴展 start=-2, end=+2 -> 精準切出 [2, 10] 約 8.0s
+    multi_clip = _make_clip_record(
+        "100_PA02",
+        "game1",
+        ["mp4_segments/clip_normal_1080p60.mp4"],
+        kind="multi_pa_slice",
+        slice_start=4.0,
+        slice_end=8.0,
+        pa_index=2,
+    )
+    out_multi = tmp_path / "multi_expand.mp4"
+    rep_multi = assemble_reel(
+        [multi_clip],
+        backend=backend,
+        output_path=out_multi,
+        cache_dir=cache_dir,
+        mode="fast",
+        aspect="16:9",
+        clip_trims={"100_PA02": ClipTrimSpec(start_delta_s=-2.0, end_delta_s=2.0)},
+    )
+    assert rep_multi.trim_warnings == []
+    assert abs(rep_multi.output_duration_s - 8.0) < 0.4
+
+
+def test_build_player_reel_cli_dry_run_with_clip_trims(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """驗證 build_player_reel.py --dry-run 可讀取 recipe.clip_trims 並顯示微調後秒數。"""
+    from scripts.build_player_reel import main as cli_main
+
+    catalog_path = tmp_path / "catalog.json"
+    recipe_path = tmp_path / "recipe.json"
+    roster_path = tmp_path / "roster.json"
+
+    roster_path.write_text(
+        json.dumps({"schema_version": "1.0", "players": []}, ensure_ascii=False),
+        encoding="utf-8",
+    )
+    catalog_path.write_text(
+        json.dumps(
+            {
+                "schema_version": "1.0",
+                "clips": {
+                    "100_PA01": {
+                        "clip_id": "100_PA01",
+                        "player_uid": "蔡〇宇_2015-11",
+                        "masked_name": "蔡〇宇",
+                        "match_id": 100,
+                        "date": "2026-04-12",
+                        "season": 2026,
+                        "tournament": "測試盃",
+                        "opponent": "測試隊",
+                        "pa_id": "PA_01",
+                        "pa_index": 1,
+                        "inning": "1上",
+                        "role": "batting",
+                        "event_type": "2B",
+                        "highlight_duration_s": 12.0,
+                        "segment": {
+                            "kind": "multi_pa_slice",
+                            "folder_name": "game1",
+                            "rel_paths": ["full.mp4"],
+                            "slice_start_s": 10.0,
+                            "slice_end_s": 22.0,
+                        },
+                    }
+                },
+            },
+            ensure_ascii=False,
+        ),
+        encoding="utf-8",
+    )
+    recipe_path.write_text(
+        json.dumps(
+            {
+                "schema_version": "1.1",
+                "scope": "player",
+                "player_uid": "蔡〇宇_2015-11",
+                "title": "測試微調精華",
+                "clip_ids": ["100_PA01"],
+                "clip_trims": {
+                    "100_PA01": {"start_delta_s": -2.0, "end_delta_s": 1.0}
+                },
+            },
+            ensure_ascii=False,
+        ),
+        encoding="utf-8",
+    )
+
+    rc = cli_main(
+        [
+            "--recipe",
+            str(recipe_path),
+            "--catalog",
+            str(catalog_path),
+            "--roster",
+            str(roster_path),
+            "--cache-dir",
+            str(tmp_path / "cache"),
+            "--dry-run",
+        ]
+    )
+    assert rc == 0
+    out = capsys.readouterr().out
+    assert "含微調：1 支" in out
+    assert "15.0" in out
+    assert "起-2s 終+1s" in out
+
+

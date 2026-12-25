@@ -20,6 +20,7 @@ import {
 import type { PiratesDataset, SelectablePlayer } from "../types/data";
 import type {
   HighlightRoleFilter,
+  HighlightSortOrder,
   PlayerHighlightFilterPreset,
   ResolvedHighlightClip,
 } from "../types/highlights";
@@ -75,6 +76,7 @@ const SUB_PRESETS_BY_ROLE: Record<HighlightRoleFilter, readonly PresetDef[]> = {
     { preset: "all", label: "全部打擊" },
     { preset: "hits", label: "安打" },
     { preset: "xbh", label: "長打" },
+    { preset: "hr", label: "全壘打" },
     { preset: "rbi", label: "打點" },
     { preset: "bat_bb", label: "保送・觸身" },
     { preset: "bat_so", label: "三振" },
@@ -321,15 +323,38 @@ export function createPlayerReelView(
   metaFilterRow.append(seasonSelect, searchInput);
   filterStack.append(roleRow, subPresetRow, metaFilterRow);
 
+  const listHeaderRow = document.createElement("div");
+  listHeaderRow.className = "reel-list-header";
+
   const listStatus = document.createElement("p");
   listStatus.className = "brand-subtitle";
   listStatus.setAttribute("role", "status");
+
+  const sortGroup = document.createElement("div");
+  sortGroup.className = "reel-sort-group";
+  sortGroup.setAttribute("role", "group");
+  sortGroup.setAttribute("aria-label", "排序方式");
+
+  const sortDescBtn = document.createElement("button");
+  sortDescBtn.type = "button";
+  sortDescBtn.className = "btn clip-filter-btn";
+  sortDescBtn.textContent = "新到舊";
+  sortDescBtn.setAttribute("aria-pressed", "false");
+
+  const sortAscBtn = document.createElement("button");
+  sortAscBtn.type = "button";
+  sortAscBtn.className = "btn clip-filter-btn";
+  sortAscBtn.textContent = "舊到新";
+  sortAscBtn.setAttribute("aria-pressed", "true");
+
+  sortGroup.append(sortDescBtn, sortAscBtn);
+  listHeaderRow.append(listStatus, sortGroup);
 
   const listEl = document.createElement("ul");
   listEl.className = "profile-hl-list";
   listEl.setAttribute("aria-label", "跨場精華片段清單");
 
-  contentCard.append(filterStack, listStatus, actionGroup, listEl);
+  contentCard.append(filterStack, actionGroup, listHeaderRow, listEl);
 
   section.append(
     topControls,
@@ -348,6 +373,7 @@ export function createPlayerReelView(
   let filterRole: HighlightRoleFilter = "all";
   let filterPreset: PlayerHighlightFilterPreset = "all";
   let filterQuery = "";
+  let sortOrder: HighlightSortOrder = "asc";
   let isComposing = false;
   let filteredClips: ResolvedHighlightClip[] = [];
   const cartButtonsByClipId = new Map<string, HTMLButtonElement>();
@@ -526,6 +552,10 @@ export function createPlayerReelView(
     // 更新第二層事件子篩選列
     renderSubPresets();
 
+    // 同步排序按鈕狀態
+    sortDescBtn.setAttribute("aria-pressed", sortOrder === "desc" ? "true" : "false");
+    sortAscBtn.setAttribute("aria-pressed", sortOrder === "asc" ? "true" : "false");
+
     // 若為分片模式，依目前選擇的球季懶載入對應分片
     if (highlightsStore.isSharded()) {
       if (filterSeason !== null && !highlightsStore.isSeasonLoaded(filterSeason)) {
@@ -552,6 +582,7 @@ export function createPlayerReelView(
       role: filterRole,
       preset: filterPreset,
       query: filterQuery,
+      sort: sortOrder,
     });
 
     playFilteredBtn.textContent = `▶ 連播篩選結果 (${filteredClips.length})`;
@@ -636,6 +667,20 @@ export function createPlayerReelView(
   seasonSelect.addEventListener("change", () => {
     filterSeason = seasonSelect.value ? Number.parseInt(seasonSelect.value, 10) : null;
     renderPlayerContent();
+  });
+
+  sortDescBtn.addEventListener("click", () => {
+    if (sortOrder !== "desc") {
+      sortOrder = "desc";
+      renderPlayerContent();
+    }
+  });
+
+  sortAscBtn.addEventListener("click", () => {
+    if (sortOrder !== "asc") {
+      sortOrder = "asc";
+      renderPlayerContent();
+    }
   });
 
   // IME 組字事件安全處理（避免注音選字誤觸過濾）

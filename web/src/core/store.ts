@@ -1,6 +1,6 @@
 /**
  * 全域應用狀態與 URL Query 雙向同步管理 (store.ts)
- * 支援分享網址格式，例如：?tab=player&uid=蔡〇宇_2015-11&era=7
+ * 支援分享網址格式，例如：?tab=player&uid=黃〇越_2016-11&era=7
  */
 
 import {
@@ -27,7 +27,7 @@ const VALID_TABS: readonly TabId[] = [
   "overview",
 ];
 
-const DEFAULT_HIGHLIGHT_PLAYER_UID = "蔡〇宇_2015-11";
+const DEFAULT_HIGHLIGHT_PLAYER_UID = "黃〇越_2016-11";
 
 /** 取得資料集預設之全選篩選狀態 */
 export function createDefaultFilters(dataset: PiratesDataset): FilterState {
@@ -41,7 +41,7 @@ export function createDefaultFilters(dataset: PiratesDataset): FilterState {
   };
 }
 
-/** 尋找預設選中球員（優先蔡〇宇_2015-11，否則第一位非教練球員） */
+/** 尋找預設選中球員（優先黃〇越_2016-11，否則第一位非教練球員） */
 export function resolveDefaultPlayerUid(dataset: PiratesDataset): string | null {
   const hasDefault = dataset.players.some(
     (p) => p.player_uid === DEFAULT_HIGHLIGHT_PLAYER_UID

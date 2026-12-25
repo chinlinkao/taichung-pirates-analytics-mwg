@@ -8,10 +8,17 @@
  *   - 內建無障礙雙頁籤（播放佇列 ↔ 精華剪輯車），支援 ArrowLeft/Right/Home/End 與 roving tabindex
  */
 
+import { bindCopyButtonContainer } from "../core/clipboard-copy";
 import {
+  clampClipTrim,
   formatClipSeconds,
+  formatDurationPrecise,
+  formatSignedDeltaSec,
+  formatTrimBadge,
+  formatTrimReportText,
   getClipEventLabel,
   getClipRoleLabel,
+  resolveClipPlayback,
   type HighlightsStore,
 } from "../core/highlights-store";
 import type { ResolvedHighlightClip } from "../types/highlights";
@@ -131,39 +138,178 @@ export function createHighlightDrawer(
   // 4. 播放器與佇列清單
   let latestSnapshot: HighlightPlayerSnapshot | null = null;
   let currentQueueTitle = "跨場精華連播";
+  const expandedTrimIds = new Set<string>();
 
   const queueListToolbar = document.createElement("div");
-  queueListToolbar.className = "toolbar-row";
+  queueListToolbar.className = "toolbar-row queue-toolbar-row";
   const queueCountText = document.createElement("span");
   queueCountText.className = "brand-subtitle";
+
+  const queueToolbarActions = document.createElement("div");
+  queueToolbarActions.className = "queue-toolbar-actions";
+
+  const queueTrimReportSource = document.createElement("textarea");
+  queueTrimReportSource.id = "queue-trim-report-source";
+  queueTrimReportSource.className = "sr-only";
+  queueTrimReportSource.readOnly = true;
+  queueTrimReportSource.tabIndex = -1;
+  queueTrimReportSource.setAttribute("aria-hidden", "true");
+
+  const copyTrimWrap = document.createElement("span");
+  copyTrimWrap.className = "copy";
+  copyTrimWrap.hidden = true;
+
+  const copyTrimBtn = document.createElement("button");
+  copyTrimBtn.type = "button";
+  copyTrimBtn.className = "btn copy-button";
+  copyTrimBtn.setAttribute("command", "--copy");
+  copyTrimBtn.setAttribute("commandfor", "queue-trim-report-source");
+
+  const copyTrimIcon = document.createElement("span");
+  copyTrimIcon.className = "copy-icon";
+  copyTrimIcon.setAttribute("aria-hidden", "true");
+  const copyTrimText = document.createElement("span");
+  copyTrimText.textContent = "複製微調清單 (0)";
+  copyTrimBtn.append(copyTrimIcon, copyTrimText);
+
+  const copyTrimTip = document.createElement("span");
+  copyTrimTip.className = "copy-tip";
+  copyTrimTip.setAttribute("role", "status");
+  copyTrimWrap.append(copyTrimBtn, copyTrimTip);
+
+  const clearAllTrimsBtn = document.createElement("button");
+  clearAllTrimsBtn.type = "button";
+  clearAllTrimsBtn.className = "btn btn-ghost";
+  clearAllTrimsBtn.textContent = "清除全部微調";
+  clearAllTrimsBtn.hidden = true;
+  clearAllTrimsBtn.addEventListener("click", () => {
+    store.clearAllTrims();
+  });
+
   const addAllQueueBtn = document.createElement("button");
   addAllQueueBtn.type = "button";
   addAllQueueBtn.className = "btn";
   addAllQueueBtn.textContent = "＋ 全部加入剪輯車";
-  queueListToolbar.append(queueCountText, addAllQueueBtn);
+
+  queueToolbarActions.append(copyTrimWrap, clearAllTrimsBtn, addAllQueueBtn);
+  queueListToolbar.append(queueCountText, queueTrimReportSource, queueToolbarActions);
+
+  // 為播放佇列面板綁定單一 MWG copy-button 委派路徑（與剪輯車容器互不重疊）
+  bindCopyButtonContainer(queuePanel);
 
   const queueListEl = document.createElement("ul");
   queueListEl.className = "highlight-queue-list";
   queueListEl.setAttribute("aria-label", "目前播放佇列");
+
+  const buildTrimStepperRow = (
+    clip: ResolvedHighlightClip,
+    boundary: "start" | "end",
+    currentDelta: number,
+    otherDelta: number
+  ): HTMLElement => {
+    const row = document.createElement("div");
+    row.className = "queue-trim-row";
+    row.setAttribute("role", "group");
+    row.setAttribute(
+      "aria-label",
+      boundary === "start" ? "起點秒數微調" : "終點秒數微調"
+    );
+
+    const label = document.createElement("span");
+    label.className = "queue-trim-row-label";
+    label.textContent = boundary === "start" ? "起點" : "終點";
+
+    const stepper = document.createElement("div");
+    stepper.className = "queue-trim-stepper";
+
+    const makeStepBtn = (step: number): HTMLButtonElement => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "btn queue-trim-step-btn";
+      const labelText = step > 0 ? `+${step}s` : `${step}s`;
+      btn.textContent = labelText;
+      btn.setAttribute(
+        "aria-label",
+        `${boundary === "start" ? "起點" : "終點"}調整 ${labelText}`
+      );
+      btn.setAttribute("data-trim-focus", `${clip.clip_id}:${boundary}:${step}`);
+
+      const candidate =
+        boundary === "start"
+          ? { start_delta_s: currentDelta + step, end_delta_s: otherDelta }
+          : { start_delta_s: otherDelta, end_delta_s: currentDelta + step };
+      const clamped = clampClipTrim(clip, candidate, boundary);
+      const isNoop =
+        boundary === "start"
+          ? clamped.start_delta_s === currentDelta && clamped.end_delta_s === otherDelta
+          : clamped.end_delta_s === currentDelta && clamped.start_delta_s === otherDelta;
+      btn.disabled = isNoop;
+
+      btn.addEventListener("click", () => {
+        if (boundary === "start") {
+          store.adjustClipTrim(clip.clip_id, { start_delta_s: step });
+        } else {
+          store.adjustClipTrim(clip.clip_id, { end_delta_s: step });
+        }
+      });
+      return btn;
+    };
+
+    const valEl = document.createElement("span");
+    valEl.className = "queue-trim-val";
+    valEl.setAttribute("role", "status");
+    valEl.textContent = formatSignedDeltaSec(currentDelta);
+
+    stepper.append(
+      makeStepBtn(-2),
+      makeStepBtn(-1),
+      valEl,
+      makeStepBtn(1),
+      makeStepBtn(2)
+    );
+    row.append(label, stepper);
+    return row;
+  };
 
   const renderQueueList = (snap: HighlightPlayerSnapshot | null): void => {
     const queue = snap?.queue ?? [];
     queueCountText.textContent = `佇列共 ${queue.length} 球`;
     addAllQueueBtn.disabled = queue.length === 0;
 
+    // 同步佇列微調清單複製按鈕與清除按鈕狀態
+    const trimmedInQueueCount = queue.filter(
+      (c) => store.getEffectivePlayback(c).isTrimmed
+    ).length;
+    const reportText = formatTrimReportText(queue, (id) => store.getClipTrim(id));
+    queueTrimReportSource.value = reportText;
+    copyTrimWrap.hidden = trimmedInQueueCount === 0;
+    copyTrimText.textContent = `複製微調清單 (${trimmedInQueueCount})`;
+    clearAllTrimsBtn.hidden = store.getTrimmedCount() === 0;
+
     if (queue.length === 0) {
       queueListEl.replaceChildren();
       return;
     }
 
+    // 記錄目前焦點以便重繪後穩定還原（避免連按微調時焦點遺失）
+    const activeEl = document.activeElement;
+    const prevFocusKey =
+      activeEl instanceof HTMLElement && queueListEl.contains(activeEl)
+        ? activeEl.getAttribute("data-trim-focus")
+        : null;
+
     const frag = document.createDocumentFragment();
     queue.forEach((clip, idx) => {
+      const pb = store.getEffectivePlayback(clip);
       const li = document.createElement("li");
       li.className = "highlight-queue-item";
       const isCurrent = snap?.currentIndex === idx;
       const isError = snap?.errorClipIds.has(clip.clip_id) ?? false;
       if (isCurrent) li.dataset.active = "true";
       if (isError) li.dataset.error = "true";
+
+      const mainRow = document.createElement("div");
+      mainRow.className = "highlight-queue-item-main";
 
       const playBtn = document.createElement("button");
       playBtn.type = "button";
@@ -186,8 +332,11 @@ export function createHighlightDrawer(
       const line2 = document.createElement("div");
       line2.className = "highlight-queue-meta";
       const confTag = clip.game.timing_confidence === "estimated" ? "・估計" : "";
+      const durText = pb.isTrimmed
+        ? formatDurationPrecise(pb.durationSec)
+        : formatClipSeconds(pb.durationSec);
       line2.textContent =
-        `${clip.game.date} vs ${clip.game.opponent} · ${clip.inn} · ${formatClipSeconds(clip.t)} (${formatClipSeconds(clip.d)})${confTag}`;
+        `${clip.game.date} vs ${clip.game.opponent} · ${clip.inn} · ${formatClipSeconds(pb.startSec)} (${durText})${confTag}`;
 
       playBtn.append(line1, line2);
 
@@ -205,16 +354,140 @@ export function createHighlightDrawer(
         }
       });
 
-      li.append(playBtn, cartToggleBtn);
+      mainRow.append(playBtn, cartToggleBtn);
+
+      // MWG accordion：原生 <details> 不設互斥 name，且 <summary> 內不放標題元素
+      const details = document.createElement("details");
+      details.className = "queue-trim-details";
+      details.open = expandedTrimIds.has(clip.clip_id);
+      details.addEventListener("toggle", () => {
+        if (details.open) {
+          expandedTrimIds.add(clip.clip_id);
+        } else {
+          expandedTrimIds.delete(clip.clip_id);
+        }
+      });
+
+      const summary = document.createElement("summary");
+      summary.className = "queue-trim-summary";
+      summary.setAttribute("data-trim-focus", `${clip.clip_id}:summary`);
+      if (pb.isTrimmed) {
+        summary.dataset.trimmed = "true";
+        const iconText = document.createTextNode("✂️ ");
+        const badge = document.createElement("span");
+        badge.className = "trim-badge";
+        badge.textContent = formatTrimBadge(pb.trim);
+        summary.append(iconText, badge);
+      } else {
+        summary.textContent = "✂️ 微調";
+      }
+
+      const panel = document.createElement("div");
+      panel.className = "queue-trim-panel";
+
+      const startRow = buildTrimStepperRow(
+        clip,
+        "start",
+        pb.trim.start_delta_s,
+        pb.trim.end_delta_s
+      );
+      const endRow = buildTrimStepperRow(
+        clip,
+        "end",
+        pb.trim.end_delta_s,
+        pb.trim.start_delta_s
+      );
+
+      const footer = document.createElement("div");
+      footer.className = "queue-trim-footer";
+
+      const effectiveText = document.createElement("span");
+      effectiveText.className = "queue-trim-effective";
+      effectiveText.textContent =
+        `有效 ${formatClipSeconds(pb.startSec)}–${formatClipSeconds(pb.startSec + pb.durationSec)}（長 ${formatDurationPrecise(pb.durationSec)}）`;
+
+      const footerBtns = document.createElement("div");
+      footerBtns.className = "queue-trim-footer-btns";
+
+      const resetBtn = document.createElement("button");
+      resetBtn.type = "button";
+      resetBtn.className = "btn btn-ghost queue-trim-action-btn";
+      resetBtn.textContent = "↺ 還原";
+      resetBtn.disabled = !pb.isTrimmed;
+      resetBtn.setAttribute("data-trim-focus", `${clip.clip_id}:reset`);
+      resetBtn.addEventListener("click", () => {
+        store.resetClipTrim(clip.clip_id);
+      });
+
+      const previewBtn = document.createElement("button");
+      previewBtn.type = "button";
+      previewBtn.className = "btn btn-primary queue-trim-action-btn";
+      previewBtn.textContent = "▶ 試播這段";
+      previewBtn.setAttribute("data-trim-focus", `${clip.clip_id}:preview`);
+      previewBtn.addEventListener("click", () => {
+        playerPanel.cancelPendingTrimReplay();
+        playerPanel.engine.setAutoAdvance(false);
+        playerPanel.engine.playClipAt(idx);
+        playerPanel.ensurePlayerReady();
+      });
+
+      footerBtns.append(resetBtn, previewBtn);
+      footer.append(effectiveText, footerBtns);
+      panel.append(startRow, endRow, footer);
+      details.append(summary, panel);
+
+      li.append(mainRow, details);
       frag.append(li);
     });
 
     queueListEl.replaceChildren(frag);
+
+    if (prevFocusKey) {
+      const escapedKey = prevFocusKey.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+      let nextFocus = queueListEl.querySelector<HTMLElement>(
+        `[data-trim-focus="${escapedKey}"]`
+      );
+      if (
+        !nextFocus ||
+        (nextFocus instanceof HTMLButtonElement && nextFocus.disabled)
+      ) {
+        const clipId = prevFocusKey.split(":")[0] ?? "";
+        const escapedClipId = clipId.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+        nextFocus = queueListEl.querySelector<HTMLElement>(
+          `[data-trim-focus="${escapedClipId}:summary"]`
+        );
+      }
+      nextFocus?.focus({ preventScroll: true });
+    }
   };
 
-  const playerPanel = createYoutubePlayerPanel((snap) => {
-    latestSnapshot = snap;
-    renderQueueList(snap);
+  const playerPanel = createYoutubePlayerPanel({
+    onSnapshot: (snap) => {
+      latestSnapshot = snap;
+      renderQueueList(snap);
+    },
+    resolvePlayback: (clip) => resolveClipPlayback(clip, store.getClipTrim(clip.clip_id)),
+    onAdjustCurrentTrim: (clip, delta) => {
+      store.adjustClipTrim(clip.clip_id, delta);
+    },
+    onSetCurrentPoint: (clip, boundary, currentTimeSec) => {
+      if (boundary === "start") {
+        store.setClipTrim(
+          clip.clip_id,
+          { start_delta_s: currentTimeSec - clip.t },
+          "start"
+        );
+      } else {
+        store.setClipTrim(
+          clip.clip_id,
+          { end_delta_s: currentTimeSec - (clip.t + clip.d) },
+          "end"
+        );
+      }
+    },
+    onResetCurrentTrim: (clip) => {
+      store.resetClipTrim(clip.clip_id);
+    },
   });
 
   addAllQueueBtn.addEventListener("click", () => {
@@ -316,12 +589,14 @@ export function createHighlightDrawer(
   // 7. 監聽原生 close 事件：統一暫停播放器、清除守衛計時器並重設 returnValue
   const unbindClose = bindDialogClosePause(dialog, playerPanel.engine);
   const onCloseReset = (): void => {
+    playerPanel.cancelPendingTrimReplay();
     dialog.returnValue = "";
   };
   dialog.addEventListener("close", onCloseReset);
 
   const syncCartBadge = (): void => {
     cartTabBtn.textContent = `🛒 精華剪輯車 (${store.getCartCount()})`;
+    playerPanel.refreshDisplay();
     renderQueueList(latestSnapshot);
     cartPanelCtrl.render();
   };

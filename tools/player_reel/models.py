@@ -235,6 +235,19 @@ class ClipRecord(BaseModel):
         return 0.0
 
 
+class ClipTrimSpec(BaseModel):
+    """單一片段之起訖秒數微調規格（負 start＝提早開始，正 end＝延後結束）。"""
+
+    model_config = ConfigDict(extra="ignore")
+
+    start_delta_s: float = Field(default=0.0, ge=-30.0, le=30.0)
+    end_delta_s: float = Field(default=0.0, ge=-30.0, le=30.0)
+
+    def is_nonzero(self) -> bool:
+        """判斷是否包含實質微調偏移量。"""
+        return abs(self.start_delta_s) > 1e-6 or abs(self.end_delta_s) > 1e-6
+
+
 class ReelRecipe(BaseModel):
     """精華挑片配方檔契約 v1.1（向下相容 v1.0 與 player_id 別名）。"""
 
@@ -255,6 +268,7 @@ class ReelRecipe(BaseModel):
     include_outro: bool = True
     overlay: bool = True
     clip_ids: list[str] = Field(default_factory=list)
+    clip_trims: dict[str, ClipTrimSpec] = Field(default_factory=dict)
 
     @model_validator(mode="before")
     @classmethod
@@ -287,6 +301,15 @@ class ReelRecipe(BaseModel):
             self.player_uid = None
         if self.fps not in (24, 25, 30, 50, 60):
             raise ValueError(f"不支援的 fps：{self.fps}")
+        cleaned_trims: dict[str, ClipTrimSpec] = {}
+        for raw_cid, spec in self.clip_trims.items():
+            cid = str(raw_cid or "").strip()
+            if not cid or not spec.is_nonzero():
+                continue
+            sd = 0.0 if spec.start_delta_s == 0 else float(spec.start_delta_s)
+            ed = 0.0 if spec.end_delta_s == 0 else float(spec.end_delta_s)
+            cleaned_trims[cid] = ClipTrimSpec(start_delta_s=sd, end_delta_s=ed)
+        self.clip_trims = cleaned_trims
         return self
 
 
@@ -351,4 +374,5 @@ class BuildReport(BaseModel):
     has_faststart: bool = False
     chapters_valid_for_youtube: bool = False
     chapter_warnings: list[str] = Field(default_factory=list)
+    trim_warnings: list[str] = Field(default_factory=list)
     placed_clips: list[PlacedClipReport] = Field(default_factory=list)

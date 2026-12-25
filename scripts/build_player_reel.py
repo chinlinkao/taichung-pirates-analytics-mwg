@@ -20,7 +20,12 @@ from tools.player_reel.assembler import assemble_reel
 from tools.player_reel.catalog import load_private_catalog, load_recipe, query_clips, save_recipe
 from tools.player_reel.graphics import DEFAULT_PRESETS_PATH, load_presets
 from tools.player_reel.logging_utils import RunLogger, format_metrics_summary
-from tools.player_reel.models import ClipRecord, DEFAULT_VERTICAL_FIT, ReelRecipe
+from tools.player_reel.models import (
+    ClipRecord,
+    ClipTrimSpec,
+    DEFAULT_VERTICAL_FIT,
+    ReelRecipe,
+)
 from tools.player_reel.roster import (
     DEFAULT_LOCAL_ROSTER_PATH,
     DEFAULT_PUBLIC_ROSTER_PATH,
@@ -48,26 +53,51 @@ def _parse_csv_arg(raw: Optional[str]) -> Optional[list[str]]:
     return items or None
 
 
-def _print_dry_run_table(clips: list[ClipRecord], cache_dir: Path) -> None:
+def _format_trim_note(trim: Optional[ClipTrimSpec]) -> str:
+    if trim is None or not trim.is_nonzero():
+        return ""
+    parts: list[str] = []
+    if abs(trim.start_delta_s) > 1e-6:
+        parts.append(f"起{trim.start_delta_s:+.1f}s".replace(".0s", "s"))
+    if abs(trim.end_delta_s) > 1e-6:
+        parts.append(f"終{trim.end_delta_s:+.1f}s".replace(".0s", "s"))
+    return " ".join(parts)
+
+
+def _print_dry_run_table(
+    clips: list[ClipRecord],
+    cache_dir: Path,
+    clip_trims: Optional[dict[str, ClipTrimSpec]] = None,
+) -> None:
     raw_dir = cache_dir / "raw"
+    trims_map = clip_trims or {}
     total_dur = 0.0
     hits = 0
+    trimmed_count = 0
     role_abbr = {"batting": "bat", "pitching": "pit", "defense": "def"}
     print(f"=== DRY-RUN 預覽（共命中 {len(clips)} 支切片）===")
-    print(f"{'clip_id':<24} {'角色':<4} {'日期':<11} {'對手':<12} {'事件':<9} {'RBI':>3} {'秒數':>6} {'快取'}")
-    print("-" * 82)
+    print(f"{'clip_id':<24} {'角色':<4} {'日期':<11} {'對手':<12} {'事件':<9} {'RBI':>3} {'秒數':>6} {'快取':<5} {'微調'}")
+    print("-" * 96)
     for c in clips:
+        trim = trims_map.get(c.clip_id)
+        trim_note = _format_trim_note(trim)
         dur = c.effective_duration_s()
+        if trim is not None and trim.is_nonzero():
+            trimmed_count += 1
+            dur = max(1.0, dur + float(trim.end_delta_s) - float(trim.start_delta_s))
         total_dur += dur
         cached = (raw_dir / f"{c.clip_id}.mp4").is_file()
         if cached:
             hits += 1
         print(
             f"{c.clip_id:<24} {role_abbr.get(c.role, c.role[:3]):<4} {c.date:<11} "
-            f"{c.opponent[:10]:<12} {c.event_type:<9} {c.rbi:>3} {dur:>6.1f} {'HIT' if cached else 'MISS'}"
+            f"{c.opponent[:10]:<12} {c.event_type:<9} {c.rbi:>3} {dur:>6.1f} {'HIT' if cached else 'MISS':<5} {trim_note}"
         )
-    print("-" * 82)
-    print(f"預估總片長：{total_dur:.1f}s（{total_dur / 60:.1f} 分）｜本地快取命中：{hits}/{len(clips)}")
+    print("-" * 96)
+    print(
+        f"預估總片長：{total_dur:.1f}s（{total_dur / 60:.1f} 分）｜本地快取命中：{hits}/{len(clips)}"
+        + (f"｜含微調：{trimmed_count} 支" if trimmed_count > 0 else "")
+    )
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -192,6 +222,7 @@ def main(argv: Optional[list[str]] = None) -> int:
             overlay = recipe.overlay and not args.no_overlay
             title = args.title or recipe.title
             subtitle = args.subtitle or recipe.subtitle
+            clip_trims: dict[str, ClipTrimSpec] = dict(recipe.clip_trims)
         else:
             if not args.player:
                 raise ValueError("請指定 --player 或 --recipe")
@@ -225,12 +256,19 @@ def main(argv: Optional[list[str]] = None) -> int:
             disp = roster.get_display_name(player_uid, mode=args.display_name)
             title = args.title or f"{disp} 精華特輯"
             subtitle = args.subtitle or "台中小海盜社區棒球隊"
+            clip_trims = {}
 
         if not selected_clips:
             print("[ERROR] 沒有符合條件的切片紀錄", file=sys.stderr)
             return 1
 
         if args.save_recipe:
+            selected_id_set = {c.clip_id for c in selected_clips}
+            out_trims = {
+                cid: spec
+                for cid, spec in clip_trims.items()
+                if cid in selected_id_set and spec.is_nonzero()
+            }
             out_recipe = ReelRecipe(
                 schema_version="1.1",
                 created_at=datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
@@ -247,13 +285,14 @@ def main(argv: Optional[list[str]] = None) -> int:
                 include_outro=include_outro,
                 overlay=overlay,
                 clip_ids=[c.clip_id for c in selected_clips],
+                clip_trims=out_trims,
             )
             saved = save_recipe(out_recipe, args.save_recipe)
             print(f"已儲存配方檔：{saved}")
 
         cache_dir = Path(args.cache_dir)
         if args.dry_run:
-            _print_dry_run_table(selected_clips, cache_dir)
+            _print_dry_run_table(selected_clips, cache_dir, clip_trims=clip_trims)
             return 0
 
         if not args.output:
@@ -302,6 +341,7 @@ def main(argv: Optional[list[str]] = None) -> int:
             bgm_volume=args.bgm_volume,
             workers=args.workers,
             keep_temp=args.keep_temp,
+            clip_trims=clip_trims,
             logger=logger,
         )
 
@@ -326,6 +366,8 @@ def main(argv: Optional[list[str]] = None) -> int:
                 dry_run=False,
             )
             print(format_metrics_summary("快取容量清理摘要", prune_summary))
+        for w in report.trim_warnings:
+            print(f"  [WARN] {w}", file=sys.stderr)
         for w in report.chapter_warnings:
             print(f"  [WARN] {w}", file=sys.stderr)
         for sk in report.skipped_clips:

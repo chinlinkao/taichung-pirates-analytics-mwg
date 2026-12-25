@@ -8,11 +8,19 @@
  */
 
 import {
+  bindCopyButtonContainer,
+  copyRawTextSilently,
+} from "../core/clipboard-copy";
+import {
   CLOUD_REEL_WORKFLOW_URL,
   COLAB_REEL_NOTEBOOK_URL,
   formatClipSeconds,
+  formatDurationPrecise,
+  formatTrimBadge,
+  formatTrimReportText,
   getClipEventLabel,
   getClipRoleLabel,
+  resolveClipPlayback,
   type BuiltRecipeBundle,
   type HighlightsStore,
 } from "../core/highlights-store";
@@ -32,96 +40,6 @@ export interface ReelCartOptions {
 export interface ReelCartController {
   element: HTMLElement;
   render: () => void;
-}
-
-const copyTimers = new WeakMap<HTMLButtonElement, number>();
-let lastCopyAnnouncement = "";
-
-function legacyCopy(text: string): boolean {
-  const previousFocus =
-    document.activeElement instanceof HTMLElement ? document.activeElement : null;
-  const field = document.createElement("textarea");
-  field.value = text;
-  field.setAttribute("readonly", "");
-  field.style.cssText = "position:fixed;inset-block-start:0;opacity:0";
-  document.body.append(field);
-  field.select();
-  try {
-    return document.execCommand("copy");
-  } catch {
-    return false;
-  } finally {
-    field.remove();
-    previousFocus?.focus({ preventScroll: true });
-  }
-}
-
-function reportCopyResult(button: HTMLButtonElement, ok: boolean): void {
-  const tip = button.nextElementSibling;
-  if (!(tip instanceof HTMLElement)) return;
-
-  const prevTimer = copyTimers.get(button);
-  if (prevTimer !== undefined) {
-    window.clearTimeout(prevTimer);
-  }
-  button.removeAttribute("data-copied");
-  button.removeAttribute("data-failed");
-
-  let message = ok ? "已複製" : "複製失敗";
-  if (message === lastCopyAnnouncement) {
-    message += "\u00A0";
-  }
-  lastCopyAnnouncement = message;
-
-  tip.textContent = "";
-  void button.offsetWidth;
-  button.setAttribute(ok ? "data-copied" : "data-failed", "");
-  requestAnimationFrame(() => {
-    tip.textContent = message;
-  });
-
-  const timer = window.setTimeout(() => {
-    button.removeAttribute("data-copied");
-    button.removeAttribute("data-failed");
-    tip.textContent = "";
-  }, 2200);
-  copyTimers.set(button, timer);
-}
-
-async function copyTextFromTarget(
-  button: HTMLButtonElement,
-  target: HTMLElement
-): Promise<void> {
-  const text =
-    target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement
-      ? target.value
-      : (target.innerText ?? target.textContent ?? "").trim();
-  if (!text) return;
-
-  try {
-    if (navigator.clipboard?.writeText) {
-      await navigator.clipboard.writeText(text);
-      reportCopyResult(button, true);
-      return;
-    }
-    throw new Error("Clipboard API unavailable");
-  } catch {
-    const ok = legacyCopy(text);
-    reportCopyResult(button, ok);
-  }
-}
-
-async function copyRawTextSilently(text: string): Promise<boolean> {
-  if (!text) return false;
-  try {
-    if (navigator.clipboard?.writeText) {
-      await navigator.clipboard.writeText(text);
-      return true;
-    }
-    throw new Error("Clipboard API unavailable");
-  } catch {
-    return legacyCopy(text);
-  }
 }
 
 function triggerJsonDownload(filename: string, payload: unknown): void {
@@ -313,6 +231,44 @@ export function createReelCart(options: ReelCartOptions): ReelCartController {
   const exportBox = document.createElement("div");
   exportBox.className = "reel-export-box";
 
+  // 純前端微調提示橫幅（車內至少 1 球含微調時顯示，沿用同一 copy-button 委派路徑）
+  const trimNoticeBox = document.createElement("div");
+  trimNoticeBox.className = "reel-trim-notice";
+  trimNoticeBox.setAttribute("role", "note");
+  trimNoticeBox.hidden = true;
+
+  const trimNoticeText = document.createElement("p");
+  trimNoticeText.className = "reel-trim-notice-text";
+
+  const trimReportTextarea = document.createElement("textarea");
+  trimReportTextarea.id = "reel-cart-trim-report";
+  trimReportTextarea.className = "sr-only";
+  trimReportTextarea.setAttribute("readonly", "");
+  trimReportTextarea.tabIndex = -1;
+  trimReportTextarea.setAttribute("aria-hidden", "true");
+
+  const trimCopyWrap = document.createElement("span");
+  trimCopyWrap.className = "copy";
+
+  const trimCopyBtn = document.createElement("button");
+  trimCopyBtn.type = "button";
+  trimCopyBtn.className = "btn copy-button";
+  trimCopyBtn.setAttribute("command", "--copy");
+  trimCopyBtn.setAttribute("commandfor", "reel-cart-trim-report");
+
+  const trimCopyIcon = document.createElement("span");
+  trimCopyIcon.className = "copy-icon";
+  trimCopyIcon.setAttribute("aria-hidden", "true");
+  trimCopyBtn.append(trimCopyIcon, document.createTextNode("複製車內微調清單"));
+
+  const trimCopyTip = document.createElement("span");
+  trimCopyTip.className = "copy-tip";
+  trimCopyTip.setAttribute("role", "status");
+
+  trimCopyWrap.append(trimCopyBtn, trimCopyTip);
+  trimNoticeBox.append(trimNoticeText, trimReportTextarea, trimCopyWrap);
+  exportBox.append(trimNoticeBox);
+
   const exportBtnRow = document.createElement("div");
   exportBtnRow.className = "reel-cart-actions";
 
@@ -349,7 +305,8 @@ export function createReelCart(options: ReelCartOptions): ReelCartController {
 
   const cmdHint = document.createElement("p");
   cmdHint.className = "brand-subtitle";
-  cmdHint.textContent = "下載後將 JSON 放於專案根目錄，於 PowerShell 貼上上方指令即可離線產出個人精華影片。";
+  cmdHint.textContent =
+    "下載後將 JSON 放於專案根目錄，於 PowerShell 貼上上方指令即可離線產出個人精華影片（配方已自動包含已設定之秒數微調）。";
 
   let latestFilename: string | null = null;
   const parseVerticalFit = (raw: string): VerticalFitMode => {
@@ -623,44 +580,19 @@ export function createReelCart(options: ReelCartOptions): ReelCartController {
   });
 
   // MWG copy-button：只註冊單一事件路徑，防止重複觸發
-  if ("CommandEvent" in window) {
-    root.addEventListener(
-      "command",
-      (event: Event) => {
-        const cmdEv = event as Event & {
-          command?: string;
-          source?: HTMLElement | null;
-        };
-        if (cmdEv.command?.startsWith("--copy") && cmdEv.source instanceof HTMLButtonElement) {
-          const target = event.target;
-          if (target instanceof HTMLElement) {
-            void copyTextFromTarget(cmdEv.source, target);
-          }
-        }
-      },
-      true
-    );
-  } else {
-    root.addEventListener("click", (event) => {
-      if (event.defaultPrevented) return;
-      const targetEl = event.target;
-      if (!(targetEl instanceof Element)) return;
-      const button = targetEl.closest<HTMLButtonElement>('button[command^="--copy"]');
-      if (!button) return;
-      const forId = button.getAttribute("commandfor");
-      if (!forId) return;
-      const copyTarget = document.getElementById(forId);
-      if (copyTarget) {
-        void copyTextFromTarget(button, copyTarget);
-      }
-    });
-  }
+  bindCopyButtonContainer(root);
 
   root.append(summaryRow, cartActionRow, emptyHint, listEl, formCard, exportBox);
 
   const render = (): void => {
     const items = store.getCartItems();
-    const totalSec = items.reduce((acc, c) => acc + Math.max(0, c.d), 0);
+    const totalSec = items.reduce(
+      (acc, c) => acc + resolveClipPlayback(c, store.getClipTrim(c.clip_id)).durationSec,
+      0
+    );
+    const trimmedCountInCart = items.filter(
+      (c) => resolveClipPlayback(c, store.getClipTrim(c.clip_id)).isTrimmed
+    ).length;
     const scopeInfo = store.deriveCartScope();
 
     summaryText.textContent = `已選 ${items.length} 球・預估總長 ${formatClipSeconds(totalSec)}`;
@@ -670,6 +602,14 @@ export function createReelCart(options: ReelCartOptions): ReelCartController {
       scopeBadge.textContent = `個人精華：${scopeInfo.playerName ?? scopeInfo.playerUid}`;
     } else {
       scopeBadge.textContent = "團隊／跨球員合輯 (mixed)";
+    }
+
+    const trimReport = formatTrimReportText(items, (id) => store.getClipTrim(id));
+    trimReportTextarea.value = trimReport;
+    trimNoticeBox.hidden = trimmedCountInCart === 0;
+    if (trimmedCountInCart > 0) {
+      trimNoticeText.textContent =
+        `車內有 ${trimmedCountInCart} 球含秒數微調，將自動寫入下載的配方檔（clip_trims），本機執行上方剪片指令或雲端剪輯皆會直接套用。往內縮短適用所有切片；單打席小檔若需往外拉長補畫面，可複製微調清單改由原始整場影片重切。`;
     }
 
     const hasItems = items.length > 0;
@@ -712,10 +652,20 @@ export function createReelCart(options: ReelCartOptions): ReelCartController {
       evSpan.textContent = `${idx + 1}. ${clip.player_name} · ${getClipEventLabel(clip)}${rbiTag}`;
       titleLine.append(roleBadge, evSpan);
 
+      const pb = resolveClipPlayback(clip, store.getClipTrim(clip.clip_id));
       const metaLine = document.createElement("div");
       metaLine.className = "reel-cart-item-meta";
-      metaLine.textContent =
-        `${clip.game.date} vs ${clip.game.opponent} · ${clip.inn} · ${formatClipSeconds(clip.d)}`;
+      metaLine.append(
+        document.createTextNode(
+          `${clip.game.date} vs ${clip.game.opponent} · ${clip.inn} · ${formatDurationPrecise(pb.durationSec)}`
+        )
+      );
+      if (pb.isTrimmed) {
+        const badge = document.createElement("span");
+        badge.className = "trim-badge";
+        badge.textContent = `✂️ ${formatTrimBadge(pb.trim)}`;
+        metaLine.append(document.createTextNode(" "), badge);
+      }
 
       info.append(titleLine, metaLine);
 

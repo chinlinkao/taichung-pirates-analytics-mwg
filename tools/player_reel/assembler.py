@@ -33,6 +33,7 @@ from tools.player_reel.logging_utils import RunLogger, new_run_id
 from tools.player_reel.models import (
     BuildReport,
     ClipRecord,
+    ClipTrimSpec,
     DEFAULT_VERTICAL_FIT,
     HwAccelMode,
     PlacedClipReport,
@@ -68,11 +69,14 @@ def _compute_norm_cache_key(
     vertical_fit: VerticalFitMode = DEFAULT_VERTICAL_FIT,
     crop_center_x: float = 0.5,
     fg_height: Optional[int] = None,
+    trim: Optional[ClipTrimSpec] = None,
 ) -> str:
     st = src_path.stat()
     raw = f"{clip_id}|{st.st_size}|{st.st_mtime_ns}|{mode}|{aspect}|{fps}|{int(loudnorm)}|{overlay_hash}|{template_version}"
     if aspect == "9:16":
         raw = f"{raw}|vfit={vertical_fit}|sfv1|cx={crop_center_x:.3f}|fh={fg_height or 0}"
+    if trim is not None and trim.is_nonzero():
+        raw = f"{raw}|trim={trim.start_delta_s:.2f},{trim.end_delta_s:.2f}"
     if encoder and encoder != "libx264":
         raw = f"{raw}|{encoder}"
     return hashlib.sha256(raw.encode("utf-8")).hexdigest()[:16]
@@ -201,6 +205,7 @@ def assemble_reel(
     bgm_volume: float = 0.15,
     workers: int = 4,
     keep_temp: bool = False,
+    clip_trims: Optional[dict[str, ClipTrimSpec]] = None,
     logger: Optional[RunLogger] = None,
 ) -> BuildReport:
     """執行完整精華組裝管線並回傳 `BuildReport`。"""
@@ -223,10 +228,20 @@ def assemble_reel(
     norm_cache_dir = cdir / "normalized"
     norm_cache_dir.mkdir(parents=True, exist_ok=True)
 
-    # 1. 平行抓取並快取原始切片
+    # 1. 平行抓取並快取原始切片（含選配秒數微調）
+    trims_map = clip_trims or {}
+    trim_warnings: list[str] = []
     ready_map, skipped_clips = fetch_clips_parallel(
-        clips, backend, cdir, max_workers=workers, logger=run_logger
+        clips,
+        backend,
+        cdir,
+        max_workers=workers,
+        logger=run_logger,
+        clip_trims=trims_map,
+        warnings_out=trim_warnings,
     )
+    for w in trim_warnings:
+        run_logger.log("trim", status="warn", detail=w)
     ordered_ready: list[tuple[ClipRecord, Path, bool]] = []
     for clip in clips:
         if clip.clip_id in ready_map:
@@ -399,6 +414,7 @@ def assemble_reel(
                     vertical_fit=vertical_fit,
                     crop_center_x=crop_cx,
                     fg_height=fg_h,
+                    trim=trims_map.get(clip.clip_id),
                 )
                 norm_path = norm_cache_dir / f"{clip.clip_id}_{norm_key}.mp4"
                 norm_hit = False
@@ -561,6 +577,7 @@ def assemble_reel(
             has_faststart=faststart_ok,
             chapters_valid_for_youtube=ch_valid,
             chapter_warnings=ch_warnings,
+            trim_warnings=trim_warnings,
             placed_clips=placed_reports,
         )
         rp_tmp = report_path.with_name(f".{report_path.name}.tmp.{os.getpid()}")

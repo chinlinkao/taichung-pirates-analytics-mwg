@@ -418,9 +418,10 @@ describe("CSV 匯出與 URL Query 狀態同步", () => {
     const reparsed = parseStateFromSearch(search, dataset);
     expect(reparsed).toEqual(parsed);
 
-    // 預設狀態應以 opponents 為首頁且產出精簡空字串
+    // 預設狀態應以 opponents 為首頁、預設球員為黃〇越_2016-11 且產出精簡空字串
     const def = createDefaultState(dataset);
     expect(def.tab).toBe("opponents");
+    expect(def.selectedPlayerUid).toBe("黃〇越_2016-11");
     expect(serializeStateToSearch(def, dataset)).toBe("");
 
     // 指定 ?tab=overview 與 ?tab=opponents&opp=... 皆可正確解析並來回序列化

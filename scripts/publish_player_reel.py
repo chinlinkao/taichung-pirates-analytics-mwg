@@ -352,8 +352,11 @@ def publish_player_reel(
         include_outro=recipe.include_outro,
         overlay=recipe.overlay,
         workers=workers,
+        clip_trims=recipe.clip_trims,
         logger=logger,
     )
+    for w in report.trim_warnings:
+        print(f"[WARN] {w}", file=sys.stderr, flush=True)
     summary["included_clips"] = report.included_clips
     summary["skipped_clips"] = len(report.skipped_clips)
     summary["duration_s"] = round(report.output_duration_s, 3)

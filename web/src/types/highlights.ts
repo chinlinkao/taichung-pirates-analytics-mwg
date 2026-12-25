@@ -87,6 +87,23 @@ export interface ReelCartItem {
   player_uid: string;
 }
 
+/** 純前端秒數微調規格（僅供網頁預覽與回報清單，不寫入 ReelRecipe v1.1） */
+export interface ClipTrimSpec {
+  /** 起點偏移秒數（負數＝提早開始，正數＝延後開始），範圍 [-30, 30] */
+  start_delta_s: number;
+  /** 終點偏移秒數（正數＝延後結束，負數＝提早結束），範圍 [-30, 30] */
+  end_delta_s: number;
+}
+
+/** 套用微調後的實際播放參數 */
+export interface EffectiveClipPlayback {
+  videoId: string;
+  startSec: number;
+  durationSec: number;
+  isTrimmed: boolean;
+  trim: ClipTrimSpec;
+}
+
 export interface ReelRecipeV11 {
   schema_version: "1.1";
   created_at: string;
@@ -103,6 +120,7 @@ export interface ReelRecipeV11 {
   include_outro: boolean;
   overlay: boolean;
   clip_ids: string[];
+  clip_trims?: Record<string, ClipTrimSpec>;
 }
 
 export type PlayerFsmState =
@@ -118,10 +136,13 @@ export type PlayerFsmState =
   | "QUEUE_DONE"
   | "FALLBACK_LINK";
 
+export type HighlightSortOrder = "asc" | "desc";
+
 export type PlayerHighlightFilterPreset =
   | "all"
   | "hits"
   | "xbh"
+  | "hr"
   | "rbi"
   | "bat_bb"
   | "bat_so"
@@ -142,6 +163,7 @@ export interface PlayerHighlightFilter {
   role?: HighlightRoleFilter;
   query?: string;
   preset?: PlayerHighlightFilterPreset;
+  sort?: HighlightSortOrder;
 }
 
 export interface PlayerHighlightRoleCounts {

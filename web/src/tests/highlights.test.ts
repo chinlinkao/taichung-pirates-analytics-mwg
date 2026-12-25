@@ -6,9 +6,16 @@ import {
   COLAB_REEL_NOTEBOOK_URL,
   HighlightsStore,
   REEL_CART_STORAGE_KEY,
+  REEL_CLIP_TRIMS_STORAGE_KEY,
+  clampClipTrim,
+  formatDurationPrecise,
   formatRecipeFilename,
+  formatSignedDeltaSec,
+  formatTrimBadge,
+  formatTrimReportText,
   getClipEventLabel,
   getClipRoleLabel,
+  resolveClipPlayback,
   serializeCompactRecipe,
   type StorageLike,
 } from "../core/highlights-store";
@@ -422,6 +429,13 @@ describe("HighlightsStore 載入降級、索引查詢與挑片車", () => {
     expect(store.getPlayerClips("甲〇一_2016-01", { preset: "xbh" }).map((c) => c.clip_id)).toEqual(["101_PA01"]);
     expect(store.getPlayerClips("甲〇一_2016-01", { preset: "rbi" }).map((c) => c.clip_id)).toEqual(["101_PA01"]);
     expect(store.getPlayerClips("甲〇一_2016-01", { query: "對手B" }).map((c) => c.clip_id)).toEqual(["102_PA03"]);
+
+    // 全壘打篩選與新到舊 / 舊到新排序
+    expect(store.getPlayerClips("乙〇二_2016-05", { role: "batting", preset: "hr" }).map((c) => c.clip_id)).toEqual(["101_PA02"]);
+    expect(store.getPlayerClips("甲〇一_2016-01", { role: "batting", preset: "hr" })).toEqual([]);
+    expect(store.getPlayerClips("甲〇一_2016-01").map((c) => c.clip_id)).toEqual(["101_PA01", "101_PA05", "102_PA03"]);
+    expect(store.getPlayerClips("甲〇一_2016-01", { sort: "asc" }).map((c) => c.clip_id)).toEqual(["101_PA01", "101_PA05", "102_PA03"]);
+    expect(store.getPlayerClips("甲〇一_2016-01", { sort: "desc" }).map((c) => c.clip_id)).toEqual(["102_PA03", "101_PA05", "101_PA01"]);
 
     // 單一球員 -> scope: "player"
     store.addToCart(["101_PA01", "102_PA03"]);
@@ -1084,5 +1098,357 @@ describe("雲端剪輯上傳 YT 配方序列化與剪輯車面板", () => {
     expect(
       prodRoot.queryAll((el) => el.tagName === "BUTTON" && el.textContent.includes("複製剪片指令"))
     ).toHaveLength(1);
+  });
+});
+
+describe("純前端片段秒數微調 (ClipTrimSpec / Store / PlayerEngine / ReelCart)", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("clampClipTrim 與 resolveClipPlayback 正確處理 0.5s 四捨五入、無 -0、邊界夾限與最小片長 1s", () => {
+    expect(formatSignedDeltaSec(-0)).toBe("+0s");
+    expect(formatSignedDeltaSec(0)).toBe("+0s");
+    expect(formatSignedDeltaSec(-4)).toBe("-4s");
+    expect(formatSignedDeltaSec(2.5)).toBe("+2.5s");
+    expect(formatDurationPrecise(19)).toBe("0:19");
+    expect(formatDurationPrecise(19.5)).toBe("0:19.5");
+    expect(formatDurationPrecise(23.5)).toBe("0:23.5");
+
+    // 起點不可小於 0（t = 3 最多提早 -3s）
+    const nearZero = clampClipTrim({ t: 3, d: 10 }, { start_delta_s: -10, end_delta_s: 0 }, "start");
+    expect(nearZero).toEqual({ start_delta_s: -3, end_delta_s: 0 });
+    expect(Object.is(nearZero.start_delta_s, -0)).toBe(false);
+
+    // 範圍夾限 [-30, +30] 與 0.5s 刻度
+    const clampedRange = clampClipTrim(
+      { t: 100, d: 20 },
+      { start_delta_s: -45.2, end_delta_s: 42.3 }
+    );
+    expect(clampedRange).toEqual({ start_delta_s: -30, end_delta_s: 30 });
+
+    // 最小片長 1.0s（調整起點觸底時優先夾住 start_delta_s）
+    const startHitMin = clampClipTrim(
+      { t: 100, d: 5 },
+      { start_delta_s: 10, end_delta_s: 0 },
+      "start"
+    );
+    expect(startHitMin).toEqual({ start_delta_s: 4, end_delta_s: 0 });
+
+    // 最小片長 1.0s（調整終點觸底時優先夾住 end_delta_s）
+    const endHitMin = clampClipTrim(
+      { t: 100, d: 5 },
+      { start_delta_s: 0, end_delta_s: -10 },
+      "end"
+    );
+    expect(endHitMin).toEqual({ start_delta_s: 0, end_delta_s: -4 });
+
+    // 0.5s 刻度與 resolveClipPlayback 計算
+    const clip = makeClipsFromSample()[0]!; // t=10, d=15
+    const pb = resolveClipPlayback(clip, { start_delta_s: -3.4, end_delta_s: 2.3 });
+    expect(pb.isTrimmed).toBe(true);
+    expect(pb.trim).toEqual({ start_delta_s: -3.5, end_delta_s: 2.5 });
+    expect(pb.startSec).toBe(6.5);
+    expect(pb.durationSec).toBe(21);
+
+    const zeroPb = resolveClipPlayback(clip, { start_delta_s: 0, end_delta_s: -0 });
+    expect(zeroPb.isTrimmed).toBe(false);
+    expect(zeroPb.startSec).toBe(10);
+    expect(zeroPb.durationSec).toBe(15);
+  });
+
+  it("formatTrimBadge 與 formatTrimReportText 輸出正確徽章與標準化回報文字", () => {
+    expect(formatTrimBadge({ start_delta_s: 0, end_delta_s: 0 })).toBe("");
+    expect(formatTrimBadge({ start_delta_s: -4, end_delta_s: 0 })).toBe("起-4s");
+    expect(formatTrimBadge({ start_delta_s: -4, end_delta_s: 2.5 })).toBe("起-4s 終+2.5s");
+
+    const clip = makeClipsFromSample()[0]!; // 101_PA01, t=10, d=15
+    const clip2 = makeClipsFromSample()[1]!; // 101_PA05, 未微調
+    const report = formatTrimReportText([clip, clip2, clip], (id) =>
+      id === "101_PA01" ? { start_delta_s: -4, end_delta_s: 0.5 } : null
+    );
+    expect(report).toBe(
+      "微調片段：\n1. 2026-05-01 vs 對手A · 1上 甲〇一 2B (clip_id: 101_PA01)｜起點 -4s、終點 +0.5s（原 0:10 長 0:15 → 調後 0:06 長 0:19.5）"
+    );
+    expect(formatTrimReportText([clip2], () => null)).toBe("");
+  });
+
+  it("HighlightsStore 支援 trim CRUD、歸零自動刪除、持久化還原、失效清理，且 clearCart 不清除微調", () => {
+    const storage = new MemoryStorage();
+    storage.setItem(
+      REEL_CLIP_TRIMS_STORAGE_KEY,
+      JSON.stringify({
+        version: 1,
+        trims: {
+          "101_PA01": { start_delta_s: -2, end_delta_s: 1 },
+          STALE_999: { start_delta_s: -3, end_delta_s: 0 },
+          "101_PA05": { start_delta_s: 0, end_delta_s: 0 },
+        },
+      })
+    );
+
+    const store = new HighlightsStore({ storage });
+    store.hydrate(SAMPLE_DATASET);
+
+    // 載入時應清理失效與雙 0 項目
+    expect(store.getTrimmedCount()).toBe(1);
+    expect(store.getClipTrim("101_PA01")).toEqual({ start_delta_s: -2, end_delta_s: 1 });
+    expect(store.getClipTrim("STALE_999")).toBeNull();
+    expect(store.getClipTrim("101_PA05")).toBeNull();
+
+    // 調整與歸零自動刪除
+    expect(store.adjustClipTrim("101_PA01", { start_delta_s: 2, end_delta_s: -1 })).toBeNull();
+    expect(store.getTrimmedCount()).toBe(0);
+    expect(storage.getItem(REEL_CLIP_TRIMS_STORAGE_KEY)).toBeNull();
+
+    // 設定微調並驗證 clearCart 不清除微調
+    store.addToCart("101_PA01");
+    store.setClipTrim("101_PA01", { start_delta_s: -3, end_delta_s: 2 });
+    store.setClipTrim("101_PA05", { end_delta_s: -2 });
+    expect(store.getTrimmedCount()).toBe(2);
+
+    store.clearCart();
+    expect(store.getCartCount()).toBe(0);
+    expect(store.getTrimmedCount()).toBe(2);
+
+    // 重新建構 store 應從 storage 還原
+    const reloaded = new HighlightsStore({ storage });
+    reloaded.hydrate(SAMPLE_DATASET);
+    expect(reloaded.getClipTrim("101_PA01")).toEqual({ start_delta_s: -3, end_delta_s: 2 });
+    expect(reloaded.getClipTrim("101_PA05")).toEqual({ start_delta_s: 0, end_delta_s: -2 });
+
+    // resetClipTrim 與 clearAllTrims
+    reloaded.resetClipTrim("101_PA01");
+    expect(reloaded.getTrimmedCount()).toBe(1);
+    reloaded.clearAllTrims();
+    expect(reloaded.getTrimmedCount()).toBe(0);
+    expect(storage.getItem(REEL_CLIP_TRIMS_STORAGE_KEY)).toBeNull();
+  });
+
+  it("HighlightPlayerEngine 搭配 resolvePlayback、replayCurrentClip、getCurrentTime 與 250ms 守衛", () => {
+    const clips = makeClipsFromSample().slice(0, 2); // 101_PA01 (t=10, d=15), 101_PA05 (t=80, d=12)
+    const store = new HighlightsStore({ storage: null });
+    store.hydrate(SAMPLE_DATASET);
+    store.setClipTrim("101_PA01", { start_delta_s: -4, end_delta_s: 0 }); // 有效 6..25
+
+    const fake = makeFakeAdapter();
+    const timers = new FakeTimers();
+    const engine = new HighlightPlayerEngine({
+      adapter: fake.adapter,
+      timers,
+      resolvePlayback: (clip) => store.getEffectivePlayback(clip),
+    });
+
+    expect(engine.getCurrentTime()).toBe(0);
+    engine.loadQueue(clips, 0, true);
+    expect(fake.calls.loadVideoById).toHaveLength(1);
+    expect(fake.calls.loadVideoById[0]).toEqual({
+      videoId: "vidAAA00001",
+      startSeconds: 6,
+      endSeconds: 26,
+    });
+
+    // 僅調起點（新終點 <= 舊 loadedEndSec=26）應走 seekTo 無閃爍
+    store.setClipTrim("101_PA01", { start_delta_s: -2, end_delta_s: 0 }); // 有效 8..25
+    engine.replayCurrentClip();
+    expect(fake.calls.loadVideoById).toHaveLength(1);
+    expect(fake.calls.seekTo).toHaveLength(1);
+    expect(fake.calls.seekTo[0]).toEqual({ seconds: 8, allowSeekAhead: true });
+
+    // 延伸終點超出舊 loadedEndSec（26）應重新呼叫 loadVideoById 避免被舊 endSeconds 提早攔截
+    store.setClipTrim("101_PA01", { start_delta_s: -2, end_delta_s: 5 }); // 有效 8..30, endSec=31
+    engine.replayCurrentClip();
+    expect(fake.calls.loadVideoById).toHaveLength(2);
+    expect(fake.calls.loadVideoById[1]).toEqual({
+      videoId: "vidAAA00001",
+      startSeconds: 8,
+      endSeconds: 31,
+    });
+
+    // 250ms 守衛應在微調後結尾（30 - 0.1 = 29.9）自動推進
+    engine.handleYoutubeState(YOUTUBE_PLAYER_STATE.PLAYING);
+    fake.setTime(29.5);
+    timers.tickIntervals();
+    expect(engine.getSnapshot().currentIndex).toBe(0);
+
+    fake.setTime(29.92);
+    timers.tickIntervals();
+    expect(engine.getSnapshot().currentIndex).toBe(1);
+  });
+
+  it("createReelCart 同步更新微調後的預估總長、微調徽章與提示橫幅複製來源", () => {
+    class FakeNode {
+      parentNode: FakeElement | null = null;
+    }
+    class FakeText extends FakeNode {
+      constructor(public data: string) {
+        super();
+      }
+      get textContent(): string {
+        return this.data;
+      }
+    }
+    class FakeFragment extends FakeNode {
+      children: FakeNode[] = [];
+      append(...nodes: Array<FakeNode | string>): void {
+        for (const n of nodes) {
+          this.children.push(typeof n === "string" ? new FakeText(n) : n);
+        }
+      }
+    }
+    class FakeElement extends FakeNode {
+      tagName: string;
+      id = "";
+      className = "";
+      type = "";
+      value = "";
+      placeholder = "";
+      checked = false;
+      disabled = false;
+      hidden = false;
+      tabIndex = 0;
+      href = "";
+      target = "";
+      rel = "";
+      innerHTML = "";
+      style: Record<string, string> = {};
+      attrs = new Map<string, string>();
+      children: FakeNode[] = [];
+      listeners = new Map<string, Array<(ev: Event) => void>>();
+
+      constructor(tag: string) {
+        super();
+        this.tagName = tag.toUpperCase();
+      }
+      get textContent(): string {
+        return this.children
+          .map((c) => (c instanceof FakeText || c instanceof FakeElement ? c.textContent : ""))
+          .join("");
+      }
+      set textContent(val: string) {
+        this.children = val ? [new FakeText(val)] : [];
+      }
+      setAttribute(k: string, v: string): void {
+        this.attrs.set(k, v);
+        if (k === "id") this.id = v;
+      }
+      getAttribute(k: string): string | null {
+        return this.attrs.get(k) ?? null;
+      }
+      removeAttribute(k: string): void {
+        this.attrs.delete(k);
+      }
+      append(...nodes: Array<FakeNode | string>): void {
+        for (const n of nodes) {
+          if (n instanceof FakeFragment) {
+            for (const fc of n.children) this.append(fc);
+          } else {
+            const node = typeof n === "string" ? new FakeText(n) : n;
+            node.parentNode = this;
+            this.children.push(node);
+          }
+        }
+      }
+      replaceChildren(...nodes: Array<FakeNode | string>): void {
+        this.children = [];
+        this.append(...nodes);
+      }
+      addEventListener(type: string, fn: (ev: Event) => void): void {
+        const list = this.listeners.get(type) ?? [];
+        list.push(fn);
+        this.listeners.set(type, list);
+      }
+      findById(targetId: string): FakeElement | null {
+        if (this.id === targetId) return this;
+        for (const c of this.children) {
+          if (c instanceof FakeElement) {
+            const hit = c.findById(targetId);
+            if (hit) return hit;
+          }
+        }
+        return null;
+      }
+      queryAll(pred: (el: FakeElement) => boolean, out: FakeElement[] = []): FakeElement[] {
+        if (pred(this)) out.push(this);
+        for (const c of this.children) {
+          if (c instanceof FakeElement) c.queryAll(pred, out);
+        }
+        return out;
+      }
+    }
+
+    const body = new FakeElement("body");
+    vi.stubGlobal("document", {
+      activeElement: null,
+      body,
+      createElement: (tag: string) => new FakeElement(tag),
+      createTextNode: (t: string) => new FakeText(t),
+      createDocumentFragment: () => new FakeFragment(),
+      getElementById: (id: string) => body.findById(id),
+    });
+    vi.stubGlobal("window", {
+      CommandEvent: class {},
+      setTimeout: globalThis.setTimeout.bind(globalThis),
+      clearTimeout: globalThis.clearTimeout.bind(globalThis),
+    });
+    vi.stubGlobal("HTMLElement", FakeElement);
+    vi.stubGlobal("HTMLButtonElement", FakeElement);
+    vi.stubGlobal("HTMLInputElement", FakeElement);
+    vi.stubGlobal("HTMLTextAreaElement", FakeElement);
+    vi.stubGlobal("Element", FakeElement);
+
+    const store = new HighlightsStore({ storage: null });
+    store.hydrate(SAMPLE_DATASET);
+    store.addToCart(["101_PA01", "101_PA05"]); // 原總長 15 + 12 = 27s
+
+    const cart = createReelCart({
+      store,
+      onPlayCart: vi.fn(),
+      enableCloudPublish: false,
+    });
+    const rootEl = cart.element as unknown as FakeElement;
+    body.append(rootEl);
+
+    const notice = rootEl.queryAll((el) => el.className === "reel-trim-notice")[0]!;
+    const reportEl = rootEl.findById("reel-cart-trim-report")!;
+    const summaryEl = rootEl.queryAll((el) => el.className === "reel-cart-summary-text")[0]!;
+
+    expect(notice.hidden).toBe(true);
+    expect(summaryEl.textContent).toContain("0:27");
+
+    store.setClipTrim("101_PA01", { start_delta_s: -3, end_delta_s: 2 }); // +5s -> 總長 32s
+    cart.render();
+
+    expect(summaryEl.textContent).toContain("0:32");
+    expect(notice.hidden).toBe(false);
+    expect(notice.textContent).toContain("自動寫入下載的配方檔（clip_trims）");
+    expect(reportEl.value).toContain("clip_id: 101_PA01");
+    expect(reportEl.value).toContain("起點 -3s、終點 +2s");
+    expect(
+      rootEl.queryAll((el) => el.className === "trim-badge" && el.textContent.includes("起-3s 終+2s"))
+    ).toHaveLength(1);
+  });
+
+  it("buildRecipe 僅在車內含微調時輸出 clip_trims，且排除非車內片段的微調", () => {
+    const store = new HighlightsStore({ storage: null });
+    store.hydrate(SAMPLE_DATASET);
+    store.addToCart(["101_PA01", "101_PA05"]);
+
+    // 無微調時不輸出 clip_trims（向下相容既有配方）
+    const cleanBundle = store.buildRecipe();
+    expect(cleanBundle.recipe.clip_trims).toBeUndefined();
+    expect(JSON.parse(cleanBundle.compactJson).clip_trims).toBeUndefined();
+
+    // 對車內與非車內片段分別設定微調：配方檔應僅包含車內片段
+    store.setClipTrim("101_PA01", { start_delta_s: -3, end_delta_s: 2 });
+    store.setClipTrim("102_PA03", { start_delta_s: 1, end_delta_s: -1 }); // 不在車內
+
+    const trimmedBundle = store.buildRecipe();
+    expect(trimmedBundle.recipe.clip_trims).toEqual({
+      "101_PA01": { start_delta_s: -3, end_delta_s: 2 },
+    });
+    expect(JSON.parse(trimmedBundle.compactJson).clip_trims).toEqual({
+      "101_PA01": { start_delta_s: -3, end_delta_s: 2 },
+    });
   });
 });
