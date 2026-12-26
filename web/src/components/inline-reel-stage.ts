@@ -447,7 +447,7 @@ export function createInlineReelStage(
       playerPanel.engine.setAutoAdvance(handoff.autoAdvance);
       section.hidden = false;
       playerPanel.playQueue(handoff.clips, handoff.currentIndex, true, {
-        preferMutedAutoplay: false,
+        preferMutedAutoplay: handoff.isSharedQueue,
         resumeStartSec: handoff.resumeStartSec ?? undefined,
       });
       if (typeof section.scrollIntoView === "function") {

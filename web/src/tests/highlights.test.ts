@@ -3112,4 +3112,105 @@ describe("手機觀看播放佇列縮放改善（Phase 1 縮放平移 / Phase 2 
     expect(block).toContain("scrollbar-width: thin;");
     expect(css).toContain("@supports not (scrollbar-color: auto)");
   });
+
+  it("AUTOPLAY_BLOCKED 退路：resume() 立即撤除遮罩；二次受阻後露出原生播放鈕並支援靜音試播與 BUFFERING 恢復", async () => {
+    const { body } = makeZoomTestDom();
+    const playerConfigs: Array<{
+      events?: {
+        onReady?: (ev: { target: YoutubePlayerAdapter & { getIframe: () => HTMLElement } }) => void;
+        onStateChange?: (ev: { data: number }) => void;
+      };
+    }> = [];
+    const fake = makeFakeAdapter();
+    const fakeIframe = document.createElement("iframe");
+    vi.stubGlobal("window", {
+      CommandEvent: class {},
+      location: { origin: "https://example.github.io" },
+      YT: {
+        Player: class {
+          constructor(_el: unknown, cfg: (typeof playerConfigs)[number]) {
+            playerConfigs.push(cfg);
+            cfg.events?.onReady?.({
+              target: { ...fake.adapter, getIframe: () => fakeIframe },
+            });
+          }
+        },
+      },
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      setTimeout: globalThis.setTimeout.bind(globalThis),
+      clearTimeout: globalThis.clearTimeout.bind(globalThis),
+    });
+
+    const panel = createYoutubePlayerPanel();
+    const rootEl = panel.element as unknown as ReturnType<typeof makeZoomTestDom>["body"];
+    body.append(rootEl);
+
+    const clips = makeClipsFromSample().slice(0, 2);
+    panel.playQueue(clips, 0, true, { preferMutedAutoplay: true });
+    await Promise.resolve();
+    await Promise.resolve();
+
+    const cover = rootEl.queryAll((el) => el.className === "yt-autoplay-cover")[0]!;
+    const coverBtn = rootEl.queryAll((el) => el.className.includes("yt-autoplay-cover-btn"))[0]!;
+    const bufferingPill = rootEl.queryAll((el) => el.className === "yt-buffering-pill")[0]!;
+    const noticeBar = rootEl.queryAll((el) => el.className === "yt-player-notice")[0]!;
+    const noticeActionBtn = noticeBar.queryAll((el) => el.tagName === "BUTTON")[0]!;
+    const noticeExtLink = noticeBar.queryAll((el) => el.tagName === "A")[0]!;
+
+    // 1. 首次被擋 (CUED)：顯示大按鈕遮罩且 requireNativeTap 為 false
+    playerConfigs[0]?.events?.onStateChange?.({ data: YOUTUBE_PLAYER_STATE.CUED });
+    expect(panel.engine.getSnapshot().fsmState).toBe("AUTOPLAY_BLOCKED");
+    expect(panel.engine.getSnapshot().requireNativeTap).toBe(false);
+    expect(cover.hidden).toBe(false);
+    expect(noticeExtLink.hidden).toBe(false);
+
+    // 2. 點擊「點擊開始連播」(resume)：立即轉 LOADING_CLIP、隱藏遮罩、顯示啟動中提示
+    coverBtn.dispatch("click");
+    expect(panel.engine.getSnapshot().fsmState).toBe("LOADING_CLIP");
+    expect(panel.engine.getSnapshot().isManualResuming).toBe(true);
+    expect(cover.hidden).toBe(true);
+    expect(bufferingPill.hidden).toBe(false);
+    expect(bufferingPill.textContent).toContain("正在啟動播放");
+
+    // 3. 若 WebView 再次阻擋退回 CUED：requireNativeTap 為 true，遮罩必須維持隱藏露出原生 ▶ 鈕
+    playerConfigs[0]?.events?.onStateChange?.({ data: YOUTUBE_PLAYER_STATE.CUED });
+    expect(panel.engine.getSnapshot().fsmState).toBe("AUTOPLAY_BLOCKED");
+    expect(panel.engine.getSnapshot().requireNativeTap).toBe(true);
+    expect(cover.hidden).toBe(true);
+    expect(noticeBar.textContent).toContain("YouTube 影片中央");
+    expect(noticeActionBtn.textContent).toContain("靜音試播");
+    expect(noticeExtLink.hidden).toBe(false);
+
+    // 4. 點擊「靜音試播」(resumeMuted)：呼叫 mute() 與 playVideo() 並切為靜音模式
+    const muteBefore = fake.calls.mute;
+    const playBefore = fake.calls.playVideo;
+    noticeActionBtn.dispatch("click");
+    expect(fake.calls.mute).toBe(muteBefore + 1);
+    expect(fake.calls.playVideo).toBe(playBefore + 1);
+    expect(panel.engine.getSnapshot().isMutedAutoplay).toBe(true);
+    expect(panel.engine.getSnapshot().fsmState).toBe("LOADING_CLIP");
+
+    // 5. 在 AUTOPLAY_BLOCKED 狀態下直接點 YouTube 原生播放觸發 BUFFERING -> PLAYING，應恢復並重設 requireNativeTap
+    playerConfigs[0]?.events?.onStateChange?.({ data: YOUTUBE_PLAYER_STATE.CUED });
+    expect(panel.engine.getSnapshot().requireNativeTap).toBe(true);
+    playerConfigs[0]?.events?.onStateChange?.({ data: YOUTUBE_PLAYER_STATE.BUFFERING });
+    expect(panel.engine.getSnapshot().fsmState).toBe("BUFFERING");
+    expect(noticeBar.hidden).toBe(true);
+
+    fake.adapter.unMute?.();
+    playerConfigs[0]?.events?.onStateChange?.({ data: YOUTUBE_PLAYER_STATE.PLAYING });
+    expect(panel.engine.getSnapshot().fsmState).toBe("PLAYING");
+    expect(panel.engine.getSnapshot().requireNativeTap).toBe(false);
+    expect(panel.engine.getSnapshot().isMutedAutoplay).toBe(false);
+
+    panel.destroy();
+  });
+
+  it("CSS 契約：.inline-reel-stage 含 scroll-margin-block-start 避免被 sticky header 蓋住", () => {
+    const css = readFileSync(resolve(process.cwd(), "src/styles/components.css"), "utf-8");
+    const match = css.match(/^\.inline-reel-stage\s*\{([^}]+)\}/m);
+    expect(match).not.toBeNull();
+    expect(match![1]!).toContain("scroll-margin-block-start:");
+  });
 });

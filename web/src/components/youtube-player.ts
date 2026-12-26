@@ -126,6 +126,10 @@ export interface HighlightPlayerSnapshot {
   currentClip: ResolvedHighlightClip | null;
   autoAdvance: boolean;
   isMutedAutoplay: boolean;
+  /** 已嘗試過網頁按鈕啟動但仍遭瀏覽器阻擋，應收起遮罩露出 YouTube 原生播放鈕 */
+  requireNativeTap: boolean;
+  /** 使用者剛點擊開播／靜音試播按鈕，正等待 YouTube 回應 PLAYING */
+  isManualResuming: boolean;
   consecutiveErrors: number;
   lastErrorCode: number | null;
   errorClipIds: ReadonlySet<string>;
@@ -184,6 +188,7 @@ export class HighlightPlayerEngine {
   private currentIndex = 0;
   private autoAdvance = true;
   private mutedAutoplay = false;
+  private manualResumeTried = false;
   private loadedVideoId: string | null = null;
   private awaitingSeekLanding = false;
   private seekStartedAtMs = 0;
@@ -228,6 +233,8 @@ export class HighlightPlayerEngine {
       currentClip: this.queue[this.currentIndex] ?? null,
       autoAdvance: this.autoAdvance,
       isMutedAutoplay: this.mutedAutoplay,
+      requireNativeTap: this.fsmState === "AUTOPLAY_BLOCKED" && this.manualResumeTried,
+      isManualResuming: this.fsmState === "LOADING_CLIP" && this.manualResumeTried,
       consecutiveErrors: this.consecutiveErrors,
       lastErrorCode: this.lastErrorCode,
       errorClipIds: new Set(this.errorClipIds),
@@ -297,6 +304,7 @@ export class HighlightPlayerEngine {
         ? opts.resumeStartSec
         : null;
     this.mutedAutoplay = Boolean(opts?.preferMutedAutoplay);
+    this.manualResumeTried = false;
     if (!this.mutedAutoplay && this.adapter?.isMuted?.()) {
       this.adapter.unMute?.();
     }
@@ -407,7 +415,12 @@ export class HighlightPlayerEngine {
   /** 使用者手動點擊「繼續播放／開始連播」解除 AUTOPLAY_BLOCKED（同時解除靜音）或恢復 PAUSED */
   resume(): void {
     this.mutedAutoplay = false;
-    this.adapter?.unMute?.();
+    this.manualResumeTried = true;
+    try {
+      this.adapter?.unMute?.();
+    } catch {
+      // 忽略跨網域播放器狀態尚未就緒之例外
+    }
     if (!this.adapter) {
       if (this.queue.length > 0) {
         this.transition("LOADING_API");
@@ -432,9 +445,51 @@ export class HighlightPlayerEngine {
       return;
     }
 
-    this.adapter.playVideo();
+    this.clearTimers();
+    this.transition("LOADING_CLIP");
+    try {
+      this.adapter.playVideo();
+    } catch {
+      this.transition("AUTOPLAY_BLOCKED");
+      return;
+    }
     this.startAutoplayWatchdog();
-    this.emit();
+  }
+
+  /** 使用者手動點擊「靜音試播」退路（部分手機瀏覽器僅放行靜音啟動） */
+  resumeMuted(): void {
+    this.mutedAutoplay = true;
+    this.manualResumeTried = true;
+    if (!this.adapter) {
+      if (this.queue.length > 0) {
+        this.transition("LOADING_API");
+      }
+      return;
+    }
+    const clip = this.queue[this.currentIndex];
+    if (!clip) return;
+
+    try {
+      this.adapter.mute?.();
+    } catch {
+      // 忽略跨網域播放器狀態尚未就緒之例外
+    }
+
+    const pb = this.resolvePlayback(clip);
+    if (this.loadedVideoId !== pb.videoId) {
+      this.playClipAt(this.currentIndex);
+      return;
+    }
+
+    this.clearTimers();
+    this.transition("LOADING_CLIP");
+    try {
+      this.adapter.playVideo();
+    } catch {
+      this.transition("AUTOPLAY_BLOCKED");
+      return;
+    }
+    this.startAutoplayWatchdog();
   }
 
   next(): void {
@@ -463,6 +518,14 @@ export class HighlightPlayerEngine {
       this.clearAutoplayWatchdog();
       this.consecutiveErrors = 0;
       this.lastErrorCode = null;
+      this.manualResumeTried = false;
+      try {
+        if (this.adapter?.isMuted?.() === false) {
+          this.mutedAutoplay = false;
+        }
+      } catch {
+        // 忽略無法查詢靜音狀態之例外
+      }
       this.transition("PLAYING");
       this.startTimeGuard();
       return;
@@ -472,7 +535,9 @@ export class HighlightPlayerEngine {
       if (
         this.fsmState === "LOADING_CLIP" ||
         this.fsmState === "PLAYING" ||
-        this.fsmState === "BUFFERING"
+        this.fsmState === "BUFFERING" ||
+        this.fsmState === "AUTOPLAY_BLOCKED" ||
+        this.fsmState === "PAUSED"
       ) {
         this.clearTimeGuard();
         this.transition("BUFFERING");
@@ -546,6 +611,7 @@ export class HighlightPlayerEngine {
     this.clearTimers();
     this.awaitingSeekLanding = false;
     this.pendingResumeStartSec = null;
+    this.manualResumeTried = false;
     this.adapter?.pauseVideo();
     this.transition("IDLE");
   }
@@ -1385,7 +1451,9 @@ export function createYoutubePlayerPanel(
 
   noticeActionBtn.addEventListener("click", () => {
     const snap = engine.getSnapshot();
-    if (snap.fsmState === "AUTOPLAY_BLOCKED" || snap.fsmState === "PAUSED") {
+    if (snap.fsmState === "AUTOPLAY_BLOCKED" && snap.requireNativeTap) {
+      engine.resumeMuted();
+    } else if (snap.fsmState === "AUTOPLAY_BLOCKED" || snap.fsmState === "PAUSED") {
       engine.resume();
     } else if (snap.fsmState === "QUEUE_DONE") {
       engine.playClipAt(0);
@@ -1444,8 +1512,12 @@ export function createYoutubePlayerPanel(
         snap.fsmState === "BUFFERING" ||
         snap.fsmState === "LOADING_CLIP")
     );
-    bufferingPill.hidden = snap.fsmState !== "BUFFERING";
-    const showAutoplayCover = snap.fsmState === "AUTOPLAY_BLOCKED" && clip !== null;
+    bufferingPill.hidden = snap.fsmState !== "BUFFERING" && !snap.isManualResuming;
+    bufferingPill.textContent = snap.isManualResuming
+      ? "⏳ 正在啟動播放…"
+      : "⏳ 緩衝中…";
+    const showAutoplayCover =
+      snap.fsmState === "AUTOPLAY_BLOCKED" && !snap.requireNativeTap && clip !== null;
     autoplayCover.hidden = !showAutoplayCover;
     if (showAutoplayCover) {
       autoplayCoverSub.textContent =
@@ -1465,10 +1537,19 @@ export function createYoutubePlayerPanel(
       case "AUTOPLAY_BLOCKED":
         overlayBar.hidden = false;
         overlayBar.dataset.state = "warning";
-        noticeText.textContent =
-          "瀏覽器限制自動播放，請點擊畫面中央「開始連播」以有聲播放。";
-        noticeActionBtn.hidden = false;
-        noticeActionBtn.textContent = "▶ 繼續播放";
+        if (snap.requireNativeTap) {
+          noticeText.textContent =
+            "手機瀏覽器限制網頁遙控開播，請直接點擊上方 YouTube 影片中央 ▶ 播放鈕開始連播（開播後將自動接續下一球）。";
+          noticeActionBtn.hidden = false;
+          noticeActionBtn.textContent = "🔇 靜音試播";
+          noticeExternalLink.hidden = !clip;
+        } else {
+          noticeText.textContent =
+            "瀏覽器限制自動播放，請點擊畫面中央「開始連播」以有聲播放。";
+          noticeActionBtn.hidden = false;
+          noticeActionBtn.textContent = "▶ 繼續播放";
+          noticeExternalLink.hidden = !clip;
+        }
         break;
       case "FALLBACK_LINK":
         overlayBar.hidden = false;
