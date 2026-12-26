@@ -10,9 +10,9 @@
     "total_events": 91,
     "total_clips": 36,
     "linked_events": 34,
-    "error": 4,
-    "warning": 1,
-    "info": 6,
+    "error": 2,
+    "warning": 0,
+    "info": 7,
     "missing_clips": 0
   },
   "findings": [
@@ -48,7 +48,7 @@
         29298
       ],
       "title": "時間軸倒置異常",
-      "detail": "2局上 #01 (08:18) 早於較前事件 1局下 #14 (12:09) 達 231s。",
+      "detail": "2局上 #01 (08:18) 早於較前事件 1局下 #14 (14:57) 達 399s。",
       "pipeline_hint": "檢查 _sanitize_match_clips_monotonicity 與軌道 B/C 誤鎖相鄰相似姓名或幻覺句。"
     },
     {
@@ -62,7 +62,7 @@
         29313
       ],
       "title": "時間軸倒置異常",
-      "detail": "2局下 #01 (16:06) 早於較前事件 2局上 #08 (17:12) 達 66s。",
+      "detail": "2局下 #01 (15:30) 早於較前事件 2局上 #08 (17:12) 達 102s。",
       "pipeline_hint": "檢查 _sanitize_match_clips_monotonicity 與軌道 B/C 誤鎖相鄰相似姓名或幻覺句。"
     },
     {
@@ -90,19 +90,6 @@
       "pipeline_hint": "檢查 match_events.py 傳向一壘刺殺參與規則之關鍵字匹配條件。"
     },
     {
-      "rule_id": "HALF_SWITCH_TOO_SHORT",
-      "severity": "error",
-      "inning": 3,
-      "half_side": "TOP",
-      "event_index": 1,
-      "clip_ids": [
-        29290
-      ],
-      "title": "跨半局換場間隔過短",
-      "detail": "2局下 #21 (30:53) 到 3局上 #01 (30:59) 僅相隔 6s。",
-      "pipeline_hint": "軌道 A scorebug_half_start 常見於三出局當下計分板提前切換；若為 VLM/ASR，須加上跨半局攻守交換 >= 50s 約束。"
-    },
-    {
       "rule_id": "MISSING_PIRATE_CLIP",
       "severity": "info",
       "inning": 3,
@@ -127,30 +114,17 @@
       "pipeline_hint": "檢查 match_events.py 傳向一壘刺殺參與規則之關鍵字匹配條件。"
     },
     {
-      "rule_id": "TIME_REVERSAL",
-      "severity": "error",
+      "rule_id": "HALF_SWITCH_TOO_SHORT",
+      "severity": "info",
       "inning": 4,
       "half_side": "TOP",
       "event_index": 1,
       "clip_ids": [
         29309
       ],
-      "title": "時間軸倒置異常",
-      "detail": "4局上 #01 (41:44) 早於較前事件 3局下 #23 (58:50) 達 1026s。",
-      "pipeline_hint": "檢查 _sanitize_match_clips_monotonicity 與軌道 B/C 誤鎖相鄰相似姓名或幻覺句。"
-    },
-    {
-      "rule_id": "HALF_SWITCH_TOO_SHORT",
-      "severity": "warning",
-      "inning": 4,
-      "half_side": "BOT",
-      "event_index": 1,
-      "clip_ids": [
-        29316
-      ],
       "title": "跨半局換場間隔偏緊",
-      "detail": "4局上 #08 (1:04:49) 到 4局下 #01 (1:05:50) 相隔 61s（低於 70s）。",
-      "pipeline_hint": "建議點擊確認是否包含完整攻守交換與半局開打首球。"
+      "detail": "3局下 #23 (57:05) 到 4局上 #01 (58:12) 相隔 67s（低於 70s）。",
+      "pipeline_hint": "前後事件皆由 gemini_manifest 直接鎖定，僅供資訊提示。"
     }
   ],
   "missing_clip_keys": [],
