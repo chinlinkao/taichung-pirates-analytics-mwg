@@ -2,7 +2,7 @@
 
 > **整理時間**：2026-12-25  
 > **專案根目錄**：`c:\Users\chinl\OneDrive\文件\就是棒MWG`  
-> **配套文件**：系統架構、六大子系統流程圖與資料庫 ER 圖請參閱 [ARCHITECTURE.md](ARCHITECTURE.md)；開發規範與強制驗證閘道請參閱 [AGENTS.md](AGENTS.md)；Player Reel 與雲端剪輯發布計畫請參閱 [IMPLEMENTATION_PLAN_PLAYER_REEL.md](IMPLEMENTATION_PLAN_PLAYER_REEL.md) 與 [IMPLEMENTATION_PLAN_CLOUD_REEL_PUBLISH.md](IMPLEMENTATION_PLAN_CLOUD_REEL_PUBLISH.md)；新賽事自動入列 Google Sheet 與精華自動化設定請參閱 [docs/GEMINI_HIGHLIGHTS_AUTOMATION_SETUP.md](docs/GEMINI_HIGHLIGHTS_AUTOMATION_SETUP.md)。  
+> **配套文件**：系統架構、六大子系統流程圖與資料庫 ER 圖請參閱 [ARCHITECTURE.md](ARCHITECTURE.md)；開發規範與強制驗證閘道請參閱 [AGENTS.md](AGENTS.md)；Player Reel 與雲端剪輯發布計畫請參閱 [IMPLEMENTATION_PLAN_PLAYER_REEL.md](IMPLEMENTATION_PLAN_PLAYER_REEL.md) 與 [IMPLEMENTATION_PLAN_CLOUD_REEL_PUBLISH.md](IMPLEMENTATION_PLAN_CLOUD_REEL_PUBLISH.md)；新賽事自動入列 Google Sheet 與精華自動化設定請參閱 [docs/GEMINI_HIGHLIGHTS_AUTOMATION_SETUP.md](docs/GEMINI_HIGHLIGHTS_AUTOMATION_SETUP.md)；已上傳精華重切與覆蓋標準作業程序請參閱 [docs/HIGHLIGHTS_RECLIP_SOP.md](docs/HIGHLIGHTS_RECLIP_SOP.md)。  
 > **技術架構**：Python 3.11+ 賽事數據／Google Sheet 三頁雙佇列自動入列／三通道多段精華無損合併與上傳／四模式球員影片定位／Player Reel 個人精華產生器、雙雲端發布自動登記與 YouTube 章節同步管線 ＋ Gemini App 雲端雙技能封裝包（`gemini_skills/` 2 支 ZIP）＋ SQLite（16 資料表 ＋ 2 生涯統計 Views）＋ GitHub Actions（5 Workflows）/ Google Apps Script / Modal Serverless GPU / Google Colab（4 Notebooks）＋ Vite / Vanilla TypeScript / MWG 1.0 六頁籤戰情看板與 GameDay 靜態複盤網頁
 
 ---
@@ -27,19 +27,19 @@
 | Python 後端模組（`src/`） | 24 | 26,228 行（1.03 MB） | 全數已追蹤 |
 | 雲端排程、編排、索引與工具腳本（`scripts/`，含 `scripts/gas/`） | 19 | 12,776 行（521.5 KB） | 全數已追蹤 |
 | 自動化測試（`tests/` 29 檔 ＋ `web/src/tests/` 4 檔） | 33 | 18,902 行（Python 15,711L ＋ TypeScript 3,191L） | 全數已追蹤 |
-| Notebooks 與操作手冊（`notebooks/` 4 檔 ＋ `docs/` 3 檔） | 7 | 2,012 行（106.5 KB） | 全數已追蹤 |
+| Notebooks 與操作手冊（`notebooks/` 4 檔 ＋ `docs/` 4 檔） | 8 | 2,296 行（124.8 KB） | 7 已追蹤 ＋ 1 新增（`docs/HIGHLIGHTS_RECLIP_SOP.md`） |
 | Gemini App 技能封裝包（`gemini_skills/`） | 2 | 110.0 KB（112,594 B；內含 17 份 `.md`/`.py`，共 5,821 行） | 全數已追蹤 |
 | CI/CD 工作流程（`.github/workflows/`） | 5 | 1,080 行（42.4 KB） | 全數已追蹤 |
 | 前端組態、外掛與靜態 JSON（`web/` 根目錄 6 檔 ＋ `favicon.svg` ＋ `public/data/` 3 檔） | 10 | 組態與外掛 2,630 行（85.1 KB）；`pirates.json` 449.2 KB、`player-clips.json` 4.08 MB、`highlights_index.json` 805.5 KB | 全數已追蹤（`node_modules/`、`dist/`、`.vite/` 忽略） |
 | 前端原始碼（`web/src/`，不含測試） | 30 | 17,013 行（519.6 KB） | 全數已追蹤（含 `core/clipboard-copy.ts`、`core/analytics.ts`） |
 | 單場靜態 GameDay 複盤頁（`web/public/gameday/`） | 191 | 15.82 MB（191 份 HTML） | 全數已追蹤 |
 | 納入版控之資料檔（`data/` 頂層檔） | 14 | `pirates.db` 5.26 MB ＋ `segment_durations_manifest.json` 2.23 MB ＋ `yt_chapter_backfill_state.json` 20.9 KB ＋ 其餘 CSV/JSON | 11 已追蹤 ＋ 3 未追蹤（`private_clip_catalog.json` 7.36 MB `.gitignore`、`match_video_pbp_links.*`） |
-| 去敏 Manifest 與審核報表目錄（`data/gemini_manifests/`、`data/review_pages/`） | 327 | 134 Manifest ＋ 193 審核 JSON/CSV（731.4 KB） | 全數已追蹤 |
+| 去敏 Manifest 與審核報表目錄（`data/gemini_manifests/`、`data/review_pages/`） | 348 | 155 Manifest ＋ 193 審核 JSON/CSV（731.4 KB） | 全數已追蹤 |
 | 歷史版本備份（`backups/clips_v1_pre_voice_first/`） | 7 | 321.6 KB | 全數已追蹤 |
 | 專案技能庫（`.agents/skills/`） | 216 | 2.07 MB（4 套技能） | 全數已追蹤 |
 | 本地快取與成品輸出（`.gitignore` 忽略） | 1,036 | 約 2,666.4 MB（含 `.cache/player_reel/` 1,444.9 MB、`data/audios_export/` 1,019.5 MB、`outputs/reels/` 17.2 MB） | `.gitignore` 忽略 |
 
-> 目前 Git 儲存庫共追蹤 **930** 個檔案（含 `gemini_skills/` 2 支 ZIP 技能包、GA4 追蹤模組、`IMPLEMENTATION_PLAN_REEL_TRIM_LITE.md`、`IMPLEMENTATION_PLAN_TEAMMATE_REEL_OPTIONS.md`、`tools/player_reel/framing.py`、`web/src/core/clipboard-copy.ts` 及遠端自動同步 Manifest）；另有 `.gitignore` 忽略之本地快取／實驗／輸出檔案。
+> 目前 Git 儲存庫共追蹤 **961** 個檔案（另含待提交之 `docs/HIGHLIGHTS_RECLIP_SOP.md`）；另有 `.gitignore` 忽略之本地快取／實驗／輸出檔案。
 
 ---
 
@@ -97,6 +97,7 @@
 ├── docs/
 │   ├── GEMINI_HIGHLIGHTS_AUTOMATION_SETUP.md # [版控] 新場次入列 Sheet 與 Sheets API 授權指南
 │   ├── HIGHLIGHTS_AUTO_UPLOAD_SETUP.md   # [版控] Google OAuth、雙 Token 與精華自動上傳設定手冊
+│   ├── HIGHLIGHTS_RECLIP_SOP.md          # [新增] 已上傳 YouTube 精華賽事重切與覆蓋 SOP
 │   └── phase_5_discovery_notes.md        # [版控] Phase 5 倉庫盤點與未知項核對筆記
 ├── gemini_skills/                        # [版控] Gemini App 雲端技能封裝包 (2 ZIP / 110.0 KB)
 │   ├── baseball-pa-batch-dispatcher.zip  #   外層雙佇列單場隔離調度與狀態回寫技能 (7.5 KB)
@@ -405,7 +406,7 @@
 
 ---
 
-### 3.5 雲端排程、編排、索引與發布腳本（`scripts/` 19 檔、`notebooks/` 4 檔、`docs/` 3 檔）
+### 3.5 雲端排程、編排、索引與發布腳本（`scripts/` 19 檔、`notebooks/` 4 檔、`docs/` 4 檔）
 
 | 檔案路徑 | 行數 / 大小 | 職責說明與核心符號 |
 | :--- | :---: | :--- |
@@ -433,7 +434,8 @@
 | `notebooks/colab_pipeline_runner.ipynb` | 466L / 26.1 KB | Colab GPU 三軌辨識加速執行 Notebook（13 cells，RapidOCR + CUDA） |
 | `notebooks/colab_player_reel_publish.ipynb` | 388L / 18.7 KB | Colab 個人精華剪輯發布 Notebook（13 cells：掛載 Drive、SSD 快取、T4/L4 GPU `--hwaccel auto`、上傳 YT 與自動登記） |
 | `docs/HIGHLIGHTS_AUTO_UPLOAD_SETUP.md` | 121L / 6.4 KB | 賽事精華自動上傳 YouTube 設定手冊（OAuth 同意畫面發布、雙 Token、Secrets 與常見問題排除） |
-| `docs/GEMINI_HIGHLIGHTS_AUTOMATION_SETUP.md` | 156L / 9.8 KB | 三頁雙佇列總覽、Sheets API 啟用、重跑 OAuth 授權與 `batch_queue_enqueue.py` 維運指南 |
+| `docs/GEMINI_HIGHLIGHTS_AUTOMATION_SETUP.md` | 160L / 10.2 KB | 三頁雙佇列總覽、Sheets API 啟用、重跑 OAuth 授權、`gemini_skills/` 對應與 `batch_queue_enqueue.py` 維運指南 |
+| `docs/HIGHLIGHTS_RECLIP_SOP.md` | 271L / 17.2 KB | 已上傳 YouTube 精華賽事透過 Gemini App Skill 整場重切與覆蓋標準作業程序（5 大防踩雷鐵則、5 階段步驟與 ADR-01 快照同步） |
 | `docs/phase_5_discovery_notes.md` | 47L / 3.9 KB | Phase 5 開發前倉庫實測盤點與未知項核對筆記 |
 
 #### 3.5.1 Gemini App 雲端技能封裝包（`gemini_skills/`，2 檔 / 全數已追蹤）

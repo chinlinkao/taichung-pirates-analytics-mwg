@@ -158,3 +158,5 @@
    - 貼上 `scripts/gas/trigger_sync_highlights.gs`、設定 `GITHUB_PAT`，先執行 `previewSyncHighlightsCandidates` 驗證候選列與 `subfolder` 精準度，再執行 `setupSyncHighlightsTrigger`。
 4. **真實新比賽閉環驗收**：
    - 確認依序跑通：`myscore.games` 出文字紀錄 → `update-data.yml` 自動寫入 `new_games_queue`（`PENDING`, `N001+`）→ `Code.gs` 優先插隊寄信 `[BASEBALL_PA_NEW]` → Gemini App 常駐 Gmail Monitor 執行剪輯並回寫 `new_games_queue` `DONE` → `trigger_sync_highlights.gs`（或定時排程）觸發 `sync-highlights.yml` → 自動無損合併、上傳 YouTube、回寫 `Q`/`R` 欄 `MERGED_UPLOADED`、同步 Track M 與部署 GitHub Pages。
+5. **已上傳精華賽事整場重切與覆蓋**：
+   - 若既定已上傳場次因截斷、跨棒錯位或 Skill 規則修正需要重跑覆蓋，請依 [HIGHLIGHTS_RECLIP_SOP.md](HIGHLIGHTS_RECLIP_SOP.md) 的 5 大防踩雷鐵則與 5 階段步驟執行（涵蓋 Drive 舊夾封存移出、Sheet 重置、註冊表／SQLite 孤兒列清理與 ADR-01 快照同步）。

@@ -8,6 +8,7 @@
 > - 開發規範、棒球數據鐵則與驗證閘道：[AGENTS.md](AGENTS.md)  
 > - Google OAuth 雙 Token 與精華自動上傳設定手冊：[docs/HIGHLIGHTS_AUTO_UPLOAD_SETUP.md](docs/HIGHLIGHTS_AUTO_UPLOAD_SETUP.md)  
 > - 新賽事自動入列 Google Sheet 與 Gemini 精華自動化設定指南：[docs/GEMINI_HIGHLIGHTS_AUTOMATION_SETUP.md](docs/GEMINI_HIGHLIGHTS_AUTOMATION_SETUP.md)  
+> - 已上傳 YouTube 精華賽事重切與覆蓋 SOP：[docs/HIGHLIGHTS_RECLIP_SOP.md](docs/HIGHLIGHTS_RECLIP_SOP.md)  
 > - Player Reel（Phase 5 / Phase 3）跨場個人精華與章節同步實作計畫：[IMPLEMENTATION_PLAN_PLAYER_REEL.md](IMPLEMENTATION_PLAN_PLAYER_REEL.md)  
 > - 雲端剪輯上傳 YT 並自動登記個人精華實行計畫：[IMPLEMENTATION_PLAN_CLOUD_REEL_PUBLISH.md](IMPLEMENTATION_PLAN_CLOUD_REEL_PUBLISH.md)  
 > - 隊友自助挑選與剪輯精華四方案計畫（方案 1、2 已實作）：[IMPLEMENTATION_PLAN_TEAMMATE_REEL_OPTIONS.md](IMPLEMENTATION_PLAN_TEAMMATE_REEL_OPTIONS.md)
@@ -135,7 +136,7 @@ npx modern-web-guidance@latest legacy-scan ./web/src
 │   ├── trigger-modal-clips.yml        #   手動觸發 Modal Serverless GPU 雲端管線
 │   └── deploy-web.yml                 #   建置 web/ 並部署 GitHub Pages
 ├── config/                            # Player Reel 設定與公開遮罩名冊（3 檔）
-├── docs/                              # 操作設定手冊與 Phase 5 盤點筆記（3 檔）
+├── docs/                              # 操作設定手冊、重切 SOP 與 Phase 5 盤點筆記（4 檔）
 ├── gemini_skills/                     # Gemini App 雲端雙技能 ZIP 封裝包（2 檔：調度器與 Stage 0–3 剪輯核心）
 ├── notebooks/                         # Colab GPU 辨識、全雲端同步、免費 CPU 合併與個人精華發布 (4 檔)
 ├── scripts/                           # 雙索引、狀態快照 (state_store.py)、個人精華/發布 CLI、隱私稽核、章節同步、Modal、GAS

@@ -2,7 +2,7 @@
 
 > **更新日期**：2026-12-25  
 > **專案根目錄**：`c:\Users\chinl\OneDrive\文件\就是棒MWG`  
-> **配套文件**：完整檔案清單與行數統計請參閱 [PROJECT_FILES.md](PROJECT_FILES.md)；開發規範與強制驗證閘道請參閱 [AGENTS.md](AGENTS.md)；精華自動上傳設定請參閱 [docs/HIGHLIGHTS_AUTO_UPLOAD_SETUP.md](docs/HIGHLIGHTS_AUTO_UPLOAD_SETUP.md)；新賽事自動入列 Google Sheet 與 Gemini 精華自動化設定請參閱 [docs/GEMINI_HIGHLIGHTS_AUTOMATION_SETUP.md](docs/GEMINI_HIGHLIGHTS_AUTOMATION_SETUP.md) 與 [IMPLEMENTATION_PLAN_GEMINI_HIGHLIGHTS_AUTOMATION.md](IMPLEMENTATION_PLAN_GEMINI_HIGHLIGHTS_AUTOMATION.md)；Player Reel（Phase 5 / Phase 3）、雲端剪輯發布、秒數微調與隊友自助方案請參閱 [IMPLEMENTATION_PLAN_PLAYER_REEL.md](IMPLEMENTATION_PLAN_PLAYER_REEL.md)、[IMPLEMENTATION_PLAN_CLOUD_REEL_PUBLISH.md](IMPLEMENTATION_PLAN_CLOUD_REEL_PUBLISH.md)、[IMPLEMENTATION_PLAN_REEL_TRIM_LITE.md](IMPLEMENTATION_PLAN_REEL_TRIM_LITE.md)、[IMPLEMENTATION_PLAN_TEAMMATE_REEL_OPTIONS.md](IMPLEMENTATION_PLAN_TEAMMATE_REEL_OPTIONS.md) 與 [phase_5_v3_1_statcast_player_reel_spec.md](phase_5_v3_1_statcast_player_reel_spec.md)。
+> **配套文件**：完整檔案清單與行數統計請參閱 [PROJECT_FILES.md](PROJECT_FILES.md)；開發規範與強制驗證閘道請參閱 [AGENTS.md](AGENTS.md)；精華自動上傳設定請參閱 [docs/HIGHLIGHTS_AUTO_UPLOAD_SETUP.md](docs/HIGHLIGHTS_AUTO_UPLOAD_SETUP.md)；新賽事自動入列 Google Sheet 與 Gemini 精華自動化設定請參閱 [docs/GEMINI_HIGHLIGHTS_AUTOMATION_SETUP.md](docs/GEMINI_HIGHLIGHTS_AUTOMATION_SETUP.md) 與 [IMPLEMENTATION_PLAN_GEMINI_HIGHLIGHTS_AUTOMATION.md](IMPLEMENTATION_PLAN_GEMINI_HIGHLIGHTS_AUTOMATION.md)；已上傳精華重切與覆蓋標準作業程序請參閱 [docs/HIGHLIGHTS_RECLIP_SOP.md](docs/HIGHLIGHTS_RECLIP_SOP.md)；Player Reel（Phase 5 / Phase 3）、雲端剪輯發布、秒數微調與隊友自助方案請參閱 [IMPLEMENTATION_PLAN_PLAYER_REEL.md](IMPLEMENTATION_PLAN_PLAYER_REEL.md)、[IMPLEMENTATION_PLAN_CLOUD_REEL_PUBLISH.md](IMPLEMENTATION_PLAN_CLOUD_REEL_PUBLISH.md)、[IMPLEMENTATION_PLAN_REEL_TRIM_LITE.md](IMPLEMENTATION_PLAN_REEL_TRIM_LITE.md)、[IMPLEMENTATION_PLAN_TEAMMATE_REEL_OPTIONS.md](IMPLEMENTATION_PLAN_TEAMMATE_REEL_OPTIONS.md) 與 [phase_5_v3_1_statcast_player_reel_spec.md](phase_5_v3_1_statcast_player_reel_spec.md)。
 
 本文件以系統架構與端到端資料流視角，完整記錄「台中小海盜棒球數據庫」的**六大子系統**、跨專案 Google Sheet 三頁雙佇列自動派工閉環、三通道多段精華無損合併與防誤傳機制、多軌影片定位演算法、Player Reel 跨場個人精華與雲端發布自動登記（`build-player-reel.yml` ＋ Colab ＋ `publish_player_reel.py`）、YouTube 章節同步架構、雲端自動化與 Serverless GPU 排程、MWG 1.0 六頁籤靜態前端分層，以及 SQLite 資料庫 Schema（16 資料表 ＋ 2 生涯統計 Views）。
 
@@ -233,6 +233,20 @@ flowchart LR
 
 - **外層與內層職責解耦**：`baseball-pa-batch-dispatcher.zip` 專門處理郵件領單、跨雙分頁精準回寫、單場隔離、Drive 冪等檢查、逾時殘留 `ffmpeg` 清理與熔斷計數；`baseball-pa-highlight-clipper-gemini-vm.zip` 專注媒體處理、官方 `show_text.php` 對帳（16 道硬卡控不可弱化）、高畫質渲染與 `pa_clips_manifest.json` 輸出。
 - **與主倉庫銜接邊界**：兩支技能包皆不依賴任何付費外部 API（免 `GEMINI_API_KEY`）；產出落地至 Google Drive 後，即由本倉庫子系統二 B（`src/highlights_merge.py`、`src/highlights_sync.py`）接手無損合併、防誤傳上傳 YouTube、回寫 `Q`/`R` 欄並去敏同步至 `data/gemini_manifests/` 供 Track M 與 Player Reel 消費。
+
+### 3.4 已上傳精華賽事整場重切與覆蓋流程（[docs/HIGHLIGHTS_RECLIP_SOP.md](docs/HIGHLIGHTS_RECLIP_SOP.md)）
+
+當已上傳 YouTube 之精華賽事因截斷、跨棒錯位或 Skill 規則修正需透過 Gemini App Skill 整場重切並覆蓋時，須依 **5 階段閉環 SOP** 操作，避免冪等跳過、舊片殘留或資料庫孤兒列：
+
+```mermaid
+flowchart LR
+    R0["1. 盤點 4 組 ID\nCONFIG!STATUS = PAUSED\n(如有改 Skill 則更新 .zip)"] --> R1["2. 舊 Drive 資料夾\n改名去掉 RAW_YT_ID\n並移出 highlights/"]
+    R1 --> R2["3. Google Sheet 重置\nI=PENDING / J=0\n清空 K/L/M/Q/R"]
+    R2 --> R3["4. 本地清理舊紀錄\n移除 JSON 登記＋刪 SQLite 孤兒列\nverify + state_store push + git push"]
+    R3 --> R4["5. 切回 ACTIVE 重跑\nsync-highlights.yml 合併上傳覆蓋\n手動刪舊 YT 影片"]
+```
+
+- **關鍵防呆紅線**：舊 Drive 資料夾須同時「改名去掉 `<RAW_YT_ID>`」與「移出 `highlights/`」；須先清除 `data/highlight_videos.json`、`data/yt_chapter_backfill_state.json`、`data/gemini_manifests/manifest_index.json` 內舊 ID 並手動刪除 SQLite `highlight_videos` 孤兒列；`data/pirates.db` 與 `data/segment_durations_manifest.json` 嚴格遵守 **ADR-01** 透過 `scripts/state_store.py push`／`verify` 同步至 GitHub Releases，不可直接加入 Git。
 
 ---
 
