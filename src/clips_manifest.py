@@ -705,6 +705,9 @@ def check_game_manifest_eligibility(
 
     # 檢核各已收錄半局 PA 配對率
     pairs_by_half: dict[tuple[int, str], list[tuple[int, int]]] = {}
+    head_truncated_halves: set[tuple[int, str]] = set()
+    tail_truncated_halves: set[tuple[int, str]] = set()
+    post_broadcast_halves: set[tuple[int, str]] = set()
     total_db_pas = 0
     total_matched_pas = 0
 
@@ -744,14 +747,46 @@ def check_game_manifest_eligibility(
                 if matched_cnt == 0 or (
                     half_ratio < MIN_HALF_PA_MATCH_RATIO and unmatched_cnt > MAX_HALF_UNMATCHED_PAS
                 ):
-                    return (
-                        False,
-                        f"{format_half_label_zh(*hk)} 配對率不足 ({matched_cnt}/{len(d_pas)} = {half_ratio:.0%})",
-                        {},
+                    # 首尾物理截斷護欄（僅 allow_partial_halves=True 啟用）
+                    d_indices = [d_idx for _, d_idx in pairs]
+                    is_head_trunc = (
+                        allow_partial_halves
+                        and len(hit_sub_halves) >= 2
+                        and matched_cnt == len(m_clips) >= 2
+                        and hk == hit_sub_halves[0]
+                        and d_indices == list(range(len(d_pas) - len(m_clips), len(d_pas)))
+                        and first_hit_min_sec <= PRE_BROADCAST_FIRST_START_MAX_SEC
                     )
+                    is_tail_trunc = (
+                        allow_partial_halves
+                        and len(hit_sub_halves) >= 2
+                        and matched_cnt == len(m_clips) >= 2
+                        and hk == hit_sub_halves[-1]
+                        and d_indices == list(range(len(m_clips)))
+                    )
+                    if is_head_trunc:
+                        head_truncated_halves.add(hk)
+                        total_db_pas -= unmatched_cnt
+                    elif is_tail_trunc:
+                        tail_truncated_halves.add(hk)
+                        total_db_pas -= unmatched_cnt
+                    else:
+                        return (
+                            False,
+                            f"{format_half_label_zh(*hk)} 配對率不足 ({matched_cnt}/{len(d_pas)} = {half_ratio:.0%})",
+                            {},
+                        )
 
         pairs_by_half[hk] = pairs
         total_matched_pas += len(pairs)
+
+    # 若最後命中半局已確認為片尾物理截斷，後續全缺半局必不在原片內（改列 post_broadcast_halves）
+    if tail_truncated_halves and skipped_halves:
+        last_hit_pos = substantive_halves.index(hit_sub_halves[-1])
+        for sk in list(skipped_halves):
+            if substantive_halves.index(sk) > last_hit_pos:
+                skipped_halves.remove(sk)
+                post_broadcast_halves.add(sk)
 
     game_ratio = (total_matched_pas / total_db_pas) if total_db_pas > 0 else 1.0
     if total_db_pas > 0 and game_ratio < MIN_GAME_PA_MATCH_RATIO:
@@ -772,6 +807,9 @@ def check_game_manifest_eligibility(
         "matched_videos": matched_videos,
         "pre_broadcast_halves": pre_broadcast_halves,
         "skipped_halves": skipped_halves,
+        "head_truncated_halves": head_truncated_halves,
+        "tail_truncated_halves": tail_truncated_halves,
+        "post_broadcast_halves": post_broadcast_halves,
         "compound_clips_by_half": compound_clips_by_half,
         "compound_npa_by_half": compound_npa_by_half,
         "pairs_by_half": pairs_by_half,
@@ -815,9 +853,13 @@ def align_game_from_manifests(
     matched_videos: list[dict[str, Any]] = details["matched_videos"]
     pre_broadcast_halves: set[tuple[int, str]] = details["pre_broadcast_halves"]
     skipped_halves: set[tuple[int, str]] = details["skipped_halves"]
+    head_truncated_halves: set[tuple[int, str]] = details.get("head_truncated_halves", set())
+    tail_truncated_halves: set[tuple[int, str]] = details.get("tail_truncated_halves", set())
+    post_broadcast_halves: set[tuple[int, str]] = details.get("post_broadcast_halves", set())
     compound_clips_by_half: dict[tuple[int, str], list[dict[str, Any]]] = details["compound_clips_by_half"]
     compound_npa_by_half: dict[tuple[int, str], list[dict[str, Any]]] = details["compound_npa_by_half"]
     pairs_by_half: dict[tuple[int, str], list[tuple[int, int]]] = details["pairs_by_half"]
+    tail_cutoff_ev_idx_by_half: dict[tuple[int, str], int] = {}
 
     first_vid_id = str(matched_videos[0]["video_id"])
     duration_by_vid: dict[str, Optional[int]] = {}
@@ -910,7 +952,7 @@ def align_game_from_manifests(
         hkey = (inning, half_side)
         events = list(hi.get("events") or [])
 
-        if hkey in skipped_halves:
+        if hkey in skipped_halves or hkey in post_broadcast_halves:
             continue
 
         if hkey in pre_broadcast_halves:
@@ -1016,15 +1058,44 @@ def align_game_from_manifests(
                 "confidence": "high",
             }
 
-        # 建立本半局原生錨點位置清單，對漏切 PA 與未命中非 PA 守備事件執行物理空窗內插
+        # 片頭截斷半局：將首個已配對 PA 之前的所有事件標記為 pre_broadcast（不外推）
+        if hkey in head_truncated_halves and pairs:
+            first_paired_ev_idx = int(db_pas[pairs[0][1]]["event_index"])
+            for ev in events:
+                ev_idx = int(ev["event_index"])
+                if ev_idx < first_paired_ev_idx and (hlabel, ev_idx) not in ev_time_map:
+                    ev_time_map[(hlabel, ev_idx)] = {
+                        "video_id": first_vid_id,
+                        "half_start_sec": 0,
+                        "half_end_sec": 0,
+                        "batting_start_sec": 0,
+                        "fielding_start_sec": 0,
+                        "pa_span_start": 0,
+                        "pa_span_end": 0,
+                        "pa_enter_sec": None,
+                        "clip_start_sec": 0.0,
+                        "method": "pre_broadcast",
+                        "confidence": "low",
+                    }
+
+        # 片尾截斷半局：記錄截斷界線 event_index（嚴禁對其後事件做外側外推）
+        if hkey in tail_truncated_halves and pairs:
+            tail_cutoff_ev_idx_by_half[hkey] = int(db_pas[pairs[-1][1]]["event_index"])
+
+        # 建立本半局原生錨點位置清單（排除 pre_broadcast 0s 紀錄），對漏切 PA 與未命中非 PA 守備事件執行物理空窗內插
         anchored_positions = [
-            pos for pos, ev in enumerate(events) if (hlabel, int(ev["event_index"])) in ev_time_map
+            pos
+            for pos, ev in enumerate(events)
+            if (hlabel, int(ev["event_index"])) in ev_time_map
+            and ev_time_map[(hlabel, int(ev["event_index"]))].get("method") != "pre_broadcast"
         ]
 
         if anchored_positions:
             for pos, ev in enumerate(events):
                 ev_idx = int(ev["event_index"])
                 if (hlabel, ev_idx) in ev_time_map:
+                    continue
+                if hkey in tail_cutoff_ev_idx_by_half and ev_idx > tail_cutoff_ev_idx_by_half[hkey]:
                     continue
                 if not (ev.get("is_plate_appearance") or ev.get("is_runner_event") or ev.get("involved_positions")):
                     continue
@@ -1087,11 +1158,12 @@ def align_game_from_manifests(
                     "confidence": "medium",
                 }
 
-        # 計算該半局統一的 half_start_sec 與 half_end_sec
+        # 計算該半局統一的 half_start_sec 與 half_end_sec（排除 pre_broadcast 避免拉低至 0）
         half_entries = [
             ev_time_map[(hlabel, int(ev["event_index"]))]
             for ev in events
             if (hlabel, int(ev["event_index"])) in ev_time_map
+            and ev_time_map[(hlabel, int(ev["event_index"]))].get("method") != "pre_broadcast"
         ]
         if half_entries:
             hs = min(int(e["pa_span_start"]) for e in half_entries)
@@ -1164,7 +1236,9 @@ def align_game_from_manifests(
             hkey = (inning, half_side)
             st_idx = int(ps["start_event_index"])
 
-            if hkey in skipped_halves:
+            if hkey in skipped_halves or hkey in post_broadcast_halves:
+                continue
+            if hkey in tail_cutoff_ev_idx_by_half and st_idx > tail_cutoff_ev_idx_by_half[hkey]:
                 continue
             h_info = half_time_map.get(hl)
             if not h_info:
@@ -1197,18 +1271,23 @@ def align_game_from_manifests(
                 if next_pas:
                     first_t = ev_time_map[(hl, int(next_pas[0]["event_index"]))]
                     vid = str(first_t["video_id"])
-                    first_enter = first_t.get("pa_enter_sec")
-                    if first_enter is not None and first_t.get("method") == "gemini_manifest":
-                        start_sec = max(0, int(round(float(first_enter))) - MANIFEST_PITCH_PRE_ROLL_SEC)
-                        method = "gemini_manifest"
-                        conf = "high"
+                    if first_t.get("method") == "pre_broadcast":
+                        start_sec = 0
+                        method = "pre_broadcast"
+                        conf = "low"
                     else:
-                        # 缺 batter_enter_sec 時 clip_start_sec 通常對齊決勝球，避免首棒纏鬥多球誤標 high / ✦
-                        start_sec = max(
-                            0, int(round(float(first_t["clip_start_sec"]))) - MANIFEST_PITCH_FALLBACK_PRE_ROLL_SEC
-                        )
-                        method = "gemini_manifest_interp"
-                        conf = "medium"
+                        first_enter = first_t.get("pa_enter_sec")
+                        if first_enter is not None and first_t.get("method") == "gemini_manifest":
+                            start_sec = max(0, int(round(float(first_enter))) - MANIFEST_PITCH_PRE_ROLL_SEC)
+                            method = "gemini_manifest"
+                            conf = "high"
+                        else:
+                            # 缺 batter_enter_sec 時 clip_start_sec 通常對齊決勝球，避免首棒纏鬥多球誤標 high / ✦
+                            start_sec = max(
+                                0, int(round(float(first_t["clip_start_sec"]))) - MANIFEST_PITCH_FALLBACK_PRE_ROLL_SEC
+                            )
+                            method = "gemini_manifest_interp"
+                            conf = "medium"
                 else:
                     start_sec = max(0, hs)
                     method = "gemini_manifest_interp"
@@ -1220,23 +1299,28 @@ def align_game_from_manifests(
                 if next_pas:
                     next_t = ev_time_map[(hl, int(next_pas[0]["event_index"]))]
                     vid = str(next_t["video_id"])
-                    next_enter = next_t.get("pa_enter_sec")
-                    if next_enter is not None and next_t.get("method") == "gemini_manifest":
-                        start_sec = max(
-                            int(prev_t["pa_span_end"]),
-                            int(round(float(next_enter))) - MANIFEST_PITCH_PRE_ROLL_SEC,
-                        )
-                        method = "gemini_manifest"
-                        conf = "high"
+                    if next_t.get("method") == "pre_broadcast":
+                        start_sec = 0
+                        method = "pre_broadcast"
+                        conf = "low"
                     else:
-                        lo_win = int(prev_t["pa_span_end"]) + 5
-                        hi_win = int(round(float(next_t["clip_start_sec"]))) - 5
-                        if hi_win >= lo_win:
-                            start_sec = max(0, lo_win)
+                        next_enter = next_t.get("pa_enter_sec")
+                        if next_enter is not None and next_t.get("method") == "gemini_manifest":
+                            start_sec = max(
+                                int(prev_t["pa_span_end"]),
+                                int(round(float(next_enter))) - MANIFEST_PITCH_PRE_ROLL_SEC,
+                            )
+                            method = "gemini_manifest"
+                            conf = "high"
                         else:
-                            start_sec = max(0, min(int(prev_t["pa_span_end"]), max(0, hi_win)))
-                        method = "gemini_manifest_interp"
-                        conf = "medium"
+                            lo_win = int(prev_t["pa_span_end"]) + 5
+                            hi_win = int(round(float(next_t["clip_start_sec"]))) - 5
+                            if hi_win >= lo_win:
+                                start_sec = max(0, lo_win)
+                            else:
+                                start_sec = max(0, min(int(prev_t["pa_span_end"]), max(0, hi_win)))
+                            method = "gemini_manifest_interp"
+                            conf = "medium"
                 else:
                     start_sec = max(0, min(he, int(prev_t["pa_span_end"]) + 15))
                     method = "gemini_manifest_interp"
