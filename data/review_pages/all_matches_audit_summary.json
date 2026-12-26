@@ -1,17 +1,17 @@
 {
-  "generated_at": "2026-12-26T17:05:51Z",
+  "generated_at": "2026-12-26T18:35:54Z",
   "totals": {
     "total_matches_in_db": 202,
     "generated_matches": 191,
     "skipped_matches": 11,
     "total_events": 15454,
     "total_clips": 7575,
-    "total_error": 128,
-    "total_warning": 112,
-    "total_info": 395,
+    "total_error": 124,
+    "total_warning": 110,
+    "total_info": 396,
     "total_missing_clips": 85,
-    "matches_with_error": 57,
-    "matches_clean": 110
+    "matches_with_error": 56,
+    "matches_clean": 111
   },
   "skipped_matches": [
     {
@@ -274,29 +274,6 @@
       "missing_clips": 1,
       "html_file": "327_6198_2555.html",
       "gameday_url": "./gameday/327_6198_2555.html"
-    },
-    {
-      "match_id": 13,
-      "league_id": 327,
-      "site_match_id": "6246",
-      "team_id": 2555,
-      "team_name": "台中小海盜",
-      "match_date_iso": "2025-04-20",
-      "away_team": "台中小海盜",
-      "home_team": "台中道奇",
-      "away_score": 5,
-      "home_score": 6,
-      "pirate_side": "away",
-      "video_ids": "sKsaCSSvzfs",
-      "total_events": 75,
-      "total_clips": 41,
-      "linked_events": 36,
-      "error": 4,
-      "warning": 2,
-      "info": 0,
-      "missing_clips": 0,
-      "html_file": "327_6246_2555.html",
-      "gameday_url": "./gameday/327_6246_2555.html"
     },
     {
       "match_id": 20,
@@ -4529,6 +4506,29 @@
       "missing_clips": 0,
       "html_file": "328_6334_2558.html",
       "gameday_url": "./gameday/328_6334_2558.html"
+    },
+    {
+      "match_id": 13,
+      "league_id": 327,
+      "site_match_id": "6246",
+      "team_id": 2555,
+      "team_name": "台中小海盜",
+      "match_date_iso": "2025-04-20",
+      "away_team": "台中小海盜",
+      "home_team": "台中道奇",
+      "away_score": 5,
+      "home_score": 6,
+      "pirate_side": "away",
+      "video_ids": "sKsaCSSvzfs",
+      "total_events": 75,
+      "total_clips": 41,
+      "linked_events": 36,
+      "error": 0,
+      "warning": 0,
+      "info": 1,
+      "missing_clips": 0,
+      "html_file": "327_6246_2555.html",
+      "gameday_url": "./gameday/327_6246_2555.html"
     }
   ]
 }
