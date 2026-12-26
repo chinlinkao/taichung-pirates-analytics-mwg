@@ -353,6 +353,17 @@ def _score_alignment_timing_error(
     return internal_err + 0.25 * global_err
 
 
+_SACRIFICE_SUFFIX_RE = re.compile(r"(?:犧牲(?:打|觸擊|飛球)?)$")
+
+
+def _normalize_batter_name(raw: Any) -> str:
+    """正規化打者姓名，移除誤黏於尾端之賽事事件詞綴（如「犧牲」「犧牲打」）。"""
+    s = str(raw or "").strip()
+    if not s:
+        return ""
+    return _SACRIFICE_SUFFIX_RE.sub("", s).strip()
+
+
 def align_pa_sequence_with_batters(
     m_clips: list[dict[str, Any]],
     db_pas: list[dict[str, Any]],
@@ -366,8 +377,8 @@ def align_pa_sequence_with_batters(
     if n == 0 or m == 0:
         return []
 
-    m_names = [str(c.get("official_batter") or "").strip() for c in m_clips]
-    d_names = [str(e.get("batter_name") or "").strip() for e in db_pas]
+    m_names = [_normalize_batter_name(c.get("official_batter")) for c in m_clips]
+    d_names = [_normalize_batter_name(e.get("batter_name")) for e in db_pas]
 
     # 快速路徑：長度一致且姓名逐一吻合
     if n == m and all(mn and mn == dn for mn, dn in zip(m_names, d_names)):
@@ -718,18 +729,26 @@ def check_game_manifest_eligibility(
                 )
             pairs = [(i, i) for i in range(len(m_clips))]
         else:
-            pairs = align_pa_sequence_with_batters(m_clips, d_pas)
-            matched_cnt = len(pairs)
-            unmatched_cnt = len(d_pas) - matched_cnt
-            half_ratio = matched_cnt / len(d_pas)
-            if matched_cnt == 0 or (
-                half_ratio < MIN_HALF_PA_MATCH_RATIO and unmatched_cnt > MAX_HALF_UNMATCHED_PAS
+            m_names = [_normalize_batter_name(c.get("official_batter")) for c in m_clips]
+            d_names = [_normalize_batter_name(e.get("batter_name")) for e in d_pas]
+            if len(m_clips) == len(d_pas) and all(
+                mn == dn for mn, dn in zip(m_names, d_names) if mn
             ):
-                return (
-                    False,
-                    f"{format_half_label_zh(*hk)} 配對率不足 ({matched_cnt}/{len(d_pas)} = {half_ratio:.0%})",
-                    {},
-                )
+                # 等長且所有已填姓名零錯位、零衝突：安全退回 1:1 依序配對
+                pairs = [(i, i) for i in range(len(m_clips))]
+            else:
+                pairs = align_pa_sequence_with_batters(m_clips, d_pas)
+                matched_cnt = len(pairs)
+                unmatched_cnt = len(d_pas) - matched_cnt
+                half_ratio = matched_cnt / len(d_pas)
+                if matched_cnt == 0 or (
+                    half_ratio < MIN_HALF_PA_MATCH_RATIO and unmatched_cnt > MAX_HALF_UNMATCHED_PAS
+                ):
+                    return (
+                        False,
+                        f"{format_half_label_zh(*hk)} 配對率不足 ({matched_cnt}/{len(d_pas)} = {half_ratio:.0%})",
+                        {},
+                    )
 
         pairs_by_half[hk] = pairs
         total_matched_pas += len(pairs)

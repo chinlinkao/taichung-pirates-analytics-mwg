@@ -818,3 +818,125 @@ def test_lightweight_import_without_heavy_deps(monkeypatch: pytest.MonkeyPatch) 
         for k, v in saved_mods.items():
             if v is not None:
                 sys.modules[k] = v
+
+
+def test_normalize_batter_name_strips_sacrifice_suffix_preserves_four_char_names() -> None:
+    """驗證尾端犧牲詞綴正規化，且絕不誤刪四／五字真名。"""
+    assert clips_manifest._normalize_batter_name("陳〇澤犧牲") == "陳〇澤"
+    assert clips_manifest._normalize_batter_name("呂〇佑犧牲打") == "呂〇佑"
+    assert clips_manifest._normalize_batter_name("林〇恩犧牲觸擊") == "林〇恩"
+    assert clips_manifest._normalize_batter_name("黃〇越犧牲飛球") == "黃〇越"
+
+    assert clips_manifest._normalize_batter_name("郭〇有魚") == "郭〇有魚"
+    assert clips_manifest._normalize_batter_name("許〇品彥") == "許〇品彥"
+    assert clips_manifest._normalize_batter_name("茨〇航輝") == "茨〇航輝"
+    assert clips_manifest._normalize_batter_name("閻〇迪澌維") == "閻〇迪澌維"
+
+    m_clips = [
+        {"official_batter": "陳〇澤犧牲", "clip_start_sec": 100},
+        {"official_batter": "呂〇佑犧牲", "clip_start_sec": 140},
+    ]
+    db_pas = [
+        {"batter_name": "陳〇澤"},
+        {"batter_name": "呂〇佑"},
+    ]
+    assert clips_manifest.align_pa_sequence_with_batters(m_clips, db_pas) == [(0, 0), (1, 1)]
+
+
+@pytest.mark.parametrize(
+    ("manifest_batters", "db_batters"),
+    [
+        (["余〇恆", None, None, None], ["余〇恆", "蔡〇珉", "施〇宇", "黃〇瑀"]),
+        (["", "", "黃〇楷", ""], ["林〇齊", "林〇劭", "黃〇楷", "陳〇霖"]),
+    ],
+)
+def test_eligibility_equal_length_sparse_batters_fallback_zero_conflict(
+    tmp_path: Path,
+    manifest_batters: list[str | None],
+    db_batters: list[str],
+) -> None:
+    """等長半局僅填寫少數姓名且零錯位零衝突時，應安全退回 1:1 依序配對。"""
+    vid = "SPARSE12345"
+    mf_path = tmp_path / f"{vid}.json"
+    clips = [
+        {
+            "inning_half_guess": "2下",
+            "official_batter": name,
+            "clip_start_sec": 100 + idx * 30,
+        }
+        for idx, name in enumerate(manifest_batters)
+    ]
+    game = _make_sample_game(
+        videos=[{"video_id": vid, "sort_order": 0, "duration_sec": 3600}],
+        half_innings=[
+            {
+                "half_label": "2局下",
+                "inning": 2,
+                "half_side": "BOT",
+                "events": [
+                    {
+                        "event_index": idx + 1,
+                        "is_plate_appearance": True,
+                        "batter_name": name,
+                        "text": name,
+                    }
+                    for idx, name in enumerate(db_batters)
+                ],
+            }
+        ],
+    )
+    manifests = {vid: (mf_path, {"source": vid, "clips": clips})}
+    eligible, reason, details = clips_manifest.check_game_manifest_eligibility(game, manifests)
+    assert eligible is True, reason
+    assert details["pairs_by_half"][(2, "BOT")] == [(0, 0), (1, 1), (2, 2), (3, 3)]
+
+
+@pytest.mark.parametrize(
+    "manifest_batters",
+    [
+        # (a) 姓名衝突
+        ["余〇恆", "張〇錯", None, None],
+        # (b) 位置錯位
+        [None, "余〇恆", None, None],
+        # (c) 局部缺漏（3 vs 4）
+        ["余〇恆", None, None],
+    ],
+)
+def test_eligibility_equal_length_sparse_batters_rejects_conflict_or_misalignment(
+    tmp_path: Path,
+    manifest_batters: list[str | None],
+) -> None:
+    """含姓名衝突、位置錯位或長度不符之稀疏半局，必須拒絕退回 1:1 配對。"""
+    vid = "SPARSE_BAD1"
+    mf_path = tmp_path / f"{vid}.json"
+    db_batters = ["余〇恆", "蔡〇珉", "施〇宇", "黃〇瑀"]
+    clips = [
+        {
+            "inning_half_guess": "2下",
+            "official_batter": name,
+            "clip_start_sec": 100 + idx * 30,
+        }
+        for idx, name in enumerate(manifest_batters)
+    ]
+    game = _make_sample_game(
+        videos=[{"video_id": vid, "sort_order": 0, "duration_sec": 3600}],
+        half_innings=[
+            {
+                "half_label": "2局下",
+                "inning": 2,
+                "half_side": "BOT",
+                "events": [
+                    {
+                        "event_index": idx + 1,
+                        "is_plate_appearance": True,
+                        "batter_name": name,
+                        "text": name,
+                    }
+                    for idx, name in enumerate(db_batters)
+                ],
+            }
+        ],
+    )
+    manifests = {vid: (mf_path, {"source": vid, "clips": clips})}
+    eligible, reason, _ = clips_manifest.check_game_manifest_eligibility(game, manifests)
+    assert eligible is False, f"預期應拒絕，但通過：{reason}"
