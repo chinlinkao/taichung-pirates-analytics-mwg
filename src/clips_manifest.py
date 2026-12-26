@@ -36,6 +36,8 @@ MANIFEST_FIELD_PRE_ROLL_SEC = 5
 MANIFEST_PITCH_PRE_ROLL_SEC = 5
 MANIFEST_PITCH_FALLBACK_PRE_ROLL_SEC = 10
 PRE_BROADCAST_FIRST_START_MAX_SEC = 120
+TAIL_TRUNC_NEAR_END_MAX_SEC = 120
+MIN_PARTIAL_VALID_HALF_RATIO = 0.5
 MIN_HALF_PA_MATCH_RATIO = 0.5
 MAX_HALF_UNMATCHED_PAS = 2
 MIN_GAME_PA_MATCH_RATIO = 0.75
@@ -708,6 +710,13 @@ def check_game_manifest_eligibility(
     head_truncated_halves: set[tuple[int, str]] = set()
     tail_truncated_halves: set[tuple[int, str]] = set()
     post_broadcast_halves: set[tuple[int, str]] = set()
+    skipped_nameless_halves: set[tuple[int, str]] = set()
+    duration_by_vid: dict[str, int] = {
+        str(v.get("video_id") or ""): int(v["duration_sec"])
+        for v in (game.get("youtube_videos") or [])
+        if v.get("duration_sec")
+    }
+    valid_halves_cnt = 0
     total_db_pas = 0
     total_matched_pas = 0
 
@@ -724,13 +733,43 @@ def check_game_manifest_eligibility(
 
         if not has_official_batter:
             if len(m_clips) != len(d_pas):
-                return (
-                    False,
-                    f"舊版 Manifest 無 official_batter 且 {format_half_label_zh(*hk)} "
-                    f"打席數不符 ({len(m_clips)} vs DB {len(d_pas)})",
-                    {},
+                if not allow_partial_halves:
+                    return (
+                        False,
+                        f"舊版 Manifest 無 official_batter 且 {format_half_label_zh(*hk)} "
+                        f"打席數不符 ({len(m_clips)} vs DB {len(d_pas)})",
+                        {},
+                    )
+                last_hit_pos = substantive_halves.index(hit_sub_halves[-1])
+                has_following_missing = any(
+                    substantive_halves.index(sk) > last_hit_pos for sk in skipped_halves
                 )
-            pairs = [(i, i) for i in range(len(m_clips))]
+                is_nameless_tail_trunc = False
+                if (
+                    len(hit_sub_halves) >= 2
+                    and hk == hit_sub_halves[-1]
+                    and len(m_clips) == 1
+                    and has_following_missing
+                ):
+                    vid_k = str(c_items[0]["video_id"])
+                    vid_dur = duration_by_vid.get(vid_k, 0)
+                    clip_end = _to_float_or_none(m_clips[0].get("clip_end_sec"))
+                    if clip_end is None:
+                        clip_end = _to_float_or_none(m_clips[0].get("clip_start_sec"))
+                    if vid_dur > 0 and clip_end is not None and (vid_dur - clip_end) <= TAIL_TRUNC_NEAR_END_MAX_SEC:
+                        is_nameless_tail_trunc = True
+
+                if is_nameless_tail_trunc:
+                    pairs = [(0, 0)]
+                    tail_truncated_halves.add(hk)
+                    total_db_pas -= len(d_pas) - 1
+                else:
+                    skipped_halves.add(hk)
+                    skipped_nameless_halves.add(hk)
+                    total_db_pas -= len(d_pas)
+                    continue
+            else:
+                pairs = [(i, i) for i in range(len(m_clips))]
         else:
             m_names = [_normalize_batter_name(c.get("official_batter")) for c in m_clips]
             d_names = [_normalize_batter_name(e.get("batter_name")) for e in d_pas]
@@ -752,7 +791,7 @@ def check_game_manifest_eligibility(
                     is_head_trunc = (
                         allow_partial_halves
                         and len(hit_sub_halves) >= 2
-                        and matched_cnt == len(m_clips) >= 2
+                        and matched_cnt == len(m_clips) >= 1
                         and hk == hit_sub_halves[0]
                         and d_indices == list(range(len(d_pas) - len(m_clips), len(d_pas)))
                         and first_hit_min_sec <= PRE_BROADCAST_FIRST_START_MAX_SEC
@@ -779,6 +818,17 @@ def check_game_manifest_eligibility(
 
         pairs_by_half[hk] = pairs
         total_matched_pas += len(pairs)
+        valid_halves_cnt += 1
+
+    # 僅在有無姓名殘缺半局被移入 skipped_halves 時檢查有效完整半局比例護欄
+    if skipped_nameless_halves and (
+        valid_halves_cnt < 2 or (valid_halves_cnt / len(substantive_halves)) < MIN_PARTIAL_VALID_HALF_RATIO
+    ):
+        return (
+            False,
+            f"有效完整半局數不足 ({valid_halves_cnt}/{len(substantive_halves)})",
+            {},
+        )
 
     # 若最後命中半局已確認為片尾物理截斷，後續全缺半局必不在原片內（改列 post_broadcast_halves）
     if tail_truncated_halves and skipped_halves:
