@@ -42,6 +42,7 @@ import {
   clampPanOffset,
   createYoutubePlayerPanel,
   preconnectYoutubeOrigins,
+  scrollItemWithinContainer,
   type EngineTimerApi,
   type YoutubePlayerAdapter,
 } from "../components/youtube-player";
@@ -2915,5 +2916,200 @@ describe("手機觀看播放佇列縮放改善（Phase 1 縮放平移 / Phase 2 
 
     drawer.destroy();
     stageCtrl.destroy();
+  });
+
+  it("scrollItemWithinContainer 僅在項目超出容器時調整 scrollTop 並夾限邊界", () => {
+    const makeScrollBox = (opts: {
+      scrollTop: number;
+      scrollHeight: number;
+      clientHeight: number;
+      top: number;
+      height: number;
+    }) => {
+      return {
+        scrollTop: opts.scrollTop,
+        scrollHeight: opts.scrollHeight,
+        clientHeight: opts.clientHeight,
+        getBoundingClientRect: () => ({
+          top: opts.top,
+          bottom: opts.top + opts.height,
+          height: opts.height,
+          left: 0,
+          right: 300,
+          width: 300,
+        }),
+      } as unknown as HTMLElement;
+    };
+    const makeItem = (top: number, height: number) => {
+      const scrollIntoView = vi.fn();
+      const el = {
+        scrollIntoView,
+        getBoundingClientRect: () => ({
+          top,
+          bottom: top + height,
+          height,
+          left: 0,
+          right: 300,
+          width: 300,
+        }),
+      } as unknown as HTMLElement;
+      return { el, scrollIntoView };
+    };
+
+    // 1. 已在可視區內：不捲動
+    const c1 = makeScrollBox({ scrollTop: 40, scrollHeight: 600, clientHeight: 200, top: 100, height: 200 });
+    const i1 = makeItem(140, 60);
+    scrollItemWithinContainer(c1, i1.el);
+    expect(c1.scrollTop).toBe(40);
+    expect(i1.scrollIntoView).not.toHaveBeenCalled();
+
+    // 2. 超出底端：往下捲並預留 4px 緩衝
+    const c2 = makeScrollBox({ scrollTop: 0, scrollHeight: 600, clientHeight: 200, top: 100, height: 200 });
+    const i2 = makeItem(280, 60); // relBottom = 240, delta = 40, +4 = 44
+    scrollItemWithinContainer(c2, i2.el);
+    expect(c2.scrollTop).toBe(44);
+    expect(i2.scrollIntoView).not.toHaveBeenCalled();
+
+    // 3. 超出底端且超過 maxScrollTop：夾限至 scrollHeight - clientHeight
+    const c3 = makeScrollBox({ scrollTop: 380, scrollHeight: 600, clientHeight: 200, top: 100, height: 200 });
+    const i3 = makeItem(350, 60);
+    scrollItemWithinContainer(c3, i3.el);
+    expect(c3.scrollTop).toBe(400);
+
+    // 4. 超出頂端：往上捲並夾限至 0
+    const c4 = makeScrollBox({ scrollTop: 50, scrollHeight: 600, clientHeight: 200, top: 100, height: 200 });
+    const i4 = makeItem(80, 60); // relTop = -20, 50 - 20 - 4 = 26
+    scrollItemWithinContainer(c4, i4.el);
+    expect(c4.scrollTop).toBe(26);
+
+    const c4b = makeScrollBox({ scrollTop: 10, scrollHeight: 600, clientHeight: 200, top: 100, height: 200 });
+    const i4b = makeItem(60, 60); // 10 - 40 - 4 = -34 -> clamped 0
+    scrollItemWithinContainer(c4b, i4b.el);
+    expect(c4b.scrollTop).toBe(0);
+
+    // 5. 項目高度 >= 容器高度（展開微調面板）：對齊頂端
+    const c5 = makeScrollBox({ scrollTop: 50, scrollHeight: 600, clientHeight: 200, top: 100, height: 200 });
+    const i5 = makeItem(160, 240); // relTop = 60, 50 + 60 - 4 = 106
+    scrollItemWithinContainer(c5, i5.el);
+    expect(c5.scrollTop).toBe(106);
+
+    // 6. 未溢位或隱藏（height === 0）：不動作
+    const c6 = makeScrollBox({ scrollTop: 0, scrollHeight: 180, clientHeight: 200, top: 100, height: 200 });
+    scrollItemWithinContainer(c6, makeItem(320, 60).el);
+    expect(c6.scrollTop).toBe(0);
+
+    const c7 = makeScrollBox({ scrollTop: 20, scrollHeight: 600, clientHeight: 200, top: 0, height: 0 });
+    scrollItemWithinContainer(c7, makeItem(320, 60).el);
+    expect(c7.scrollTop).toBe(20);
+  });
+
+  it("抽屜與頁面檢視模式切球僅調整清單容器 scrollTop，絕不呼叫 li.scrollIntoView", () => {
+    const { body } = makeZoomTestDom();
+    const storage = new MemoryStorage();
+    const store = new HighlightsStore({ storage });
+    store.hydrate(SAMPLE_DATASET);
+    const clips = [store.getClipById("101_PA01")!, store.getClipById("101_PA05")!];
+
+    const wireScrollGeometry = (listEl: ReturnType<typeof makeZoomTestDom>["body"]) => {
+      const box = listEl as unknown as {
+        scrollTop: number;
+        scrollHeight: number;
+        clientHeight: number;
+        getBoundingClientRect: () => Record<string, number>;
+      };
+      box.scrollTop = 0;
+      box.scrollHeight = 500;
+      box.clientHeight = 200;
+      box.getBoundingClientRect = () => ({
+        top: 100,
+        bottom: 300,
+        height: 200,
+        left: 0,
+        right: 320,
+        width: 320,
+      });
+      const rows = listEl.queryAll((el) => el.className === "highlight-queue-item");
+      const spies = rows.map((row, idx) => {
+        const spy = vi.fn();
+        (row as unknown as { scrollIntoView: () => void }).scrollIntoView = spy;
+        row.getBoundingClientRect = () => {
+          const top = idx === 0 ? 110 : 270; // 第 2 列超出容器底端 (bottom = 330 > 300)
+          return {
+            top,
+            bottom: top + 60,
+            height: 60,
+            left: 0,
+            right: 320,
+            width: 320,
+          };
+        };
+        return spy;
+      });
+      return { box, rows, spies };
+    };
+
+    // 抽屜模式
+    const drawer = createHighlightDrawer({ store, enableCloudPublish: false });
+    const dialogEl = drawer.element as unknown as ReturnType<typeof makeZoomTestDom>["body"];
+    body.append(dialogEl);
+    drawer.openWithQueue(clips, "抽屜捲動隔離測試", 0);
+
+    const drawerList = dialogEl.queryAll((el) => el.className.includes("highlight-queue-list"))[0]!;
+    const dGeo = wireScrollGeometry(drawerList);
+    const drawerNextBtn = dialogEl.queryAll(
+      (el) => el.tagName === "BUTTON" && el.textContent.includes("下一球")
+    )[0]!;
+    drawerNextBtn.dispatch("click");
+
+    expect(dGeo.rows[1]!.dataset.active).toBe("true");
+    expect(dGeo.box.scrollTop).toBe(34); // (330 - 100 - 200) + 4 = 34
+    for (const spy of dGeo.spies) {
+      expect(spy).not.toHaveBeenCalled();
+    }
+    drawer.destroy();
+
+    // 頁面檢視模式
+    const stageCtrl = createInlineReelStage({
+      store,
+      onReturnToDrawer: () => {},
+    });
+    const stageEl = stageCtrl.element as unknown as ReturnType<typeof makeZoomTestDom>["body"];
+    body.append(stageEl);
+    stageCtrl.open({
+      clips,
+      title: "頁面檢視捲動隔離測試",
+      currentIndex: 0,
+      resumeStartSec: null,
+      autoAdvance: true,
+      isSharedQueue: false,
+      sharedReadOnlyTrims: {},
+      missingCount: 0,
+    });
+
+    const stageList = stageEl.queryAll((el) => el.className.includes("highlight-queue-list"))[0]!;
+    const sGeo = wireScrollGeometry(stageList);
+    const stageNextBtn = stageEl.queryAll(
+      (el) => el.tagName === "BUTTON" && el.textContent.includes("下一球")
+    )[0]!;
+    stageNextBtn.dispatch("click");
+
+    expect(sGeo.rows[1]!.dataset.active).toBe("true");
+    expect(sGeo.box.scrollTop).toBe(34);
+    for (const spy of sGeo.spies) {
+      expect(spy).not.toHaveBeenCalled();
+    }
+    stageCtrl.destroy();
+  });
+
+  it("CSS 契約：.highlight-queue-list 為獨立捲動容器且隔離滾動鏈結", () => {
+    const css = readFileSync(resolve(process.cwd(), "src/styles/components.css"), "utf-8");
+    const match = css.match(/^\.highlight-queue-list\s*\{([^}]+)\}/m);
+    expect(match).not.toBeNull();
+    const block = match![1]!;
+    expect(block).toContain("overflow-y: auto;");
+    expect(block).toContain("overscroll-behavior: contain;");
+    expect(block).toContain("scrollbar-color:");
+    expect(block).toContain("scrollbar-width: thin;");
+    expect(css).toContain("@supports not (scrollbar-color: auto)");
   });
 });

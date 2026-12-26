@@ -21,6 +21,7 @@ import type {
 } from "../types/highlights";
 import {
   createYoutubePlayerPanel,
+  scrollItemWithinContainer,
   type HighlightPlayerSnapshot,
 } from "./youtube-player";
 
@@ -196,9 +197,7 @@ export function createInlineReelStage(
       const nextRow = renderedRows[nextIdx];
       if (nextRow) {
         nextRow.li.dataset.active = "true";
-        if (typeof nextRow.li.scrollIntoView === "function") {
-          nextRow.li.scrollIntoView({ block: "nearest" });
-        }
+        scrollItemWithinContainer(queueListEl, nextRow.li);
       }
       lastActiveIndex = nextIdx;
     }
@@ -334,6 +333,13 @@ export function createInlineReelStage(
     renderedQueueKey = queueKey;
     renderedRows = nextRows;
     lastActiveIndex = snap?.currentIndex ?? -1;
+
+    if (lastActiveIndex >= 0) {
+      const activeRow = nextRows[lastActiveIndex];
+      if (activeRow) {
+        scrollItemWithinContainer(queueListEl, activeRow.li);
+      }
+    }
   };
 
   const playerPanel = createYoutubePlayerPanel({

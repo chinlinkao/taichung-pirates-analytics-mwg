@@ -1769,6 +1769,44 @@ dialog.highlight-drawer[data-theater="true"] .drawer-tab-panel-inner {
   gap: 0.45rem;
 }
 
+/* 播放佇列採獨立垂直捲動容器，切球只捲動清單內部 scrollTop，避免上方播放器滑出畫面 */
+.highlight-queue-list {
+  max-block-size: clamp(14rem, 36dvh, 26rem);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  align-content: start;
+  padding: 0.3rem;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-border);
+  background: var(--color-surface-muted);
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-scrollbar-thumb) var(--color-scrollbar-track);
+}
+
+.highlight-queue-list:empty {
+  display: none;
+}
+
+@supports not (scrollbar-color: auto) {
+  .highlight-queue-list {
+    scrollbar-width: auto;
+  }
+
+  .highlight-queue-list::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+
+  .highlight-queue-list::-webkit-scrollbar-thumb {
+    background: var(--color-scrollbar-thumb);
+    border-radius: var(--radius-pill);
+  }
+
+  .highlight-queue-list::-webkit-scrollbar-track {
+    background: var(--color-scrollbar-track);
+  }
+}
+
 .highlight-queue-item {
   display: grid;
   gap: 0.45rem;

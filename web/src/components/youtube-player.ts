@@ -72,6 +72,46 @@ export function clampPanOffset(
   };
 }
 
+/** 僅調整捲動容器自身的 scrollTop 將目標列帶入可視區，絕不呼叫 scrollIntoView 以免推走上方播放器 */
+export function scrollItemWithinContainer(
+  container: HTMLElement,
+  item: HTMLElement
+): void {
+  if (
+    typeof container.getBoundingClientRect !== "function" ||
+    typeof item.getBoundingClientRect !== "function"
+  ) {
+    return;
+  }
+  const maxScrollTop = container.scrollHeight - container.clientHeight;
+  if (maxScrollTop <= 0) {
+    return;
+  }
+  const containerRect = container.getBoundingClientRect();
+  const itemRect = item.getBoundingClientRect();
+  if (containerRect.height <= 0) {
+    return;
+  }
+  const relTop = itemRect.top - containerRect.top;
+  const relBottom = itemRect.bottom - containerRect.top;
+  if (relTop >= 0 && relBottom <= containerRect.height) {
+    return;
+  }
+  const pad = 4;
+  let nextScrollTop: number;
+  if (relTop < 0) {
+    nextScrollTop = container.scrollTop + relTop - pad;
+  } else if (itemRect.height >= containerRect.height) {
+    nextScrollTop = container.scrollTop + relTop - pad;
+  } else {
+    nextScrollTop = container.scrollTop + (relBottom - containerRect.height) + pad;
+  }
+  const clamped = Math.max(0, Math.min(maxScrollTop, Math.round(nextScrollTop)));
+  if (clamped !== container.scrollTop) {
+    container.scrollTop = clamped;
+  }
+}
+
 export interface LoadQueueOptions {
   /** 是否優先以靜音方式自動播放（適用於分享連結無使用者手勢之冷啟動） */
   preferMutedAutoplay?: boolean;

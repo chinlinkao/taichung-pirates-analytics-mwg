@@ -31,6 +31,7 @@ import type { ReelStageHandoff } from "./inline-reel-stage";
 import {
   bindDialogClosePause,
   createYoutubePlayerPanel,
+  scrollItemWithinContainer,
   type HighlightPlayerSnapshot,
 } from "./youtube-player";
 
@@ -408,9 +409,7 @@ export function createHighlightDrawer(
       const nextRow = renderedRows[nextIdx];
       if (nextRow) {
         nextRow.li.dataset.active = "true";
-        if (typeof nextRow.li.scrollIntoView === "function") {
-          nextRow.li.scrollIntoView({ block: "nearest" });
-        }
+        scrollItemWithinContainer(queueListEl, nextRow.li);
       }
       lastActiveIndex = nextIdx;
     }
@@ -655,6 +654,13 @@ export function createHighlightDrawer(
     renderedQueueKey = queueKey;
     renderedRows = nextRows;
     lastActiveIndex = snap?.currentIndex ?? -1;
+
+    if (!prevFocusKey && lastActiveIndex >= 0) {
+      const activeRow = nextRows[lastActiveIndex];
+      if (activeRow) {
+        scrollItemWithinContainer(queueListEl, activeRow.li);
+      }
+    }
 
     if (prevFocusKey) {
       const escapedKey = prevFocusKey.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
