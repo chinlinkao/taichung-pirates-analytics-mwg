@@ -10,7 +10,7 @@
     "total_events": 65,
     "total_clips": 23,
     "linked_events": 22,
-    "error": 1,
+    "error": 0,
     "warning": 0,
     "info": 1,
     "missing_clips": 0
@@ -26,19 +26,6 @@
       "title": "官網未載明守備員，無法歸戶片段",
       "detail": "1局上 #10（壘上跑者林〇倫因牽制失誤回本壘得分）未寫明實際守備位置，依保守原則不猜測歸戶。",
       "pipeline_hint": "此類紀錄僅為官網文字未指名守備員（如跑者失誤或牽制），屬正常資訊標註。"
-    },
-    {
-      "rule_id": "TIME_REVERSAL",
-      "severity": "error",
-      "inning": 2,
-      "half_side": "BOT",
-      "event_index": 2,
-      "clip_ids": [
-        29411
-      ],
-      "title": "時間軸倒置異常",
-      "detail": "2局下 #02 (24:10) 早於較前事件 2局上 #17 (42:23) 達 1093s。",
-      "pipeline_hint": "檢查 _sanitize_match_clips_monotonicity 與軌道 B/C 誤鎖相鄰相似姓名或幻覺句。"
     }
   ],
   "missing_clip_keys": [],

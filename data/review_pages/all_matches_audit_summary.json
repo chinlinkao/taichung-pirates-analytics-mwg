@@ -1,17 +1,17 @@
 {
-  "generated_at": "2026-12-26T09:35:40Z",
+  "generated_at": "2026-12-26T10:02:50Z",
   "totals": {
     "total_matches_in_db": 202,
     "generated_matches": 191,
     "skipped_matches": 11,
     "total_events": 15454,
     "total_clips": 7575,
-    "total_error": 141,
+    "total_error": 140,
     "total_warning": 115,
     "total_info": 394,
     "total_missing_clips": 85,
-    "matches_with_error": 61,
-    "matches_clean": 106
+    "matches_with_error": 60,
+    "matches_clean": 107
   },
   "skipped_matches": [
     {
@@ -1516,29 +1516,6 @@
       "missing_clips": 0,
       "html_file": "362_6817_2955.html",
       "gameday_url": "./gameday/362_6817_2955.html"
-    },
-    {
-      "match_id": 16,
-      "league_id": 327,
-      "site_match_id": "6397",
-      "team_id": 2555,
-      "team_name": "台中小海盜",
-      "match_date_iso": "2025-05-24",
-      "away_team": "北勢雷爵",
-      "home_team": "台中小海盜",
-      "away_score": 9,
-      "home_score": 7,
-      "pirate_side": "home",
-      "video_ids": "O8jHOJXLgbQ",
-      "total_events": 65,
-      "total_clips": 23,
-      "linked_events": 22,
-      "error": 1,
-      "warning": 0,
-      "info": 1,
-      "missing_clips": 0,
-      "html_file": "327_6397_2555.html",
-      "gameday_url": "./gameday/327_6397_2555.html"
     },
     {
       "match_id": 178,
@@ -4529,6 +4506,29 @@
       "missing_clips": 0,
       "html_file": "328_6447_2558.html",
       "gameday_url": "./gameday/328_6447_2558.html"
+    },
+    {
+      "match_id": 16,
+      "league_id": 327,
+      "site_match_id": "6397",
+      "team_id": 2555,
+      "team_name": "台中小海盜",
+      "match_date_iso": "2025-05-24",
+      "away_team": "北勢雷爵",
+      "home_team": "台中小海盜",
+      "away_score": 9,
+      "home_score": 7,
+      "pirate_side": "home",
+      "video_ids": "O8jHOJXLgbQ",
+      "total_events": 65,
+      "total_clips": 23,
+      "linked_events": 22,
+      "error": 0,
+      "warning": 0,
+      "info": 1,
+      "missing_clips": 0,
+      "html_file": "327_6397_2555.html",
+      "gameday_url": "./gameday/327_6397_2555.html"
     }
   ]
 }
