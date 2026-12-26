@@ -10,51 +10,12 @@
     "total_events": 72,
     "total_clips": 35,
     "linked_events": 33,
-    "error": 4,
+    "error": 0,
     "warning": 0,
     "info": 1,
     "missing_clips": 0
   },
   "findings": [
-    {
-      "rule_id": "TIME_REVERSAL",
-      "severity": "error",
-      "inning": 1,
-      "half_side": "BOT",
-      "event_index": 2,
-      "clip_ids": [
-        35254
-      ],
-      "title": "時間軸倒置異常",
-      "detail": "1局下 #02 (15:56) 早於較前事件 1局下 #01 (16:15) 達 19s。",
-      "pipeline_hint": "檢查 _sanitize_match_clips_monotonicity 與軌道 B/C 誤鎖相鄰相似姓名或幻覺句。"
-    },
-    {
-      "rule_id": "TIME_REVERSAL",
-      "severity": "error",
-      "inning": 3,
-      "half_side": "TOP",
-      "event_index": 2,
-      "clip_ids": [
-        35260
-      ],
-      "title": "時間軸倒置異常",
-      "detail": "3局上 #02 (47:16) 早於較前事件 3局上 #01 (48:50) 達 94s。",
-      "pipeline_hint": "檢查 _sanitize_match_clips_monotonicity 與軌道 B/C 誤鎖相鄰相似姓名或幻覺句。"
-    },
-    {
-      "rule_id": "TIME_REVERSAL",
-      "severity": "error",
-      "inning": 3,
-      "half_side": "TOP",
-      "event_index": 5,
-      "clip_ids": [
-        35266
-      ],
-      "title": "時間軸倒置異常",
-      "detail": "3局上 #05 (48:44) 早於較前事件 3局上 #03 (49:50) 達 66s。",
-      "pipeline_hint": "檢查 _sanitize_match_clips_monotonicity 與軌道 B/C 誤鎖相鄰相似姓名或幻覺句。"
-    },
     {
       "rule_id": "MISSING_PIRATE_CLIP",
       "severity": "info",
@@ -65,20 +26,6 @@
       "title": "官網未載明守備員，無法歸戶片段",
       "detail": "3局下 #03（壘上跑者陳〇睿因守備失誤上到三壘）未寫明實際守備位置，依保守原則不猜測歸戶。",
       "pipeline_hint": "此類紀錄僅為官網文字未指名守備員（如跑者失誤或牽制），屬正常資訊標註。"
-    },
-    {
-      "rule_id": "TIME_REVERSAL",
-      "severity": "error",
-      "inning": 3,
-      "half_side": "BOT",
-      "event_index": 8,
-      "clip_ids": [
-        35258,
-        35269
-      ],
-      "title": "時間軸倒置異常",
-      "detail": "3局下 #08 (1:02:59) 早於較前事件 3局下 #07 (1:07:29) 達 270s。",
-      "pipeline_hint": "檢查 _sanitize_match_clips_monotonicity 與軌道 B/C 誤鎖相鄰相似姓名或幻覺句。"
     }
   ],
   "missing_clip_keys": [],

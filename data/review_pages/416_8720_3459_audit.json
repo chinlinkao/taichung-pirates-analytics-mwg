@@ -11,7 +11,7 @@
     "total_clips": 60,
     "linked_events": 56,
     "error": 1,
-    "warning": 1,
+    "warning": 0,
     "info": 2,
     "missing_clips": 0
   },
@@ -28,19 +28,6 @@
       "pipeline_hint": "此類紀錄僅為官網文字未指名守備員（如跑者失誤或牽制），屬正常資訊標註。"
     },
     {
-      "rule_id": "DUPLICATE_OR_STACKED_TIMESTAMP",
-      "severity": "warning",
-      "inning": 1,
-      "half_side": "TOP",
-      "event_index": 7,
-      "clip_ids": [
-        33438
-      ],
-      "title": "不同事件時間戳過近或堆疊",
-      "detail": "1局上 #07 (03:37) 與 #06 (03:32) 僅差 5s。",
-      "pipeline_hint": "檢查是否為同秒堆疊 (VLM / Scorebug 未區分相鄰打席) 或半局首投掛在首打席造成。"
-    },
-    {
       "rule_id": "MULTI_EVENT_COMPRESSION",
       "severity": "error",
       "inning": 3,
@@ -50,7 +37,7 @@
         33449
       ],
       "title": "跨多打席事件時間嚴重壓縮",
-      "detail": "3局上 #09 (32:10) 到 #12 (32:44) 中間隔了 1 個完整打席與 1 個跑壘/其他事件，但時間僅差 34s。",
+      "detail": "3局上 #09 (32:00) 到 #12 (32:44) 中間隔了 1 個完整打席與 1 個跑壘/其他事件，但時間僅差 44s。",
       "pipeline_hint": "軌道 C (VLM) 或軌道 A 內插未加入跨打席物理耗時下限 (skipped_pa + 1) * 25s。"
     },
     {
