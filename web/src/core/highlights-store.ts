@@ -128,10 +128,23 @@ export function formatTeammateSubmissionText(
 const BASE64_CHUNK_SIZE = 0x8000;
 const BASE64URL_PATTERN = /^[A-Za-z0-9_-]+$/;
 const MATCH_ID_PREFIX_PATTERN = /^(\d+)_/;
+const SHARE_REEL_BINARY_VERSION = 0x02;
+const SHARE_REEL_JSON_FIRST_BYTE = 0x7b;
+const SHARE_REEL_VARINT_MAX = 0x7fffffff;
+const CANONICAL_CLIP_ID_PATTERN = /^(\d+)_PA(\d+)(?:(_pitching)|_defense_F([1-9]))?$/;
+const TRIM_HALF_SEC_OFFSET = MAX_TRIM_DELTA_SEC * 2;
+const TRIM_BYTE_MAX = MAX_TRIM_DELTA_SEC * 4;
+const RAW_CLIP_ROLE_CODE = 0x0f;
+const TAG_SAME_MATCH_MASK = 0x80;
+const TAG_HAS_TRIM_MASK = 0x40;
+const TAG_RESERVED_MASK = 0x30;
+const TAG_ROLE_MASK = 0x0f;
 
-/** 將 UTF-8 字串編碼為 URL-safe Base64（分塊轉換避免大緩衝區堆疊溢位） */
-function encodeUtf8Base64Url(input: string): string {
-  const bytes = new TextEncoder().encode(input);
+const SHARED_TEXT_ENCODER = new TextEncoder();
+const SHARED_UTF8_DECODER = new TextDecoder("utf-8", { fatal: true });
+
+/** 將位元組陣列編碼為 URL-safe Base64（分塊轉換避免大緩衝區堆疊溢位） */
+function encodeBytesBase64Url(bytes: Uint8Array): string {
   let binary = "";
   for (let i = 0; i < bytes.length; i += BASE64_CHUNK_SIZE) {
     const slice = bytes.subarray(i, i + BASE64_CHUNK_SIZE);
@@ -140,8 +153,8 @@ function encodeUtf8Base64Url(input: string): string {
   return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 
-/** 將 URL-safe Base64 嚴格解碼為 UTF-8 字串，異常或非法序列回傳 null */
-function decodeUtf8Base64Url(encoded: string): string | null {
+/** 將 URL-safe Base64 嚴格解碼為位元組陣列，異常或非法格式回傳 null */
+function decodeBase64UrlToBytes(encoded: string): Uint8Array | null {
   if (!encoded || !BASE64URL_PATTERN.test(encoded)) return null;
   if (encoded.length % 4 === 1) return null;
   const padded =
@@ -153,31 +166,160 @@ function decodeUtf8Base64Url(encoded: string): string | null {
     for (let i = 0; i < binary.length; i += 1) {
       bytes[i] = binary.charCodeAt(i);
     }
-    return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+    return bytes;
   } catch {
     return null;
   }
 }
 
-/** 將分享連播載荷編碼為 URL Hash 字串（含前導 '#'） */
-export function encodeSharedReelHash(payload: SharedReelPayloadV1): string {
-  const encoded = encodeUtf8Base64Url(JSON.stringify(payload));
-  return `#${SHARE_REEL_HASH_PREFIX}${encoded}`;
+/** 以無號 LEB128 varint 寫入非負整數（0..0x7FFFFFFF） */
+function writeVarint(out: number[], value: number): void {
+  let n = value >>> 0;
+  while (n >= 0x80) {
+    out.push((n & 0x7f) | 0x80);
+    n >>>= 7;
+  }
+  out.push(n);
 }
 
-/** 解碼並驗證 URL Hash 內的分享連播載荷，失敗時安全回傳 null */
-export function decodeSharedReelHash(rawHash: string): DecodedSharedReel | null {
-  if (!rawHash) return null;
-  // URLSearchParams 不會自動剝離前導 '#'，須先移除
-  const stripped = rawHash.startsWith("#") ? rawHash.slice(1) : rawHash;
-  if (!stripped) return null;
-  const params = new URLSearchParams(stripped);
-  const token = params.get("share_reel");
-  if (!token || token.length > MAX_SHARE_REEL_HASH_LENGTH + 256) {
+/** 讀取無號 LEB128 varint（嚴格限制最多 5 bytes 且不可超過 0x7FFFFFFF） */
+function readVarint(
+  bytes: Uint8Array,
+  offset: number
+): { value: number; nextOffset: number } | null {
+  let result = 0;
+  let multiplier = 1;
+  for (let i = 0; i < 5; i += 1) {
+    const pos = offset + i;
+    if (pos >= bytes.length) return null;
+    const byte = bytes[pos];
+    if (byte === undefined) return null;
+    if (i === 4 && (byte & 0xf8) !== 0) return null;
+    result += (byte & 0x7f) * multiplier;
+    if (result > SHARE_REEL_VARINT_MAX) return null;
+    if ((byte & 0x80) === 0) {
+      return { value: result, nextOffset: pos + 1 };
+    }
+    multiplier *= 128;
+  }
+  return null;
+}
+
+/** 將微調秒數正規化為 0.5 秒刻度並夾限於 [-MAX_TRIM_DELTA_SEC, MAX_TRIM_DELTA_SEC] */
+function normalizeSharedTrim(rawStart: unknown, rawEnd: unknown): ClipTrimSpec | null {
+  if (
+    typeof rawStart !== "number" ||
+    !Number.isFinite(rawStart) ||
+    typeof rawEnd !== "number" ||
+    !Number.isFinite(rawEnd)
+  ) {
     return null;
   }
-  const jsonText = decodeUtf8Base64Url(token);
-  if (!jsonText) return null;
+  const startDelta = Math.max(
+    -MAX_TRIM_DELTA_SEC,
+    Math.min(MAX_TRIM_DELTA_SEC, roundHalfSec(rawStart))
+  );
+  const endDelta = Math.max(
+    -MAX_TRIM_DELTA_SEC,
+    Math.min(MAX_TRIM_DELTA_SEC, roundHalfSec(rawEnd))
+  );
+  if (startDelta === 0 && endDelta === 0) return null;
+  return { start_delta_s: startDelta, end_delta_s: endDelta };
+}
+
+/** 將分享連播載荷編碼為 v2 無損精簡二進位 URL Hash 字串（含前導 '#'） */
+export function encodeSharedReelHash(payload: SharedReelPayloadV1): string {
+  const cleanTitle = (typeof payload.t === "string" ? payload.t : "")
+    .trim()
+    .slice(0, MAX_SHARE_REEL_TITLE_LENGTH);
+  const titleBytes = cleanTitle ? SHARED_TEXT_ENCODER.encode(cleanTitle) : new Uint8Array(0);
+
+  const seen = new Set<string>();
+  const clipIds: string[] = [];
+  if (Array.isArray(payload.c)) {
+    for (const item of payload.c) {
+      if (typeof item !== "string") continue;
+      const trimmed = item.trim();
+      if (!trimmed || seen.has(trimmed)) continue;
+      seen.add(trimmed);
+      clipIds.push(trimmed);
+      if (clipIds.length >= MAX_SHARE_REEL_CLIPS) break;
+    }
+  }
+
+  const trimsMap = new Map<string, ClipTrimSpec>();
+  if (payload.m && typeof payload.m === "object" && !Array.isArray(payload.m)) {
+    for (const [id, entry] of Object.entries(payload.m)) {
+      if (!seen.has(id) || !Array.isArray(entry) || entry.length !== 2) continue;
+      const norm = normalizeSharedTrim(entry[0], entry[1]);
+      if (norm) trimsMap.set(id, norm);
+    }
+  }
+
+  const out: number[] = [SHARE_REEL_BINARY_VERSION];
+  writeVarint(out, titleBytes.length);
+  for (const b of titleBytes) {
+    out.push(b);
+  }
+  writeVarint(out, clipIds.length);
+
+  let prevMatchId = -1;
+  for (const clipId of clipIds) {
+    const trim = trimsMap.get(clipId) ?? null;
+    const hasTrimFlag = trim ? TAG_HAS_TRIM_MASK : 0;
+
+    const match = CANONICAL_CLIP_ID_PATTERN.exec(clipId);
+    let encodedCanonical = false;
+    if (match) {
+      const matchIdStr = match[1];
+      const paStr = match[2];
+      const matchId = Number(matchIdStr);
+      const paNum = Number(paStr);
+      if (
+        matchIdStr === String(matchId) &&
+        matchId <= SHARE_REEL_VARINT_MAX &&
+        paStr === String(paNum).padStart(2, "0") &&
+        paNum >= 0 &&
+        paNum <= 255
+      ) {
+        const roleCode = match[3] ? 1 : match[4] ? 1 + Number(match[4]) : 0;
+        const sameMatch = matchId === prevMatchId;
+        out.push((sameMatch ? TAG_SAME_MATCH_MASK : 0) | hasTrimFlag | roleCode);
+        if (!sameMatch) {
+          writeVarint(out, matchId);
+          prevMatchId = matchId;
+        }
+        out.push(paNum);
+        encodedCanonical = true;
+      }
+    }
+
+    if (!encodedCanonical) {
+      const clipBytes = SHARED_TEXT_ENCODER.encode(clipId);
+      out.push(hasTrimFlag | RAW_CLIP_ROLE_CODE);
+      writeVarint(out, clipBytes.length);
+      for (const b of clipBytes) {
+        out.push(b);
+      }
+    }
+
+    if (trim) {
+      out.push(Math.round(trim.start_delta_s * 2) + TRIM_HALF_SEC_OFFSET);
+      out.push(Math.round(trim.end_delta_s * 2) + TRIM_HALF_SEC_OFFSET);
+    }
+  }
+
+  return `#${SHARE_REEL_HASH_PREFIX}${encodeBytesBase64Url(new Uint8Array(out))}`;
+}
+
+/** 解碼並驗證舊版 v1 JSON 分享連播載荷（向後相容） */
+function decodeSharedReelV1Json(bytes: Uint8Array): DecodedSharedReel | null {
+  let jsonText: string;
+  try {
+    jsonText = SHARED_UTF8_DECODER.decode(bytes);
+  } catch {
+    return null;
+  }
 
   let parsed: unknown;
   try {
@@ -216,29 +358,149 @@ export function decodeSharedReelHash(rawHash: string): DecodedSharedReel | null 
     const rawMap = rec.m as Record<string, unknown>;
     for (const [id, entry] of Object.entries(rawMap)) {
       if (!seen.has(id) || !Array.isArray(entry) || entry.length !== 2) continue;
-      const [rawStart, rawEnd] = entry;
-      if (
-        typeof rawStart !== "number" ||
-        !Number.isFinite(rawStart) ||
-        typeof rawEnd !== "number" ||
-        !Number.isFinite(rawEnd)
-      ) {
-        continue;
-      }
-      const startDelta = Math.max(
-        -MAX_TRIM_DELTA_SEC,
-        Math.min(MAX_TRIM_DELTA_SEC, roundHalfSec(rawStart))
-      );
-      const endDelta = Math.max(
-        -MAX_TRIM_DELTA_SEC,
-        Math.min(MAX_TRIM_DELTA_SEC, roundHalfSec(rawEnd))
-      );
-      if (startDelta === 0 && endDelta === 0) continue;
-      trims[id] = { start_delta_s: startDelta, end_delta_s: endDelta };
+      const norm = normalizeSharedTrim(entry[0], entry[1]);
+      if (norm) trims[id] = norm;
     }
   }
 
   return { title, clipIds, trims };
+}
+
+/** 解碼並嚴格驗證 v2 精簡二進位分享連播載荷 */
+function decodeSharedReelV2Binary(bytes: Uint8Array): DecodedSharedReel | null {
+  if (bytes.length < 3 || bytes[0] !== SHARE_REEL_BINARY_VERSION) return null;
+  let offset = 1;
+
+  const titleLenRes = readVarint(bytes, offset);
+  if (!titleLenRes) return null;
+  const titleLen = titleLenRes.value;
+  offset = titleLenRes.nextOffset;
+  if (offset + titleLen > bytes.length) return null;
+
+  let title: string | null = null;
+  if (titleLen > 0) {
+    try {
+      const rawTitle = SHARED_UTF8_DECODER.decode(bytes.subarray(offset, offset + titleLen));
+      const cleanTitle = rawTitle.trim().slice(0, MAX_SHARE_REEL_TITLE_LENGTH);
+      title = cleanTitle || null;
+    } catch {
+      return null;
+    }
+    offset += titleLen;
+  }
+
+  const countRes = readVarint(bytes, offset);
+  if (!countRes) return null;
+  const clipCount = countRes.value;
+  offset = countRes.nextOffset;
+  if (clipCount < 1 || clipCount > MAX_SHARE_REEL_CLIPS) return null;
+
+  const seen = new Set<string>();
+  const clipIds: string[] = [];
+  const trims: Record<string, ClipTrimSpec> = {};
+  let prevMatchId = -1;
+
+  for (let i = 0; i < clipCount; i += 1) {
+    if (offset >= bytes.length) return null;
+    const tag = bytes[offset++];
+    if (tag === undefined || (tag & TAG_RESERVED_MASK) !== 0) return null;
+    const sameMatch = (tag & TAG_SAME_MATCH_MASK) !== 0;
+    const hasTrim = (tag & TAG_HAS_TRIM_MASK) !== 0;
+    const roleCode = tag & TAG_ROLE_MASK;
+
+    let clipId: string;
+    if (roleCode === RAW_CLIP_ROLE_CODE) {
+      if (sameMatch) return null;
+      const clipLenRes = readVarint(bytes, offset);
+      if (!clipLenRes) return null;
+      const clipLen = clipLenRes.value;
+      offset = clipLenRes.nextOffset;
+      if (clipLen === 0 || offset + clipLen > bytes.length) return null;
+      try {
+        clipId = SHARED_UTF8_DECODER.decode(bytes.subarray(offset, offset + clipLen));
+      } catch {
+        return null;
+      }
+      offset += clipLen;
+    } else if (roleCode <= 10) {
+      let matchId: number;
+      if (sameMatch) {
+        if (prevMatchId < 0) return null;
+        matchId = prevMatchId;
+      } else {
+        const matchRes = readVarint(bytes, offset);
+        if (!matchRes) return null;
+        matchId = matchRes.value;
+        prevMatchId = matchId;
+        offset = matchRes.nextOffset;
+      }
+      if (offset >= bytes.length) return null;
+      const paNum = bytes[offset++];
+      const suffix =
+        roleCode === 0
+          ? ""
+          : roleCode === 1
+            ? "_pitching"
+            : `_defense_F${roleCode - 1}`;
+      clipId = `${matchId}_PA${String(paNum).padStart(2, "0")}${suffix}`;
+    } else {
+      return null;
+    }
+
+    let trim: ClipTrimSpec | null = null;
+    if (hasTrim) {
+      if (offset + 2 > bytes.length) return null;
+      const rawStartByte = bytes[offset++];
+      const rawEndByte = bytes[offset++];
+      if (
+        rawStartByte === undefined ||
+        rawEndByte === undefined ||
+        rawStartByte > TRIM_BYTE_MAX ||
+        rawEndByte > TRIM_BYTE_MAX
+      ) {
+        return null;
+      }
+      const startDelta = normalizeZero((rawStartByte - TRIM_HALF_SEC_OFFSET) / 2);
+      const endDelta = normalizeZero((rawEndByte - TRIM_HALF_SEC_OFFSET) / 2);
+      if (startDelta !== 0 || endDelta !== 0) {
+        trim = { start_delta_s: startDelta, end_delta_s: endDelta };
+      }
+    }
+
+    const trimmedId = clipId.trim();
+    if (!trimmedId || seen.has(trimmedId)) continue;
+    seen.add(trimmedId);
+    clipIds.push(trimmedId);
+    if (trim) {
+      trims[trimmedId] = trim;
+    }
+  }
+
+  if (offset !== bytes.length || clipIds.length === 0) return null;
+  return { title, clipIds, trims };
+}
+
+/** 解碼並驗證 URL Hash 內的分享連播載荷（支援 v2 精簡二進位與舊版 v1 JSON），失敗時安全回傳 null */
+export function decodeSharedReelHash(rawHash: string): DecodedSharedReel | null {
+  if (!rawHash) return null;
+  // URLSearchParams 不會自動剝離前導 '#'，須先移除
+  const stripped = rawHash.startsWith("#") ? rawHash.slice(1) : rawHash;
+  if (!stripped) return null;
+  const params = new URLSearchParams(stripped);
+  const token = params.get("share_reel");
+  if (!token || token.length > MAX_SHARE_REEL_HASH_LENGTH + 256) {
+    return null;
+  }
+  const bytes = decodeBase64UrlToBytes(token);
+  if (!bytes || bytes.length === 0) return null;
+
+  if (bytes[0] === SHARE_REEL_BINARY_VERSION) {
+    return decodeSharedReelV2Binary(bytes);
+  }
+  if (bytes[0] === SHARE_REEL_JSON_FIRST_BYTE) {
+    return decodeSharedReelV1Json(bytes);
+  }
+  return null;
 }
 
 export interface BuildSharedReelUrlOptions {

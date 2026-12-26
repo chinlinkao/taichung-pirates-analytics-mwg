@@ -2166,6 +2166,185 @@ describe("方案 1：精華連播分享連結（#share_reel=）編解碼、分�
     expect(overBuilt.tooLong).toBe(true);
   });
 
+  it("v2 精簡二進位編碼對 30 球多角色與微調顯著縮短網址（>= 60%）且完全無損往返", () => {
+    const clipIds: string[] = [
+      "101_PA01",
+      "101_PA02_pitching",
+      "101_PA03_defense_F1",
+      "101_PA04_defense_F2",
+      "101_PA05_defense_F3",
+      "101_PA06_defense_F4",
+      "101_PA07_defense_F5",
+      "101_PA08_defense_F6",
+      "101_PA09_defense_F7",
+      "101_PA10_defense_F8",
+      "101_PA11_defense_F9",
+      "101_PA12",
+      "101_PA13",
+      "101_PA14_pitching",
+      "101_PA15_pitching",
+      "205_PA01",
+      "205_PA02",
+      "205_PA03_pitching",
+      "205_PA04_defense_F6",
+      "205_PA05",
+      "205_PA06",
+      "205_PA07_defense_F4",
+      "205_PA08",
+      "205_PA09_pitching",
+      "205_PA10",
+      "205_PA100",
+      "205_PA255_defense_F9",
+      "312_PA01",
+      "312_PA02_pitching",
+      "312_PA03",
+    ];
+    const trims: Record<string, [number, number]> = {
+      "101_PA01": [-30, 30],
+      "101_PA02_pitching": [-0.5, 0.5],
+      "205_PA04_defense_F6": [0, -2.5],
+      "312_PA03": [3.5, 0],
+    };
+    const payload = {
+      v: 1 as const,
+      t: "黃〇越 2025-2026 投打守精選合輯",
+      c: clipIds,
+      m: trims,
+    };
+
+    // 對照等價舊版 v1 JSON Base64URL 長度
+    const v1Bytes = new TextEncoder().encode(JSON.stringify(payload));
+    let v1Binary = "";
+    for (const b of v1Bytes) v1Binary += String.fromCharCode(b);
+    const v1Hash =
+      "#share_reel=" +
+      btoa(v1Binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+
+    const v2Hash = encodeSharedReelHash(payload);
+    expect(v2Hash.length).toBeLessThanOrEqual(v1Hash.length * 0.4);
+
+    const decoded = decodeSharedReelHash(v2Hash);
+    expect(decoded).toEqual({
+      title: "黃〇越 2025-2026 投打守精選合輯",
+      clipIds,
+      trims: {
+        "101_PA01": { start_delta_s: -30, end_delta_s: 30 },
+        "101_PA02_pitching": { start_delta_s: -0.5, end_delta_s: 0.5 },
+        "205_PA04_defense_F6": { start_delta_s: 0, end_delta_s: -2.5 },
+        "312_PA03": { start_delta_s: 3.5, end_delta_s: 0 },
+      },
+    });
+  });
+
+  it("v2 非標準 clip_id 走 raw string fallback 無損往返，且不干擾前後標準 clip 的 prevMatchId", () => {
+    const clipIds = [
+      "101_PA01",
+      "101_PA0001",
+      "007_PA01",
+      "101_PA256",
+      "custom_clip_測試",
+      "101_PA02_pitching",
+    ];
+    const hash = encodeSharedReelHash({
+      v: 1,
+      t: "混合格式測試",
+      c: clipIds,
+      m: {
+        "101_PA0001": [-1.5, 2],
+        "007_PA01": [0.5, -0.5],
+        "custom_clip_測試": [-3, 4.5],
+        "101_PA02_pitching": [0, 1],
+      },
+    });
+
+    expect(decodeSharedReelHash(hash)).toEqual({
+      title: "混合格式測試",
+      clipIds,
+      trims: {
+        "101_PA0001": { start_delta_s: -1.5, end_delta_s: 2 },
+        "007_PA01": { start_delta_s: 0.5, end_delta_s: -0.5 },
+        "custom_clip_測試": { start_delta_s: -3, end_delta_s: 4.5 },
+        "101_PA02_pitching": { start_delta_s: 0, end_delta_s: 1 },
+      },
+    });
+  });
+
+  it("decodeSharedReelHash 向後相容舊版 v1 JSON Base64URL 連結（含中文、去重與無效 trim 過濾）", () => {
+    const legacyPayload = {
+      v: 1,
+      t: "  舊版v1連播  ",
+      c: ["101_PA01", "101_PA05", "101_PA01"],
+      m: {
+        "101_PA01": [-2.3, 4.7],
+        "999_PA99": [-1, 1],
+      },
+    };
+    const rawBytes = new TextEncoder().encode(JSON.stringify(legacyPayload));
+    let binary = "";
+    for (const b of rawBytes) binary += String.fromCharCode(b);
+    const legacyHash =
+      "#share_reel=" +
+      btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+
+    expect(decodeSharedReelHash(legacyHash)).toEqual({
+      title: "舊版v1連播",
+      clipIds: ["101_PA01", "101_PA05"],
+      trims: {
+        "101_PA01": { start_delta_s: -2.5, end_delta_s: 4.5 },
+      },
+    });
+  });
+
+  it("decodeSharedReelHash 對惡意／損毀之 v2 二進位資料全數安全回傳 null", () => {
+    const toHash = (bytes: number[]): string => {
+      let binary = "";
+      for (const b of bytes) binary += String.fromCharCode(b);
+      return (
+        "#share_reel=" +
+        btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "")
+      );
+    };
+
+    // 基準合法 1 球（無標題、match=101, PA=01, batting）
+    expect(decodeSharedReelHash(toHash([0x02, 0x00, 0x01, 0x00, 101, 1]))).toEqual({
+      title: null,
+      clipIds: ["101_PA01"],
+      trims: {},
+    });
+
+    // 截斷資料
+    expect(decodeSharedReelHash(toHash([0x02]))).toBeNull();
+    expect(decodeSharedReelHash(toHash([0x02, 0x00, 0x01, 0x00, 101]))).toBeNull();
+    expect(decodeSharedReelHash(toHash([0x02, 0x00, 0x01, 0x40, 101, 1, 60]))).toBeNull();
+    // 尾端多餘垃圾位元組
+    expect(decodeSharedReelHash(toHash([0x02, 0x00, 0x01, 0x00, 101, 1, 0xff]))).toBeNull();
+    // 未知格式首 byte
+    expect(decodeSharedReelHash(toHash([0x03, 0x00, 0x01, 0x00, 101, 1]))).toBeNull();
+    // clipCount = 0 與 clipCount = 301 (varint: 0xAD 0x02)
+    expect(decodeSharedReelHash(toHash([0x02, 0x00, 0x00]))).toBeNull();
+    expect(decodeSharedReelHash(toHash([0x02, 0x00, 0xad, 0x02]))).toBeNull();
+    // 保留位非 0 (0x10 / 0x20)
+    expect(decodeSharedReelHash(toHash([0x02, 0x00, 0x01, 0x10, 101, 1]))).toBeNull();
+    expect(decodeSharedReelHash(toHash([0x02, 0x00, 0x01, 0x20, 101, 1]))).toBeNull();
+    // 非法 roleCode = 12 (0x0C)
+    expect(decodeSharedReelHash(toHash([0x02, 0x00, 0x01, 0x0c, 101, 1]))).toBeNull();
+    // 首筆標準 clip 帶 sameMatch (0x80)
+    expect(decodeSharedReelHash(toHash([0x02, 0x00, 0x01, 0x80, 1]))).toBeNull();
+    // raw string (0x0F) 帶 sameMatch (0x8F)
+    expect(decodeSharedReelHash(toHash([0x02, 0x00, 0x01, 0x8f, 0x01, 0x41]))).toBeNull();
+    // raw string 長度為 0
+    expect(decodeSharedReelHash(toHash([0x02, 0x00, 0x01, 0x0f, 0x00]))).toBeNull();
+    // trim byte > 120 (121)
+    expect(decodeSharedReelHash(toHash([0x02, 0x00, 0x01, 0x40, 101, 1, 121, 60]))).toBeNull();
+    expect(decodeSharedReelHash(toHash([0x02, 0x00, 0x01, 0x40, 101, 1, 60, 121]))).toBeNull();
+    // 非法 UTF-8 標題 (0xFF 0xFE)
+    expect(decodeSharedReelHash(toHash([0x02, 0x02, 0xff, 0xfe, 0x01, 0x00, 101, 1]))).toBeNull();
+    // 截斷的 varint / 超過 5 bytes / 溢位 > 0x7FFFFFFF
+    expect(decodeSharedReelHash(toHash([0x02, 0x80]))).toBeNull();
+    expect(decodeSharedReelHash(toHash([0x02, 0x00, 0x01, 0x00, 0x81, 0x81, 0x81, 0x81, 0x81, 0x01, 1]))).toBeNull();
+    expect(decodeSharedReelHash(toHash([0x02, 0x00, 0x01, 0x00, 0xff, 0xff, 0xff, 0xff, 0x08, 1]))).toBeNull();
+  });
+
   it("createHighlightDrawer 分享唯讀模式不污染訪客 localStorage，複製到我的剪輯車不覆蓋既有微調", () => {
     const { body } = makeSharedTestDom();
     const storage = new MemoryStorage();

@@ -218,7 +218,7 @@ export interface HighlightsSeasonShardDataset {
   players: Record<string, HighlightPlayerBucket>;
 }
 
-/** 分享連播網址 Hash 載荷格式（#share_reel=<base64url>） */
+/** 分享連播網址 Hash 載荷輸入介面（編碼為 v2 無損精簡二進位 `#share_reel=<base64url>`，解碼向後相容 v1 JSON） */
 export interface SharedReelPayloadV1 {
   v: 1;
   t?: string;
