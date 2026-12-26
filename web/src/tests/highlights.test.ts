@@ -2,6 +2,11 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+  ADMIN_MODE_STORAGE_KEY,
+  clearAdminMode,
+  resolveAdminMode,
+} from "../core/admin-mode";
+import {
   CLOUD_REEL_WORKFLOW_URL,
   COLAB_REEL_NOTEBOOK_URL,
   HighlightsStore,
@@ -3391,5 +3396,353 @@ describe("手機觀看播放佇列縮放改善（Phase 1 縮放平移 / Phase 2 
     const match = css.match(/^\.inline-reel-stage\s*\{([^}]+)\}/m);
     expect(match).not.toBeNull();
     expect(match![1]!).toContain("scroll-margin-block-start:");
+  });
+});
+
+describe("線上管理員模式（?admin=1 / localStorage / 退出按鈕）", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  function makeAdminTestDom() {
+    class FakeNode {
+      parentNode: FakeElement | null = null;
+    }
+    class FakeText extends FakeNode {
+      constructor(public data: string) {
+        super();
+      }
+      get textContent(): string {
+        return this.data;
+      }
+    }
+    class FakeFragment extends FakeNode {
+      children: FakeNode[] = [];
+      append(...nodes: Array<FakeNode | string>): void {
+        for (const n of nodes) {
+          this.children.push(typeof n === "string" ? new FakeText(n) : n);
+        }
+      }
+    }
+    let activeEl: FakeElement | null = null;
+    class FakeElement extends FakeNode {
+      tagName: string;
+      id = "";
+      className = "";
+      type = "";
+      value = "";
+      placeholder = "";
+      checked = false;
+      disabled = false;
+      hidden = false;
+      open = false;
+      readOnly = false;
+      tabIndex = 0;
+      href = "";
+      target = "";
+      rel = "";
+      innerHTML = "";
+      returnValue = "";
+      dataset: Record<string, string> = {};
+      style: Record<string, string> = {};
+      attrs = new Map<string, string>();
+      children: FakeNode[] = [];
+      listeners = new Map<string, Array<(ev: Event) => void>>();
+
+      constructor(tag: string) {
+        super();
+        this.tagName = tag.toUpperCase();
+      }
+      get textContent(): string {
+        return this.children
+          .map((c) => (c instanceof FakeText || c instanceof FakeElement ? c.textContent : ""))
+          .join("");
+      }
+      set textContent(val: string) {
+        this.children = val ? [new FakeText(val)] : [];
+      }
+      setAttribute(k: string, v: string): void {
+        this.attrs.set(k, v);
+        if (k === "id") this.id = v;
+      }
+      getAttribute(k: string): string | null {
+        return this.attrs.get(k) ?? null;
+      }
+      removeAttribute(k: string): void {
+        this.attrs.delete(k);
+      }
+      append(...nodes: Array<FakeNode | string>): void {
+        for (const n of nodes) {
+          if (n instanceof FakeFragment) {
+            for (const fc of n.children) this.append(fc);
+          } else {
+            const node = typeof n === "string" ? new FakeText(n) : n;
+            node.parentNode = this;
+            this.children.push(node);
+          }
+        }
+      }
+      replaceChildren(...nodes: Array<FakeNode | string>): void {
+        this.children = [];
+        this.append(...nodes);
+      }
+      addEventListener(type: string, fn: (ev: Event) => void): void {
+        const list = this.listeners.get(type) ?? [];
+        list.push(fn);
+        this.listeners.set(type, list);
+      }
+      removeEventListener(type: string, fn: (ev: Event) => void): void {
+        const list = this.listeners.get(type);
+        if (!list) return;
+        this.listeners.set(
+          type,
+          list.filter((item) => item !== fn)
+        );
+      }
+      dispatch(type: string, extra: Record<string, unknown> = {}): void {
+        const ev = { type, target: this, preventDefault: vi.fn(), ...extra } as unknown as Event;
+        for (const fn of this.listeners.get(type) ?? []) {
+          fn(ev);
+        }
+      }
+      click(): void {
+        this.dispatch("click");
+      }
+      showModal(): void {
+        this.open = true;
+      }
+      close(): void {
+        this.open = false;
+        this.dispatch("close");
+      }
+      contains(target: unknown): boolean {
+        if (target === this) return true;
+        for (const c of this.children) {
+          if (c instanceof FakeElement && c.contains(target)) return true;
+        }
+        return false;
+      }
+      focus(): void {
+        activeEl = this;
+      }
+      findById(targetId: string): FakeElement | null {
+        if (this.id === targetId) return this;
+        for (const c of this.children) {
+          if (c instanceof FakeElement) {
+            const hit = c.findById(targetId);
+            if (hit) return hit;
+          }
+        }
+        return null;
+      }
+      queryAll(pred: (el: FakeElement) => boolean, out: FakeElement[] = []): FakeElement[] {
+        if (pred(this)) out.push(this);
+        for (const c of this.children) {
+          if (c instanceof FakeElement) c.queryAll(pred, out);
+        }
+        return out;
+      }
+    }
+
+    const body = new FakeElement("body");
+    vi.stubGlobal("document", {
+      get activeElement() {
+        return activeEl;
+      },
+      body,
+      createElement: (tag: string) => new FakeElement(tag),
+      createTextNode: (t: string) => new FakeText(t),
+      createDocumentFragment: () => new FakeFragment(),
+      getElementById: (id: string) => body.findById(id),
+      querySelector: () => null,
+    });
+    vi.stubGlobal("window", {
+      CommandEvent: class {},
+      setTimeout: globalThis.setTimeout.bind(globalThis),
+      clearTimeout: globalThis.clearTimeout.bind(globalThis),
+    });
+    vi.stubGlobal("HTMLElement", FakeElement);
+    vi.stubGlobal("HTMLButtonElement", FakeElement);
+    vi.stubGlobal("HTMLInputElement", FakeElement);
+    vi.stubGlobal("HTMLTextAreaElement", FakeElement);
+    vi.stubGlobal("HTMLDialogElement", { prototype: { closedBy: "" } });
+    vi.stubGlobal("Element", FakeElement);
+
+    return { body, getActiveElement: () => activeEl };
+  }
+
+  it("resolveAdminMode 支援 ?admin=1/true 寫入 localStorage、保留其他參數並清理網址", () => {
+    const storage = new MemoryStorage();
+    const replaced: string[] = [];
+
+    const state1 = resolveAdminMode({
+      search: "?tab=reel&admin=1&uid=foo",
+      storage,
+      isDev: false,
+      replaceUrl: (next) => replaced.push(next),
+    });
+    expect(state1).toEqual({
+      enabled: true,
+      canExit: true,
+      cleanedSearch: "?tab=reel&uid=foo",
+    });
+    expect(storage.getItem(ADMIN_MODE_STORAGE_KEY)).toBe("1");
+    expect(replaced).toEqual(["?tab=reel&uid=foo"]);
+
+    // 單獨 ?admin=true 清理後應為空字串
+    const replaced2: string[] = [];
+    const state2 = resolveAdminMode({
+      search: "?admin=true",
+      storage,
+      isDev: false,
+      replaceUrl: (next) => replaced2.push(next),
+    });
+    expect(state2).toEqual({ enabled: true, canExit: true, cleanedSearch: "" });
+    expect(replaced2).toEqual([""]);
+  });
+
+  it("resolveAdminMode 記憶還原、?admin=0/false 停用（含 dev）、無效值不改動及 storage 例外防呆", () => {
+    const storage = new MemoryStorage();
+    storage.setItem(ADMIN_MODE_STORAGE_KEY, "1");
+
+    // 後續無參數造訪應從 localStorage 還原
+    expect(resolveAdminMode({ search: "", storage, isDev: false })).toEqual({
+      enabled: true,
+      canExit: true,
+      cleanedSearch: null,
+    });
+
+    // 無效參數 ?admin=foo 不改動既有狀態
+    expect(resolveAdminMode({ search: "?admin=foo", storage, isDev: false })).toEqual({
+      enabled: true,
+      canExit: true,
+      cleanedSearch: null,
+    });
+
+    // ?admin=0 應清除 localStorage，即使 isDev=true 亦切為 false
+    const replaced: string[] = [];
+    expect(
+      resolveAdminMode({
+        search: "?tab=reel&admin=0",
+        storage,
+        isDev: true,
+        replaceUrl: (next) => replaced.push(next),
+      })
+    ).toEqual({ enabled: false, canExit: false, cleanedSearch: "?tab=reel" });
+    expect(storage.getItem(ADMIN_MODE_STORAGE_KEY)).toBeNull();
+    expect(replaced).toEqual(["?tab=reel"]);
+
+    // ?admin=false 亦能清除並停用
+    storage.setItem(ADMIN_MODE_STORAGE_KEY, "1");
+    expect(resolveAdminMode({ search: "?admin=false", storage, isDev: false })).toEqual({
+      enabled: false,
+      canExit: false,
+      cleanedSearch: "",
+    });
+    expect(storage.getItem(ADMIN_MODE_STORAGE_KEY)).toBeNull();
+
+    // 預設未啟用且 isDev=true：可顯示但不可顯示退出按鈕
+    expect(resolveAdminMode({ search: "", storage, isDev: true })).toEqual({
+      enabled: true,
+      canExit: false,
+      cleanedSearch: null,
+    });
+
+    // storage 拋例外時仍安全降級不拋錯
+    const brokenStorage: StorageLike = {
+      getItem: () => {
+        throw new Error("blocked");
+      },
+      setItem: () => {
+        throw new Error("blocked");
+      },
+      removeItem: () => {
+        throw new Error("blocked");
+      },
+    };
+    expect(resolveAdminMode({ search: "?admin=1", storage: brokenStorage, isDev: false })).toEqual({
+      enabled: true,
+      canExit: true,
+      cleanedSearch: "",
+    });
+    expect(resolveAdminMode({ search: "", storage: brokenStorage, isDev: false })).toEqual({
+      enabled: false,
+      canExit: false,
+      cleanedSearch: null,
+    });
+  });
+
+  it("clearAdminMode 清除 localStorage 標記並對例外防呆", () => {
+    const storage = new MemoryStorage();
+    storage.setItem(ADMIN_MODE_STORAGE_KEY, "1");
+    clearAdminMode(storage);
+    expect(storage.getItem(ADMIN_MODE_STORAGE_KEY)).toBeNull();
+
+    const brokenStorage: StorageLike = {
+      getItem: () => null,
+      setItem: () => {},
+      removeItem: () => {
+        throw new Error("blocked");
+      },
+    };
+    expect(() => clearAdminMode(brokenStorage)).not.toThrow();
+  });
+
+  it("createHighlightDrawer 退出管理員模式後即時切回隊友畫面、保留車內片段並維持焦點", () => {
+    const { body, getActiveElement } = makeAdminTestDom();
+    const store = new HighlightsStore({ storage: null });
+    store.hydrate(SAMPLE_DATASET);
+    store.addToCart(["101_PA01", "101_PA05"]);
+
+    const onExitAdminMode = vi.fn();
+    const drawer = createHighlightDrawer({
+      store,
+      enableCloudPublish: true,
+      canExitAdminMode: true,
+      onExitAdminMode,
+    });
+    const drawerEl = drawer.element as unknown as ReturnType<typeof makeAdminTestDom>["body"];
+    body.append(drawerEl);
+
+    // 啟用管理員模式時應顯示徽章、退出按鈕、雲端面板按鈕與 CLI 指令
+    expect(drawerEl.queryAll((el) => el.className.includes("reel-admin-badge"))).toHaveLength(1);
+    const exitBtn = drawerEl.queryAll((el) => el.className.includes("reel-admin-exit-btn"))[0]!;
+    expect(exitBtn.textContent).toBe("退出管理員模式");
+    expect(
+      drawerEl.queryAll((el) => el.tagName === "BUTTON" && el.textContent.includes("☁️ 雲端剪輯上傳 YT"))
+    ).toHaveLength(1);
+    expect(drawerEl.findById("reel-cli-command")).not.toBeNull();
+
+    // 點擊退出管理員模式
+    exitBtn.click();
+    expect(onExitAdminMode).toHaveBeenCalledTimes(1);
+
+    // 即時切換回隊友送件介面
+    expect(drawerEl.queryAll((el) => el.className.includes("reel-admin-badge"))).toHaveLength(0);
+    expect(drawerEl.queryAll((el) => el.className.includes("reel-admin-exit-btn"))).toHaveLength(0);
+    expect(
+      drawerEl.queryAll((el) => el.tagName === "BUTTON" && el.textContent.includes("☁️ 雲端剪輯上傳 YT"))
+    ).toHaveLength(0);
+    expect(drawerEl.findById("reel-cli-command")).toBeNull();
+    expect(
+      drawerEl.queryAll((el) => el.tagName === "BUTTON" && el.textContent.includes("複製精華配方（傳給管理員）"))
+    ).toHaveLength(1);
+
+    // 車內原本 2 球片段依然保留，且焦點安全移至抽屜剪輯車頁籤按鈕
+    expect(store.getCartCount()).toBe(2);
+    const active = getActiveElement();
+    expect(active).not.toBeNull();
+    expect(active!.getAttribute("role")).toBe("tab");
+    expect(active!.textContent).toContain("剪輯車");
+
+    // 純本機開發模式（canExitAdminMode: false）不顯示退出管理員模式按鈕
+    const devDrawer = createHighlightDrawer({
+      store,
+      enableCloudPublish: true,
+      canExitAdminMode: false,
+    });
+    const devEl = devDrawer.element as unknown as ReturnType<typeof makeAdminTestDom>["body"];
+    expect(devEl.queryAll((el) => el.className.includes("reel-admin-exit-btn"))).toHaveLength(0);
+    expect(devEl.queryAll((el) => el.className.includes("reel-admin-badge"))).toHaveLength(0);
   });
 });

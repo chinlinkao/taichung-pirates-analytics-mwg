@@ -26,7 +26,7 @@ import type {
   EffectiveClipPlayback,
   ResolvedHighlightClip,
 } from "../types/highlights";
-import { createReelCart } from "./reel-cart";
+import { createReelCart, type ReelCartController } from "./reel-cart";
 import type { ReelStageHandoff } from "./inline-reel-stage";
 import {
   bindDialogClosePause,
@@ -42,6 +42,8 @@ export type DrawerTabId = "queue" | "cart";
 export interface HighlightDrawerOptions {
   store: HighlightsStore;
   enableCloudPublish?: boolean;
+  canExitAdminMode?: boolean;
+  onExitAdminMode?: () => void;
   onSwitchToInlineStage?: (handoff: ReelStageHandoff) => void;
 }
 
@@ -756,22 +758,39 @@ export function createHighlightDrawer(
     }
   };
 
-  const cartPanelCtrl = createReelCart({
-    store,
-    enableCloudPublish: options.enableCloudPublish,
-    onPlayCart: (clips, startIndex = 0) => {
-      isSharedQueue = false;
-      sharedReadOnlyTrims = {};
-      sharedMissingCount = 0;
-      sharedStatusEl.textContent = "";
-      playerPanel.setTrimControlsHidden(false);
-      currentQueueTitle = "精華剪輯車連播";
-      titleEl.textContent = currentQueueTitle;
-      setActiveTab("queue");
-      playerPanel.playQueue(clips, startIndex, true);
-    },
-  });
-  cartInner.append(cartPanelCtrl.element);
+  let cartPanelCtrl!: ReelCartController;
+
+  const handleExitAdminMode = (): void => {
+    options.onExitAdminMode?.();
+    mountCartPanel(false, false);
+    cartTabBtn.focus();
+  };
+
+  const mountCartPanel = (cloudPublishEnabled: boolean, allowExit: boolean): void => {
+    cartPanelCtrl = createReelCart({
+      store,
+      enableCloudPublish: cloudPublishEnabled,
+      onExitAdminMode:
+        cloudPublishEnabled && allowExit ? handleExitAdminMode : undefined,
+      onPlayCart: (clips, startIndex = 0) => {
+        isSharedQueue = false;
+        sharedReadOnlyTrims = {};
+        sharedMissingCount = 0;
+        sharedStatusEl.textContent = "";
+        playerPanel.setTrimControlsHidden(false);
+        currentQueueTitle = "精華剪輯車連播";
+        titleEl.textContent = currentQueueTitle;
+        setActiveTab("queue");
+        playerPanel.playQueue(clips, startIndex, true);
+      },
+    });
+    cartInner.replaceChildren(cartPanelCtrl.element);
+  };
+
+  mountCartPanel(
+    options.enableCloudPublish ?? Boolean(import.meta.env?.DEV),
+    Boolean(options.canExitAdminMode)
+  );
 
   const tabBtns: Array<{ id: DrawerTabId; el: HTMLButtonElement }> = [
     { id: "queue", el: queueTabBtn },

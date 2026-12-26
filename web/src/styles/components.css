@@ -1895,6 +1895,26 @@ dialog.highlight-drawer[data-theater="true"] .drawer-tab-panel-inner {
   font-weight: 700;
 }
 
+.reel-cart-summary-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.reel-admin-badge {
+  border-color: var(--color-accent);
+  color: var(--color-accent-text);
+}
+
+.reel-admin-exit-btn {
+  min-inline-size: 24px;
+  min-block-size: 28px;
+  padding: 0.2rem 0.55rem;
+  font-size: 0.78rem;
+  color: var(--color-text-muted);
+}
+
 .reel-cart-actions {
   display: flex;
   flex-wrap: wrap;

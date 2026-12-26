@@ -38,6 +38,7 @@ export interface ReelCartOptions {
   store: HighlightsStore;
   onPlayCart: (clips: ResolvedHighlightClip[], startIndex?: number) => void;
   enableCloudPublish?: boolean;
+  onExitAdminMode?: () => void;
   getShareBaseUrl?: () => string;
 }
 
@@ -73,9 +74,25 @@ export function createReelCart(options: ReelCartOptions): ReelCartController {
   summaryRow.className = "reel-cart-summary";
   const summaryText = document.createElement("span");
   summaryText.className = "reel-cart-summary-text";
+  const summaryMeta = document.createElement("div");
+  summaryMeta.className = "reel-cart-summary-meta";
   const scopeBadge = document.createElement("span");
   scopeBadge.className = "tag-pill reel-scope-badge";
-  summaryRow.append(summaryText, scopeBadge);
+  summaryMeta.append(scopeBadge);
+  if (enableCloudPublish && options.onExitAdminMode) {
+    const adminBadge = document.createElement("span");
+    adminBadge.className = "tag-pill reel-admin-badge";
+    adminBadge.textContent = "管理員模式";
+    const exitAdminBtn = document.createElement("button");
+    exitAdminBtn.type = "button";
+    exitAdminBtn.className = "btn btn-ghost reel-admin-exit-btn";
+    exitAdminBtn.textContent = "退出管理員模式";
+    exitAdminBtn.addEventListener("click", () => {
+      options.onExitAdminMode?.();
+    });
+    summaryMeta.append(adminBadge, exitAdminBtn);
+  }
+  summaryRow.append(summaryText, summaryMeta);
 
   // 2. 操作按鈕列
   const cartActionRow = document.createElement("div");

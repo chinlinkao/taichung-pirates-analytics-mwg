@@ -26,6 +26,7 @@ import {
   getFilteredTeamIds,
 } from "./core/filters";
 import { HighlightsStore, decodeSharedReelHash } from "./core/highlights-store";
+import { clearAdminMode, initAdminModeFromWindow } from "./core/admin-mode";
 import { trackTabPageView } from "./core/analytics";
 import { AppStore } from "./core/store";
 import type { AppState, PiratesDataset, PlayerClipsDataset } from "./types/data";
@@ -125,6 +126,7 @@ function mountApp(
   dataset: PiratesDataset,
   preloadedHighlights?: { store: HighlightsStore; loadPromise: Promise<boolean> }
 ): void {
+  const adminMode = initAdminModeFromWindow(import.meta.env.DEV);
   let currentDataset = dataset;
   let currentIndex = createDatasetIndex(dataset);
   const store = new AppStore(dataset);
@@ -132,7 +134,11 @@ function mountApp(
   let inlineReelStage!: ReturnType<typeof createInlineReelStage>;
   const highlightDrawer = createHighlightDrawer({
     store: highlightsStore,
-    enableCloudPublish: import.meta.env.DEV,
+    enableCloudPublish: adminMode.enabled,
+    canExitAdminMode: adminMode.canExit,
+    onExitAdminMode: () => {
+      clearAdminMode();
+    },
     onSwitchToInlineStage: (handoff) => {
       inlineReelStage.open(handoff);
     },
