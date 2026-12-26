@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "updated_at": "2026-12-26T05:05:06Z",
+  "updated_at": "2026-12-26T05:34:59Z",
   "videos": {
     "ChHOF5wt_6A": {
       "video_id": "ChHOF5wt_6A",
@@ -2101,6 +2101,20 @@
       "match_date_hint": "2025-09-07",
       "part_label": null,
       "uploaded_at": "2026-12-26T05:05:06Z"
+    },
+    "oEbrIKffc3c": {
+      "video_id": "oEbrIKffc3c",
+      "drive_file_id": "1tUiJ_NLz1ePMpAXwMygVPTQ8WhX6O4-3",
+      "drive_file_name": "20250906_6813_VeisTbgo22g_【臺中U12_小聯盟】G4_台中擊速王牌_vs_台中小海盜(黑).mp4",
+      "parent_folder_name": "20250906_6813_VeisTbgo22g_【臺中U12_小聯盟】G4_台中擊速王牌_vs_台中小海盜(黑)",
+      "channel_id": "UCO1r585Go1bAsMtptACjEbw",
+      "title": "【2025秋季 U12】台中擊速王牌 vs 台中小海盜(黑) 賽事精華",
+      "url": "https://www.youtube.com/watch?v=oEbrIKffc3c",
+      "privacy_status": "unlisted",
+      "duration_sec": null,
+      "match_date_hint": "2025-09-06",
+      "part_label": null,
+      "uploaded_at": "2026-12-26T05:34:59Z"
     }
   }
 }

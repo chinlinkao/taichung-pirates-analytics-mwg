@@ -10,12 +10,38 @@
     "total_events": 78,
     "total_clips": 39,
     "linked_events": 39,
-    "error": 1,
-    "warning": 8,
+    "error": 0,
+    "warning": 6,
     "info": 0,
     "missing_clips": 0
   },
   "findings": [
+    {
+      "rule_id": "DUPLICATE_OR_STACKED_TIMESTAMP",
+      "severity": "warning",
+      "inning": 1,
+      "half_side": "TOP",
+      "event_index": 3,
+      "clip_ids": [
+        33698
+      ],
+      "title": "不同事件時間戳過近或堆疊",
+      "detail": "1局上 #03 (00:00) 與 #02 (00:00) 僅差 0s。",
+      "pipeline_hint": "檢查是否為同秒堆疊 (VLM / Scorebug 未區分相鄰打席) 或半局首投掛在首打席造成。"
+    },
+    {
+      "rule_id": "DUPLICATE_OR_STACKED_TIMESTAMP",
+      "severity": "warning",
+      "inning": 1,
+      "half_side": "TOP",
+      "event_index": 4,
+      "clip_ids": [
+        33704
+      ],
+      "title": "不同事件時間戳過近或堆疊",
+      "detail": "1局上 #04 (00:00) 與 #03 (00:00) 僅差 0s。",
+      "pipeline_hint": "檢查是否為同秒堆疊 (VLM / Scorebug 未區分相鄰打席) 或半局首投掛在首打席造成。"
+    },
     {
       "rule_id": "DUPLICATE_OR_STACKED_TIMESTAMP",
       "severity": "warning",
@@ -26,7 +52,7 @@
         33708
       ],
       "title": "不同事件時間戳過近或堆疊",
-      "detail": "1局上 #06 (17:02) 與 #04 (17:00) 僅差 2s。",
+      "detail": "1局上 #06 (00:00) 與 #04 (00:00) 僅差 0s。",
       "pipeline_hint": "檢查是否為同秒堆疊 (VLM / Scorebug 未區分相鄰打席) 或半局首投掛在首打席造成。"
     },
     {
@@ -39,7 +65,7 @@
         33714
       ],
       "title": "不同事件時間戳過近或堆疊",
-      "detail": "1局上 #08 (17:03) 與 #06 (17:02) 僅差 1s。",
+      "detail": "1局上 #08 (00:00) 與 #06 (00:00) 僅差 0s。",
       "pipeline_hint": "檢查是否為同秒堆疊 (VLM / Scorebug 未區分相鄰打席) 或半局首投掛在首打席造成。"
     },
     {
@@ -52,7 +78,7 @@
         33718
       ],
       "title": "不同事件時間戳過近或堆疊",
-      "detail": "1局上 #10 (17:05) 與 #08 (17:03) 僅差 2s。",
+      "detail": "1局上 #10 (00:00) 與 #08 (00:00) 僅差 0s。",
       "pipeline_hint": "檢查是否為同秒堆疊 (VLM / Scorebug 未區分相鄰打席) 或半局首投掛在首打席造成。"
     },
     {
@@ -65,73 +91,8 @@
         33722
       ],
       "title": "不同事件時間戳過近或堆疊",
-      "detail": "1局上 #11 (17:06) 與 #10 (17:05) 僅差 1s。",
+      "detail": "1局上 #11 (00:00) 與 #10 (00:00) 僅差 0s。",
       "pipeline_hint": "檢查是否為同秒堆疊 (VLM / Scorebug 未區分相鄰打席) 或半局首投掛在首打席造成。"
-    },
-    {
-      "rule_id": "DUPLICATE_OR_STACKED_TIMESTAMP",
-      "severity": "warning",
-      "inning": 1,
-      "half_side": "TOP",
-      "event_index": 13,
-      "clip_ids": [
-        33727
-      ],
-      "title": "不同事件時間戳過近或堆疊",
-      "detail": "1局上 #13 (17:08) 與 #11 (17:06) 僅差 2s。",
-      "pipeline_hint": "檢查是否為同秒堆疊 (VLM / Scorebug 未區分相鄰打席) 或半局首投掛在首打席造成。"
-    },
-    {
-      "rule_id": "DUPLICATE_OR_STACKED_TIMESTAMP",
-      "severity": "warning",
-      "inning": 1,
-      "half_side": "TOP",
-      "event_index": 14,
-      "clip_ids": [
-        35591
-      ],
-      "title": "不同事件時間戳過近或堆疊",
-      "detail": "1局上 #14 (17:09) 與 #13 (17:08) 僅差 1s。",
-      "pipeline_hint": "檢查是否為同秒堆疊 (VLM / Scorebug 未區分相鄰打席) 或半局首投掛在首打席造成。"
-    },
-    {
-      "rule_id": "DUPLICATE_OR_STACKED_TIMESTAMP",
-      "severity": "warning",
-      "inning": 1,
-      "half_side": "TOP",
-      "event_index": 17,
-      "clip_ids": [
-        33695
-      ],
-      "title": "不同事件時間戳過近或堆疊",
-      "detail": "1局上 #17 (17:11) 與 #14 (17:09) 僅差 2s。",
-      "pipeline_hint": "檢查是否為同秒堆疊 (VLM / Scorebug 未區分相鄰打席) 或半局首投掛在首打席造成。"
-    },
-    {
-      "rule_id": "DUPLICATE_OR_STACKED_TIMESTAMP",
-      "severity": "warning",
-      "inning": 1,
-      "half_side": "TOP",
-      "event_index": 20,
-      "clip_ids": [
-        33699
-      ],
-      "title": "不同事件時間戳過近或堆疊",
-      "detail": "1局上 #20 (17:19) 與 #17 (17:11) 僅差 8s。",
-      "pipeline_hint": "檢查是否為同秒堆疊 (VLM / Scorebug 未區分相鄰打席) 或半局首投掛在首打席造成。"
-    },
-    {
-      "rule_id": "TIME_REVERSAL",
-      "severity": "error",
-      "inning": 1,
-      "half_side": "BOT",
-      "event_index": 1,
-      "clip_ids": [
-        33702
-      ],
-      "title": "時間軸倒置異常",
-      "detail": "1局下 #01 (06:35) 早於較前事件 1局上 #20 (17:19) 達 644s。",
-      "pipeline_hint": "檢查 _sanitize_match_clips_monotonicity 與軌道 B/C 誤鎖相鄰相似姓名或幻覺句。"
     }
   ],
   "missing_clip_keys": [],
