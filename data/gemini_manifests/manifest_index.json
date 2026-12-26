@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "updated_at": "2026-12-26T14:04:59Z",
+  "updated_at": "2026-12-26T15:04:59Z",
   "files": {
     "1lLeU9v4Tv3PsG_AUMwXeEGQkLtufmCnT": {
       "drive_file_id": "1lLeU9v4Tv3PsG_AUMwXeEGQkLtufmCnT",
@@ -1432,6 +1432,15 @@
       "modified_time": "2026-12-26T13:53:37.633Z",
       "md5_checksum": "0d43b77bb5861f4f36cca28a159a314b",
       "synced_at": "2026-12-26T14:04:59Z"
+    },
+    "1UsbhFGpE0j_lMR01oMUt5qGN3wVnIAEO": {
+      "drive_file_id": "1UsbhFGpE0j_lMR01oMUt5qGN3wVnIAEO",
+      "video_id": "nz3Xv6SBzbo",
+      "parent_folder_name": "20250504_6333_nz3Xv6SBzbo_【臺中U10】G6_台中小海盜_vs_東海河馬",
+      "size_bytes": 95805,
+      "modified_time": "2026-12-26T14:51:49.593Z",
+      "md5_checksum": "70bccc8b51b00498315641cc3d1aa686",
+      "synced_at": "2026-12-26T15:04:59Z"
     }
   }
 }
