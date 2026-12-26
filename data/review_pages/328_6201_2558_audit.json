@@ -10,51 +10,12 @@
     "total_events": 81,
     "total_clips": 50,
     "linked_events": 42,
-    "error": 4,
-    "warning": 2,
+    "error": 0,
+    "warning": 0,
     "info": 4,
     "missing_clips": 0
   },
   "findings": [
-    {
-      "rule_id": "DUPLICATE_OR_STACKED_TIMESTAMP",
-      "severity": "warning",
-      "inning": 1,
-      "half_side": "BOT",
-      "event_index": 2,
-      "clip_ids": [
-        29235
-      ],
-      "title": "不同事件時間戳過近或堆疊",
-      "detail": "1局下 #02 (07:25) 與 #01 (07:33) 僅差 -8s。",
-      "pipeline_hint": "檢查是否為同秒堆疊 (VLM / Scorebug 未區分相鄰打席) 或半局首投掛在首打席造成。"
-    },
-    {
-      "rule_id": "TIME_REVERSAL",
-      "severity": "error",
-      "inning": 2,
-      "half_side": "TOP",
-      "event_index": 1,
-      "clip_ids": [
-        29241
-      ],
-      "title": "時間軸倒置異常",
-      "detail": "2局上 #01 (15:22) 早於較前事件 1局下 #11 (16:14) 達 52s。",
-      "pipeline_hint": "檢查 _sanitize_match_clips_monotonicity 與軌道 B/C 誤鎖相鄰相似姓名或幻覺句。"
-    },
-    {
-      "rule_id": "TIME_REVERSAL",
-      "severity": "error",
-      "inning": 3,
-      "half_side": "TOP",
-      "event_index": 1,
-      "clip_ids": [
-        29227
-      ],
-      "title": "時間軸倒置異常",
-      "detail": "3局上 #01 (21:47) 早於較前事件 2局下 #05 (30:04) 達 497s。",
-      "pipeline_hint": "檢查 _sanitize_match_clips_monotonicity 與軌道 B/C 誤鎖相鄰相似姓名或幻覺句。"
-    },
     {
       "rule_id": "MISSING_PIRATE_CLIP",
       "severity": "info",
@@ -78,33 +39,6 @@
       "pipeline_hint": "此類紀錄僅為官網文字未指名守備員（如跑者失誤或牽制），屬正常資訊標註。"
     },
     {
-      "rule_id": "DUPLICATE_OR_STACKED_TIMESTAMP",
-      "severity": "warning",
-      "inning": 3,
-      "half_side": "BOT",
-      "event_index": 8,
-      "clip_ids": [
-        29218,
-        29239
-      ],
-      "title": "不同事件時間戳過近或堆疊",
-      "detail": "3局下 #08 (45:21) 與 #05 (45:13) 僅差 8s。",
-      "pipeline_hint": "檢查是否為同秒堆疊 (VLM / Scorebug 未區分相鄰打席) 或半局首投掛在首打席造成。"
-    },
-    {
-      "rule_id": "TIME_REVERSAL",
-      "severity": "error",
-      "inning": 4,
-      "half_side": "TOP",
-      "event_index": 1,
-      "clip_ids": [
-        29206
-      ],
-      "title": "時間軸倒置異常",
-      "detail": "4局上 #01 (43:30) 早於較前事件 3局下 #08 (45:21) 達 111s。",
-      "pipeline_hint": "檢查 _sanitize_match_clips_monotonicity 與軌道 B/C 誤鎖相鄰相似姓名或幻覺句。"
-    },
-    {
       "rule_id": "MISSING_PIRATE_CLIP",
       "severity": "info",
       "inning": 4,
@@ -125,19 +59,6 @@
       "title": "官網未載明守備員，無法歸戶片段",
       "detail": "4局下 #13（壘上跑者王〇呈因守備失誤上到二壘）未寫明實際守備位置，依保守原則不猜測歸戶。",
       "pipeline_hint": "此類紀錄僅為官網文字未指名守備員（如跑者失誤或牽制），屬正常資訊標註。"
-    },
-    {
-      "rule_id": "TIME_REVERSAL",
-      "severity": "error",
-      "inning": 5,
-      "half_side": "TOP",
-      "event_index": 1,
-      "clip_ids": [
-        29221
-      ],
-      "title": "時間軸倒置異常",
-      "detail": "5局上 #01 (50:42) 早於較前事件 4局下 #20 (1:04:31) 達 829s。",
-      "pipeline_hint": "檢查 _sanitize_match_clips_monotonicity 與軌道 B/C 誤鎖相鄰相似姓名或幻覺句。"
     }
   ],
   "missing_clip_keys": [],
