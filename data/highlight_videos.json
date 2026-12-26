@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "updated_at": "2026-12-26T08:35:45Z",
+  "updated_at": "2026-12-26T09:35:15Z",
   "videos": {
     "ChHOF5wt_6A": {
       "video_id": "ChHOF5wt_6A",
@@ -2143,6 +2143,20 @@
       "match_date_hint": "2025-06-01",
       "part_label": null,
       "uploaded_at": "2026-12-26T08:35:45Z"
+    },
+    "ThByEAcPTVk": {
+      "video_id": "ThByEAcPTVk",
+      "drive_file_id": "1eD_Ez0-EVuEj2bColw2IwbnGbEKkqEL4",
+      "drive_file_name": "20250601_6447_ol_aeVcErCY_【臺中U10】G18_東海河馬_vs_台中小海盜.mp4",
+      "parent_folder_name": "20250601_6447_ol_aeVcErCY_【臺中U10】G18_東海河馬_vs_台中小海盜",
+      "channel_id": "UCO1r585Go1bAsMtptACjEbw",
+      "title": "【2025春季 U10】東海河馬 vs 台中小海盜 賽事精華",
+      "url": "https://www.youtube.com/watch?v=ThByEAcPTVk",
+      "privacy_status": "unlisted",
+      "duration_sec": null,
+      "match_date_hint": "2025-06-01",
+      "part_label": null,
+      "uploaded_at": "2026-12-26T09:35:15Z"
     }
   }
 }
