@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "updated_at": "2026-12-26T06:34:36Z",
+  "updated_at": "2026-12-26T07:34:38Z",
   "files": {
     "1lLeU9v4Tv3PsG_AUMwXeEGQkLtufmCnT": {
       "drive_file_id": "1lLeU9v4Tv3PsG_AUMwXeEGQkLtufmCnT",
@@ -1378,6 +1378,15 @@
       "modified_time": "2026-12-26T06:28:19.611Z",
       "md5_checksum": "40bcb36d4a96eee7f54ab8b711109950",
       "synced_at": "2026-12-26T06:34:36Z"
+    },
+    "1RaCylgXntIJLrZXyd53oU3QL8J4wfsd_": {
+      "drive_file_id": "1RaCylgXntIJLrZXyd53oU3QL8J4wfsd_",
+      "video_id": "Mdsg86xVmq8",
+      "parent_folder_name": "20250906_6810_Mdsg86xVmq8_【臺中U12_小聯盟】G1_台中小海盜(白)_vs_台中道奇",
+      "size_bytes": 86276,
+      "modified_time": "2026-12-26T07:06:25.742Z",
+      "md5_checksum": "a6ba17cfbc543f237d028ae748a593b9",
+      "synced_at": "2026-12-26T07:34:38Z"
     }
   }
 }
