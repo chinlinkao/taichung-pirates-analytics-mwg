@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "updated_at": "2026-12-26T21:35:53Z",
+  "updated_at": "2026-12-26T22:35:04Z",
   "videos": {
     "ChHOF5wt_6A": {
       "video_id": "ChHOF5wt_6A",
@@ -2283,6 +2283,20 @@
       "match_date_hint": "2025-04-13",
       "part_label": null,
       "uploaded_at": "2026-12-26T21:35:53Z"
+    },
+    "e8Zteyh4fGs": {
+      "video_id": "e8Zteyh4fGs",
+      "drive_file_id": "1VU5nowbjBJr3WcyP6oMWGQW9Z0mSRML4",
+      "drive_file_name": "20250413_6198_-lLfwT3iFlA_【臺中U12_小聯盟】G11_冒險者_vs_台中小海盜.mp4",
+      "parent_folder_name": "20250413_6198_-lLfwT3iFlA_【臺中U12_小聯盟】G11_冒險者_vs_台中小海盜",
+      "channel_id": "UCO1r585Go1bAsMtptACjEbw",
+      "title": "【2025春季 U12】冒險者 vs 台中小海盜 賽事精華",
+      "url": "https://www.youtube.com/watch?v=e8Zteyh4fGs",
+      "privacy_status": "unlisted",
+      "duration_sec": null,
+      "match_date_hint": "2025-04-13",
+      "part_label": null,
+      "uploaded_at": "2026-12-26T22:35:04Z"
     }
   }
 }
