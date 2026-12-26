@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-26T01:41:46Z",
+  "updated_at": "2026-12-26T03:46:21Z",
   "videos": {
     "-Onb2HuiG6M": {
       "video_id": "-Onb2HuiG6M",
@@ -464,6 +464,22 @@
       "part_label": null,
       "is_match_video": 0,
       "fetched_at": "2026-11-25T06:15:28Z"
+    },
+    "5z8fhfgcLlU": {
+      "video_id": "5z8fhfgcLlU",
+      "channel_id": "UCZBmgBnKf1GOFEGq1tMdJcg",
+      "channel_handle": "@就是棒-臺中桃園高雄",
+      "source_tab": "streams",
+      "title": "【臺中U10 小聯盟】G30 IT洲際虎 vs 台中小海盜白",
+      "url": "https://www.youtube.com/watch?v=5z8fhfgcLlU",
+      "duration_sec": null,
+      "is_live_content": 1,
+      "broadcast_start_utc": null,
+      "broadcast_date_iso": "2026-12-26",
+      "broadcast_time": null,
+      "part_label": null,
+      "is_match_video": 1,
+      "fetched_at": "2026-12-26T03:46:21Z"
     },
     "5zt1QykNFOI": {
       "video_id": "5zt1QykNFOI",
