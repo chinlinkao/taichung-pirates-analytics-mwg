@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "updated_at": "2026-12-26T20:04:43Z",
+  "updated_at": "2026-12-26T21:34:42Z",
   "files": {
     "1lLeU9v4Tv3PsG_AUMwXeEGQkLtufmCnT": {
       "drive_file_id": "1lLeU9v4Tv3PsG_AUMwXeEGQkLtufmCnT",
@@ -1468,6 +1468,15 @@
       "modified_time": "2026-12-26T19:42:31.282Z",
       "md5_checksum": "9e4e18f92daa6555f36489c9da3546ab",
       "synced_at": "2026-12-26T20:04:43Z"
+    },
+    "1e_eXsVjFlpLHdk4iRnMnVtfKaumirJo1": {
+      "drive_file_id": "1e_eXsVjFlpLHdk4iRnMnVtfKaumirJo1",
+      "video_id": "Kxrozp6L7sY",
+      "parent_folder_name": "20250413_6200_Kxrozp6L7sY_台中道奇_vs_台中小海盜",
+      "size_bytes": 87766,
+      "modified_time": "2026-12-26T21:12:35.203Z",
+      "md5_checksum": "cd17bbd109922be4c1e0f2d35972912c",
+      "synced_at": "2026-12-26T21:34:42Z"
     }
   }
 }
