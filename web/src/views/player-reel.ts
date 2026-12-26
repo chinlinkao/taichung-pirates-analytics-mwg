@@ -27,6 +27,7 @@ import type {
 
 export interface PlayerReelViewOptions {
   highlightsStore: HighlightsStore;
+  isAdminMode?: boolean;
   onSelectPlayer: (playerUid: string) => void;
   onOpenClipsQueue: (
     clips: ResolvedHighlightClip[],
@@ -39,6 +40,7 @@ export interface PlayerReelViewOptions {
 export interface PlayerReelViewController {
   element: HTMLElement;
   syncCartState: () => void;
+  setAdminMode: (enabled: boolean) => void;
   update: (
     dataset: PiratesDataset,
     teamIds: ReadonlySet<number>,
@@ -144,6 +146,7 @@ export function createPlayerReelView(
   options: PlayerReelViewOptions
 ): PlayerReelViewController {
   const { highlightsStore } = options;
+  let isAdminMode = Boolean(options.isAdminMode);
 
   const section = document.createElement("section");
   section.className = "section-stack";
@@ -434,8 +437,8 @@ export function createPlayerReelView(
 
     const uid = currentUid;
 
-    // 年度個人精華成片卡
-    const reels = highlightsStore.getPlayerReels(uid);
+    // 年度個人精華成片卡（僅管理員模式顯示）
+    const reels = isAdminMode ? highlightsStore.getPlayerReels(uid) : [];
     if (reels.length > 0) {
       reelsSection.hidden = false;
       const frag = document.createDocumentFragment();
@@ -719,6 +722,16 @@ export function createPlayerReelView(
   return {
     element: section,
     syncCartState,
+    setAdminMode: (enabled: boolean) => {
+      if (isAdminMode === enabled) return;
+      isAdminMode = enabled;
+      if (currentUid && highlightsStore.isAvailable()) {
+        renderPlayerContent();
+      } else {
+        reelsSection.hidden = true;
+        reelsGrid.replaceChildren();
+      }
+    },
     update: (dataset, _teamIds, selectedPlayerUid, index) => {
       openCartBtn.textContent = `🛒 開啟剪輯車 (${highlightsStore.getCartCount()})`;
 

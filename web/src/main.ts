@@ -132,12 +132,14 @@ function mountApp(
   const store = new AppStore(dataset);
   const highlightsStore = preloadedHighlights?.store ?? new HighlightsStore();
   let inlineReelStage!: ReturnType<typeof createInlineReelStage>;
+  let playerReelView!: ReturnType<typeof createPlayerReelView>;
   const highlightDrawer = createHighlightDrawer({
     store: highlightsStore,
     enableCloudPublish: adminMode.enabled,
     canExitAdminMode: adminMode.canExit,
     onExitAdminMode: () => {
       clearAdminMode();
+      playerReelView?.setAdminMode(false);
     },
     onSwitchToInlineStage: (handoff) => {
       inlineReelStage.open(handoff);
@@ -200,8 +202,9 @@ function mountApp(
       });
     },
   });
-  const playerReelView = createPlayerReelView({
+  playerReelView = createPlayerReelView({
     highlightsStore,
+    isAdminMode: adminMode.enabled,
     onSelectPlayer: (playerUid) => {
       store.setState({ selectedPlayerUid: playerUid });
     },
