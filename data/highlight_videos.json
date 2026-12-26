@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "updated_at": "2026-12-26T10:02:22Z",
+  "updated_at": "2026-12-26T11:05:00Z",
   "videos": {
     "ChHOF5wt_6A": {
       "video_id": "ChHOF5wt_6A",
@@ -2171,6 +2171,20 @@
       "match_date_hint": "2025-05-24",
       "part_label": null,
       "uploaded_at": "2026-12-26T10:02:22Z"
+    },
+    "acWRQyULc9E": {
+      "video_id": "acWRQyULc9E",
+      "drive_file_id": "1mT6rO0aBmtmbD--_CGTITVcC816HOBEL",
+      "drive_file_name": "20250524_6396_Nc0CRnLsYRk_【臺中U12_小聯盟】G7_台中小海盜_vs_種子棒球學校.mp4",
+      "parent_folder_name": "20250524_6396_Nc0CRnLsYRk_【臺中U12_小聯盟】G7_台中小海盜_vs_種子棒球學校",
+      "channel_id": "UCO1r585Go1bAsMtptACjEbw",
+      "title": "【2025春季 U12】台中小海盜 vs 種子棒球學校 賽事精華",
+      "url": "https://www.youtube.com/watch?v=acWRQyULc9E",
+      "privacy_status": "unlisted",
+      "duration_sec": null,
+      "match_date_hint": "2025-05-24",
+      "part_label": null,
+      "uploaded_at": "2026-12-26T11:05:00Z"
     }
   }
 }
