@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "updated_at": "2026-12-26T05:34:33Z",
+  "updated_at": "2026-12-26T06:34:36Z",
   "files": {
     "1lLeU9v4Tv3PsG_AUMwXeEGQkLtufmCnT": {
       "drive_file_id": "1lLeU9v4Tv3PsG_AUMwXeEGQkLtufmCnT",
@@ -1369,6 +1369,15 @@
       "modified_time": "2026-12-26T05:26:05.044Z",
       "md5_checksum": "d7df5b8f583fb3786591978f1d296d14",
       "synced_at": "2026-12-26T05:34:33Z"
+    },
+    "1rws9_52mb0mJMMZoryURVHjlJw6dc-3i": {
+      "drive_file_id": "1rws9_52mb0mJMMZoryURVHjlJw6dc-3i",
+      "video_id": "xvN_OMqXi_A",
+      "parent_folder_name": "20250906_6812_xvN_OMqXi_A_【臺中U12_小聯盟】G3_北勢雷爵_vs_台中小海盜(白)",
+      "size_bytes": 98490,
+      "modified_time": "2026-12-26T06:28:19.611Z",
+      "md5_checksum": "40bcb36d4a96eee7f54ab8b711109950",
+      "synced_at": "2026-12-26T06:34:36Z"
     }
   }
 }

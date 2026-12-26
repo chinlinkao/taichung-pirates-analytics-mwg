@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "updated_at": "2026-12-26T05:34:59Z",
+  "updated_at": "2026-12-26T06:34:58Z",
   "videos": {
     "ChHOF5wt_6A": {
       "video_id": "ChHOF5wt_6A",
@@ -2115,6 +2115,20 @@
       "match_date_hint": "2025-09-06",
       "part_label": null,
       "uploaded_at": "2026-12-26T05:34:59Z"
+    },
+    "HqLzUWk8Tfc": {
+      "video_id": "HqLzUWk8Tfc",
+      "drive_file_id": "1kvWNF7csuSRAkzM-2HbNnp5cPvG_n9ea",
+      "drive_file_name": "20250906_6812_xvN_OMqXi_A_【臺中U12_小聯盟】G3_北勢雷爵_vs_台中小海盜(白).mp4",
+      "parent_folder_name": "20250906_6812_xvN_OMqXi_A_【臺中U12_小聯盟】G3_北勢雷爵_vs_台中小海盜(白)",
+      "channel_id": "UCO1r585Go1bAsMtptACjEbw",
+      "title": "【2025秋季 U12】北勢雷爵 vs 台中小海盜(白) 賽事精華",
+      "url": "https://www.youtube.com/watch?v=HqLzUWk8Tfc",
+      "privacy_status": "unlisted",
+      "duration_sec": null,
+      "match_date_hint": "2025-09-06",
+      "part_label": null,
+      "uploaded_at": "2026-12-26T06:34:58Z"
     }
   }
 }
