@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-26T03:46:21Z",
+  "updated_at": "2026-12-26T07:49:53Z",
   "videos": {
     "-Onb2HuiG6M": {
       "video_id": "-Onb2HuiG6M",
@@ -454,7 +454,7 @@
       "channel_id": "UCPV6fPtF1DjGid4uxduEgYA",
       "channel_handle": "@justbestgames6021",
       "source_tab": "videos",
-      "title": "【臺中U8】G5 MVP #93(台中小海盜黑)&G7 SVP #44(台中小海盜黑)",
+      "title": "【臺中U8】G5 MVP #93(台中小海盜黑)&G7 MVP #44(台中小海盜黑)",
       "url": "https://www.youtube.com/watch?v=5sHLpedCPXU",
       "duration_sec": 53,
       "is_live_content": null,
@@ -472,7 +472,7 @@
       "source_tab": "streams",
       "title": "【臺中U10 小聯盟】G30 IT洲際虎 vs 台中小海盜白",
       "url": "https://www.youtube.com/watch?v=5z8fhfgcLlU",
-      "duration_sec": null,
+      "duration_sec": 4811,
       "is_live_content": 1,
       "broadcast_start_utc": null,
       "broadcast_date_iso": "2026-12-26",
