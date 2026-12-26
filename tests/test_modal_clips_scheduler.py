@@ -273,6 +273,11 @@ def test_execute_gpu_clips_job_pushes_back_caches_and_cleans_up_even_on_error(
 
     assert commit_calls == 1
 
+    # 檢查 clone 後有透過 state_store.py 拉取 db 與 durations 快照
+    state_pull_cmds = [c for c in recorded_cmds if len(c) >= 3 and c[2] == "scripts/state_store.py"]
+    assert len(state_pull_cmds) == 1
+    assert "pull" in state_pull_cmds[0] and "db,durations" in state_pull_cmds[0]
+
     # 檢查有傳入正確參數給 cloud_clips_update.py
     ccu_cmds = [c for c in recorded_cmds if len(c) >= 3 and c[2] == "scripts/cloud_clips_update.py"]
     assert len(ccu_cmds) == 1

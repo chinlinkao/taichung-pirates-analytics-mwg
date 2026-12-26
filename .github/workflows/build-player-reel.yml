@@ -70,6 +70,11 @@ jobs:
             requirements-crawler.txt
             requirements-highlights.txt
 
+      - name: 拉取最新狀態快照 (pirates.db 與時長側車)
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python -u scripts/state_store.py pull --assets db,durations
+
       - name: 安裝系統工具與繁體中文字型（ffmpeg / fonts-noto-cjk）
         run: sudo apt-get update && sudo apt-get install -y ffmpeg fonts-noto-cjk
 

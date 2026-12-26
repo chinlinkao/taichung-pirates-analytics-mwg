@@ -354,7 +354,7 @@ def build_git_stage_targets(
 ) -> list[str]:
     """建立精準 git add 白名單，絕不納入快取、暫存檔或憑證。"""
     targets = [
-        "data/pirates.db",
+        "data/pipeline_state.json",
         "web/public/data/player-clips.json",
         "web/public/data/pirates.json",
     ]
@@ -1516,7 +1516,7 @@ def check_remote_conflict_before_push(
 
     remote_changed = [line.strip() for line in diff_res.stdout.splitlines() if line.strip()]
     protected_set = set(protected_paths)
-    protected_set.add("data/pirates.db")
+    protected_set.add("data/pipeline_state.json")
 
     conflicts: list[str] = []
     for path_str in remote_changed:
@@ -1528,7 +1528,7 @@ def check_remote_conflict_before_push(
     if conflicts:
         return False, (
             f"偵測到執行期間 {remote}/{branch} 已更新衝突檔案（{', '.join(sorted(set(conflicts)))}），"
-            "為避免二進位資料庫衝突已中止本次推送。所有快取與結果已安全備份於 Google Drive，請重新執行即可快速完成合併。"
+            "為避免狀態指標與資料庫快照併發衝突已中止本次推送。所有快取與結果已安全備份於 Google Drive，請重新執行即可快速完成合併。"
         )
 
     rebase_res = _run_subprocess(
@@ -1660,7 +1660,7 @@ def run_cloud_clips_update(config: CloudUpdateConfig) -> CloudUpdateResult:
                         "status",
                         "--porcelain",
                         "--",
-                        "data/pirates.db",
+                        "data/pipeline_state.json",
                         "web/public/data/player-clips.json",
                         "web/public/data/pirates.json",
                         "web/public/gameday",
@@ -1699,6 +1699,36 @@ def run_cloud_clips_update(config: CloudUpdateConfig) -> CloudUpdateResult:
                             raise RuntimeError(f"git pull --rebase {config.remote} {config.branch} 失敗。")
                 else:
                     _emit("[步驟 1/5] 略過 git pull --rebase。", logger, secrets)
+                state_env = {**git_env, **({"GITHUB_PAT": token} if has_token else {})}
+                state_pointer_path = repo_root / "data" / "pipeline_state.json"
+                should_pull_state = (
+                    not config.dry_run
+                    and state_pointer_path.is_file()
+                    and (
+                        (config.auto_git_push and not config.skip_git_pull)
+                        or not db_path.is_file()
+                    )
+                )
+                if should_pull_state:
+                    _emit("[步驟 1/5] 正在透過 state_store.py 拉取最新狀態快照 (db, durations)...", logger, secrets)
+                    state_pull_res = _run_subprocess(
+                        [
+                            config.python_exe,
+                            "-u",
+                            "scripts/state_store.py",
+                            "--repo-root",
+                            str(repo_root),
+                            "pull",
+                            "--assets",
+                            "db,durations",
+                        ],
+                        cwd=repo_root,
+                        extra_env=state_env,
+                        stream=True,
+                        secrets=secrets,
+                    )
+                    if state_pull_res.returncode != 0:
+                        raise RuntimeError(f"拉取最新狀態快照失敗（exit code {state_pull_res.returncode}）")
                 step_timings["step1_git_sync_sec"] = round(time.perf_counter() - t_step1, 2)
 
                 head_res = _run_subprocess(
@@ -1732,7 +1762,6 @@ def run_cloud_clips_update(config: CloudUpdateConfig) -> CloudUpdateResult:
                     )
                     return r.returncode == 0 and len(r.stdout.strip()) > 0
 
-                clean_db_before = is_path_clean("data/pirates.db")
                 clean_clips_before = is_path_clean("web/public/data/player-clips.json")
                 clean_pirates_before = is_path_clean("web/public/data/pirates.json")
                 before_clips_snap = normalize_clips_snapshot(clips_json_path)
@@ -2042,8 +2071,6 @@ def run_cloud_clips_update(config: CloudUpdateConfig) -> CloudUpdateResult:
                 ):
                     _emit("  - 比對結果：無新增或異動的球員影片片段與 GameDay 網頁。", logger, secrets)
                     restore_targets: list[str] = []
-                    if clean_db_before:
-                        restore_targets.append("data/pirates.db")
                     if clean_clips_before:
                         restore_targets.append("web/public/data/player-clips.json")
                     if clean_pirates_before:
@@ -2142,6 +2169,35 @@ def run_cloud_clips_update(config: CloudUpdateConfig) -> CloudUpdateResult:
                         archived_files=archived,
                         step_timings=step_timings,
                     )
+
+                if state_pointer_path.is_file():
+                    _emit("[步驟 5/5] 正在透過 state_store.py 推送更新後之資料庫快照至 GitHub Releases...", logger, secrets)
+                    state_push_res = _run_subprocess(
+                        [
+                            config.python_exe,
+                            "-u",
+                            "scripts/state_store.py",
+                            "--repo-root",
+                            str(repo_root),
+                            "push",
+                            "--assets",
+                            "db",
+                            "--source",
+                            "cloud-clips-update",
+                        ],
+                        cwd=repo_root,
+                        extra_env=state_env,
+                        stream=True,
+                        secrets=secrets,
+                    )
+                    if state_push_res.returncode == 5:
+                        raise RuntimeError(
+                            "偵測到遠端狀態快照併發衝突 (Exit 5)：遠端 main 已更新資料庫版本，已中止推送（結果已安全備份於 Google Drive）。"
+                        )
+                    if state_push_res.returncode != 0:
+                        raise RuntimeError(
+                            f"state_store.py push 失敗（exit code {state_push_res.returncode}），已中止推送（結果已安全備份於 Google Drive）。"
+                        )
 
                 stage_targets = build_git_stage_targets(
                     repo_root,

@@ -73,6 +73,7 @@ def run_pipeline(
     force: bool = False,
     yt_full: bool = False,
     skip_youtube: bool = False,
+    auto_pull_state: bool = False,
     db_path: Path | str = DEFAULT_DB_PATH,
     json_output: Path | str = DEFAULT_OUTPUT_PATH,
 ) -> bool:
@@ -80,6 +81,30 @@ def run_pipeline(
     print("=" * 60)
     print("【台中小海盜棒球數據管線】啟動")
     print("=" * 60)
+
+    repo_root = Path(__file__).resolve().parent
+    resolved_db = Path(db_path)
+    if (
+        not resolved_db.exists()
+        and resolved_db.resolve() == (repo_root / DEFAULT_DB_PATH).resolve()
+        and (repo_root / "data" / "pipeline_state.json").is_file()
+    ):
+        if auto_pull_state:
+            print("\n>>> [前置] 偵測到本機缺少 data/pirates.db，正在自動拉取最新狀態快照...")
+            from scripts.state_store import StateStoreError, pull_state_assets
+
+            try:
+                pull_state_assets(repo_root, assets=("db",))
+            except StateStoreError as exc:
+                print(f"[FATAL] 自動拉取狀態快照失敗：{exc}")
+                return False
+        else:
+            print(
+                "[FATAL] 找不到本機資料庫 data/pirates.db（自 ADR-01 起已卸載至 GitHub Releases）。"
+                "請先執行：.venv\\Scripts\\python.exe scripts/state_store.py pull --assets db,durations"
+                "（或加上 --auto-pull-state）"
+            )
+            return False
 
     # 0. 自動探索新賽事 (若指定 --discover)
     if discover:
@@ -140,6 +165,11 @@ def main():
     parser.add_argument("--force", action="store_true", help="強制重新下載所有頁面快取")
     parser.add_argument("--yt-full", action="store_true", help="完整掃描 YouTube 兩頻道歷史海盜影片")
     parser.add_argument("--skip-youtube", action="store_true", help="跳過 YouTube 網路同步，僅使用本地快取配對")
+    parser.add_argument(
+        "--auto-pull-state",
+        action="store_true",
+        help="若本機缺少 data/pirates.db，啟動時自動自 GitHub Releases 拉取最新狀態快照",
+    )
     parser.add_argument("--db", type=str, default=str(DEFAULT_DB_PATH), help="指定 SQLite 資料庫路徑")
     parser.add_argument(
         "--json-output",
@@ -158,6 +188,7 @@ def main():
         force=args.force,
         yt_full=args.yt_full,
         skip_youtube=args.skip_youtube,
+        auto_pull_state=args.auto_pull_state,
         db_path=args.db,
         json_output=args.json_output,
     )

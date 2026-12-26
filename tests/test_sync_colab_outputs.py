@@ -428,3 +428,10 @@ def test_matches_decrease_warning(tmp_path: Path) -> None:
     assert db_res.backup_path is not None and db_res.backup_path.is_file()
     assert db_res.warning is not None
     assert "少於本機舊檔" in db_res.warning
+
+    from scripts.sync_colab_outputs import format_sync_report
+
+    text = format_sync_report(report)
+    assert "scripts/state_store.py push --assets db" in text
+    assert "data/pipeline_state.json" in text
+    assert "勿提交 data/pirates.db" in text

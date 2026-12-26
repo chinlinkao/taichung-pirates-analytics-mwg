@@ -56,7 +56,9 @@ def _open_readonly_db(db_path: Path) -> sqlite3.Connection:
     """以唯讀模式開啟 SQLite 資料庫並開啟外鍵約束。"""
     resolved = Path(db_path).resolve()
     if not resolved.is_file():
-        raise FileNotFoundError(f"找不到資料庫檔案：{resolved}")
+        raise FileNotFoundError(
+            f"找不到資料庫檔案：{resolved}（請先執行：python scripts/state_store.py pull --assets db）"
+        )
     conn = sqlite3.connect(f"{resolved.as_uri()}?mode=ro", uri=True)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON;")

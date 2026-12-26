@@ -62,6 +62,11 @@ jobs:
             requirements-crawler.txt
             requirements-highlights.txt
 
+      - name: 拉取最新狀態快照 (pirates.db 與時長側車)
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python -u scripts/state_store.py pull --assets db,durations
+
       - name: 安裝爬蟲、精華同步與管線依賴
         run: pip install -r requirements-crawler.txt -r requirements-highlights.txt
 
@@ -268,7 +273,6 @@ jobs:
                       "git",
                       "checkout",
                       "--",
-                      "data/pirates.db",
                       "web/public/data/pirates.json",
                       "web/public/data/player-clips.json",
                       "data/youtube_videos.json",
@@ -286,7 +290,7 @@ jobs:
               write_output("data_changed", "false")
           EOF
 
-      - name: Shadow Mode 推送狀態快照至 GitHub Releases
+      - name: 推送更新後之狀態快照至 GitHub Releases
         if: steps.detect.outputs.data_changed == 'true'
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -298,10 +302,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -- "data/pirates.db" "data/海盜隊網頁標題.csv" "web/public/data/pirates.json" "web/public/data/player-clips.json" "data/youtube_videos.json" "data/youtube_match_mapping_report.csv" "data/highlight_match_mapping_report.csv"
-          if [ -f "data/pipeline_state.json" ]; then
-            git add -- "data/pipeline_state.json"
-          fi
+          git add -- "data/pipeline_state.json" "data/海盜隊網頁標題.csv" "web/public/data/pirates.json" "web/public/data/player-clips.json" "data/youtube_videos.json" "data/youtube_match_mapping_report.csv" "data/highlight_match_mapping_report.csv"
           if [ -d "data/gemini_manifests" ]; then
             git add -- "data/gemini_manifests"
           fi

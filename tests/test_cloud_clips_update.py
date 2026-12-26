@@ -121,12 +121,35 @@ def _setup_bare_and_local_repo(tmp_path: Path) -> tuple[Path, Path, Path]:
                 "data/scorebug_cache/",
                 "data/vlm_cache/",
                 "data/cookies.txt",
+                "data/pirates.db",
+                "data/pirates.db-wal",
+                "data/pirates.db-shm",
+                "!data/pipeline_state.json",
             ]
         )
         + "\n",
         encoding="utf-8",
     )
     _init_minimal_valid_db(local_repo / "data" / "pirates.db")
+    (local_repo / "data" / "pipeline_state.json").write_text(
+        json.dumps(
+            {
+                "schema_version": "1.0",
+                "revision": 1,
+                "assets": {
+                    "db": {
+                        "local_path": "data/pirates.db",
+                        "asset_name": "pirates-r000001-00000000.db.gz",
+                        "raw_sha256": "00",
+                    }
+                },
+            },
+            ensure_ascii=False,
+            indent=2,
+        )
+        + "\n",
+        encoding="utf-8",
+    )
     (local_repo / "data" / "player_clip_overrides.csv").write_text(
         "match_id,player_uid,clip_type,inning,half_side,event_index,video_id,start_sec,note\n",
         encoding="utf-8-sig",
@@ -229,7 +252,7 @@ def test_build_git_stage_targets_whitelist(tmp_path: Path) -> None:
 
     base = ccu.build_git_stage_targets(repo, include_data_sync_files=False)
     assert base == [
-        "data/pirates.db",
+        "data/pipeline_state.json",
         "web/public/data/player-clips.json",
         "web/public/data/pirates.json",
         "web/public/gameday",
@@ -280,6 +303,8 @@ def test_run_cloud_clips_update_no_changes_restores_timestamps(tmp_path: Path) -
                     _make_pirates_json("2026-12-05T23:59:59Z", 1),
                     encoding="utf-8",
                 )
+            elif script == "scripts/state_store.py":
+                return subprocess.CompletedProcess(cmd, 0, '{"status":"skipped"}', "")
             return subprocess.CompletedProcess(cmd, 0, "", "")
         return subprocess.run(cmd, cwd=str(cwd), env={**os.environ, **(extra_env or {})}, capture_output=True, text=True)
 
@@ -326,6 +351,14 @@ def test_run_cloud_clips_update_pushes_substantive_changes_and_backs_up_drive(tm
                     _make_pirates_json("2026-12-05T10:00:00Z", 1),
                     encoding="utf-8",
                 )
+            elif script == "scripts/state_store.py" and "push" in cmd:
+                ptr = cwd / "data" / "pipeline_state.json"
+                data = json.loads(ptr.read_text(encoding="utf-8"))
+                data["revision"] = int(data.get("revision", 1)) + 1
+                ptr.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+                return subprocess.CompletedProcess(cmd, 0, '{"status":"ok","revision":2}', "")
+            elif script == "scripts/state_store.py":
+                return subprocess.CompletedProcess(cmd, 0, '{"status":"skipped"}', "")
             return subprocess.CompletedProcess(cmd, 0, "", "")
         return subprocess.run(cmd, cwd=str(cwd), env={**os.environ, **(extra_env or {})}, capture_output=True, text=True)
 
@@ -378,12 +411,12 @@ def test_run_cloud_clips_update_aborts_push_on_concurrent_remote_db_update(tmp_p
                 conn.execute("UPDATE player_video_clips SET start_sec = 199 WHERE id = 1")
                 conn.commit()
                 conn.close()
-                # 模擬遠端此時同步推送了新賽果 DB
-                conn2 = sqlite3.connect(other_clone / "data/pirates.db")
-                conn2.execute("INSERT INTO matches (id, match_date_iso) VALUES (2, '2026-12-05')")
-                conn2.commit()
-                conn2.close()
-                _git(other_clone, "add", "data/pirates.db")
+                # 模擬遠端此時同步推送了新狀態指標檔（ADR-01）
+                ptr2 = other_clone / "data" / "pipeline_state.json"
+                data2 = json.loads(ptr2.read_text(encoding="utf-8"))
+                data2["revision"] = 9
+                ptr2.write_text(json.dumps(data2, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+                _git(other_clone, "add", "data/pipeline_state.json")
                 _git(other_clone, "commit", "-m", "chore(data): remote daily sync")
                 _git(other_clone, "push", "origin", "main")
             elif script == "src/export_clips_json.py":
@@ -396,6 +429,10 @@ def test_run_cloud_clips_update_aborts_push_on_concurrent_remote_db_update(tmp_p
                     _make_pirates_json("2026-12-05T10:00:00Z", 1),
                     encoding="utf-8",
                 )
+            elif script == "scripts/state_store.py" and "push" in cmd:
+                return subprocess.CompletedProcess(cmd, 5, "", "state conflict")
+            elif script == "scripts/state_store.py":
+                return subprocess.CompletedProcess(cmd, 0, '{"status":"skipped"}', "")
             return subprocess.CompletedProcess(cmd, 0, "", "")
         return subprocess.run(cmd, cwd=str(cwd), env={**os.environ, **(extra_env or {})}, capture_output=True, text=True)
 
@@ -412,7 +449,7 @@ def test_run_cloud_clips_update_aborts_push_on_concurrent_remote_db_update(tmp_p
         mock.patch("scripts.cloud_clips_update.setup_drive_cache_symlinks", return_value={}),
         mock.patch("scripts.cloud_clips_update._run_subprocess", side_effect=fake_run),
     ):
-        with pytest.raises(RuntimeError, match="二進位資料庫衝突"):
+        with pytest.raises(RuntimeError, match="併發衝突"):
             ccu.run_cloud_clips_update(cfg)
 
     # 遠端應該維持 Actions Bot 的提交，未被強推覆蓋；且 Drive 備份已保留
@@ -740,6 +777,8 @@ def test_log_file_persistence_and_secret_redaction(tmp_path: Path) -> None:
     real_run = ccu._run_subprocess
 
     def fake_run(cmd: list[str], *, cwd: Path, extra_env: Any = None, stream: bool = True, secrets: Any = ()):
+        if len(cmd) >= 3 and cmd[2] == "scripts/state_store.py":
+            return subprocess.CompletedProcess(cmd, 0, '{"status":"skipped"}', "")
         if len(cmd) >= 2 and cmd[0] == "git" and "pull" in cmd:
             return real_run(
                 [

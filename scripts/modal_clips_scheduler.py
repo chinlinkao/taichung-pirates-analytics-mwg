@@ -4,7 +4,7 @@
 1. 階段一（CPU 守門函式 `dispatch_daily_clips_sync`，每日台灣時間 09:50 執行）：
    - 僅耗費 cpu=1.0（數秒結束），透過 rclone lsjson 列出 Google Drive `yt_daily_job/cloud_sync_upload`
      與 `pirates_baseball/data/{video_timelines,transcripts}` 檔名清單（0 MB 影片下載），
-     搭配 origin/main 最新 `data/pirates.db` 判斷是否有新片或剛補齊官網文字之場次。
+     搭配 origin/main 最新 `data/pipeline_state.json` 拉取之 `data/pirates.db` 判斷是否有新片或剛補齊官網文字之場次。
    - 若無任何待處理工作，直接結束不啟動 GPU（接近 $0 成本）。
 2. 階段二（按需 GPU Worker `run_gpu_clips_worker`，配置 L4 GPU + Modal Volume `/vol`）：
    - 僅拉取本次真正需要的 Muse MP4 至本機暫存，並增量同步 Drive 快取至 `/vol/drive_mirror/data`。
@@ -592,6 +592,11 @@ def execute_dispatcher_job(
             ["git", "clone", "--depth", "1", "--branch", REPO_BRANCH, REPO_URL, str(repo_dir)],
             secrets=secrets,
         )
+        _run_cmd(
+            [sys.executable, "-u", "scripts/state_store.py", "--repo-root", str(repo_dir), "pull", "--assets", "db"],
+            cwd=repo_dir,
+            secrets=secrets,
+        )
         db_path = repo_dir / "data" / "pirates.db"
         known_vids = _load_known_video_ids_ro(db_path)
 
@@ -722,6 +727,12 @@ def execute_gpu_clips_job(
         print("[GPU Worker 3/4] 正在檢出完整 Git 工作區...", flush=True)
         _run_cmd(
             ["git", "clone", "-b", REPO_BRANCH, REPO_URL, str(ws_dir)],
+            secrets=secrets,
+            stream=True,
+        )
+        _run_cmd(
+            [sys.executable, "-u", "scripts/state_store.py", "--repo-root", str(ws_dir), "pull", "--assets", "db,durations"],
+            cwd=ws_dir,
             secrets=secrets,
             stream=True,
         )
@@ -942,6 +953,11 @@ if modal is not None:
             try:
                 ws_dir = work_dir / "workspace"
                 _run_cmd(["git", "clone", "-b", REPO_BRANCH, REPO_URL, str(ws_dir)], stream=True)
+                _run_cmd(
+                    [sys.executable, "-u", "scripts/state_store.py", "--repo-root", str(ws_dir), "pull", "--assets", "db,durations"],
+                    cwd=ws_dir,
+                    stream=True,
+                )
                 _run_cmd(
                     [
                         sys.executable,

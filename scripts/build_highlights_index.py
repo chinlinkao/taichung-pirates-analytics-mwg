@@ -90,7 +90,9 @@ def _atomic_write_text(path: Path, content: str, encoding: str = "utf-8") -> Non
 def _open_readonly_db(db_path: Path | str) -> sqlite3.Connection:
     path = Path(db_path)
     if not path.exists():
-        raise FileNotFoundError(f"找不到資料庫檔案：{path}")
+        raise FileNotFoundError(
+            f"找不到資料庫檔案：{path}（請先執行：python scripts/state_store.py pull --assets db,durations）"
+        )
     conn = sqlite3.connect(f"{path.resolve().as_uri()}?mode=ro", uri=True)
     conn.execute("PRAGMA foreign_keys = ON;")
     conn.row_factory = sqlite3.Row
@@ -1833,9 +1835,40 @@ def main() -> int:
         default="auto",
         help="按球季分片輸出策略（auto 於場次 >= 200 或體積達黃燈時啟用）",
     )
+    parser.add_argument(
+        "--auto-pull-state",
+        action="store_true",
+        help="若本機缺少 data/pirates.db 或時長側車檔，自動自 GitHub Releases 拉取",
+    )
     args = parser.parse_args()
 
     try:
+        repo_root = Path(".").resolve()
+        db_target = Path(args.db)
+        dur_target = Path(args.durations_manifest)
+        pointer_exists = (repo_root / "data" / "pipeline_state.json").is_file()
+        missing_assets: list[str] = []
+        if not db_target.exists() and db_target.resolve() == (repo_root / DEFAULT_DB_PATH).resolve():
+            missing_assets.append("db")
+        if (
+            args.offline_public_only
+            and not dur_target.exists()
+            and dur_target.resolve() == (repo_root / DEFAULT_DURATIONS_MANIFEST_PATH).resolve()
+        ):
+            missing_assets.append("durations")
+        if missing_assets and pointer_exists:
+            if args.auto_pull_state:
+                from scripts.state_store import pull_state_assets
+
+                pull_state_assets(repo_root, assets=tuple(missing_assets))
+            elif "durations" in missing_assets and "db" not in missing_assets:
+                print(
+                    "[ERROR] 缺少時長側車檔 data/segment_durations_manifest.json（自 ADR-01 起已卸載至 GitHub Releases）。"
+                    "請先執行：python scripts/state_store.py pull --assets db,durations（或加上 --auto-pull-state）",
+                    file=sys.stderr,
+                )
+                return 1
+
         build_highlights_index(
             db_path=Path(args.db),
             manifests_dir=Path(args.manifests_dir),

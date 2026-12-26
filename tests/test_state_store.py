@@ -796,3 +796,50 @@ def test_prune_protection_and_rollback_restores_previous_version(tmp_path: Path)
     assert state is not None
     assert state["assets"]["db"]["asset_name"] == revs[5][1]
     assert state["revision"] == 8
+
+
+def test_privacy_hygiene_sqlite_structured_real_name_scan(tmp_path: Path) -> None:
+    """驗證 SQLite 結構化真名掃描可攔截真名洩漏，且不誤報欄位名 drive_file_id 與 coach_pitch_888。"""
+    from scripts.check_privacy_hygiene import scan_sqlite_real_names
+
+    db_path = tmp_path / "data" / "pirates.db"
+    db_path.parent.mkdir(parents=True, exist_ok=True)
+    conn = sqlite3.connect(str(db_path))
+    try:
+        conn.execute(
+            "CREATE TABLE highlight_videos (video_id TEXT PRIMARY KEY, drive_file_id TEXT, title TEXT)"
+        )
+        conn.execute(
+            "CREATE TABLE players (player_uid TEXT PRIMARY KEY, masked_name TEXT)"
+        )
+        conn.execute(
+            "INSERT INTO highlight_videos VALUES ('vid1', 'abc123', '2026 賽事精華')"
+        )
+        conn.execute(
+            "INSERT INTO players VALUES ('coach_pitch_888', '教練拋打')"
+        )
+        conn.commit()
+    finally:
+        conn.close()
+
+    roster_path = tmp_path / "roster_mapping.local.yaml"
+    roster_path.write_text(
+        "players:\n  高〇展_2015-10:\n    local_display_name: 高大展\n",
+        encoding="utf-8",
+    )
+
+    # 無真名時即使含有 drive_file_id 欄位名與 coach_pitch_888 列亦應零誤報
+    assert scan_sqlite_real_names(tmp_path, db_path, local_roster_path=roster_path) == []
+
+    # 插入真名後必須精準抓出並遮蔽真名本身
+    conn = sqlite3.connect(str(db_path))
+    try:
+        conn.execute("INSERT INTO players VALUES ('高〇展_2015-10', '高大展')")
+        conn.commit()
+    finally:
+        conn.close()
+
+    violations = scan_sqlite_real_names(tmp_path, db_path, local_roster_path=roster_path)
+    assert len(violations) == 1
+    assert "players.masked_name" in violations[0]
+    assert "高大展" not in violations[0]

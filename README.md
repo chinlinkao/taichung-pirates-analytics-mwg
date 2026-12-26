@@ -60,6 +60,9 @@ pip install -r requirements-highlights.txt
 # （選裝）球員影片 A/B/C 三軌本機 GPU/OCR/ASR 辨識依賴
 pip install -r requirements-clips.txt
 
+# 全新 clone 初次開發前，先自 GitHub Releases 拉取 SQLite 資料庫與時長側車檔
+.venv\Scripts\python.exe scripts/state_store.py pull --assets db,durations
+
 # 離線重構入庫、驗算並匯出前端靜態 JSON（不發出網路請求）
 .venv\Scripts\python.exe run_pipeline.py --parse-only
 # Windows 亦可直接雙擊：run_pipeline_parse_only.bat
@@ -135,7 +138,7 @@ npx modern-web-guidance@latest legacy-scan ./web/src
 ├── docs/                              # 操作設定手冊與 Phase 5 盤點筆記（3 檔）
 ├── gemini_skills/                     # Gemini App 雲端雙技能 ZIP 封裝包（2 檔：調度器與 Stage 0–3 剪輯核心）
 ├── notebooks/                         # Colab GPU 辨識、全雲端同步、免費 CPU 合併與個人精華發布 (4 檔)
-├── scripts/                           # 雙索引、個人精華/發布 CLI、隱私稽核、章節同步、Modal、GAS (19 檔)
+├── scripts/                           # 雙索引、狀態快照 (state_store.py)、個人精華/發布 CLI、隱私稽核、章節同步、Modal、GAS
 │   └── gas/                           #   雙 GAS 觸發器（trigger_update_data / trigger_sync_highlights）
 ├── tools/player_reel/                 # Phase 5 / Phase 3 個人精華產生器、智慧構圖與登記核心套件（13 檔）
 ├── src/                               # Python 後端模組（24 檔）
@@ -145,7 +148,7 @@ npx modern-web-guidance@latest legacy-scan ./web/src
 │   ├── match_events.py / clips_manifest.py / clips_scorebug.py / clips_asr.py
 │   └── clips_vlm_fallback.py / clips_pipeline.py / import_gemini_manifest.py / audit_match_clips.py / export_pbp_review.py / export_clips_json.py
 ├── tests/                             # Python 離線單元與整合測試（29 檔）
-├── data/                              # pirates.db、時長側車、章節狀態、種子 CSV、Manifest 與審核報表
+├── data/                              # pipeline_state.json (Git 指標)、章節狀態、種子 CSV、Manifest 與審核報表（pirates.db 與時長側車卸載至 GitHub Releases）
 ├── web/                               # MWG 1.0 現代靜態前端（Vite + Vanilla TypeScript）
 │   ├── vite.config.ts                 #   base: "./" 相容 GitHub Pages 子路徑部署
 │   ├── vite-plugin-local-clips.ts     #   本機 DEV 模式專屬一鍵更新影片 API 外掛
@@ -180,7 +183,7 @@ npx modern-web-guidance@latest legacy-scan ./web/src
 5. **開發模式限定本機更新入口**：
    - 本機以 `run_web_dev.bat`（或 `npm run dev`）開啟看板時，會動態載入 `local-clips-updater.ts` 與 `vite-plugin-local-clips.ts`（僅限 `127.0.0.1` / `::1`），顯示 GitHub Actions 手動更新捷徑，並於挑片車啟用「☁️ 雲端剪輯上傳 YT」面板；正式建置部署至 GitHub Pages 時會自動隱藏／Tree-Shake 移除。
 6. **本機開發同步提醒**：
-   - 雲端排程會自動推送最新 `data/pirates.db`、`web/public/data/*.json` 與 `web/public/gameday/*.html` 回 `main`；本機修改或執行批次檔前請先執行 `git pull` 以避免衝突。
+   - 雲端排程會自動更新 GitHub Releases `data-latest` 狀態快照（`pirates.db` 與 `segment_durations_manifest.json`）並推送最新 `data/pipeline_state.json`、`web/public/data/*.json` 與 `web/public/gameday/*.html` 回 `main`；本機修改或執行批次檔前請先執行 `git pull` 與 `.venv\Scripts\python.exe scripts/state_store.py pull --assets db,durations` 以避免衝突。
 7. **GitHub Pages 線上部署（[.github/workflows/deploy-web.yml](.github/workflows/deploy-web.yml)）**：
    - **Settings → Pages → Build and deployment → Source** 選擇 **GitHub Actions**。
    - **線上網址**：https://chinlinkao.github.io/taichung-pirates-analytics-mwg/

@@ -227,7 +227,7 @@ function normalizePiratesSnapshot(jsonPath: string): string | null {
 
 export function buildGitStageTargets(repoRoot: string): string[] {
   const targets = [
-    "data/pirates.db",
+    "data/pipeline_state.json",
     "web/public/data/player-clips.json",
     "web/public/data/pirates.json",
   ];
@@ -465,7 +465,6 @@ export function localClipsUpdatePlugin(): Plugin {
     };
     broadcastState();
 
-    let cleanDbBeforeRun = false;
     let cleanClipsBeforeRun = false;
     let cleanPiratesBeforeRun = false;
 
@@ -485,7 +484,7 @@ export function localClipsUpdatePlugin(): Plugin {
         "status",
         "--porcelain",
         "--",
-        "data/pirates.db",
+        "data/pipeline_state.json",
         "web/public/data/player-clips.json",
         "web/public/data/pirates.json",
         "web/public/gameday",
@@ -498,7 +497,12 @@ export function localClipsUpdatePlugin(): Plugin {
         throw new Error("偵測到未解決的 Git 衝突，請先手動處理後再執行。");
       }
 
-      // 步驟 1：先同步遠端 main（避免 pirates.db 二進位衝突）
+      // 步驟 1：先同步遠端 main 並拉取最新狀態快照（避免指標與 DB 快照衝突）
+      const pythonExe = resolvePythonExecutable();
+      const pyEnv = {
+        PYTHONUTF8: "1",
+        PYTHONIOENCODING: "utf-8",
+      };
       if (params.autoGitPush) {
         setStepStatus("git_pull", "running");
         appendLog("[步驟 1/5] 正在執行 git pull --rebase origin main...");
@@ -511,14 +515,35 @@ export function localClipsUpdatePlugin(): Plugin {
           setStepStatus("git_pull", "error");
           throw new Error("git pull --rebase origin main 失敗，請檢查本機是否有未提交衝突或網路狀態。");
         }
+        appendLog("[步驟 1/5] 正在透過 state_store.py 拉取最新狀態快照 (db, durations)...");
+        const statePullRes = await runCommand(
+          pythonExe,
+          ["-u", "scripts/state_store.py", "pull", "--assets", "db,durations"],
+          { streamLogs: true, extraEnv: pyEnv }
+        );
+        if (statePullRes.code !== 0) {
+          setStepStatus("git_pull", "error");
+          throw new Error(`state_store.py pull 失敗（exit code ${statePullRes.code}）`);
+        }
         setStepStatus("git_pull", "done");
       } else {
+        if (!existsSync(resolve(repoRoot, "data", "pirates.db"))) {
+          appendLog("[步驟 1/5] 本機缺少 data/pirates.db，正在自動執行 state_store.py pull...");
+          const statePullRes = await runCommand(
+            pythonExe,
+            ["-u", "scripts/state_store.py", "pull", "--assets", "db,durations"],
+            { streamLogs: true, extraEnv: pyEnv }
+          );
+          if (statePullRes.code !== 0) {
+            setStepStatus("git_pull", "error");
+            throw new Error(`state_store.py pull 失敗（exit code ${statePullRes.code}）`);
+          }
+        }
         appendLog("[步驟 1/5] 已取消勾選自動推送，略過 git pull --rebase。");
         setStepStatus("git_pull", "skipped");
       }
 
       // 必須在 git pull 之後記錄乾淨狀態與快照，避免將遠端拉回的變動誤算為本次異動
-      cleanDbBeforeRun = await isPathClean("data/pirates.db");
       cleanClipsBeforeRun = await isPathClean("web/public/data/player-clips.json");
       cleanPiratesBeforeRun = await isPathClean("web/public/data/pirates.json");
       const beforeClipsSnapshot = normalizeClipsSnapshot(clipsJsonPath);
@@ -526,11 +551,6 @@ export function localClipsUpdatePlugin(): Plugin {
 
       // 步驟 2：執行三軌影片定位管線
       setStepStatus("clips_pipeline", "running");
-      const pythonExe = resolvePythonExecutable();
-      const pyEnv = {
-        PYTHONUTF8: "1",
-        PYTHONIOENCODING: "utf-8",
-      };
       const pyArgs = [
         "-u",
         "src/clips_pipeline.py",
@@ -615,7 +635,6 @@ export function localClipsUpdatePlugin(): Plugin {
       ) {
         appendLog("  - 比對結果：無新增或異動的球員影片片段與 GameDay 網頁。");
         const restoreTargets: string[] = [];
-        if (cleanDbBeforeRun) restoreTargets.push("data/pirates.db");
         if (cleanClipsBeforeRun) restoreTargets.push("web/public/data/player-clips.json");
         if (cleanPiratesBeforeRun) restoreTargets.push("web/public/data/pirates.json");
         if (restoreTargets.length > 0) {
@@ -660,6 +679,20 @@ export function localClipsUpdatePlugin(): Plugin {
       }
 
       setStepStatus("git_push", "running");
+      appendLog("[步驟 5/5] 正在透過 state_store.py 推送最新資料庫快照至 GitHub Releases...");
+      const statePushRes = await runCommand(
+        pythonExe,
+        ["-u", "scripts/state_store.py", "push", "--assets", "db", "--source", "local:vite-clips-plugin"],
+        { streamLogs: true, extraEnv: pyEnv }
+      );
+      if (statePushRes.code !== 0) {
+        setStepStatus("git_push", "error");
+        if (statePushRes.code === 5) {
+          throw new Error("偵測到遠端狀態快照併發衝突 (Exit 5)：請先重新同步最新 main 後再試。");
+        }
+        throw new Error(`state_store.py push 失敗（exit code ${statePushRes.code}）`);
+      }
+
       const filesToStage = buildGitStageTargets(repoRoot);
 
       appendLog(`[步驟 5/5] 正在暫存檔案：${filesToStage.join(", ")}`);

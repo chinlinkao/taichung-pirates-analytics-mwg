@@ -18,8 +18,7 @@ env/
 data/raw_html/
 raw_html/
 
-# 但明確保留 SQLite 資料庫與種子 CSV (供 Streamlit Community Cloud 直接讀取)
-!data/pirates.db
+# 明確保留種子 CSV
 !data/海盜隊網頁標題.csv
 
 # OS & IDE
@@ -62,13 +61,16 @@ OLD/
 !web/public/data/highlights_index.json
 !web/public/data/highlights_meta.json
 !web/public/data/highlights_*.json
-!data/segment_durations_manifest.json
 !data/yt_chapter_backfill_state.json
 data/private_clip_catalog.json
 config/roster_mapping.local.yaml
 .cache/player_reel/
 outputs/reels/
 
-# ADR-01 Phase 1: 權威狀態指標檔納入 Git 版控（pirates.db 與側車檔留待 Phase 2 移出）
+# ADR-01: SQLite 資料庫與大型時長側車改由 GitHub Releases (data-latest) 管理
+data/pirates.db
+data/pirates.db-wal
+data/pirates.db-shm
+data/segment_durations_manifest.json
 !data/pipeline_state.json
 

@@ -179,3 +179,36 @@ def test_workflows_commit_steps_guard_optional_shard_files() -> None:
     gitignore_text = GITIGNORE_PATH.read_text(encoding="utf-8")
     assert "!web/public/data/highlights_meta.json" in gitignore_text
     assert "!web/public/data/highlights_*.json" in gitignore_text
+
+
+def test_adr01_phase2_release_offload_contracts() -> None:
+    """驗證 ADR-01 Phase 2 Cutover：.gitignore 與三支 CI 工作流程皆切換至 Releases 快照模式。"""
+    gitignore_lines = [
+        line.strip()
+        for line in GITIGNORE_PATH.read_text(encoding="utf-8").splitlines()
+        if line.strip() and not line.strip().startswith("#")
+    ]
+    assert "data/pirates.db" in gitignore_lines
+    assert "data/segment_durations_manifest.json" in gitignore_lines
+    assert "!data/pipeline_state.json" in gitignore_lines
+    assert "!data/pirates.db" not in gitignore_lines
+    assert "!data/segment_durations_manifest.json" not in gitignore_lines
+
+    update_wf_path = REPO_ROOT / ".github" / "workflows" / "update-data.yml"
+    for wf_path in (update_wf_path, SYNC_WORKFLOW_PATH, BUILD_REEL_WORKFLOW_PATH):
+        wf_text = wf_path.read_text(encoding="utf-8")
+        assert "scripts/state_store.py pull --assets db,durations" in wf_text, (
+            f"{wf_path.name} 缺少開頭拉取狀態快照步驟"
+        )
+
+    for wf_path, job_key, commit_step_name in (
+        (update_wf_path, "update-data", "提交並推送最新數據至 main"),
+        (SYNC_WORKFLOW_PATH, "sync-highlights", "提交並推送最新精華數據至 main"),
+    ):
+        wf = yaml.safe_load(wf_path.read_text(encoding="utf-8"))
+        steps = {s.get("name"): s for s in wf["jobs"][job_key]["steps"]}
+        wf_raw = wf_path.read_text(encoding="utf-8")
+        assert "scripts/state_store.py push" in wf_raw, f"{wf_path.name} 缺少推送狀態快照步驟"
+        commit_run = steps[commit_step_name]["run"]
+        assert "data/pipeline_state.json" in commit_run, f"{wf_path.name} 提交步驟缺少 data/pipeline_state.json"
+        assert "data/pirates.db" not in commit_run, f"{wf_path.name} 提交步驟不可再暫存 data/pirates.db"

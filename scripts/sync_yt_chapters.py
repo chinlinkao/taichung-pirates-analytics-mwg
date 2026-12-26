@@ -472,9 +472,31 @@ def main() -> int:
     parser.add_argument("--highlights-index", type=str, default=str(DEFAULT_HIGHLIGHTS_INDEX_PATH))
     parser.add_argument("--highlights-cache", type=str, default=str(DEFAULT_HIGHLIGHTS_CACHE_PATH))
     parser.add_argument("--state-file", type=str, default=str(DEFAULT_STATE_FILE_PATH))
+    parser.add_argument(
+        "--auto-pull-state",
+        action="store_true",
+        help="若本機缺少 data/pirates.db 或時長側車檔，自動自 GitHub Releases 拉取",
+    )
     args = parser.parse_args()
 
     try:
+        repo_root = Path(".").resolve()
+        if args.auto_pull_state and (repo_root / "data" / "pipeline_state.json").is_file():
+            missing: list[str] = []
+            if not (repo_root / "data" / "pirates.db").is_file():
+                missing.append("db")
+            if not (repo_root / "data" / "segment_durations_manifest.json").is_file():
+                missing.append("durations")
+            if missing:
+                from scripts.state_store import pull_state_assets
+
+                pull_state_assets(repo_root, assets=tuple(missing))
+        if not Path(args.highlights_index).is_file():
+            raise FileNotFoundError(
+                f"找不到公開索引檔：{args.highlights_index}；"
+                "請先執行：python scripts/state_store.py pull --assets db,durations && "
+                "python scripts/build_highlights_index.py --offline-public-only"
+            )
         _, yt_service = build_drive_and_youtube_services(need_drive=False, need_youtube=True)
         sync_youtube_chapters(
             youtube_service=yt_service,

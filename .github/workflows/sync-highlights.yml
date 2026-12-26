@@ -101,6 +101,11 @@ jobs:
             requirements-crawler.txt
             requirements-highlights.txt
 
+      - name: 拉取最新狀態快照 (pirates.db 與時長側車)
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python -u scripts/state_store.py pull --assets db,durations
+
       - name: 安裝精華同步與管線依賴
         run: pip install -r requirements-crawler.txt -r requirements-highlights.txt
 
@@ -369,7 +374,6 @@ jobs:
                       "git",
                       "checkout",
                       "--",
-                      "data/pirates.db",
                       "web/public/data/pirates.json",
                       "web/public/data/player-clips.json",
                       "web/public/data/highlights_index.json",
@@ -397,7 +401,7 @@ jobs:
               write_output("data_changed", "false")
           EOF
 
-      - name: Shadow Mode 推送狀態快照至 GitHub Releases
+      - name: 推送更新後之狀態快照至 GitHub Releases
         if: steps.detect.outputs.data_changed == 'true' && inputs.dry_run != true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -412,7 +416,6 @@ jobs:
 
           shopt -s nullglob
           candidates=(
-            "data/pirates.db"
             "data/pipeline_state.json"
             "web/public/data/pirates.json"
             "web/public/data/player-clips.json"

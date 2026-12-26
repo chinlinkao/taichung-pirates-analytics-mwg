@@ -23,7 +23,10 @@
 - **無障礙與中文輸入體驗**：所有互動元件須支援鍵盤操作與語意化 ARIA；中文搜尋框須處理 IME 組合事件（`isComposing`），避免注音選字誤觸。
 
 ## 5. 強制驗證閘道（Verification Gates）
+- **ADR-01 狀態快照存儲**：`data/pirates.db` 與 `data/segment_durations_manifest.json` 已卸載至 GitHub Releases（Rolling Tag `data-latest` ＋ 月度冷備份 `data-backup-YYYY-MM`），Git 僅追蹤輕量權威指標檔 `data/pipeline_state.json`。全新 `git clone` 初次開發前須先執行：
+  - `.venv\Scripts\python.exe scripts/state_store.py pull --assets db,durations`
 - 修改 Python 解析或資料匯出邏輯後，必須執行並通過：
+  - `.venv\Scripts\python.exe scripts/state_store.py verify --assets db,durations`
   - `.venv\Scripts\python.exe src/verify.py`
   - `.venv\Scripts\python.exe src/export_json.py`
 - 修改 `web/` 前端程式後，必須執行並全數通過以下檢查才算完成：

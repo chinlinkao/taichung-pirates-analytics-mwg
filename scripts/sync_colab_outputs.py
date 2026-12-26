@@ -626,8 +626,19 @@ def format_sync_report(report: dict[str, Any], *, verbose: bool = False) -> str:
         )
     lines.append("  - 快取資料夾 (data/transcripts 等) 與 data/poc_eval/ 備份檔皆在 .gitignore 忽略清單內。")
     if clips_changed or db_res.status in ("updated", "added"):
-        lines.append("  - 受 Git 追蹤檔案（web/public/data/player-clips.json / data/pirates.db）有變更或預計變更：")
-        lines.append("    建議執行 .venv\\Scripts\\python.exe src/verify.py 與 git status 確認後再 commit/push。")
+        lines.append("  - 狀態與受 Git 追蹤檔案有變更或預計變更：")
+        if db_res.status in ("updated", "added"):
+            lines.append("    1) 先執行驗算：.venv\\Scripts\\python.exe src/verify.py")
+            lines.append(
+                '    2) 上傳資料庫快照：.venv\\Scripts\\python.exe scripts/state_store.py push --assets db --source "local:sync-colab"'
+            )
+            lines.append(
+                "    3) 確認 data/pipeline_state.json 與 web/public/data/player-clips.json 差異後再 commit/push（勿提交 data/pirates.db）。"
+            )
+        else:
+            lines.append(
+                "    建議執行 .venv\\Scripts\\python.exe src/verify.py 與 git status 確認後再 commit/push web/public/data/player-clips.json。"
+            )
 
     return "\n".join(lines)
 
@@ -681,6 +692,11 @@ def build_arg_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="逐檔印出新增、覆蓋與攔截明細",
     )
+    parser.add_argument(
+        "--push-state",
+        action="store_true",
+        help="當 pirates.db 有更新且非 --dry-run 時，自動透過 state_store.py push 同步快照至 GitHub Releases",
+    )
     return parser
 
 
@@ -716,6 +732,19 @@ def main(argv: Optional[list[str]] = None) -> int:
     db_res: DbSyncResult = report["db_result"]
     if db_res.status == "skipped_invalid":
         return 2
+    if args.push_state and not args.dry_run and db_res.status in ("updated", "added"):
+        from scripts.state_store import StateStoreError, push_state_assets
+
+        try:
+            push_res = push_state_assets(
+                local_root,
+                assets=("db",),
+                source="local:sync-colab",
+            )
+            print(f"[ADR-01] 已同步快照至 GitHub Releases：revision={push_res.get('revision')} status={push_res.get('status')}")
+        except StateStoreError as exc:
+            print(f"[錯誤] 推送狀態快照失敗：{exc}", file=sys.stderr)
+            return exc.exit_code
     return 0
 
 

@@ -72,7 +72,9 @@ class RosterPlayer:
 def _open_readonly_db(db_path: Path | str) -> sqlite3.Connection:
     path = Path(db_path)
     if not path.exists():
-        raise FileNotFoundError(f"找不到資料庫檔案：{path}")
+        raise FileNotFoundError(
+            f"找不到資料庫檔案：{path}（請先執行：python scripts/state_store.py pull --assets db）"
+        )
     conn = sqlite3.connect(f"{path.resolve().as_uri()}?mode=ro", uri=True)
     conn.execute("PRAGMA foreign_keys = ON;")
     conn.row_factory = sqlite3.Row

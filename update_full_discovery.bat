@@ -10,6 +10,28 @@ echo 說明：此腳本會重新連線 myscore.games 掃描全聯賽是否有全
 echo       適合在新賽季開打、增加全新隊伍時執行一次。
 echo.
 
+echo ==========================================================
+echo [0/3] 正在同步遠端最新狀態指標與資料庫快照...
+echo ==========================================================
+echo.
+
+git pull --rebase origin main
+if errorlevel 1 (
+    echo.
+    echo [!] Git 拉取更新失敗，請先確認工作區與網路狀態。
+    echo.
+    pause
+    exit /b 1
+)
+call .venv\Scripts\python.exe -u scripts\state_store.py pull --assets db,durations
+if errorlevel 1 (
+    echo.
+    echo [!] 狀態快照拉取失敗，請檢查網路與 GitHub Releases 狀態。
+    echo.
+    pause
+    exit /b 1
+)
+
 call .venv\Scripts\python.exe -u run_pipeline.py --discover --refresh-year 2026
 
 if errorlevel 1 (
@@ -22,9 +44,18 @@ if errorlevel 1 (
 
 echo.
 echo ==========================================================
-echo [2/3] 本機數據庫更新成功！準備推送至 GitHub...
+echo [2/3] 本機數據庫更新成功！準備推送狀態快照並提交至 GitHub...
 echo ==========================================================
 echo.
+
+call .venv\Scripts\python.exe -u scripts\state_store.py push --assets db --source "local:update_full_discovery"
+if errorlevel 1 (
+    echo.
+    echo [!] 狀態快照上傳至 GitHub Releases 失敗，取消提交與推送。
+    echo.
+    pause
+    exit /b 1
+)
 
 git add .
 git diff-index --quiet HEAD

@@ -14,6 +14,7 @@ from __future__ import annotations
 import argparse
 import gzip
 import re
+import sqlite3
 import subprocess
 import sys
 from pathlib import Path
@@ -31,6 +32,10 @@ MAX_HIGHLIGHTS_INDEX_GZIP_BYTES = 300 * 1024     # 300 KB gzip 紅燈硬上限
 FORBIDDEN_GIT_EXACT = (
     "data/private_clip_catalog.json",
     "config/roster_mapping.local.yaml",
+    "data/pirates.db",
+    "data/pirates.db-wal",
+    "data/pirates.db-shm",
+    "data/segment_durations_manifest.json",
 )
 FORBIDDEN_GIT_PREFIXES = (
     "outputs/reels/",
@@ -179,11 +184,69 @@ def scan_public_files(
     return violations
 
 
+def scan_sqlite_real_names(
+    repo_root: Path,
+    db_path: Path,
+    *,
+    local_roster_path: Optional[Path] = None,
+) -> list[str]:
+    """結構化掃描 SQLite 使用者表文字欄位是否洩漏本機真名（不對二進位檔做純文字禁詞掃描）。"""
+    violations: list[str] = []
+    if not db_path.is_file() or local_roster_path is None or not local_roster_path.exists():
+        return violations
+    real_names = sorted(extract_local_real_names(local_roster_path))
+    if not real_names:
+        return violations
+
+    rel_label = str(db_path)
+    try:
+        rel_label = str(db_path.resolve().relative_to(repo_root.resolve())).replace("\\", "/")
+    except ValueError:
+        pass
+
+    seen: set[tuple[str, str, int]] = set()
+    uri = f"{db_path.resolve().as_uri()}?mode=ro"
+    conn: Optional[sqlite3.Connection] = None
+    try:
+        conn = sqlite3.connect(uri, uri=True)
+        conn.execute("PRAGMA foreign_keys = ON;")
+        tables = [
+            str(r[0])
+            for r in conn.execute(
+                "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name"
+            ).fetchall()
+        ]
+        for table in tables:
+            quoted_tbl = '"' + table.replace('"', '""') + '"'
+            col_names = [str(r[1]) for r in conn.execute(f"PRAGMA table_info({quoted_tbl})").fetchall()]
+            if not col_names:
+                continue
+            for row in conn.execute(f"SELECT * FROM {quoted_tbl}"):
+                for col, val in zip(col_names, row):
+                    if not isinstance(val, str) or not val:
+                        continue
+                    for rname in real_names:
+                        if rname in val:
+                            dedup_key = (table, col, len(rname))
+                            if dedup_key not in seen:
+                                seen.add(dedup_key)
+                                violations.append(
+                                    f"[REAL_NAME_LEAK] {rel_label} ({table}.{col}) 偵測到本機私用名冊真名洩漏（字長={len(rname)}）"
+                                )
+    except sqlite3.Error as exc:
+        violations.append(f"[SQLITE_SCAN_ERROR] {rel_label} 結構化隱私掃描失敗：{exc}")
+    finally:
+        if conn is not None:
+            conn.close()
+    return violations
+
+
 def run_privacy_audit(
     *,
     repo_root: Path = Path("."),
     local_roster_path: Optional[Path] = DEFAULT_LOCAL_ROSTER_PATH,
     public_files: Optional[list[Path]] = None,
+    db_path: Optional[Path] = None,
     check_git: bool = True,
     warnings_out: Optional[list[str]] = None,
     max_index_bytes: int = MAX_HIGHLIGHTS_INDEX_BYTES,
@@ -213,6 +276,20 @@ def run_privacy_audit(
             warnings_out=warnings_out,
         )
     )
+    # 僅在顯式傳入 db_path 或預設全庫稽核模式（未指定 public_files）時掃描 SQLite
+    target_db: Optional[Path] = None
+    if db_path is not None:
+        target_db = Path(db_path)
+    elif public_files is None:
+        target_db = root / "data" / "pirates.db"
+    if target_db is not None:
+        violations.extend(
+            scan_sqlite_real_names(
+                root,
+                target_db,
+                local_roster_path=local_roster_path,
+            )
+        )
     return violations
 
 

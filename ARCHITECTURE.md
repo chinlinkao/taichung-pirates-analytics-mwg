@@ -41,13 +41,14 @@ flowchart TB
         P5["子系統五：排程與 GPU 編排 (5 Workflows / GAS / Modal / 4 Colab / Vite)"]
     end
 
-    subgraph Storage["版控儲存與靜態產出層"]
-        DB["data/pirates.db (16 資料表 + 2 Views)"]
+    subgraph Storage["版控儲存與靜態產出層 (ADR-01 狀態快照分層)"]
+        PTR["data/pipeline_state.json (< 5 KB, Git 版控指標)"]
+        DB["data/pirates.db (卸載至 Releases data-latest)"]
+        SIDECAR["data/segment_durations_manifest.json (卸載至 Releases data-latest)"]
         JSON1["web/public/data/pirates.json"]
         JSON2["web/public/data/player-clips.json"]
         JSON3["web/public/data/highlights_index.json (+ 分片)"]
         REELS["config/player_reels.yaml (個人精華登記表)"]
-        SIDECAR["data/segment_durations_manifest.json"]
         CHAPSTATE["data/yt_chapter_backfill_state.json"]
         GD_HTML["web/public/gameday/*.html (191 場)"]
         AUDIT["data/review_pages/ (193 檔)"]
@@ -474,7 +475,8 @@ flowchart LR
     DW --> PAGES["GitHub Pages 線上看板"]
 ```
 
-- **Concurrency 互斥群組**：`update-data.yml`、`sync-highlights.yml` 與 `build-player-reel.yml` 共用 `data-pipeline`（`cancel-in-progress: false`），杜絕併發覆寫 `data/pirates.db` 或 `web/public/data/highlights_*.json`；`deploy-web.yml` 使用 `pages`、`trigger-modal-clips.yml` 使用 `modal-clips-trigger`。
+- **Concurrency 互斥群組**：`update-data.yml`、`sync-highlights.yml` 與 `build-player-reel.yml` 共用 `data-pipeline`（`cancel-in-progress: false`），杜絕併發覆寫 GitHub Releases `data-latest` 狀態快照、`data/pipeline_state.json` 或 `web/public/data/highlights_*.json`；`deploy-web.yml` 使用 `pages`、`trigger-modal-clips.yml` 使用 `modal-clips-trigger`。
+- **ADR-01 狀態快照分層卸載**：高頻異動之二進位 `data/pirates.db` 與 `data/segment_durations_manifest.json` 已移出 Git 追蹤，改存於 GitHub Releases Rolling Tag `data-latest`（Copy-on-Write 不可變檔名，保留近 5 版）＋ 自動月度冷備份 `data-backup-YYYY-MM`；Git `main` 僅追蹤輕量指標 `data/pipeline_state.json`，由純標準庫 `scripts/state_store.py` 統一管理拉取、推送、去重、驟降保護與樂觀併發控制。
 - **分片檔存在性與空提交防護（`2ea0000`）**：`sync-highlights.yml` 與 `build-player-reel.yml` 皆會檢查選配分片檔（`highlights_meta.json`、`highlights_[0-9]{4}.json`）是否真實存在及已追蹤刪除清單，並以 `git diff --cached --quiet` 防止空提交。
 - **避免 CI 迴圈部署**：GitHub Actions 自動提交訊息附加 `[skip ci]`，改由 `workflow_call` 顯式呼叫 `deploy-web.yml`。
 - **Modal 兩階段省費與本機開發隔離**：Modal 每日 09:50 先以 CPU 守門零流量檢查，必要時才啟動 L4 GPU 並於 `finally` 以 `rclone copy --update` 回寫；`vite-plugin-local-clips.ts` 僅 `apply: "serve"` 且限 `127.0.0.1` / `::1`。

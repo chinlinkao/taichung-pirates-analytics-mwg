@@ -101,7 +101,8 @@ describe("本機影片與 GameDay 同步外掛輔助函式", () => {
     const repoRoot = resolve(process.cwd(), "..");
     const targets = buildGitStageTargets(repoRoot);
 
-    expect(targets).toContain("data/pirates.db");
+    expect(targets).toContain("data/pipeline_state.json");
+    expect(targets).not.toContain("data/pirates.db");
     expect(targets).toContain("web/public/data/player-clips.json");
     expect(targets).toContain("web/public/data/pirates.json");
     expect(targets).toContain("web/public/gameday");
