@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "updated_at": "2026-12-26T22:34:26Z",
+  "updated_at": "2026-12-27T00:04:30Z",
   "files": {
     "1lLeU9v4Tv3PsG_AUMwXeEGQkLtufmCnT": {
       "drive_file_id": "1lLeU9v4Tv3PsG_AUMwXeEGQkLtufmCnT",
@@ -1486,6 +1486,15 @@
       "modified_time": "2026-12-26T22:28:47.488Z",
       "md5_checksum": "1162f72cdf9d5fd9143c6d65355bff58",
       "synced_at": "2026-12-26T22:34:26Z"
+    },
+    "1A01p1uWk9QkaSr_EU6aJchqP5bCw7eej": {
+      "drive_file_id": "1A01p1uWk9QkaSr_EU6aJchqP5bCw7eej",
+      "video_id": "RQ6IkU83uog",
+      "parent_folder_name": "20250413_6197_RQ6IkU83uog_【臺中U12_小聯盟】G10_種子棒球學校_vs_台中小海盜",
+      "size_bytes": 66561,
+      "modified_time": "2026-12-26T23:33:48.381Z",
+      "md5_checksum": "0ecdb6f3a4caee29bdd8b477b3c64ec5",
+      "synced_at": "2026-12-27T00:04:30Z"
     }
   }
 }
