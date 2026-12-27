@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-26T07:49:53Z",
+  "updated_at": "2026-12-27T01:41:55Z",
   "videos": {
     "-Onb2HuiG6M": {
       "video_id": "-Onb2HuiG6M",
@@ -496,6 +496,22 @@
       "part_label": null,
       "is_match_video": 0,
       "fetched_at": "2026-11-25T06:15:28Z"
+    },
+    "6AhLZ2oKFAk": {
+      "video_id": "6AhLZ2oKFAk",
+      "channel_id": "UCZBmgBnKf1GOFEGq1tMdJcg",
+      "channel_handle": "@就是棒-臺中桃園高雄",
+      "source_tab": "streams",
+      "title": "【臺中U15 】 G33 台中海盜 vs 台中向上A",
+      "url": "https://www.youtube.com/watch?v=6AhLZ2oKFAk",
+      "duration_sec": null,
+      "is_live_content": 1,
+      "broadcast_start_utc": null,
+      "broadcast_date_iso": "2026-12-27",
+      "broadcast_time": null,
+      "part_label": null,
+      "is_match_video": 1,
+      "fetched_at": "2026-12-27T01:41:55Z"
     },
     "6BDh7ye4yaQ": {
       "video_id": "6BDh7ye4yaQ",
@@ -4304,6 +4320,22 @@
       "part_label": null,
       "is_match_video": 0,
       "fetched_at": "2026-11-25T06:15:28Z"
+    },
+    "t9Te-fy1DtM": {
+      "video_id": "t9Te-fy1DtM",
+      "channel_id": "UCZBmgBnKf1GOFEGq1tMdJcg",
+      "channel_handle": "@就是棒-臺中桃園高雄",
+      "source_tab": "streams",
+      "title": "【臺中U15】G32 健行小牛C vs 台中海盜",
+      "url": "https://www.youtube.com/watch?v=t9Te-fy1DtM",
+      "duration_sec": 5834,
+      "is_live_content": 1,
+      "broadcast_start_utc": null,
+      "broadcast_date_iso": "2026-12-27",
+      "broadcast_time": null,
+      "part_label": null,
+      "is_match_video": 1,
+      "fetched_at": "2026-12-27T01:41:55Z"
     },
     "tPRXKXs0qMw": {
       "video_id": "tPRXKXs0qMw",
