@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "updated_at": "2026-12-27T15:35:03Z",
+  "updated_at": "2026-12-27T16:34:58Z",
   "files": {
     "1lLeU9v4Tv3PsG_AUMwXeEGQkLtufmCnT": {
       "drive_file_id": "1lLeU9v4Tv3PsG_AUMwXeEGQkLtufmCnT",
@@ -1585,6 +1585,15 @@
       "modified_time": "2026-12-27T15:14:09.420Z",
       "md5_checksum": "77b880bad3722767f30ab89b84510ba2",
       "synced_at": "2026-12-27T15:35:03Z"
+    },
+    "1TzrO6SPe7WFqCcoev7I7f-qDuVBz7DgH": {
+      "drive_file_id": "1TzrO6SPe7WFqCcoev7I7f-qDuVBz7DgH",
+      "video_id": "FuRinTiAVwQ",
+      "parent_folder_name": "20241201_5758_FuRinTiAVwQ_【臺中U12】G34_東螺犀_vs_台中小海盜",
+      "size_bytes": 88712,
+      "modified_time": "2026-12-27T16:17:14.081Z",
+      "md5_checksum": "6c238eef37e4f8f4a0701ca3b097d7e1",
+      "synced_at": "2026-12-27T16:34:58Z"
     }
   }
 }

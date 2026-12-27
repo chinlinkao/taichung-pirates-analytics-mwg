@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "updated_at": "2026-12-27T15:36:30Z",
+  "updated_at": "2026-12-27T16:37:10Z",
   "videos": {
     "ChHOF5wt_6A": {
       "video_id": "ChHOF5wt_6A",
@@ -2451,6 +2451,20 @@
       "match_date_hint": "2025-02-23",
       "part_label": null,
       "uploaded_at": "2026-12-27T15:36:30Z"
+    },
+    "4maf4bs18Gw": {
+      "video_id": "4maf4bs18Gw",
+      "drive_file_id": "1DYXRiEmpQwQBylE9z65CQRNPUTmEGlNc",
+      "drive_file_name": "20241201_5758_FuRinTiAVwQ_【臺中U12】G34_東螺犀_vs_台中小海盜.mp4",
+      "parent_folder_name": "20241201_5758_FuRinTiAVwQ_【臺中U12】G34_東螺犀_vs_台中小海盜",
+      "channel_id": "UCO1r585Go1bAsMtptACjEbw",
+      "title": "【2024秋季 U12】東螺犀 vs 台中小海盜 賽事精華",
+      "url": "https://www.youtube.com/watch?v=4maf4bs18Gw",
+      "privacy_status": "unlisted",
+      "duration_sec": null,
+      "match_date_hint": "2024-12-01",
+      "part_label": null,
+      "uploaded_at": "2026-12-27T16:37:10Z"
     }
   }
 }
