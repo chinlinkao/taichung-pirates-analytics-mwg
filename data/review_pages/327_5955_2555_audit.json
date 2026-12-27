@@ -10,24 +10,37 @@
     "total_events": 84,
     "total_clips": 41,
     "linked_events": 38,
-    "error": 3,
-    "warning": 1,
-    "info": 5,
+    "error": 1,
+    "warning": 0,
+    "info": 6,
     "missing_clips": 0
   },
   "findings": [
     {
       "rule_id": "HALF_SWITCH_TOO_SHORT",
       "severity": "error",
-      "inning": 2,
-      "half_side": "TOP",
+      "inning": 1,
+      "half_side": "BOT",
       "event_index": 1,
       "clip_ids": [
-        28929
+        28932
       ],
       "title": "跨半局換場間隔過短",
-      "detail": "1局下 #09 (13:06) 到 2局上 #01 (13:12) 僅相隔 6s。",
+      "detail": "1局上 #04 (02:09) 到 1局下 #01 (02:40) 僅相隔 31s。",
       "pipeline_hint": "軌道 A scorebug_half_start 常見於三出局當下計分板提前切換；若為 VLM/ASR，須加上跨半局攻守交換 >= 50s 約束。"
+    },
+    {
+      "rule_id": "HALF_SWITCH_TOO_SHORT",
+      "severity": "info",
+      "inning": 2,
+      "half_side": "BOT",
+      "event_index": 1,
+      "clip_ids": [
+        28933
+      ],
+      "title": "跨半局換場間隔偏緊",
+      "detail": "2局上 #07 (15:34) 到 2局下 #01 (16:43) 相隔 69s（低於 70s）。",
+      "pipeline_hint": "前後事件皆由 gemini_manifest 直接鎖定，僅供資訊提示。"
     },
     {
       "rule_id": "MISSING_PIRATE_CLIP",
@@ -43,19 +56,6 @@
       "pipeline_hint": "檢查 match_events.py 傳向一壘刺殺參與規則之關鍵字匹配條件。"
     },
     {
-      "rule_id": "TIME_REVERSAL",
-      "severity": "error",
-      "inning": 3,
-      "half_side": "TOP",
-      "event_index": 1,
-      "clip_ids": [
-        28944
-      ],
-      "title": "時間軸倒置異常",
-      "detail": "3局上 #01 (31:25) 早於較前事件 2局下 #09 (31:47) 達 22s。",
-      "pipeline_hint": "檢查 _sanitize_match_clips_monotonicity 與軌道 B/C 誤鎖相鄰相似姓名或幻覺句。"
-    },
-    {
       "rule_id": "MISSING_PIRATE_CLIP",
       "severity": "info",
       "inning": 3,
@@ -67,32 +67,6 @@
       "title": "傳一壘刺殺未同步產出一壘手接傳片段",
       "detail": "3局下 #01（吳〇霆打到投手方向的滾地球，投手接到傳給一壘手刺殺打者出局）已標記主要守備處理，但未同時產出 [一] 刺殺參與片段（與同場其餘傳一壘滾地標準不一致）。",
       "pipeline_hint": "檢查 match_events.py 傳向一壘刺殺參與規則之關鍵字匹配條件。"
-    },
-    {
-      "rule_id": "TIME_REVERSAL",
-      "severity": "error",
-      "inning": 4,
-      "half_side": "TOP",
-      "event_index": 2,
-      "clip_ids": [
-        28922
-      ],
-      "title": "時間軸倒置異常",
-      "detail": "4局上 #02 (46:14) 早於較前事件 3局下 #07 (50:08) 達 234s。",
-      "pipeline_hint": "檢查 _sanitize_match_clips_monotonicity 與軌道 B/C 誤鎖相鄰相似姓名或幻覺句。"
-    },
-    {
-      "rule_id": "DUPLICATE_OR_STACKED_TIMESTAMP",
-      "severity": "warning",
-      "inning": 4,
-      "half_side": "BOT",
-      "event_index": 4,
-      "clip_ids": [
-        28927
-      ],
-      "title": "不同事件時間戳過近或堆疊",
-      "detail": "4局下 #04 (1:00:52) 與 #03 (1:00:57) 僅差 -5s。",
-      "pipeline_hint": "檢查是否為同秒堆疊 (VLM / Scorebug 未區分相鄰打席) 或半局首投掛在首打席造成。"
     },
     {
       "rule_id": "MISSING_PIRATE_CLIP",

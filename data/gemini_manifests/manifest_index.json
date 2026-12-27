@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "updated_at": "2026-12-27T13:34:35Z",
+  "updated_at": "2026-12-27T15:35:03Z",
   "files": {
     "1lLeU9v4Tv3PsG_AUMwXeEGQkLtufmCnT": {
       "drive_file_id": "1lLeU9v4Tv3PsG_AUMwXeEGQkLtufmCnT",
@@ -1576,6 +1576,15 @@
       "modified_time": "2026-12-27T13:20:36.637Z",
       "md5_checksum": "dd37b116b315152c55928a229bebc065",
       "synced_at": "2026-12-27T13:34:35Z"
+    },
+    "1kd6m82apFbA8D-mICo1EO_HPpO8Bj36r": {
+      "drive_file_id": "1kd6m82apFbA8D-mICo1EO_HPpO8Bj36r",
+      "video_id": "AfKrBTSPHLU",
+      "parent_folder_name": "20250223_5955_AfKrBTSPHLU_【臺中U12_小聯盟】G1_台中小海盜_vs_冒險者",
+      "size_bytes": 90050,
+      "modified_time": "2026-12-27T15:14:09.420Z",
+      "md5_checksum": "77b880bad3722767f30ab89b84510ba2",
+      "synced_at": "2026-12-27T15:35:03Z"
     }
   }
 }
