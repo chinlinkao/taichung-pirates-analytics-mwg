@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "updated_at": "2026-12-27T02:05:10Z",
+  "updated_at": "2026-12-27T03:35:30Z",
   "videos": {
     "ChHOF5wt_6A": {
       "video_id": "ChHOF5wt_6A",
@@ -2339,6 +2339,20 @@
       "match_date_hint": "2025-03-16",
       "part_label": null,
       "uploaded_at": "2026-12-27T02:05:10Z"
+    },
+    "TOMlj-d4QM0": {
+      "video_id": "TOMlj-d4QM0",
+      "drive_file_id": "1f7uc2p8eEFUJfa8EeIphilRpxz29NW3B",
+      "drive_file_name": "20250223_5956_-Onb2HuiG6M_【臺中U12_小聯盟】G2_台中道奇_vs_台中小海盜.mp4",
+      "parent_folder_name": "20250223_5956_-Onb2HuiG6M_【臺中U12_小聯盟】G2_台中道奇_vs_台中小海盜",
+      "channel_id": "UCO1r585Go1bAsMtptACjEbw",
+      "title": "【2025春季 U12】台中道奇 vs 台中小海盜 賽事精華",
+      "url": "https://www.youtube.com/watch?v=TOMlj-d4QM0",
+      "privacy_status": "unlisted",
+      "duration_sec": null,
+      "match_date_hint": "2025-02-23",
+      "part_label": null,
+      "uploaded_at": "2026-12-27T03:35:30Z"
     }
   }
 }
