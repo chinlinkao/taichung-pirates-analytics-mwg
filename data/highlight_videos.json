@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "updated_at": "2026-12-27T12:36:24Z",
+  "updated_at": "2026-12-27T13:35:15Z",
   "videos": {
     "ChHOF5wt_6A": {
       "video_id": "ChHOF5wt_6A",
@@ -2423,6 +2423,20 @@
       "match_date_hint": "2024-09-21",
       "part_label": null,
       "uploaded_at": "2026-12-27T12:36:24Z"
+    },
+    "_aCUAW3lApg": {
+      "video_id": "_aCUAW3lApg",
+      "drive_file_id": "1oo9ksFzKiqaen8ZV4OhCFgZYYvCh9kpO",
+      "drive_file_name": "20240921_5481_JJTZY2sTvuE_【臺中U12】G2_台中小海盜_vs_種子棒球學校.mp4",
+      "parent_folder_name": "20240921_5481_JJTZY2sTvuE_【臺中U12】G2_台中小海盜_vs_種子棒球學校",
+      "channel_id": "UCO1r585Go1bAsMtptACjEbw",
+      "title": "【2024秋季 U12】台中小海盜 vs 種子棒球學校 賽事精華",
+      "url": "https://www.youtube.com/watch?v=_aCUAW3lApg",
+      "privacy_status": "unlisted",
+      "duration_sec": null,
+      "match_date_hint": "2024-09-21",
+      "part_label": null,
+      "uploaded_at": "2026-12-27T13:35:15Z"
     }
   }
 }
