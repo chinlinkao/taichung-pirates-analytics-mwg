@@ -1,7 +1,6 @@
 ﻿match_id,league_id,site_match_id,team_id,team_name,match_date_iso,away_team,home_team,away_score,home_score,pirate_side,video_ids,total_events,total_clips,linked_events,error,warning,info,missing_clips,html_file,gameday_url
 171,411,8606,3420,台中海盜,2026-05-23,台中海盜,熊快樂,4,2,away,SfnhVieas0s,68,45,39,13,8,0,0,411_8606_3420.html,./gameday/411_8606_3420.html
 2,302,5482,2344,台中小海盜,2024-09-21,塗城小飛象,台中小海盜,19,2,home,koV71YzO0s4,96,30,27,7,1,4,0,302_5482_2344.html,./gameday/302_5482_2344.html
-3,302,5522,2344,台中小海盜,2024-10-06,台中小海盜,東海河馬,2,8,away,hNikNeZoGVs,65,30,27,6,0,4,0,302_5522_2344.html,./gameday/302_5522_2344.html
 35,437,8942,3750,台中小海盜,2026-07-04,台中小海盜,KEEP棒球學院(藍),4,5,away,VtYI_aM-0hU,65,33,29,5,0,6,0,437_8942_3750.html,./gameday/437_8942_3750.html
 162,362,7185,2955,台中海盜,2025-11-01,台中向上U13,台中海盜,10,0,home,"s6h5ewhDpOg,YulEq88Hb9c",87,51,39,3,2,3,0,362_7185_2955.html,./gameday/362_7185_2955.html
 106,415,9046,3448,台中小海盜(白)B,2026-08-15,台中小海盜(白)B,台中仁美M,17,5,away,q_iN-Z61kqQ,82,36,34,3,1,1,1,415_9046_3448.html,./gameday/415_9046_3448.html
@@ -190,3 +189,4 @@
 18,328,6068,2558,台中小海盜,2025-03-16,台中小海盜,台中道奇,4,7,away,uJIaBwQqoes,71,34,31,0,0,0,0,328_6068_2558.html,./gameday/328_6068_2558.html
 10,327,5956,2555,台中小海盜,2025-02-23,台中道奇,台中小海盜,7,3,home,-Onb2HuiG6M,70,34,31,0,0,2,0,327_5956_2555.html,./gameday/327_5956_2555.html
 5,302,5711,2344,台中小海盜,2024-11-24,台中小海盜,光隆國小,0,19,away,XbsVPqMFZQ8,82,24,22,0,0,3,0,302_5711_2344.html,./gameday/302_5711_2344.html
+3,302,5522,2344,台中小海盜,2024-10-06,台中小海盜,東海河馬,2,8,away,hNikNeZoGVs,65,30,27,0,0,4,0,302_5522_2344.html,./gameday/302_5522_2344.html
