@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "updated_at": "2026-12-27T07:34:39Z",
+  "updated_at": "2026-12-27T08:34:49Z",
   "files": {
     "1lLeU9v4Tv3PsG_AUMwXeEGQkLtufmCnT": {
       "drive_file_id": "1lLeU9v4Tv3PsG_AUMwXeEGQkLtufmCnT",
@@ -1531,6 +1531,15 @@
       "modified_time": "2026-12-27T07:17:00.997Z",
       "md5_checksum": "f94acc90097cdca025f1bfbc89f0fedd",
       "synced_at": "2026-12-27T07:34:39Z"
+    },
+    "1h-7w8xzxSNLMkP6_v_-U87tZl8h00Gy3": {
+      "drive_file_id": "1h-7w8xzxSNLMkP6_v_-U87tZl8h00Gy3",
+      "video_id": "XbsVPqMFZQ8",
+      "parent_folder_name": "20241124_5711_XbsVPqMFZQ8_【臺中U12】G25_台中小海盜_vs_光隆國小",
+      "size_bytes": 43432,
+      "modified_time": "2026-12-27T08:14:07.363Z",
+      "md5_checksum": "509d4926d01cfb04d67022affb9c2a52",
+      "synced_at": "2026-12-27T08:34:49Z"
     }
   }
 }
