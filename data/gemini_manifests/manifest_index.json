@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "updated_at": "2026-12-27T11:05:07Z",
+  "updated_at": "2026-12-27T12:34:59Z",
   "files": {
     "1lLeU9v4Tv3PsG_AUMwXeEGQkLtufmCnT": {
       "drive_file_id": "1lLeU9v4Tv3PsG_AUMwXeEGQkLtufmCnT",
@@ -1558,6 +1558,15 @@
       "modified_time": "2026-12-27T10:42:19.784Z",
       "md5_checksum": "0773ca3ecd2fad15703aeba6107ad8be",
       "synced_at": "2026-12-27T11:05:07Z"
+    },
+    "12X2xqhhzfToYVVRCP5iEnxVTOJ9HJ-gb": {
+      "drive_file_id": "12X2xqhhzfToYVVRCP5iEnxVTOJ9HJ-gb",
+      "video_id": "koV71YzO0s4",
+      "parent_folder_name": "20240921_5482_koV71YzO0s4_【臺中U12】G3_塗城小飛象_vs_台中小海盜",
+      "size_bytes": 59637,
+      "modified_time": "2026-12-27T12:01:06.796Z",
+      "md5_checksum": "d187c61f198a2a590f6bfde443d68ec6",
+      "synced_at": "2026-12-27T12:34:59Z"
     }
   }
 }

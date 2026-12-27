@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "updated_at": "2026-12-27T11:05:46Z",
+  "updated_at": "2026-12-27T12:36:24Z",
   "videos": {
     "ChHOF5wt_6A": {
       "video_id": "ChHOF5wt_6A",
@@ -2409,6 +2409,20 @@
       "match_date_hint": "2024-10-06",
       "part_label": null,
       "uploaded_at": "2026-12-27T11:05:46Z"
+    },
+    "orCP5ioNrcA": {
+      "video_id": "orCP5ioNrcA",
+      "drive_file_id": "13HURtVanPIM6SM9oWesA_8RiFbyUheFI",
+      "drive_file_name": "20240921_5482_koV71YzO0s4_【臺中U12】G3_塗城小飛象_vs_台中小海盜.mp4",
+      "parent_folder_name": "20240921_5482_koV71YzO0s4_【臺中U12】G3_塗城小飛象_vs_台中小海盜",
+      "channel_id": "UCO1r585Go1bAsMtptACjEbw",
+      "title": "【2024秋季 U12】塗城小飛象 vs 台中小海盜 賽事精華",
+      "url": "https://www.youtube.com/watch?v=orCP5ioNrcA",
+      "privacy_status": "unlisted",
+      "duration_sec": null,
+      "match_date_hint": "2024-09-21",
+      "part_label": null,
+      "uploaded_at": "2026-12-27T12:36:24Z"
     }
   }
 }
