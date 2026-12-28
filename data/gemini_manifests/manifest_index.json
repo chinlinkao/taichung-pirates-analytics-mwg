@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "updated_at": "2026-12-27T18:04:39Z",
+  "updated_at": "2026-12-28T00:05:46Z",
   "files": {
     "1lLeU9v4Tv3PsG_AUMwXeEGQkLtufmCnT": {
       "drive_file_id": "1lLeU9v4Tv3PsG_AUMwXeEGQkLtufmCnT",
@@ -1612,6 +1612,15 @@
       "modified_time": "2026-12-27T17:58:48.031Z",
       "md5_checksum": "37e9fb25458cb3db48042d294807c51a",
       "synced_at": "2026-12-27T18:04:39Z"
+    },
+    "1mDBc2yCy6yc1VK_QczWMNfRRX9H4YpUZ": {
+      "drive_file_id": "1mDBc2yCy6yc1VK_QczWMNfRRX9H4YpUZ",
+      "video_id": "tan7P2Z4v6c",
+      "parent_folder_name": "20260503_8366_tan7P2Z4v6c_【臺中U12_小聯盟】G17_台中遊艇_vs_台中小海盜(白)",
+      "size_bytes": 86473,
+      "modified_time": "2026-12-27T23:49:33.605Z",
+      "md5_checksum": "87d2716e480e22fddb582a6a1e61cc8b",
+      "synced_at": "2026-12-28T00:05:46Z"
     }
   }
 }
