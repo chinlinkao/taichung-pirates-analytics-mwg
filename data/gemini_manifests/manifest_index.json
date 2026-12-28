@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "updated_at": "2026-12-28T07:34:34Z",
+  "updated_at": "2026-12-28T08:50:52Z",
   "files": {
     "1lLeU9v4Tv3PsG_AUMwXeEGQkLtufmCnT": {
       "drive_file_id": "1lLeU9v4Tv3PsG_AUMwXeEGQkLtufmCnT",
@@ -1666,6 +1666,15 @@
       "modified_time": "2026-12-28T07:21:33.193Z",
       "md5_checksum": "7efac71fda32ed04c52db3565c464aee",
       "synced_at": "2026-12-28T07:34:34Z"
+    },
+    "1DuHxPpoU061q15lEkZ2rd5TlMc6afUtK": {
+      "drive_file_id": "1DuHxPpoU061q15lEkZ2rd5TlMc6afUtK",
+      "video_id": "RctqYb7VjME",
+      "parent_folder_name": "20241201_5760_RctqYb7VjME_【臺中U12】G36_台中小海盜_vs_新竹小戰士",
+      "size_bytes": 38841,
+      "modified_time": "2026-12-28T08:29:34.357Z",
+      "md5_checksum": "8106b9c7582575c419a61554d579d838",
+      "synced_at": "2026-12-28T08:50:52Z"
     }
   }
 }
