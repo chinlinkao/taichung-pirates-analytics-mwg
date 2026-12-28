@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "updated_at": "2026-12-28T07:48:03Z",
+  "updated_at": "2026-12-28T09:05:20Z",
   "videos": {
     "ChHOF5wt_6A": {
       "video_id": "ChHOF5wt_6A",
@@ -2591,6 +2591,20 @@
       "match_date_hint": "2026-11-07",
       "part_label": null,
       "uploaded_at": "2026-12-28T07:48:03Z"
+    },
+    "XNHfdELh09I": {
+      "video_id": "XNHfdELh09I",
+      "drive_file_id": "1F5uZCLpMbzwqg2w7v_MBI6pRrvRCBxGz",
+      "drive_file_name": "20241201_5760_RctqYb7VjME_【臺中U12】G36_台中小海盜_vs_新竹小戰士.mp4",
+      "parent_folder_name": "20241201_5760_RctqYb7VjME_【臺中U12】G36_台中小海盜_vs_新竹小戰士",
+      "channel_id": "UCO1r585Go1bAsMtptACjEbw",
+      "title": "【2024秋季 U12】台中小海盜 vs 新竹小戰士 賽事精華",
+      "url": "https://www.youtube.com/watch?v=XNHfdELh09I",
+      "privacy_status": "unlisted",
+      "duration_sec": null,
+      "match_date_hint": "2024-12-01",
+      "part_label": null,
+      "uploaded_at": "2026-12-28T09:05:20Z"
     }
   }
 }
