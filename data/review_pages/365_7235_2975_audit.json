@@ -3,20 +3,32 @@
   "site_match_id": "7235",
   "league_id": 365,
   "video_ids": [
-    "57HWF6Er9pg",
-    "dhRfHo1S3b0"
+    "57HWF6Er9pg"
   ],
   "pirate_side": "away",
   "summary_counts": {
     "total_events": 66,
     "total_clips": 32,
     "linked_events": 30,
-    "error": 1,
+    "error": 19,
     "warning": 0,
     "info": 2,
     "missing_clips": 0
   },
   "findings": [
+    {
+      "rule_id": "SCOREBUG_BOUNDARY_MISMATCH",
+      "severity": "error",
+      "inning": 2,
+      "half_side": "BOT",
+      "event_index": 1,
+      "clip_ids": [
+        30774
+      ],
+      "title": "影片時間戳越界",
+      "detail": "2局下 #01 標記時間 1545s (25:45) 超出影片有效範圍 [0s, 1543s]。",
+      "pipeline_hint": "檢查多段影片半局切分 (_partition_halves_across_videos) 或人工覆寫秒數。"
+    },
     {
       "rule_id": "MISSING_PIRATE_CLIP",
       "severity": "info",
@@ -29,7 +41,7 @@
       "pipeline_hint": "此類紀錄僅為官網文字未指名守備員（如跑者失誤或牽制），屬正常資訊標註。"
     },
     {
-      "rule_id": "MULTI_EVENT_COMPRESSION",
+      "rule_id": "SCOREBUG_BOUNDARY_MISMATCH",
       "severity": "error",
       "inning": 2,
       "half_side": "BOT",
@@ -37,9 +49,179 @@
       "clip_ids": [
         30760
       ],
-      "title": "跨多打席事件時間嚴重壓縮",
-      "detail": "2局下 #01 (07:38) 到 #12 (08:44) 中間隔了 3 個完整打席與 6 個跑壘/其他事件，但時間僅差 66s。",
-      "pipeline_hint": "軌道 C (VLM) 或軌道 A 內插未加入跨打席物理耗時下限 (skipped_pa + 1) * 25s。"
+      "title": "影片時間戳越界",
+      "detail": "2局下 #12 標記時間 1944s (32:24) 超出影片有效範圍 [0s, 1543s]。",
+      "pipeline_hint": "檢查多段影片半局切分 (_partition_halves_across_videos) 或人工覆寫秒數。"
+    },
+    {
+      "rule_id": "SCOREBUG_BOUNDARY_MISMATCH",
+      "severity": "error",
+      "inning": 2,
+      "half_side": "BOT",
+      "event_index": 18,
+      "clip_ids": [
+        30751,
+        42591
+      ],
+      "title": "影片時間戳越界",
+      "detail": "2局下 #18 標記時間 2310s (38:30) 超出影片有效範圍 [0s, 1543s]。",
+      "pipeline_hint": "檢查多段影片半局切分 (_partition_halves_across_videos) 或人工覆寫秒數。"
+    },
+    {
+      "rule_id": "SCOREBUG_BOUNDARY_MISMATCH",
+      "severity": "error",
+      "inning": 3,
+      "half_side": "TOP",
+      "event_index": 1,
+      "clip_ids": [
+        30775
+      ],
+      "title": "影片時間戳越界",
+      "detail": "3局上 #01 標記時間 2463s (41:03) 超出影片有效範圍 [0s, 1543s]。",
+      "pipeline_hint": "檢查多段影片半局切分 (_partition_halves_across_videos) 或人工覆寫秒數。"
+    },
+    {
+      "rule_id": "SCOREBUG_BOUNDARY_MISMATCH",
+      "severity": "error",
+      "inning": 3,
+      "half_side": "TOP",
+      "event_index": 4,
+      "clip_ids": [
+        30754
+      ],
+      "title": "影片時間戳越界",
+      "detail": "3局上 #04 標記時間 2670s (44:30) 超出影片有效範圍 [0s, 1543s]。",
+      "pipeline_hint": "檢查多段影片半局切分 (_partition_halves_across_videos) 或人工覆寫秒數。"
+    },
+    {
+      "rule_id": "SCOREBUG_BOUNDARY_MISMATCH",
+      "severity": "error",
+      "inning": 3,
+      "half_side": "TOP",
+      "event_index": 6,
+      "clip_ids": [
+        30758
+      ],
+      "title": "影片時間戳越界",
+      "detail": "3局上 #06 標記時間 2749s (45:49) 超出影片有效範圍 [0s, 1543s]。",
+      "pipeline_hint": "檢查多段影片半局切分 (_partition_halves_across_videos) 或人工覆寫秒數。"
+    },
+    {
+      "rule_id": "SCOREBUG_BOUNDARY_MISMATCH",
+      "severity": "error",
+      "inning": 3,
+      "half_side": "TOP",
+      "event_index": 7,
+      "clip_ids": [
+        30765
+      ],
+      "title": "影片時間戳越界",
+      "detail": "3局上 #07 標記時間 2788s (46:28) 超出影片有效範圍 [0s, 1543s]。",
+      "pipeline_hint": "檢查多段影片半局切分 (_partition_halves_across_videos) 或人工覆寫秒數。"
+    },
+    {
+      "rule_id": "SCOREBUG_BOUNDARY_MISMATCH",
+      "severity": "error",
+      "inning": 3,
+      "half_side": "TOP",
+      "event_index": 9,
+      "clip_ids": [
+        30767
+      ],
+      "title": "影片時間戳越界",
+      "detail": "3局上 #09 標記時間 2829s (47:09) 超出影片有效範圍 [0s, 1543s]。",
+      "pipeline_hint": "檢查多段影片半局切分 (_partition_halves_across_videos) 或人工覆寫秒數。"
+    },
+    {
+      "rule_id": "SCOREBUG_BOUNDARY_MISMATCH",
+      "severity": "error",
+      "inning": 3,
+      "half_side": "BOT",
+      "event_index": 1,
+      "clip_ids": [
+        30761
+      ],
+      "title": "影片時間戳越界",
+      "detail": "3局下 #01 標記時間 3057s (50:57) 超出影片有效範圍 [0s, 1543s]。",
+      "pipeline_hint": "檢查多段影片半局切分 (_partition_halves_across_videos) 或人工覆寫秒數。"
+    },
+    {
+      "rule_id": "SCOREBUG_BOUNDARY_MISMATCH",
+      "severity": "error",
+      "inning": 4,
+      "half_side": "TOP",
+      "event_index": 1,
+      "clip_ids": [
+        30777
+      ],
+      "title": "影片時間戳越界",
+      "detail": "4局上 #01 標記時間 3430s (57:10) 超出影片有效範圍 [0s, 1543s]。",
+      "pipeline_hint": "檢查多段影片半局切分 (_partition_halves_across_videos) 或人工覆寫秒數。"
+    },
+    {
+      "rule_id": "SCOREBUG_BOUNDARY_MISMATCH",
+      "severity": "error",
+      "inning": 4,
+      "half_side": "TOP",
+      "event_index": 2,
+      "clip_ids": [
+        30778
+      ],
+      "title": "影片時間戳越界",
+      "detail": "4局上 #02 標記時間 3525s (58:45) 超出影片有效範圍 [0s, 1543s]。",
+      "pipeline_hint": "檢查多段影片半局切分 (_partition_halves_across_videos) 或人工覆寫秒數。"
+    },
+    {
+      "rule_id": "SCOREBUG_BOUNDARY_MISMATCH",
+      "severity": "error",
+      "inning": 4,
+      "half_side": "TOP",
+      "event_index": 3,
+      "clip_ids": [
+        30771
+      ],
+      "title": "影片時間戳越界",
+      "detail": "4局上 #03 標記時間 3572s (59:32) 超出影片有效範圍 [0s, 1543s]。",
+      "pipeline_hint": "檢查多段影片半局切分 (_partition_halves_across_videos) 或人工覆寫秒數。"
+    },
+    {
+      "rule_id": "SCOREBUG_BOUNDARY_MISMATCH",
+      "severity": "error",
+      "inning": 4,
+      "half_side": "BOT",
+      "event_index": 1,
+      "clip_ids": [
+        30762
+      ],
+      "title": "影片時間戳越界",
+      "detail": "4局下 #01 標記時間 3741s (1:02:21) 超出影片有效範圍 [0s, 1543s]。",
+      "pipeline_hint": "檢查多段影片半局切分 (_partition_halves_across_videos) 或人工覆寫秒數。"
+    },
+    {
+      "rule_id": "SCOREBUG_BOUNDARY_MISMATCH",
+      "severity": "error",
+      "inning": 4,
+      "half_side": "BOT",
+      "event_index": 6,
+      "clip_ids": [
+        30756
+      ],
+      "title": "影片時間戳越界",
+      "detail": "4局下 #06 標記時間 4133s (1:08:53) 超出影片有效範圍 [0s, 1543s]。",
+      "pipeline_hint": "檢查多段影片半局切分 (_partition_halves_across_videos) 或人工覆寫秒數。"
+    },
+    {
+      "rule_id": "SCOREBUG_BOUNDARY_MISMATCH",
+      "severity": "error",
+      "inning": 4,
+      "half_side": "BOT",
+      "event_index": 8,
+      "clip_ids": [
+        30752
+      ],
+      "title": "影片時間戳越界",
+      "detail": "4局下 #08 標記時間 4177s (1:09:37) 超出影片有效範圍 [0s, 1543s]。",
+      "pipeline_hint": "檢查多段影片半局切分 (_partition_halves_across_videos) 或人工覆寫秒數。"
     },
     {
       "rule_id": "MISSING_PIRATE_CLIP",
@@ -51,15 +233,62 @@
       "title": "官網未載明守備員，無法歸戶片段",
       "detail": "4局下 #10（壘上跑者賴〇昊在三壘遭到觸殺(牽制)出局）未寫明實際守備位置，依保守原則不猜測歸戶。",
       "pipeline_hint": "此類紀錄僅為官網文字未指名守備員（如跑者失誤或牽制），屬正常資訊標註。"
+    },
+    {
+      "rule_id": "SCOREBUG_BOUNDARY_MISMATCH",
+      "severity": "error",
+      "inning": 5,
+      "half_side": "TOP",
+      "event_index": 1,
+      "clip_ids": [
+        30779
+      ],
+      "title": "影片時間戳越界",
+      "detail": "5局上 #01 標記時間 4345s (1:12:25) 超出影片有效範圍 [0s, 1543s]。",
+      "pipeline_hint": "檢查多段影片半局切分 (_partition_halves_across_videos) 或人工覆寫秒數。"
+    },
+    {
+      "rule_id": "SCOREBUG_BOUNDARY_MISMATCH",
+      "severity": "error",
+      "inning": 5,
+      "half_side": "TOP",
+      "event_index": 2,
+      "clip_ids": [
+        30776
+      ],
+      "title": "影片時間戳越界",
+      "detail": "5局上 #02 標記時間 4405s (1:13:25) 超出影片有效範圍 [0s, 1543s]。",
+      "pipeline_hint": "檢查多段影片半局切分 (_partition_halves_across_videos) 或人工覆寫秒數。"
+    },
+    {
+      "rule_id": "SCOREBUG_BOUNDARY_MISMATCH",
+      "severity": "error",
+      "inning": 5,
+      "half_side": "TOP",
+      "event_index": 3,
+      "clip_ids": [
+        30755
+      ],
+      "title": "影片時間戳越界",
+      "detail": "5局上 #03 標記時間 4453s (1:14:13) 超出影片有效範圍 [0s, 1543s]。",
+      "pipeline_hint": "檢查多段影片半局切分 (_partition_halves_across_videos) 或人工覆寫秒數。"
+    },
+    {
+      "rule_id": "SCOREBUG_BOUNDARY_MISMATCH",
+      "severity": "error",
+      "inning": 5,
+      "half_side": "TOP",
+      "event_index": 5,
+      "clip_ids": [
+        30759
+      ],
+      "title": "影片時間戳越界",
+      "detail": "5局上 #05 標記時間 4592s (1:16:32) 超出影片有效範圍 [0s, 1543s]。",
+      "pipeline_hint": "檢查多段影片半局切分 (_partition_halves_across_videos) 或人工覆寫秒數。"
     }
   ],
   "missing_clip_keys": [],
   "pipeline_recommendations": [
-    {
-      "track": "軌道 C (clips_vlm_fallback.py)",
-      "issue": "Scorebug 缺漏半局的 VLM 定位未強制檢查跨多打席最小物理耗時",
-      "suggestion": "在 VLM 後處理與 DP 路徑約束中，若兩筆鎖定事件之間隔了 k 個未鎖定打席，強制要求時間差 >= (k + 1) * 25s，避免相鄰數個事件被壓縮在同一格九宮格時間窗內。"
-    },
     {
       "track": "文字解析與守備歸戶 (match_events.py)",
       "issue": "局中換投／守備異動後未追蹤最新守位，且部分傳一壘刺殺未統一產生一壘手接傳參與片段",
