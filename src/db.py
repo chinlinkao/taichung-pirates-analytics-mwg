@@ -226,7 +226,7 @@ CREATE TABLE IF NOT EXISTS player_video_clips (
     match_id        INTEGER NOT NULL REFERENCES matches(id) ON DELETE CASCADE,
     player_uid      TEXT NOT NULL REFERENCES players(player_uid),
     video_id        TEXT NOT NULL REFERENCES youtube_videos(video_id) ON DELETE CASCADE,
-    clip_type       TEXT NOT NULL CHECK (clip_type IN ('batting', 'pitching', 'fielding')),
+    clip_type       TEXT NOT NULL CHECK (clip_type IN ('batting', 'pitching', 'fielding', 'baserunning')),
     inning          INTEGER NOT NULL,
     half_side       TEXT NOT NULL CHECK (half_side IN ('TOP', 'BOT')),
     event_index     INTEGER NOT NULL,
@@ -361,12 +361,73 @@ def get_db_connection(db_path: Path | str = DEFAULT_DB_PATH) -> sqlite3.Connecti
     return conn
 
 
+def ensure_player_video_clips_schema(conn: sqlite3.Connection) -> bool:
+    """確保既有 player_video_clips 表之 CHECK 約束支援 'baserunning'（冪等原子重建）。"""
+    row = conn.execute(
+        "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'player_video_clips'"
+    ).fetchone()
+    if row is None or not row[0]:
+        return False
+    create_sql = str(row[0])
+    if "'baserunning'" in create_sql:
+        return False
+
+    with conn:
+        conn.execute("DROP TABLE IF EXISTS player_video_clips__mig;")
+        conn.execute(
+            """
+            CREATE TABLE player_video_clips__mig (
+                id              INTEGER PRIMARY KEY AUTOINCREMENT,
+                match_id        INTEGER NOT NULL REFERENCES matches(id) ON DELETE CASCADE,
+                player_uid      TEXT NOT NULL REFERENCES players(player_uid),
+                video_id        TEXT NOT NULL REFERENCES youtube_videos(video_id) ON DELETE CASCADE,
+                clip_type       TEXT NOT NULL CHECK (clip_type IN ('batting', 'pitching', 'fielding', 'baserunning')),
+                inning          INTEGER NOT NULL,
+                half_side       TEXT NOT NULL CHECK (half_side IN ('TOP', 'BOT')),
+                event_index     INTEGER NOT NULL,
+                label_short     TEXT NOT NULL,
+                event_detail    TEXT NOT NULL,
+                start_sec       INTEGER NOT NULL,
+                align_method    TEXT NOT NULL,
+                confidence      TEXT NOT NULL CHECK (confidence IN ('high', 'medium', 'low')),
+                UNIQUE(match_id, player_uid, clip_type, inning, half_side, event_index)
+            );
+            """
+        )
+        conn.execute(
+            """
+            INSERT INTO player_video_clips__mig (
+                id, match_id, player_uid, video_id, clip_type,
+                inning, half_side, event_index,
+                label_short, event_detail, start_sec,
+                align_method, confidence
+            )
+            SELECT
+                id, match_id, player_uid, video_id, clip_type,
+                inning, half_side, event_index,
+                label_short, event_detail, start_sec,
+                align_method, confidence
+            FROM player_video_clips;
+            """
+        )
+        conn.execute("DROP TABLE player_video_clips;")
+        conn.execute("ALTER TABLE player_video_clips__mig RENAME TO player_video_clips;")
+        conn.execute(
+            "CREATE INDEX IF NOT EXISTS idx_player_video_clips_uid ON player_video_clips(player_uid);"
+        )
+        conn.execute(
+            "CREATE INDEX IF NOT EXISTS idx_player_video_clips_match ON player_video_clips(match_id);"
+        )
+    return True
+
+
 def init_db(db_path: Path | str = DEFAULT_DB_PATH) -> None:
     """初始化資料庫表格與檢視表。"""
     conn = get_db_connection(db_path)
     try:
         with conn:
             conn.executescript(SCHEMA_SQL)
+        ensure_player_video_clips_schema(conn)
     finally:
         conn.close()
 

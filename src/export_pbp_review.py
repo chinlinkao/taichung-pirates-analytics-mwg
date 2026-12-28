@@ -130,6 +130,7 @@ _CLIP_TYPE_LABEL = {
     "batting": "打擊",
     "pitching": "投球",
     "fielding": "守備",
+    "baserunning": "跑壘",
 }
 
 _CONF_LABEL = {
@@ -674,7 +675,7 @@ def render_pbp_review_html(
 
     # 依 (inning, half_side, event_index) 建立片段索引與異常索引
     clips_by_key: dict[tuple[int, str, int], list[dict[str, Any]]] = {}
-    clip_type_counts = {"batting": 0, "pitching": 0, "fielding": 0}
+    clip_type_counts = {"batting": 0, "pitching": 0, "fielding": 0, "baserunning": 0}
     for c in clips:
         k = (int(c["inning"]), str(c["half_side"]), int(c["event_index"]))
         clips_by_key.setdefault(k, []).append(c)
@@ -1590,7 +1591,7 @@ def render_pbp_review_html(
           <article class="kpi-card">
             <span class="kpi-label">資料庫影片片段數</span>
             <strong class="kpi-value">{sc.get("total_clips", 0)}</strong>
-            <span class="kpi-sub">打擊 {clip_type_counts["batting"]} · 投球 {clip_type_counts["pitching"]} · 守備 {clip_type_counts["fielding"]}</span>
+            <span class="kpi-sub">打擊 {clip_type_counts["batting"]} · 投球 {clip_type_counts["pitching"]} · 守備 {clip_type_counts["fielding"]} · 跑壘 {clip_type_counts["baserunning"]}</span>
           </article>
           <article class="kpi-card">
             <span class="kpi-label">⛔ 嚴重錯誤 (Error)</span>

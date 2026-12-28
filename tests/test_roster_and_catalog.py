@@ -961,3 +961,96 @@ def test_resolve_folder_segments_reprobes_stale_uploaded_duration_on_drift(
     assert durations_games["62"]["uploaded_total_duration_s"] == 851.2  # type: ignore[index]
     assert durations_games["62"]["timing_confidence"] == "exact"  # type: ignore[index]
 
+
+def test_baserunning_catalog_index_yt_override_and_graceful_skip(tmp_path: Path) -> None:
+    """驗證 baserunning 事件碼／標籤、雙索引 per-clip yt 覆寫與缺原片優雅跳過。"""
+    from tools.player_reel.catalog import derive_tags, normalize_event_type
+    from tools.player_reel.models import ClipRecord
+    from tools.player_reel.storage import LocalMountBackend, fetch_clips_parallel
+
+    assert normalize_event_type("盜二壘", "壘上跑者王〇明盜二壘成功", role="baserunning") == "SB"
+    assert normalize_event_type("盜壘失敗", "壘上跑者王〇明盜壘失敗遭觸殺出局", role="baserunning") == "CS"
+    assert normalize_event_type("牽制出局", "壘上跑者王〇明遭牽制出局", role="baserunning") == "PO_OUT"
+    assert normalize_event_type("提早離壘", "壘上跑者王〇明提早離壘出局", role="baserunning") == "EARLY_LEAVE"
+    assert normalize_event_type("暴投得分", "壘上跑者王〇明因暴投回本壘得分", role="baserunning") == "WP_PB"
+    assert "stolen_base" in derive_tags("SB", 0, "盜二壘成功", role="baserunning")
+    assert "run_scored" in derive_tags("WP_PB", 0, "暴投回本壘得分", role="baserunning")
+    assert "baserunning_out" in derive_tags("CS", 0, "盜壘失敗", role="baserunning")
+
+    db_path = tmp_path / "br.db"
+    manifests_dir = tmp_path / "manifests"
+    roster_path = tmp_path / "roster.yaml"
+    dur_path = tmp_path / "durations.json"
+    _create_mini_fixture_db(db_path, manifests_dir, roster_path, dur_path)
+
+    conn = sqlite3.connect(db_path)
+    conn.execute(
+        "INSERT INTO match_events VALUES (2, 201, 1, 'TOP', 2, 'runner', NULL, NULL, '壘上跑者王〇明盜二壘成功')"
+    )
+    conn.commit()
+    conn.close()
+
+    mf_path = manifests_dir / "RAWvid00001.json"
+    mf_data = json.loads(mf_path.read_text(encoding="utf-8"))
+    mf_data["non_pa_event_anchors"] = {
+        "1上": [{"text": "壘上跑者王〇明盜二壘成功", "start_sec": 40.0, "end_sec": 48.0}]
+    }
+    mf_path.write_text(json.dumps(mf_data, ensure_ascii=False), encoding="utf-8")
+
+    pub_out = tmp_path / "highlights_index.json"
+    priv_out = tmp_path / "private_clip_catalog.json"
+    metrics = build_highlights_index(
+        db_path=db_path,
+        manifests_dir=manifests_dir,
+        roster_path=roster_path,
+        local_roster_path=None,
+        player_reels_path=tmp_path / "no_reels.yaml",
+        durations_manifest_path=dur_path,
+        highlights_cache_path=tmp_path / "no_hv.json",
+        public_output_path=pub_out,
+        private_output_path=priv_out,
+        unmatched_csv_path=tmp_path / "unmatched.csv",
+        player_clips_json_path=tmp_path / "no_pc.json",
+        storage_mode="offline",
+        local_root=tmp_path / "no_gdrive",
+        offline_public_only=False,
+    )
+    assert metrics["clips_baserunning"] == 1
+    pub_doc = json.loads(pub_out.read_text(encoding="utf-8"))
+    hls = pub_doc["players"]["王〇明_2016-05"]["highlights"]
+    pa_hl = next(h for h in hls if h["role"] == "batting")
+    br_hl = next(h for h in hls if h["role"] == "baserunning")
+    # 既有 PA 切片不寫 yt；獨立跑壘切片覆寫播原片
+    assert "yt" not in pa_hl
+    assert br_hl["yt"] == "RAWvid00001"
+    assert br_hl["clip_id"] == "201_EV1T_02_baserunning"
+    assert br_hl["ev"] == "SB"
+    assert br_hl["t"] == 38  # max(0, 40 - 2)
+    assert br_hl["d"] == 12.0  # (48 + 2) - 38
+
+    # 無掛載 --raw-videos-dir 時應優雅記入 skipped_clips 不拋例外
+    br_rec = ClipRecord(
+        clip_id="201_EV1T_02_baserunning",
+        player_uid="王〇明_2016-05",
+        masked_name="王〇明",
+        match_id=201,
+        date="2026-04-12",
+        season=2026,
+        inning="1上",
+        role="baserunning",
+        event_type="SB",
+        raw_yt_id="RAWvid00001",
+        raw_start_s=38.0,
+        raw_end_s=50.0,
+        segment=None,
+    )
+    ready, skipped = fetch_clips_parallel(
+        [br_rec],
+        LocalMountBackend(tmp_path / "no_mount"),
+        tmp_path / "cache",
+        raw_videos_dir=None,
+    )
+    assert ready == {}
+    assert len(skipped) == 1
+    assert "--raw-videos-dir" in skipped[0].reason
+

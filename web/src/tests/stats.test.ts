@@ -620,6 +620,9 @@ describe("球員影片集合靜態資料與 URL 狀態同步", () => {
       expect(p.total_batting).toBe(p.matches.reduce((acc, m) => acc + m.batting_clips.length, 0));
       expect(p.total_pitching).toBe(p.matches.reduce((acc, m) => acc + m.pitching_clips.length, 0));
       expect(p.total_fielding).toBe(p.matches.reduce((acc, m) => acc + m.fielding_clips.length, 0));
+      expect(p.total_baserunning ?? 0).toBe(
+        p.matches.reduce((acc, m) => acc + (m.baserunning_clips ?? []).length, 0)
+      );
       for (const m of p.matches) {
         expect(m.gameday_url).toMatch(/^\.\/gameday\/\d+_\d+_\d+\.html$/);
         if (m.gameday_url && !checkedGamedayFiles.has(m.gameday_url)) {
@@ -629,7 +632,12 @@ describe("球員影片集合靜態資料與 URL 狀態同步", () => {
         }
         expect(m.gameday_url).toBe(index.matchById.get(m.match_id)?.gameday_url ?? null);
 
-        const allClips = [...m.batting_clips, ...m.pitching_clips, ...m.fielding_clips];
+        const allClips = [
+          ...m.batting_clips,
+          ...m.pitching_clips,
+          ...m.fielding_clips,
+          ...(m.baserunning_clips ?? []),
+        ];
         for (const c of allClips) {
           expect(c.start_sec).toBeGreaterThanOrEqual(0);
           expect(c.youtube_url).toMatch(/^https:\/\/www\.youtube\.com\/watch\?v=[^&]+&t=\d+s$/);

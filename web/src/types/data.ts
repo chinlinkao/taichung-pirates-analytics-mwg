@@ -16,7 +16,7 @@ export type EraInnings = 7 | 9;
 export type TabId = "opponents" | "clips" | "reel" | "player" | "leaderboards" | "overview";
 export type LeaderboardMode = "career" | "season";
 
-export type ClipType = "batting" | "pitching" | "fielding";
+export type ClipType = "batting" | "pitching" | "fielding" | "baserunning";
 export type ClipConfidence = "high" | "medium" | "low";
 export type ClipAlignMethod =
   | "gemini_manifest"
@@ -76,6 +76,7 @@ export interface PlayerClipMatchRecord {
   batting_clips: PlayerClipItem[];
   pitching_clips: PlayerClipItem[];
   fielding_clips: PlayerClipItem[];
+  baserunning_clips?: PlayerClipItem[];
 }
 
 export interface PlayerClipsRecord {
@@ -86,6 +87,7 @@ export interface PlayerClipsRecord {
   total_batting: number;
   total_pitching: number;
   total_fielding: number;
+  total_baserunning?: number;
   matches: PlayerClipMatchRecord[];
 }
 

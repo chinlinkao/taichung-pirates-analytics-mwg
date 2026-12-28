@@ -865,6 +865,39 @@ def _clamp_trimmed_range(
     return new_start, new_end
 
 
+_MISSING_RAW_VIDEO_REASON = "獨立跑壘切片需掛載原完整比賽影片目錄 (--raw-videos-dir)"
+
+
+def _resolve_local_raw_video_file(
+    raw_videos_dir: Optional[Path | str],
+    raw_yt_id: Optional[str],
+    rel_paths: Optional[list[str]] = None,
+) -> Optional[Path]:
+    """在 `--raw-videos-dir` 中尋找對應之完整比賽原片檔案。"""
+    if not raw_videos_dir:
+        return None
+    root = Path(raw_videos_dir)
+    if not root.is_dir():
+        return None
+    if rel_paths:
+        for rp in rel_paths:
+            cand = root / rp.replace("\\", "/").lstrip("/")
+            if cand.is_file() and cand.stat().st_size > 0:
+                return cand
+    vid = (raw_yt_id or "").strip()
+    if not vid:
+        return None
+    for ext in (".mp4", ".mov", ".mkv", ".m4v"):
+        direct = root / f"{vid}{ext}"
+        if direct.is_file() and direct.stat().st_size > 0:
+            return direct
+    for p in sorted(root.iterdir()):
+        if p.is_file() and p.suffix.lower() in (".mp4", ".mov", ".mkv", ".m4v") and vid in p.name:
+            if p.stat().st_size > 0:
+                return p
+    return None
+
+
 def fetch_clip_to_cache(
     clip: ClipRecord,
     backend: ClipStorageBackend,
@@ -873,21 +906,108 @@ def fetch_clip_to_cache(
     retries: int = 3,
     logger: Optional[RunLogger] = None,
     trim: Optional[ClipTrimSpec] = None,
+    raw_videos_dir: Optional[Path | str] = None,
     warnings_out: Optional[list[str]] = None,
 ) -> tuple[Path, bool]:
-    """依 `clip.segment` 4 種型態將單一打席抽取並原子快取至 `<cache_dir>/raw/<clip_id>.mp4`。
+    """依 `clip.segment` 5 種型態將單一片段抽取並原子快取至 `<cache_dir>/raw/<clip_id>.mp4`。
 
     若提供非零 `trim`，將輸出至獨立快取 `<clip_id>_trim_<hex10>.mp4`，絕不覆寫原快取。
     回傳 `(local_path, cache_hit)`。
     """
     t0 = time.monotonic()
-    if clip.segment is None:
-        raise ValueError(f"切片 {clip.clip_id} 缺少 segment 實體定位資訊")
-
     cdir = Path(cache_dir)
     raw_dir = cdir / "raw"
     segs_dir = cdir / "segments"
     raw_dir.mkdir(parents=True, exist_ok=True)
+
+    # 獨立跑壘切片（raw_video_slice 或 segment=None 的 baserunning）走原片 frame-accurate 裁切
+    if (clip.segment is None and clip.role == "baserunning") or (
+        clip.segment is not None and clip.segment.kind == "raw_video_slice"
+    ):
+        raw_src = _resolve_local_raw_video_file(
+            raw_videos_dir,
+            clip.raw_yt_id,
+            clip.segment.rel_paths if clip.segment is not None else None,
+        )
+        if raw_src is None:
+            raise FileNotFoundError(_MISSING_RAW_VIDEO_REASON)
+        base_start = (
+            float(clip.segment.slice_start_s)
+            if (clip.segment is not None and clip.segment.slice_start_s is not None)
+            else (float(clip.raw_start_s) if clip.raw_start_s is not None else None)
+        )
+        base_end = (
+            float(clip.segment.slice_end_s)
+            if (clip.segment is not None and clip.segment.slice_end_s is not None)
+            else (float(clip.raw_end_s) if clip.raw_end_s is not None else None)
+        )
+        if base_start is None or base_end is None or base_end <= base_start:
+            raise ValueError(f"獨立跑壘切片 {clip.clip_id} 缺少合法原片起訖秒數")
+
+        has_trim = trim is not None and trim.is_nonzero()
+        dest = raw_dir / (
+            f"{clip.clip_id}_{_trim_cache_tag(trim)}.mp4"
+            if (has_trim and trim is not None)
+            else f"{clip.clip_id}.mp4"
+        )
+        st_src = raw_src.stat()
+        src_stat = (st_src.st_size, st_src.st_mtime_ns)
+        with _get_path_lock(dest):
+            for p in raw_dir.glob(f".{dest.stem}.tmp.*"):
+                try:
+                    p.unlink()
+                except OSError:
+                    pass
+            if not _is_cache_stale_against_source(dest, src_stat, check_size=False) and _is_valid_cached_mp4(dest):
+                try:
+                    os.utime(dest, None)
+                except OSError:
+                    pass
+                if logger:
+                    logger.log(
+                        "fetch",
+                        clip_id=clip.clip_id,
+                        match_id=clip.match_id,
+                        backend="raw_local",
+                        cache_hit=True,
+                        duration_ms=(time.monotonic() - t0) * 1000.0,
+                    )
+                return dest, True
+            if dest.exists():
+                try:
+                    dest.unlink()
+                except OSError:
+                    pass
+            if has_trim and trim is not None:
+                src_fp = probe_media(raw_src, timeout=30)
+                cut_s, cut_e = _clamp_trimmed_range(
+                    clip.clip_id,
+                    base_start_s=base_start,
+                    base_end_s=base_end,
+                    start_delta_s=float(trim.start_delta_s),
+                    end_delta_s=float(trim.end_delta_s),
+                    min_bound_s=0.0,
+                    max_bound_s=(src_fp.duration_s if src_fp.duration_s > 0 else None),
+                    kind_label="raw_video_slice",
+                    warnings_out=warnings_out,
+                )
+            else:
+                cut_s, cut_e = base_start, base_end
+            frame_accurate_cut(raw_src, dest, start_s=cut_s, end_s=cut_e)
+
+        if logger:
+            logger.log(
+                "fetch",
+                clip_id=clip.clip_id,
+                match_id=clip.match_id,
+                backend="raw_local",
+                cache_hit=False,
+                duration_ms=(time.monotonic() - t0) * 1000.0,
+            )
+        return dest, False
+
+    if clip.segment is None:
+        raise ValueError(f"切片 {clip.clip_id} 缺少 segment 實體定位資訊")
 
     seg = clip.segment
     has_trim = trim is not None and trim.is_nonzero()
@@ -1143,6 +1263,7 @@ def fetch_clips_parallel(
     retries: int = 3,
     logger: Optional[RunLogger] = None,
     clip_trims: Optional[dict[str, ClipTrimSpec]] = None,
+    raw_videos_dir: Optional[Path | str] = None,
     warnings_out: Optional[list[str]] = None,
 ) -> tuple[dict[str, tuple[Path, bool]], list[SkippedClip]]:
     """平行抓取所有選定切片，單片失敗優雅記錄於 `skipped_clips` 不中斷整批。"""
@@ -1164,6 +1285,7 @@ def fetch_clips_parallel(
                 retries=retries,
                 logger=logger,
                 trim=trims_map.get(clip.clip_id),
+                raw_videos_dir=raw_videos_dir,
                 warnings_out=per_clip_warnings[clip.clip_id],
             ): clip
             for clip in clips

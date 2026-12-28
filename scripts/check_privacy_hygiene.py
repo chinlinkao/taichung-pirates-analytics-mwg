@@ -59,6 +59,7 @@ DEFAULT_PUBLIC_FILES = (
     "data/pipeline_state.json",
     "config/roster_mapping.yaml",
     "config/player_reels.yaml",
+    "config/baserunning_compilations.json",
     "data/yt_chapter_backfill_state.json",
 )
 

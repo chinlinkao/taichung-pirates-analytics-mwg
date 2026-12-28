@@ -19,7 +19,7 @@ import sys
 import time
 from collections import Counter
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any, Iterable, Optional
 from urllib.parse import parse_qs, urlparse
 
 import httpx
@@ -32,6 +32,105 @@ from src.export_json import resolve_pirate_side
 COACH_PITCH_UID = "coach_pitch_888"
 DEFAULT_MATCH_HTML_DIR = Path("data/raw_html/matches")
 REQUEST_INTERVAL_SEC = 1.6
+
+STANDALONE_BASERUNNING_KEYWORDS: tuple[str, ...] = (
+    "盜壘",
+    "盜二壘",
+    "盜三壘",
+    "盜本壘",
+    "暴投",
+    "捕逸",
+    "牽制",
+    "夾殺",
+    "提早離壘",
+    "觸殺",
+    "失敗",
+    "出局",
+    "妨礙",
+    "失誤",
+    "投手犯規",
+    "野手選擇",
+)
+
+_ONBASE_PA_KEYWORDS: tuple[str, ...] = (
+    "上壘",
+    "安打",
+    "保送",
+    "四壞",
+    "觸身",
+    "失誤",
+    "野手選擇",
+    "不死三振",
+)
+
+
+def is_standalone_baserunning_event(
+    text: str,
+    *,
+    event_type: Optional[str] = None,
+) -> bool:
+    """判斷是否為獨立跑壘事件（排除單純打席連帶的回本壘得分）。"""
+    if event_type is not None and event_type != "runner":
+        return False
+    cleaned = clean_text(text or "")
+    if not cleaned:
+        return False
+    return any(kw in cleaned for kw in STANDALONE_BASERUNNING_KEYWORDS)
+
+
+def extract_runner_name(
+    text: str,
+    known_players: Iterable[str] = (),
+) -> Optional[str]:
+    """從「壘上跑者...」事件文字中萃取遮罩姓名。"""
+    cleaned = clean_text(text or "")
+    if not cleaned.startswith("壘上跑者"):
+        return None
+    for pname in sorted({p for p in known_players if p}, key=len, reverse=True):
+        if cleaned.startswith(f"壘上跑者{pname}"):
+            return pname
+    m_r = re.match(r"^壘上跑者([^\s，,因盜回上]{2,5})", cleaned)
+    if m_r:
+        return m_r.group(1)
+    return None
+
+
+def summarize_baserunning_result(text: str) -> str:
+    """將獨立跑壘事件文字簡化為精簡繁體中文標籤（先失敗／出局再成功）。"""
+    t = clean_text(text or "")
+    if "盜壘失敗" in t or ("盜" in t and any(k in t for k in ("失敗", "出局", "觸殺"))):
+        return "盜壘失敗"
+    if "提早離壘" in t:
+        return "提早離壘"
+    if "牽制" in t and any(k in t for k in ("出局", "觸殺", "刺殺", "夾殺")):
+        return "牽制出局"
+    if "盜本壘" in t:
+        return "盜本壘"
+    if "盜三壘" in t:
+        return "盜三壘"
+    if "盜二壘" in t:
+        return "盜二壘"
+    if "盜壘" in t:
+        return "盜壘成功"
+    if "本壘" in t and any(k in t for k in ("觸殺", "封殺", "出局")):
+        return "本壘觸殺"
+    if "夾殺" in t and any(k in t for k in ("出局", "觸殺")):
+        return "夾殺出局"
+    if "妨礙" in t and "出局" in t:
+        return "妨礙出局"
+    if any(k in t for k in ("出局", "觸殺", "封殺", "刺殺")):
+        return "壘間出局"
+    if "暴投" in t:
+        return "暴投得分" if "得分" in t else "暴投進壘"
+    if "捕逸" in t:
+        return "捕逸得分" if "得分" in t else "捕逸進壘"
+    if "失誤" in t:
+        return "失誤得分" if "得分" in t else "失誤進壘"
+    if "投手犯規" in t:
+        return "投手犯規得分" if "得分" in t else "投手犯規進壘"
+    if "野手選擇" in t:
+        return "野選得分" if "得分" in t else "野選進壘"
+    return "跑壘事件"
 
 REQUEST_HEADERS = {
     "User-Agent": (
@@ -233,14 +332,7 @@ def _infer_event_flags(text: str, known_players: set[str]) -> dict[str, Any]:
 
     runner_name: Optional[str] = None
     if is_runner_event:
-        for pname in sorted(known_players, key=len, reverse=True):
-            if text.startswith(f"壘上跑者{pname}"):
-                runner_name = pname
-                break
-        if runner_name is None:
-            m_r = re.match(r"^壘上跑者([^\s，,因盜回上]{2,5})", text)
-            if m_r:
-                runner_name = m_r.group(1)
+        runner_name = extract_runner_name(text, known_players)
 
     event_type = "other"
     if is_pitch_change:
@@ -693,6 +785,7 @@ def extract_all_players_involvement(
                 "plate_appearances": [],
                 "pitching_stints": [],
                 "fielding_plays": [],
+                "baserunning_plays": [],
             }
         return player_events[uid]
 
@@ -757,16 +850,19 @@ def extract_all_players_involvement(
         events = hi["events"]
 
         if half_side == batting_half:
+            recent_onbase_uid_by_name: dict[str, str] = {}
+            known_runner_names: set[str] = set(by_name.keys()) | set(game_name_to_uid.keys()) | set(global_unique_by_name.keys())
+
             for idx, ev in enumerate(events):
+                ev_idx = int(ev["event_index"])
                 if ev["is_plate_appearance"] and ev["batter_name"]:
                     bname = ev["batter_name"]
-                    ev_idx = int(ev["event_index"])
                     uid = (
                         disambiguated_pa_uid.get((hlabel, ev_idx))
                         or game_name_to_uid.get(bname)
                         or global_unique_by_name.get(bname)
                     )
-                    if not uid:
+                    if not uid or uid == COACH_PITCH_UID:
                         continue
                     event_batter_uids[(hlabel, ev_idx)] = uid
                     pe = ensure_player(uid, bname)
@@ -785,6 +881,50 @@ def extract_all_players_involvement(
                             "result_short": summarize_pa_result(ev["text"]),
                             "event_text": ev["text"],
                             "runner_notes": runner_notes,
+                        }
+                    )
+                    if ev.get("outs_delta", 0) == 0 or any(kw in ev["text"] for kw in _ONBASE_PA_KEYWORDS):
+                        recent_onbase_uid_by_name[bname] = uid
+                elif ev.get("is_sub_event") and "代跑" in ev["text"]:
+                    pr_name: Optional[str] = None
+                    for kn in sorted(known_runner_names, key=len, reverse=True):
+                        if kn and ev["text"].startswith(kn):
+                            pr_name = kn
+                            break
+                    if pr_name is None:
+                        m_pr = re.match(r"^([^\s，,：:（(]{2,5}?)\s*上場代跑", ev["text"])
+                        if m_pr:
+                            pr_name = m_pr.group(1).strip()
+                    if pr_name:
+                        cands_pr = by_name.get(pr_name, [])
+                        pr_uid: Optional[str] = None
+                        if len(cands_pr) == 1:
+                            pr_uid = cands_pr[0]
+                        elif len(cands_pr) == 0:
+                            pr_uid = global_unique_by_name.get(pr_name)
+                        if pr_uid and pr_uid != COACH_PITCH_UID:
+                            recent_onbase_uid_by_name[pr_name] = pr_uid
+                elif ev.get("is_runner_event") and is_standalone_baserunning_event(ev["text"]):
+                    rname = ev.get("runner_name") or extract_runner_name(ev["text"], known_runner_names)
+                    if not rname:
+                        continue
+                    r_uid = recent_onbase_uid_by_name.get(rname)
+                    if not r_uid:
+                        cands_r = by_name.get(rname, [])
+                        if len(cands_r) == 1:
+                            r_uid = cands_r[0]
+                        elif len(cands_r) == 0:
+                            r_uid = global_unique_by_name.get(rname)
+                    if not r_uid or r_uid == COACH_PITCH_UID:
+                        continue
+                    ensure_player(r_uid, rname)["baserunning_plays"].append(
+                        {
+                            "half_label": hlabel,
+                            "inning": inning,
+                            "half_side": half_side,
+                            "event_index": ev["event_index"],
+                            "result_short": summarize_baserunning_result(ev["text"]),
+                            "event_text": ev["text"],
                         }
                     )
 

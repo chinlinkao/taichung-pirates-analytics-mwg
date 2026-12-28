@@ -46,6 +46,7 @@ import {
   bindDialogClosePause,
   clampPanOffset,
   createYoutubePlayerPanel,
+  isEmbedBlockedError,
   preconnectYoutubeOrigins,
   scrollItemWithinContainer,
   type EngineTimerApi,
@@ -395,6 +396,7 @@ describe("HighlightsStore 載入降級、索引查詢與挑片車", () => {
       batting: 2,
       pitching: 5,
       defense: 4,
+      baserunning: 0,
     });
 
     // 全套子事件篩選
@@ -652,7 +654,7 @@ describe("HighlightsStore 按球季分片懶載入（Phase 3）", () => {
         name: "蔡〇宇",
         jersey: "7",
         seasons: [2026, 2025],
-        counts: { total: 2, batting: 1, pitching: 1, defense: 0 },
+        counts: { total: 2, batting: 1, pitching: 1, defense: 0, baserunning: 0 },
         reels: [],
       },
     },
@@ -2070,7 +2072,7 @@ describe("方案 1：精華連播分享連結（#share_reel=）編解碼、分�
           name: "甲〇一",
           jersey: "10",
           seasons: [2026, 2025],
-          counts: { total: 2, batting: 2, pitching: 0, defense: 0 },
+          counts: { total: 2, batting: 2, pitching: 0, defense: 0, baserunning: 0 },
           reels: [],
         },
       },
@@ -3435,6 +3437,87 @@ describe("手機觀看播放佇列縮放改善（Phase 1 縮放平移 / Phase 2 
     panel.destroy();
   });
 
+  it("YouTube 101/150 禁止嵌入白話提示、role=alert、不顯示靜音試播與片段來源標示", () => {
+    expect(isEmbedBlockedError(101)).toBe(true);
+    expect(isEmbedBlockedError(150)).toBe(true);
+    expect(isEmbedBlockedError(100)).toBe(false);
+    expect(isEmbedBlockedError(null)).toBe(false);
+
+    const { body } = makeZoomTestDom();
+    const fake = makeFakeAdapter();
+    const panel = createYoutubePlayerPanel();
+    const rootEl = panel.element as unknown as ReturnType<typeof makeZoomTestDom>["body"];
+    body.append(rootEl);
+
+    const sample = makeClipsFromSample();
+    const brClip: ResolvedHighlightClip = {
+      ...sample[0]!,
+      clip_id: "101_EV1T_01_baserunning",
+      role: "baserunning",
+      yt: "BR_COMP_2025",
+      ys: "br",
+    };
+    const rawOverrideClip: ResolvedHighlightClip = {
+      ...sample[1]!,
+      clip_id: "101_EV2T_01_baserunning",
+      role: "baserunning",
+      yt: "RAW_OFFICIAL_1",
+      ys: "raw",
+    };
+    const legacyRawOverrideClip: ResolvedHighlightClip = {
+      ...sample[2]!,
+      clip_id: "101_EV3T_01_baserunning",
+      role: "baserunning",
+      yt: "RAW_OFFICIAL_2",
+    };
+    const normalClip: ResolvedHighlightClip = sample[0]!;
+
+    const nowPlayingEl = rootEl.queryAll((el) => el.className === "yt-now-playing")[0]!;
+    const noticeBar = rootEl.queryAll((el) => el.className === "yt-player-notice")[0]!;
+    const noticeExtLink = rootEl.queryAll((el) => el.textContent === "外開 YouTube 觀看 ↗")[0]!;
+
+    // 1. 驗證來源標籤區分
+    panel.playQueue([brClip, rawOverrideClip, legacyRawOverrideClip, normalClip], 0, false);
+    expect(nowPlayingEl.textContent).toContain("跑壘合輯");
+    panel.engine.next();
+    expect(nowPlayingEl.textContent).toContain("直播原片");
+    panel.engine.next();
+    expect(nowPlayingEl.textContent).toContain("直播原片");
+    panel.engine.next();
+    expect(nowPlayingEl.textContent).toContain("精準秒數");
+
+    // 2. 單球遇錯誤碼 150 -> EMBED_BLOCKED、role=alert、白話提示與外開連結、不顯示靜音試播
+    panel.engine.setAdapter(fake.adapter);
+    panel.playQueue([rawOverrideClip], 0, true);
+    panel.engine.handleYoutubeError(150);
+    expect(panel.engine.getSnapshot().fsmState).toBe("EMBED_BLOCKED");
+    expect(noticeBar.hidden).toBe(false);
+    expect(noticeBar.getAttribute("role")).toBe("alert");
+    expect(noticeBar.textContent).toContain("原頻道未開放此影片在外部網站內嵌播放");
+    expect(noticeBar.textContent).not.toContain("靜音試播");
+    expect(noticeExtLink.hidden).toBe(false);
+
+    // 3. autoAdvance=false 遇錯誤碼 101 -> 停留 EMBED_BLOCKED 且可點下一球
+    panel.playQueue([rawOverrideClip, normalClip], 0, true);
+    panel.engine.setAutoAdvance(false);
+    panel.engine.handleYoutubeError(101);
+    expect(panel.engine.getSnapshot().fsmState).toBe("EMBED_BLOCKED");
+    expect(noticeBar.textContent).toContain("下一球");
+
+    // 4. 連續 3 球 150 -> CIRCUIT_OPEN 改顯示白話禁止嵌入訊息
+    panel.playQueue([brClip, rawOverrideClip, normalClip], 0, true);
+    panel.engine.setAutoAdvance(true);
+    panel.engine.handleYoutubeError(150);
+    panel.engine.handleYoutubeError(150);
+    panel.engine.handleYoutubeError(150);
+    expect(panel.engine.getSnapshot().fsmState).toBe("CIRCUIT_OPEN");
+    expect(noticeBar.getAttribute("role")).toBe("alert");
+    expect(noticeBar.textContent).toContain("原頻道未開放此來源影片在外部網站內嵌播放");
+    expect(noticeBar.textContent).not.toContain("錯誤碼 150");
+
+    panel.destroy();
+  });
+
   it("CSS 契約：.inline-reel-stage 含 scroll-margin-block-start 避免被 sticky header 蓋住", () => {
     const css = readFileSync(resolve(process.cwd(), "src/styles/components.css"), "utf-8");
     const match = css.match(/^\.inline-reel-stage\s*\{([^}]+)\}/m);
@@ -3865,5 +3948,120 @@ describe("線上管理員模式（?admin=1 / localStorage / 退出按鈕）", ()
     adminStage.setAdminMode(false);
     expect(adminTrimBar.hidden).toBe(true);
     adminStage.destroy();
+  });
+});
+
+describe("baserunning 跑壘分類與跨源影片覆寫播放", () => {
+  it("支援 per-clip yt 覆寫、跑壘子篩選、跨源依局數排序、v2 分享編解碼與分片計數", () => {
+    const dataset = {
+      schema_version: "3.2",
+      generated_at: "2026-12-28T00:00:00Z",
+      games: {
+        "700": {
+          date: "2026-11-01",
+          season: 2026,
+          tournament: "秋季 U10",
+          team: "台中小海盜",
+          opponent: "測試隊",
+          yt_id: "HL_VID_7000",
+          video_source: "highlight",
+          timing_confidence: "exact",
+          total_duration_s: 300,
+        },
+      },
+      players: {
+        "跑〇者_2016-01": {
+          name: "跑〇者",
+          jersey: "9",
+          reels: [],
+          highlights: [
+            { clip_id: "700_PA01", g: "700", pa: "PA_01", inn: "1上", role: "batting", ev: "1B", t: 10, d: 12 },
+            { clip_id: "700_EV1T_02_baserunning", g: "700", pa: "", inn: "1上", role: "baserunning", ev: "SB", yt: "RAW_VID_700", t: 80, d: 10, desc: "盜二壘" },
+            { clip_id: "700_EV2T_03_baserunning", g: "700", pa: "", inn: "2上", role: "baserunning", ev: "CS", yt: "RAW_VID_700", t: 210, d: 11 },
+            { clip_id: "700_EV2T_04_baserunning", g: "700", pa: "", inn: "2上", role: "baserunning", ev: "PO_OUT", yt: "RAW_VID_700", t: 240, d: 9 },
+            { clip_id: "700_EV3T_05_baserunning", g: "700", pa: "", inn: "3上", role: "baserunning", ev: "WP_PB", yt: "RAW_VID_700", t: 320, d: 10 },
+            { clip_id: "700_EV3T_06_baserunning", g: "700", pa: "", inn: "3上", role: "baserunning", ev: "ERR_ADV", yt: "RAW_VID_700", t: 360, d: 10 },
+            { clip_id: "700_PA08", g: "700", pa: "PA_08", inn: "3下", role: "batting", ev: "2B", t: 120, d: 14 },
+          ],
+        },
+      },
+    };
+
+    const store = new HighlightsStore({ storage: null });
+    expect(store.hydrate(dataset)).toBe(true);
+
+    expect(getClipRoleLabel("baserunning")).toBe("跑壘");
+    expect(getClipEventLabel({ role: "baserunning", ev: "SB" })).toBe("跑壘・盜壘成功");
+    expect(getClipEventLabel({ role: "baserunning", ev: "PO_OUT" })).toBe("跑壘・牽制出局");
+
+    expect(store.getPlayerRoleCounts("跑〇者_2016-01")).toEqual({
+      total: 7,
+      batting: 2,
+      pitching: 0,
+      defense: 0,
+      baserunning: 5,
+    });
+
+    // per-clip yt 覆寫：PA 播精華，跑壘播原片
+    const paClip = store.getClipById("700_PA01")!;
+    const sbClip = store.getClipById("700_EV1T_02_baserunning")!;
+    expect(store.getEffectivePlayback(paClip).videoId).toBe("HL_VID_7000");
+    expect(store.getEffectivePlayback(sbClip).videoId).toBe("RAW_VID_700");
+
+    // 跨源依局數排序：3下 的 PA08 應排在 3上 跑壘之後，而非依精華 t=120 擠到中間
+    const orderedIds = store.getPlayerClips("跑〇者_2016-01", { sort: "asc" }).map((c) => c.clip_id);
+    expect(orderedIds[0]).toBe("700_PA01");
+    expect(orderedIds[1]).toBe("700_EV1T_02_baserunning");
+    expect(orderedIds[orderedIds.length - 1]).toBe("700_PA08");
+
+    // 跑壘子篩選
+    expect(store.getPlayerClips("跑〇者_2016-01", { role: "baserunning", preset: "br_sb" }).map((c) => c.clip_id)).toEqual(["700_EV1T_02_baserunning"]);
+    expect(store.getPlayerClips("跑〇者_2016-01", { role: "baserunning", preset: "br_cs" }).map((c) => c.clip_id)).toEqual(["700_EV2T_03_baserunning"]);
+    expect(store.getPlayerClips("跑〇者_2016-01", { role: "baserunning", preset: "br_out" }).map((c) => c.clip_id)).toEqual(["700_EV2T_04_baserunning"]);
+    expect(store.getPlayerClips("跑〇者_2016-01", { role: "baserunning", preset: "br_wp_pb" }).map((c) => c.clip_id)).toEqual(["700_EV3T_05_baserunning"]);
+    expect(store.getPlayerClips("跑〇者_2016-01", { role: "baserunning", preset: "br_err" }).map((c) => c.clip_id)).toEqual(["700_EV3T_06_baserunning"]);
+    expect(store.getPlayerClips("跑〇者_2016-01", { preset: "any_err" }).map((c) => c.clip_id)).toEqual(["700_EV3T_06_baserunning"]);
+
+    // v2 分享連結往返編解碼（走 RAW_CLIP_ROLE_CODE 保留非 PA ID 與微調）
+    const hash = encodeSharedReelHash({
+      v: 1,
+      t: "跑壘精華測試",
+      c: ["700_PA01", "700_EV1T_02_baserunning"],
+      m: { "700_EV1T_02_baserunning": [-1.5, 2.0] },
+    });
+    const decoded = decodeSharedReelHash(hash);
+    expect(decoded).toEqual({
+      title: "跑壘精華測試",
+      clipIds: ["700_PA01", "700_EV1T_02_baserunning"],
+      trims: { "700_EV1T_02_baserunning": { start_delta_s: -1.5, end_delta_s: 2.0 } },
+    });
+
+    // 分片 hydrateMeta 支援 baserunning 計數
+    const sharded = new HighlightsStore({ storage: null });
+    expect(
+      sharded.hydrateMeta({
+        schema_version: "3.3-sharded",
+        generated_at: "2026-12-28T00:00:00Z",
+        seasons: [2026],
+        shards: { "2026": { file: "highlights_2026.json", games_count: 1, clips_count: 2 } },
+        games: { "700": { ...dataset.games["700"], clip_count: 2 } },
+        players: {
+          "跑〇者_2016-01": {
+            name: "跑〇者",
+            jersey: "9",
+            seasons: [2026],
+            counts: { total: 2, batting: 1, pitching: 0, defense: 0, baserunning: 1 },
+            reels: [],
+          },
+        },
+      })
+    ).toBe(true);
+    expect(sharded.getPlayerRoleCounts("跑〇者_2016-01")).toEqual({
+      total: 2,
+      batting: 1,
+      pitching: 0,
+      defense: 0,
+      baserunning: 1,
+    });
   });
 });

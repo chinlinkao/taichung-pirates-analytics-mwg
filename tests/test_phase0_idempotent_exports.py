@@ -166,18 +166,54 @@ def test_export_clips_json_skips_rewrite_when_only_id_and_timestamp_change(tmp_p
             );
             """
         )
-        new_id = conn.execute("SELECT id FROM player_video_clips;").fetchone()[0]
+        conn.execute(
+            """
+            INSERT INTO player_video_clips (
+                match_id, player_uid, video_id, clip_type, inning, half_side,
+                event_index, label_short, event_detail, start_sec, align_method, confidence
+            )
+            VALUES (
+                1, '蔡〇宇_2015-11', 'vid12345678', 'baserunning', 1, 'TOP',
+                2, '盜二壘', '壘上跑者蔡〇宇盜二壘成功', 150, 'gemini_manifest', 'high'
+            );
+            """
+        )
+        new_id = conn.execute("SELECT id FROM player_video_clips WHERE clip_type = 'batting';").fetchone()[0]
     conn.close()
     assert new_id != 1
 
+    # 先重寫一次（納入 baserunning），再驗證僅 id 遞增時略過覆寫
     export_clips_json(db_path=db_path, output_path=out_path, gameday_dir=gameday_dir)
-    assert out_path.read_text(encoding="utf-8") == first_raw
-    assert out_path.stat().st_mtime_ns == first_mtime
+    br_first_raw = out_path.read_text(encoding="utf-8")
+    br_first_mtime = out_path.stat().st_mtime_ns
+    assert json.loads(br_first_raw)["players"]["蔡〇宇_2015-11"]["total_baserunning"] == 1
+
+    time.sleep(0.02)
+    conn = sqlite3.connect(db_path)
+    with conn:
+        conn.execute("DELETE FROM player_video_clips WHERE clip_type = 'baserunning';")
+        conn.execute(
+            """
+            INSERT INTO player_video_clips (
+                match_id, player_uid, video_id, clip_type, inning, half_side,
+                event_index, label_short, event_detail, start_sec, align_method, confidence
+            )
+            VALUES (
+                1, '蔡〇宇_2015-11', 'vid12345678', 'baserunning', 1, 'TOP',
+                2, '盜二壘', '壘上跑者蔡〇宇盜二壘成功', 150, 'gemini_manifest', 'high'
+            );
+            """
+        )
+    conn.close()
+
+    export_clips_json(db_path=db_path, output_path=out_path, gameday_dir=gameday_dir)
+    assert out_path.read_text(encoding="utf-8") == br_first_raw
+    assert out_path.stat().st_mtime_ns == br_first_mtime
 
     # 修改實質欄位（start_sec）後，必重寫檔案
     conn = sqlite3.connect(db_path)
     with conn:
-        conn.execute("UPDATE player_video_clips SET start_sec = 135;")
+        conn.execute("UPDATE player_video_clips SET start_sec = 135 WHERE clip_type = 'batting';")
     conn.close()
 
     export_clips_json(db_path=db_path, output_path=out_path, gameday_dir=gameday_dir)

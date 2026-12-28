@@ -33,6 +33,7 @@ DEFAULT_MANIFEST_INDEX_PATH = DEFAULT_MANIFEST_CACHE_DIR / "manifest_index.json"
 # --- Track M 時間對齊常數（與 clips_scorebug.py 獨立，絕不改動 clips_scorebug.py） ---
 MANIFEST_PA_PRE_ROLL_SEC = 5
 MANIFEST_FIELD_PRE_ROLL_SEC = 5
+MANIFEST_BASERUNNING_PRE_ROLL_SEC = 5
 MANIFEST_PITCH_PRE_ROLL_SEC = 5
 MANIFEST_PITCH_FALLBACK_PRE_ROLL_SEC = 10
 PRE_BROADCAST_FIRST_START_MAX_SEC = 120
@@ -1132,6 +1133,7 @@ def align_game_from_manifests(
                     "half_end_sec": 0,
                     "batting_start_sec": 0,
                     "fielding_start_sec": 0,
+                    "baserunning_start_sec": 0,
                     "pa_span_start": 0,
                     "pa_span_end": 0,
                     "pa_enter_sec": None,
@@ -1176,6 +1178,7 @@ def align_game_from_manifests(
                 "half_end_sec": pa_span_end,
                 "batting_start_sec": batting_start_sec,
                 "fielding_start_sec": fielding_start_sec,
+                "baserunning_start_sec": fielding_start_sec,
                 "pa_span_start": pa_span_start,
                 "pa_span_end": pa_span_end,
                 "pa_enter_sec": pa_enter_sec,
@@ -1198,6 +1201,7 @@ def align_game_from_manifests(
             raw_a_end = _to_float_or_none(anchor.get("end_sec"))
             a_end = raw_a_end if raw_a_end is not None else a_start
             f_start = max(0, int(round(a_start)) - MANIFEST_FIELD_PRE_ROLL_SEC)
+            br_start = max(0, int(round(a_start)) - MANIFEST_BASERUNNING_PRE_ROLL_SEC)
             span_s = max(0, int(round(a_start)))
             span_e = max(span_s, int(round(max(a_start, a_end))))
             if matched_ev.get("is_pitching_change"):
@@ -1212,6 +1216,7 @@ def align_game_from_manifests(
                 "half_end_sec": span_e,
                 "batting_start_sec": f_start,
                 "fielding_start_sec": f_start,
+                "baserunning_start_sec": br_start,
                 "pa_span_start": span_s,
                 "pa_span_end": span_e,
                 "pa_enter_sec": None,
@@ -1232,6 +1237,7 @@ def align_game_from_manifests(
                         "half_end_sec": 0,
                         "batting_start_sec": 0,
                         "fielding_start_sec": 0,
+                        "baserunning_start_sec": 0,
                         "pa_span_start": 0,
                         "pa_span_end": 0,
                         "pa_enter_sec": None,
@@ -1312,6 +1318,7 @@ def align_game_from_manifests(
                     "half_end_sec": est,
                     "batting_start_sec": est,
                     "fielding_start_sec": est,
+                    "baserunning_start_sec": est,
                     "pa_span_start": est,
                     "pa_span_end": est,
                     "pa_enter_sec": None,
@@ -1531,6 +1538,34 @@ def align_game_from_manifests(
                     "label_short": f"[{fp['position']}] {fp['role']}",
                     "event_detail": fp["event_text"],
                     "start_sec": int(t_info["fielding_start_sec"]),
+                    "half_start_sec": int(t_info["half_start_sec"]),
+                    "half_end_sec": int(t_info["half_end_sec"]),
+                    "align_method": t_info["method"],
+                    "confidence": t_info["confidence"],
+                }
+            )
+
+        # 4. 跑壘片段（獨立跑壘事件）
+        for br in p_data.get("baserunning_plays") or []:
+            t_info = ev_time_map.get((br["half_label"], int(br["event_index"])))
+            if not t_info:
+                continue
+            br_start = int(t_info.get("baserunning_start_sec", t_info["fielding_start_sec"]))
+            clips.append(
+                {
+                    "match_id": match_id,
+                    "player_uid": uid,
+                    "masked_name": masked_name,
+                    "jersey_number": jersey_number,
+                    "video_id": t_info["video_id"],
+                    "clip_type": "baserunning",
+                    "inning": int(br["inning"]),
+                    "half_side": br["half_side"],
+                    "half_label": br["half_label"],
+                    "event_index": int(br["event_index"]),
+                    "label_short": br["result_short"],
+                    "event_detail": br["event_text"],
+                    "start_sec": br_start,
                     "half_start_sec": int(t_info["half_start_sec"]),
                     "half_end_sec": int(t_info["half_end_sec"]),
                     "align_method": t_info["method"],

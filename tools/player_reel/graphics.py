@@ -316,6 +316,15 @@ _EVENT_ZH_LABELS: dict[str, str] = {
     "CATCH": "飛球接殺",
     "ERR_FIELD": "守備失誤",
     "FIELD": "守備處理",
+    # 跑壘
+    "SB": "盜壘成功",
+    "CS": "盜壘失敗",
+    "PO_OUT": "牽制出局",
+    "EARLY_LEAVE": "提早離壘出局",
+    "BR_OUT": "壘間出局",
+    "WP_PB": "暴投／捕逸進壘",
+    "ERR_ADV": "失誤進壘",
+    "BR_OTHER": "跑壘事件",
 }
 
 
@@ -334,6 +343,8 @@ def _format_lower_third_event(clip: ClipRecord, display_name: str) -> str:
         elif "阻殺" in (clip.desc or "") or "盜壘失敗" in (clip.desc or ""):
             ev_zh = "阻殺"
         return f"{clip.inning}｜{display_name}  【守備{pos_tag}】{ev_zh}"
+    if clip.role == "baserunning":
+        return f"{clip.inning}｜{display_name}  【跑壘】{ev_zh}"
     # batting
     rbi_tag = f"（{clip.rbi}打點）" if clip.rbi > 0 else ""
     if clip.desc and clip.desc != clip.event_type:

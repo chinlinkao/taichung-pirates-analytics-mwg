@@ -1704,6 +1704,34 @@ def align_game_all_players(
                 }
             )
 
+        # 4. 跑壘片段（獨立跑壘事件）
+        for br in p_data.get("baserunning_plays") or []:
+            t_info = ev_time_map.get((br["half_label"], br["event_index"]))
+            if not t_info:
+                continue
+            start_sec = max(0, t_info["pa_start_sec"] - PRE_ROLL_PA_SEC)
+            clips.append(
+                {
+                    "match_id": match_id,
+                    "player_uid": uid,
+                    "masked_name": masked_name,
+                    "jersey_number": jersey_number,
+                    "video_id": t_info["video_id"],
+                    "clip_type": "baserunning",
+                    "inning": int(br["inning"]),
+                    "half_side": br["half_side"],
+                    "half_label": br["half_label"],
+                    "event_index": int(br["event_index"]),
+                    "label_short": br["result_short"],
+                    "event_detail": br["event_text"],
+                    "start_sec": start_sec,
+                    "half_start_sec": t_info["half_start_sec"],
+                    "half_end_sec": t_info["half_end_sec"],
+                    "align_method": t_info["method"],
+                    "confidence": t_info["confidence"],
+                }
+            )
+
     return clips
 
 

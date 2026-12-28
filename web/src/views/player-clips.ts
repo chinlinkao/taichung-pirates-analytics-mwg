@@ -302,6 +302,15 @@ function buildColumns(
       renderCell: (r) => renderClipListCell(r.fielding_clips, "fielding"),
     });
   }
+  if (filterMode === "all" || filterMode === "baserunning") {
+    cols.push({
+      key: "baserunningClips",
+      label: "跑壘影片連結",
+      type: "number",
+      sortValue: (r) => (r.baserunning_clips ?? []).length,
+      renderCell: (r) => renderClipListCell(r.baserunning_clips ?? [], "baserunning"),
+    });
+  }
 
   return cols;
 }
@@ -413,18 +422,30 @@ export function createPlayerClipsView(
     { mode: "batting", label: "僅打席" },
     { mode: "pitching", label: "僅投球" },
     { mode: "fielding", label: "僅守備" },
+    { mode: "baserunning", label: "僅跑壘" },
   ];
 
-  // 4. 摘要 KPI 卡片
+  // 4. 摘要 KPI 卡片（包裹 .kpi-container 以啟用 @container 五欄查詢）
+  const kpiContainer = document.createElement("div");
+  kpiContainer.className = "kpi-container";
+  kpiContainer.hidden = true;
+
   const kpiGrid = document.createElement("div");
-  kpiGrid.className = "kpi-grid";
-  kpiGrid.hidden = true;
+  kpiGrid.className = "kpi-grid kpi-grid--five";
 
   const kpiMatches = createKpiCard("收錄出賽場次");
   const kpiBatting = createKpiCard("打席影片數");
   const kpiPitching = createKpiCard("投球半局數");
   const kpiFielding = createKpiCard("守備與高精度定位");
-  kpiGrid.append(kpiMatches.card, kpiBatting.card, kpiPitching.card, kpiFielding.card);
+  const kpiBaserunning = createKpiCard("跑壘影片數");
+  kpiGrid.append(
+    kpiMatches.card,
+    kpiBatting.card,
+    kpiPitching.card,
+    kpiFielding.card,
+    kpiBaserunning.card
+  );
+  kpiContainer.append(kpiGrid);
 
   // 5. 無片段提示與快速體驗球員列
   const emptyPlayerBanner = document.createElement("div");
@@ -554,6 +575,9 @@ export function createPlayerClipsView(
       if (filterMode === "all" || filterMode === "fielding") {
         pushClips("守備", m.fielding_clips);
       }
+      if (filterMode === "all" || filterMode === "baserunning") {
+        pushClips("跑壘", m.baserunning_clips ?? []);
+      }
     }
 
     const safeUid = currentPlayerRecord.player_uid.replace(/[^\w\u4e00-\u9fff-]/g, "_");
@@ -584,7 +608,7 @@ export function createPlayerClipsView(
     topControls,
     statusBanner,
     profileBanner,
-    kpiGrid,
+    kpiContainer,
     emptyPlayerBanner,
     tableHost
   );
@@ -638,7 +662,7 @@ export function createPlayerClipsView(
       p.textContent = "正在載入球員影片時間軸索引...";
       statusBanner.replaceChildren(p);
       profileBanner.hidden = true;
-      kpiGrid.hidden = true;
+      kpiContainer.hidden = true;
       emptyPlayerBanner.hidden = true;
       tableHost.hidden = true;
       exportBtn.disabled = true;
@@ -663,7 +687,7 @@ export function createPlayerClipsView(
       }
       statusBanner.replaceChildren(title, msg, retryWrap);
       profileBanner.hidden = true;
-      kpiGrid.hidden = true;
+      kpiContainer.hidden = true;
       emptyPlayerBanner.hidden = true;
       tableHost.hidden = true;
       exportBtn.disabled = true;
@@ -701,8 +725,13 @@ export function createPlayerClipsView(
       if (filterMode === "batting") return m.batting_clips.length > 0;
       if (filterMode === "pitching") return m.pitching_clips.length > 0;
       if (filterMode === "fielding") return m.fielding_clips.length > 0;
+      if (filterMode === "baserunning") return (m.baserunning_clips ?? []).length > 0;
       return (
-        m.batting_clips.length + m.pitching_clips.length + m.fielding_clips.length > 0
+        m.batting_clips.length +
+          m.pitching_clips.length +
+          m.fielding_clips.length +
+          (m.baserunning_clips ?? []).length >
+        0
       );
     });
     currentVisibleMatches = visibleGames;
@@ -714,7 +743,7 @@ export function createPlayerClipsView(
     profileUidEl.textContent = activeUid ?? "";
 
     if (!playerRecord || matchedGames.length === 0) {
-      kpiGrid.hidden = true;
+      kpiContainer.hidden = true;
       tableHost.hidden = true;
       exportBtn.disabled = true;
       emptyPlayerBanner.hidden = false;
@@ -743,14 +772,31 @@ export function createPlayerClipsView(
     }
 
     emptyPlayerBanner.hidden = true;
-    kpiGrid.hidden = false;
+    kpiContainer.hidden = false;
     tableHost.hidden = false;
 
     const batCount = matchedGames.reduce((acc, m) => acc + m.batting_clips.length, 0);
     const pitchCount = matchedGames.reduce((acc, m) => acc + m.pitching_clips.length, 0);
     const fieldCount = matchedGames.reduce((acc, m) => acc + m.fielding_clips.length, 0);
+    const brCount = matchedGames.reduce(
+      (acc, m) => acc + (m.baserunning_clips ?? []).length,
+      0
+    );
+    const brHighPrecisionCount = matchedGames.reduce(
+      (acc, m) =>
+        acc +
+        (m.baserunning_clips ?? []).filter(
+          (c) => c.align_method === "dual_track" || c.align_method === "gemini_manifest"
+        ).length,
+      0
+    );
     const highPrecisionCount = matchedGames.reduce((acc, m) => {
-      const all = [...m.batting_clips, ...m.pitching_clips, ...m.fielding_clips];
+      const all = [
+        ...m.batting_clips,
+        ...m.pitching_clips,
+        ...m.fielding_clips,
+        ...(m.baserunning_clips ?? []),
+      ];
       return (
         acc +
         all.filter(
@@ -770,6 +816,9 @@ export function createPlayerClipsView(
 
     kpiFielding.valueEl.textContent = `${fieldCount}`;
     kpiFielding.subEl.textContent = `全場 ✦ 高精度定位 ${highPrecisionCount} 筆`;
+
+    kpiBaserunning.valueEl.textContent = `${brCount}`;
+    kpiBaserunning.subEl.textContent = `✦ 高精度 ${brHighPrecisionCount} 筆`;
 
     exportBtn.disabled = visibleGames.length === 0;
 

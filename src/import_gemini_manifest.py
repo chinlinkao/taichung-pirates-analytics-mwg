@@ -292,7 +292,7 @@ def _evaluate_clip_calibration(
                 triggered_reason = "too_late"
             elif prev_clip_end_sec is not None and cur_sec < prev_clip_end_sec - batting_early_margin:
                 triggered_reason = "too_early"
-        elif ctype == "fielding":
+        elif ctype in ("fielding", "baserunning"):
             if cur_sec > anchor_start_sec - fielding_late_guard:
                 triggered_reason = "too_late"
             elif cur_sec < anchor_start_sec - fielding_early_max:

@@ -295,7 +295,7 @@ def normalize_clips_json_text(raw: str) -> Optional[str]:
             for match in matches:
                 if not isinstance(match, dict):
                     continue
-                for clip_key in ("batting_clips", "pitching_clips", "fielding_clips"):
+                for clip_key in ("batting_clips", "pitching_clips", "fielding_clips", "baserunning_clips"):
                     clip_list = match.get(clip_key)
                     if not isinstance(clip_list, list):
                         continue

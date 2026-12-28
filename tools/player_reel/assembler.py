@@ -175,6 +175,9 @@ def _build_stats_summary(clips: list[ClipRecord]) -> str:
     def_outs = ev_counts["PUTOUT"] + ev_counts["CATCH"]
     if def_outs:
         parts.append(f"{def_outs} 守備出局")
+    # 跑壘
+    if ev_counts["SB"]:
+        parts.append(f"{ev_counts['SB']} 盜壘")
     return " • ".join(parts)
 
 
@@ -206,6 +209,7 @@ def assemble_reel(
     workers: int = 4,
     keep_temp: bool = False,
     clip_trims: Optional[dict[str, ClipTrimSpec]] = None,
+    raw_videos_dir: Optional[Path | str] = None,
     logger: Optional[RunLogger] = None,
 ) -> BuildReport:
     """執行完整精華組裝管線並回傳 `BuildReport`。"""
@@ -238,6 +242,7 @@ def assemble_reel(
         max_workers=workers,
         logger=run_logger,
         clip_trims=trims_map,
+        raw_videos_dir=raw_videos_dir,
         warnings_out=trim_warnings,
     )
     for w in trim_warnings:

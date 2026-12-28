@@ -41,12 +41,18 @@ from src.clips_manifest import (
     DEFAULT_MANIFEST_INDEX_PATH,
     align_pa_sequence_with_batters,
     load_manifest_cache_by_video_id,
+    match_non_pa_event,
     normalize_half_label,
 )
 from src.export_json import resolve_pirate_side
 from src.highlights_match import DEFAULT_HIGHLIGHTS_CACHE_PATH, load_highlights_cache
 from src.highlights_merge import is_main_highlight_video_filename, resolve_segment_order
-from src.match_events import summarize_pa_result
+from src.match_events import (
+    extract_runner_name,
+    is_standalone_baserunning_event,
+    summarize_baserunning_result,
+    summarize_pa_result,
+)
 from tools.player_reel.catalog import (
     _classify_event_text,
     derive_tags,
@@ -69,6 +75,7 @@ from tools.player_reel.roster import (
 
 DEFAULT_DB_PATH = Path("data/pirates.db")
 DEFAULT_PLAYER_REELS_PATH = Path("config/player_reels.yaml")
+DEFAULT_BASERUNNING_COMPILATIONS_PATH = Path("config/baserunning_compilations.json")
 DEFAULT_DURATIONS_MANIFEST_PATH = Path("data/segment_durations_manifest.json")
 DEFAULT_PUBLIC_OUTPUT_PATH = Path("web/public/data/highlights_index.json")
 DEFAULT_META_OUTPUT_PATH = Path("web/public/data/highlights_meta.json")
@@ -78,7 +85,7 @@ DEFAULT_PLAYER_CLIPS_JSON_PATH = Path("web/public/data/player-clips.json")
 DEFAULT_LOCAL_HIGHLIGHTS_ROOT = Path(r"G:\我的雲端硬碟\pirates_baseball\highlights")
 SHARD_TRIGGER_GAMES = 200
 _SEASON_SHARD_FILE_RE = re.compile(r"^highlights_(\d{4})\.json$")
-_ROLE_DEDUP_PRIORITY = {"batting": 0, "pitching": 1, "defense": 2}
+_ROLE_DEDUP_PRIORITY = {"batting": 0, "pitching": 1, "defense": 2, "baserunning": 3}
 
 # 從檔名解析單 PA、拆分 PA (PA03a/b) 或多 PA 範圍 (PA01-PA03 / PA_01-PA_03 / PA_01_PA_04)
 _PA_RANGE_RE = re.compile(r"PA_?(\d+)\s*[-_]\s*PA_?(\d+)", re.IGNORECASE)
@@ -237,6 +244,36 @@ def _load_player_reels(path: Path) -> dict[str, list[dict[str, Any]]]:
         if isinstance(items, list) and not is_coach_pitch_player(str(uid)):
             result[str(uid)] = [dict(it) for it in items if isinstance(it, dict)]
     return result
+
+
+def _load_baserunning_compilations(path: Optional[Path | str]) -> dict[str, dict[str, Any]]:
+    """讀取跑壘合輯母片公開對照表（clip_id -> {yt_id, start_s, duration_s, ...}）。"""
+    if not path:
+        return {}
+    p = Path(path)
+    if not p.is_file():
+        return {}
+    try:
+        data = json.loads(p.read_text(encoding="utf-8-sig"))
+    except (OSError, json.JSONDecodeError):
+        return {}
+    clips_raw = data.get("clips") if isinstance(data, dict) else None
+    if not isinstance(clips_raw, dict):
+        return {}
+    out: dict[str, dict[str, Any]] = {}
+    for cid, entry in clips_raw.items():
+        if not isinstance(entry, dict):
+            continue
+        yt_id = str(entry.get("yt_id") or "").strip()
+        start_val = entry.get("start_s")
+        if not yt_id or start_val is None:
+            continue
+        try:
+            float(start_val)
+        except (TypeError, ValueError):
+            continue
+        out[str(cid)] = dict(entry)
+    return out
 
 
 def _load_manifest_folder_map(index_path: Path) -> dict[str, str]:
@@ -549,7 +586,34 @@ _REDUNDANT_DESC_BY_EV: dict[str, frozenset[str]] = {
     "CATCH": frozenset({"接殺", "飛球接殺"}),
     "ERR_FIELD": frozenset({"守備失誤", "失誤"}),
     "FIELD": frozenset({"守備處理", "守備"}),
+    "SB": frozenset({"盜壘成功", "盜壘"}),
+    "CS": frozenset({"盜壘失敗"}),
+    "PO_OUT": frozenset({"牽制出局"}),
+    "EARLY_LEAVE": frozenset({"提早離壘", "提早離壘出局"}),
+    "BR_OUT": frozenset({"壘間出局"}),
+    "WP_PB": frozenset({"暴投進壘", "捕逸進壘", "暴投／捕逸進壘"}),
+    "ERR_ADV": frozenset({"失誤進壘"}),
+    "BR_OTHER": frozenset({"跑壘事件"}),
 }
+
+_BR_ONBASE_KEYWORDS: tuple[str, ...] = (
+    "上壘",
+    "安打",
+    "保送",
+    "四壞",
+    "觸身",
+    "失誤",
+    "野手選擇",
+    "不死三振",
+)
+
+
+def _parse_inn_sort_key(inn_label: str) -> tuple[int, int]:
+    """將 '3上' / '3下' 解析為可排序元組 (inning, 0|1)。"""
+    m = re.match(r"^(\d+)\s*([上下])$", (inn_label or "").strip())
+    if not m:
+        return (999, 9)
+    return (int(m.group(1)), 0 if m.group(2) == "上" else 1)
 
 _PITCHER_FIELDING_KEYWORDS = (
     "投手接到",
@@ -992,7 +1056,7 @@ def build_season_shards(
         p_reels = list(p_obj.get("reels") or [])
         p_highlights = list(p_obj.get("highlights") or [])
 
-        counts = {"total": 0, "batting": 0, "pitching": 0, "defense": 0}
+        counts = {"total": 0, "batting": 0, "pitching": 0, "defense": 0, "baserunning": 0}
         p_seasons: set[int] = set()
         hl_by_season: dict[int, list[dict[str, Any]]] = {}
 
@@ -1009,6 +1073,8 @@ def build_season_shards(
                 counts["pitching"] += 1
             elif role == "defense":
                 counts["defense"] += 1
+            elif role == "baserunning":
+                counts["baserunning"] += 1
             else:
                 counts["batting"] += 1
             counts["total"] += 1
@@ -1094,8 +1160,10 @@ def build_highlights_index(
     private_output_path: Path = DEFAULT_PRIVATE_OUTPUT_PATH,
     unmatched_csv_path: Path = DEFAULT_UNMATCHED_CSV_PATH,
     player_clips_json_path: Path = DEFAULT_PLAYER_CLIPS_JSON_PATH,
+    baserunning_compilations_path: Optional[Path | str] = DEFAULT_BASERUNNING_COMPILATIONS_PATH,
     storage_mode: str = "auto",
     local_root: Path = DEFAULT_LOCAL_HIGHLIGHTS_ROOT,
+    raw_videos_root: Optional[Path] = None,
     offline_public_only: bool = False,
     refresh_durations: bool = False,
     probe_workers: int = 16,
@@ -1106,11 +1174,27 @@ def build_highlights_index(
 
     roster = RosterRegistry.load(roster_path)
     player_reels = _load_player_reels(player_reels_path)
+    baserunning_comp_map = _load_baserunning_compilations(baserunning_compilations_path)
     durations_doc = _load_durations_manifest(durations_manifest_path)
     durations_games: dict[str, Any] = durations_doc["games"]
     hv_cache = load_highlights_cache(highlights_cache_path).get("videos") or {}
     manifest_folder_map = _load_manifest_folder_map(manifests_dir / "manifest_index.json")
     manifests_by_vid = load_manifest_cache_by_video_id(manifests_dir)
+
+    # 掃描本機原片目錄（若指定 --raw-videos-dir），供獨立跑壘切片建立 raw_video_slice
+    raw_video_files_by_id: dict[str, tuple[str, int]] = {}
+    if raw_videos_root is not None and raw_videos_root.is_dir() and not offline_public_only:
+        for p in sorted(raw_videos_root.iterdir()):
+            if not (p.is_file() and p.suffix.lower() in (".mp4", ".mov", ".mkv", ".m4v")):
+                continue
+            if p.name.startswith("."):
+                continue
+            fsize = p.stat().st_size
+            if fsize <= 0:
+                continue
+            raw_video_files_by_id[p.stem] = (p.name, fsize)
+            for m_vid in re.findall(r"[A-Za-z0-9_-]{11}", p.stem):
+                raw_video_files_by_id.setdefault(m_vid, (p.name, fsize))
 
     # 掃描本機資料夾名稱以支援後備比對
     local_folders: dict[str, Path] = {}
@@ -1194,6 +1278,47 @@ def build_highlights_index(
                 ORDER BY match_id ASC, id ASC;
                 """
             ).fetchall()
+
+        team_roster_by_name: dict[int, dict[str, list[str]]] = {}
+        global_unique_by_name: dict[str, str] = {}
+        if "team_rosters" in table_names and "players" in table_names:
+            for tr in conn.execute(
+                """
+                SELECT tr.team_id, p.player_uid, p.masked_name
+                FROM team_rosters tr
+                JOIN players p ON tr.player_uid = p.player_uid
+                ORDER BY tr.team_id ASC, p.player_uid ASC;
+                """
+            ).fetchall():
+                t_id = int(tr["team_id"])
+                p_uid = str(tr["player_uid"])
+                m_name = str(tr["masked_name"]).strip()
+                if is_coach_pitch_player(p_uid, m_name):
+                    continue
+                team_roster_by_name.setdefault(t_id, {}).setdefault(m_name, []).append(p_uid)
+
+            for gr in conn.execute(
+                """
+                SELECT masked_name, MIN(player_uid) AS player_uid, COUNT(*) AS cnt
+                FROM players
+                WHERE player_uid != 'coach_pitch_888'
+                GROUP BY masked_name
+                HAVING cnt = 1;
+                """
+            ).fetchall():
+                p_uid = str(gr["player_uid"])
+                m_name = str(gr["masked_name"]).strip()
+                if not is_coach_pitch_player(p_uid, m_name):
+                    global_unique_by_name[m_name] = p_uid
+        else:
+            name_to_uids_fb: dict[str, set[str]] = {}
+            for uid_fb, info_fb in roster.players.items():
+                mn_fb = str(info_fb.masked_name or "").strip()
+                if mn_fb and not is_coach_pitch_player(uid_fb, mn_fb):
+                    name_to_uids_fb.setdefault(mn_fb, set()).add(uid_fb)
+            for mn_fb, uid_set in name_to_uids_fb.items():
+                if len(uid_set) == 1:
+                    global_unique_by_name[mn_fb] = next(iter(uid_set))
     finally:
         conn.close()
 
@@ -1222,6 +1347,7 @@ def build_highlights_index(
     clips_batting_count = 0
     clips_pitching_count = 0
     clips_defense_count = 0
+    clips_baserunning_count = 0
 
     games_highlight_exact = 0
     games_raw_fallback = 0
@@ -1401,8 +1527,9 @@ def build_highlights_index(
         if not matched_mvs:
             continue
 
-        # 將同場所有 manifest clips 依半局分組
+        # 將同場所有 manifest clips 與 non_pa_event_anchors 依半局分組
         m_clips_by_half: dict[tuple[int, str], list[tuple[str, dict[str, Any]]]] = {}
+        npa_by_half: dict[tuple[int, str], list[tuple[str, dict[str, Any]]]] = {}
         all_manifest_pa_durs: dict[str, float] = {}
         all_manifest_clips_ordered: list[tuple[str, dict[str, Any]]] = []
         for mv in matched_mvs:
@@ -1427,6 +1554,19 @@ def build_highlights_index(
                 )
                 if hk is not None:
                     m_clips_by_half.setdefault(hk, []).append((raw_vid, rc))
+
+            raw_npa = payload.get("non_pa_event_anchors")
+            if isinstance(raw_npa, dict):
+                for hl_str, npa_items in raw_npa.items():
+                    hk_npa = normalize_half_label(str(hl_str))
+                    if hk_npa is None or not isinstance(npa_items, list):
+                        continue
+                    for npa_it in npa_items:
+                        if not isinstance(npa_it, dict):
+                            continue
+                        if npa_it.get("start_sec") is None:
+                            continue
+                        npa_by_half.setdefault(hk_npa, []).append((raw_vid, npa_it))
 
         # 建立 pa_id -> 對應 segments 清單映射（單一影片且存在切片位移時自動 DP 重對齊）
         if len(matched_mvs) == 1 and ordered_segs:
@@ -1485,7 +1625,7 @@ def build_highlights_index(
             uid: str,
             masked: str,
             pa_id_norm: str,
-            pa_index_int: int,
+            pa_index_int: Optional[int],
             inn_label: str,
             role: str,
             pos_zh: Optional[str],
@@ -1503,8 +1643,10 @@ def build_highlights_index(
             pub_d: float,
             clip_conf: str,
             seg_ref: Optional[SegmentRef],
+            clip_yt_override: Optional[str] = None,
+            clip_yt_source: Optional[str] = None,
         ) -> None:
-            nonlocal clips_batting_count, clips_pitching_count, clips_defense_count
+            nonlocal clips_batting_count, clips_pitching_count, clips_defense_count, clips_baserunning_count
             clip_record = ClipRecord(
                 clip_id=clip_id,
                 player_uid=uid,
@@ -1546,6 +1688,10 @@ def build_highlights_index(
                 "t": pub_t,
                 "d": pub_d,
             }
+            if clip_yt_override:
+                hl_item["yt"] = clip_yt_override
+            if clip_yt_source:
+                hl_item["ys"] = clip_yt_source
             if pos_zh:
                 hl_item["pos"] = pos_zh
             if rbi > 0:
@@ -1565,137 +1711,320 @@ def build_highlights_index(
                 clips_pitching_count += 1
             elif role == "defense":
                 clips_defense_count += 1
+            elif role == "baserunning":
+                clips_baserunning_count += 1
+
+        team_by_name_map = team_roster_by_name.get(int(mr["team_id"]), {})
 
         for hk in sorted(db_halves.keys(), key=lambda x: (x[0], 0 if x[1] == "TOP" else 1)):
             half_all_events = db_halves[hk]
             half_pas = [e for e in half_all_events if str(e.get("event_type") or "") == "pa"]
-            if not half_pas:
-                continue
 
             m_half_items = m_clips_by_half.get(hk, [])
             is_fielding_half = fielding_side is not None and hk[1] == fielding_side
 
             if not is_fielding_half:
-                # 自方進攻半局：僅處理非教練拋打之 batter_uid
-                pirate_db_pas = [
-                    e
-                    for e in half_pas
-                    if e.get("batter_uid")
-                    and not is_coach_pitch_player(
-                        str(e["batter_uid"]), str(e.get("batter_name") or "")
-                    )
-                ]
-                if not pirate_db_pas:
-                    continue
-
-                if not m_half_items:
-                    for db_ev in pirate_db_pas:
-                        unmatched_rows.append(
-                            {
-                                "match_id": mid,
-                                "date": game_date,
-                                "inning": _format_half_short(*hk),
-                                "batter_name": db_ev.get("batter_name") or "",
-                                "reason": "manifest_half_missing",
-                            }
+                # 1. 自方進攻半局打席（僅處理非教練拋打之 batter_uid）
+                if half_pas:
+                    pirate_db_pas = [
+                        e
+                        for e in half_pas
+                        if e.get("batter_uid")
+                        and not is_coach_pitch_player(
+                            str(e["batter_uid"]), str(e.get("batter_name") or "")
                         )
-                    continue
+                    ]
+                    if pirate_db_pas:
+                        if not m_half_items:
+                            for db_ev in pirate_db_pas:
+                                unmatched_rows.append(
+                                    {
+                                        "match_id": mid,
+                                        "date": game_date,
+                                        "inning": _format_half_short(*hk),
+                                        "batter_name": db_ev.get("batter_name") or "",
+                                        "reason": "manifest_half_missing",
+                                    }
+                                )
+                        else:
+                            m_clips_only = [it[1] for it in m_half_items]
+                            pairs = align_half_pas(m_clips_only, pirate_db_pas)
+                            matched_db_indices = {d_i for _, d_i in pairs}
 
-                m_clips_only = [it[1] for it in m_half_items]
-                pairs = align_half_pas(m_clips_only, pirate_db_pas)
-                matched_db_indices = {d_i for _, d_i in pairs}
+                            for d_i, db_ev in enumerate(pirate_db_pas):
+                                if d_i not in matched_db_indices:
+                                    unmatched_rows.append(
+                                        {
+                                            "match_id": mid,
+                                            "date": game_date,
+                                            "inning": _format_half_short(*hk),
+                                            "batter_name": db_ev.get("batter_name") or "",
+                                            "reason": "pa_not_aligned_in_manifest",
+                                        }
+                                    )
 
-                for d_i, db_ev in enumerate(pirate_db_pas):
-                    if d_i not in matched_db_indices:
-                        unmatched_rows.append(
-                            {
-                                "match_id": mid,
-                                "date": game_date,
-                                "inning": _format_half_short(*hk),
-                                "batter_name": db_ev.get("batter_name") or "",
-                                "reason": "pa_not_aligned_in_manifest",
-                            }
+                            for m_i, d_i in pairs:
+                                raw_vid, mc = m_half_items[m_i]
+                                db_ev = pirate_db_pas[d_i]
+                                uid = str(db_ev["batter_uid"])
+                                masked = str(db_ev.get("batter_name") or roster.get_display_name(uid, "masked"))
+                                if is_coach_pitch_player(uid, masked):
+                                    continue
+
+                                raw_pa_idx = mc.get("pa_index")
+                                pa_id_norm = _normalize_pa_id(mc.get("pa_id"), raw_pa_idx)
+                                m_pa_num = re.search(r"PA_?(\d+)", pa_id_norm, re.IGNORECASE)
+                                pa_index_int = int(m_pa_num.group(1)) if m_pa_num else int(raw_pa_idx or db_ev["event_index"])
+
+                                batter_seq = 1
+                                clip_id = make_clip_id(mid, pa_index=pa_index_int, role="batting", batter_seq=batter_seq)
+                                while clip_id in used_clip_ids:
+                                    batter_seq += 1
+                                    clip_id = make_clip_id(mid, pa_index=pa_index_int, role="batting", batter_seq=batter_seq)
+                                used_clip_ids.add(clip_id)
+
+                                ev_text = str(db_ev.get("event_text") or "")
+                                res_short = str(mc.get("result_short") or mc.get("official_result_zh") or "")
+                                ev_type = normalize_event_type(res_short, ev_text, role="batting")
+                                rbi = parse_rbi(ev_text, event_type=ev_type)
+                                tags = derive_tags(ev_type, rbi, ev_text, role="batting")
+
+                                raw_start_s = float(mc["clip_start_sec"]) if mc.get("clip_start_sec") is not None else None
+                                raw_end_s = float(mc["clip_end_sec"]) if mc.get("clip_end_sec") is not None else None
+                                hl_t, hl_d, pub_t, pub_d, clip_conf, seg_ref = _resolve_clip_timing_and_segment(
+                                    pa_id_norm=pa_id_norm,
+                                    folder_name=folder_name,
+                                    video_source=video_source,
+                                    timing_conf=timing_conf,
+                                    raw_start_s=raw_start_s,
+                                    raw_end_s=raw_end_s,
+                                    segs_by_pa_id=segs_by_pa_id,
+                                    all_manifest_pa_durs=all_manifest_pa_durs,
+                                    whole_game_rel=whole_game_rel,
+                                    whole_game_cum_map=whole_game_cum_map,
+                                )
+
+                                inn_label = _format_half_short(*hk)
+                                desc_full = ev_text or res_short or ev_type
+                                res_ev = (
+                                    _classify_event_text(res_short, "batting")
+                                    if (ev_text and res_short)
+                                    else None
+                                )
+                                if res_ev is not None and res_ev != ev_type:
+                                    desc_short = _shorten_desc(summarize_pa_result(ev_text), max_len=28)
+                                else:
+                                    desc_short = _shorten_desc(res_short or desc_full, max_len=28)
+
+                                _append_clip_record(
+                                    clip_id=clip_id,
+                                    uid=uid,
+                                    masked=masked,
+                                    pa_id_norm=pa_id_norm,
+                                    pa_index_int=pa_index_int,
+                                    inn_label=inn_label,
+                                    role="batting",
+                                    pos_zh=None,
+                                    ev_type=ev_type,
+                                    rbi=rbi,
+                                    tags=tags,
+                                    desc_full=desc_full,
+                                    desc_short=desc_short,
+                                    raw_vid=raw_vid,
+                                    raw_start_s=raw_start_s,
+                                    raw_end_s=raw_end_s,
+                                    hl_t=hl_t,
+                                    hl_d=hl_d,
+                                    pub_t=pub_t,
+                                    pub_d=pub_d,
+                                    clip_conf=clip_conf,
+                                    seg_ref=seg_ref,
+                                )
+
+                # 2. 自方進攻半局獨立跑壘事件（僅收錄有 non_pa_event_anchors 精準錨點者）
+                npa_half_items = npa_by_half.get(hk, [])
+                if npa_half_items:
+                    known_br_names = (
+                        set(team_by_name_map.keys())
+                        | set(global_unique_by_name.keys())
+                        | {
+                            str(e.get("batter_name") or "").strip()
+                            for e in half_all_events
+                            if str(e.get("batter_name") or "").strip()
+                        }
+                    )
+                    recent_onbase_uid_by_name: dict[str, str] = {}
+                    runner_uid_by_ev_idx: dict[int, tuple[str, str]] = {}
+                    for ev in half_all_events:
+                        ev_t = str(ev.get("event_type") or "")
+                        ev_txt = str(ev.get("event_text") or "")
+                        ev_i = int(ev["event_index"])
+                        if ev_t == "pa":
+                            b_uid = str(ev.get("batter_uid") or "").strip()
+                            b_name = str(ev.get("batter_name") or "").strip()
+                            if b_uid and b_name and not is_coach_pitch_player(b_uid, b_name):
+                                if int(ev.get("outs_delta") or 0) == 0 or any(
+                                    kw in ev_txt for kw in _BR_ONBASE_KEYWORDS
+                                ):
+                                    recent_onbase_uid_by_name[b_name] = b_uid
+                        elif ev_t == "sub" and "代跑" in ev_txt:
+                            pr_name: Optional[str] = None
+                            for kn in sorted(known_br_names, key=len, reverse=True):
+                                if kn and ev_txt.startswith(kn):
+                                    pr_name = kn
+                                    break
+                            if pr_name is None:
+                                m_pr = re.match(r"^([^\s，,：:（(]{2,5}?)\s*上場代跑", ev_txt)
+                                if m_pr:
+                                    pr_name = m_pr.group(1).strip()
+                            if pr_name:
+                                cands_pr = team_by_name_map.get(pr_name, [])
+                                pr_uid: Optional[str] = None
+                                if len(cands_pr) == 1:
+                                    pr_uid = cands_pr[0]
+                                elif len(cands_pr) == 0:
+                                    pr_uid = global_unique_by_name.get(pr_name)
+                                if pr_uid and not is_coach_pitch_player(pr_uid, pr_name):
+                                    recent_onbase_uid_by_name[pr_name] = pr_uid
+                        elif ev_t == "runner" and is_standalone_baserunning_event(ev_txt, event_type=ev_t):
+                            rname = extract_runner_name(ev_txt, known_br_names)
+                            if not rname:
+                                continue
+                            r_uid = recent_onbase_uid_by_name.get(rname)
+                            if not r_uid:
+                                cands_r = team_by_name_map.get(rname, [])
+                                if len(cands_r) == 1:
+                                    r_uid = cands_r[0]
+                                elif len(cands_r) == 0:
+                                    r_uid = global_unique_by_name.get(rname)
+                            if r_uid and not is_coach_pitch_player(r_uid, rname):
+                                runner_uid_by_ev_idx[ev_i] = (r_uid, rname)
+
+                    used_npa_ev_indices: set[int] = set()
+                    inn_label_br = _format_half_short(*hk)
+                    for raw_vid, anchor in npa_half_items:
+                        anchor_text = str(
+                            anchor.get("text")
+                            or anchor.get("official_text")
+                            or anchor.get("event_text")
+                            or ""
+                        )
+                        matched_ev = match_non_pa_event(
+                            anchor_text,
+                            half_all_events,
+                            used_npa_ev_indices,
+                        )
+                        if matched_ev is None:
+                            continue
+                        ev_idx_br = int(matched_ev["event_index"])
+                        used_npa_ev_indices.add(ev_idx_br)
+                        if str(matched_ev.get("event_type") or "") != "runner":
+                            continue
+                        ev_txt_br = str(matched_ev.get("event_text") or "")
+                        if not is_standalone_baserunning_event(ev_txt_br, event_type="runner"):
+                            continue
+                        resolved_runner = runner_uid_by_ev_idx.get(ev_idx_br)
+                        if not resolved_runner:
+                            continue
+                        r_uid, r_masked = resolved_runner
+                        if is_coach_pitch_player(r_uid, r_masked):
+                            continue
+
+                        try:
+                            a_start = float(anchor["start_sec"])
+                        except (TypeError, ValueError):
+                            continue
+                        try:
+                            a_end = (
+                                float(anchor["end_sec"])
+                                if anchor.get("end_sec") is not None
+                                else a_start
+                            )
+                        except (TypeError, ValueError):
+                            a_end = a_start
+
+                        raw_start_br = round(max(0.0, a_start - 2.0), 3)
+                        raw_end_br = round(max(raw_start_br + 5.0, a_end + 2.0), 3)
+                        pub_t_br = int(round(raw_start_br))
+                        pub_d_br = round(raw_end_br - raw_start_br, 1)
+
+                        br_clip_id = make_clip_id(
+                            mid,
+                            role="baserunning",
+                            inning=hk[0],
+                            half_side=hk[1],
+                            event_index=ev_idx_br,
+                        )
+                        if br_clip_id in used_clip_ids:
+                            continue
+                        used_clip_ids.add(br_clip_id)
+
+                        comp_entry = baserunning_comp_map.get(br_clip_id)
+                        clip_yt_source: Optional[str] = None
+                        if comp_entry is not None:
+                            pub_t_br = int(round(float(comp_entry["start_s"])))
+                            if comp_entry.get("duration_s") is not None:
+                                pub_d_br = round(float(comp_entry["duration_s"]), 1)
+                            yt_override = str(comp_entry["yt_id"])
+                            clip_yt_source = "br"
+                        else:
+                            yt_override = (
+                                raw_vid
+                                if public_games[mid_str]["yt_id"] != raw_vid
+                                else None
+                            )
+                            if yt_override:
+                                clip_yt_source = "raw"
+
+                        br_res_short = summarize_baserunning_result(ev_txt_br)
+                        br_ev_type = normalize_event_type(br_res_short, ev_txt_br, role="baserunning")
+                        br_tags = derive_tags(br_ev_type, 0, ev_txt_br, role="baserunning")
+                        br_desc_short = _shorten_desc(br_res_short, max_len=24)
+
+                        raw_file_info = raw_video_files_by_id.get(raw_vid)
+                        br_seg_ref = (
+                            SegmentRef(
+                                kind="raw_video_slice",
+                                folder_name="",
+                                rel_paths=[raw_file_info[0]],
+                                slice_start_s=raw_start_br,
+                                slice_end_s=raw_end_br,
+                                file_size_bytes=raw_file_info[1],
+                            )
+                            if raw_file_info is not None
+                            else None
                         )
 
-                for m_i, d_i in pairs:
-                    raw_vid, mc = m_half_items[m_i]
-                    db_ev = pirate_db_pas[d_i]
-                    uid = str(db_ev["batter_uid"])
-                    masked = str(db_ev.get("batter_name") or roster.get_display_name(uid, "masked"))
-                    if is_coach_pitch_player(uid, masked):
-                        continue
-
-                    raw_pa_idx = mc.get("pa_index")
-                    pa_id_norm = _normalize_pa_id(mc.get("pa_id"), raw_pa_idx)
-                    m_pa_num = re.search(r"PA_?(\d+)", pa_id_norm, re.IGNORECASE)
-                    pa_index_int = int(m_pa_num.group(1)) if m_pa_num else int(raw_pa_idx or db_ev["event_index"])
-
-                    batter_seq = 1
-                    clip_id = make_clip_id(mid, pa_index=pa_index_int, role="batting", batter_seq=batter_seq)
-                    while clip_id in used_clip_ids:
-                        batter_seq += 1
-                        clip_id = make_clip_id(mid, pa_index=pa_index_int, role="batting", batter_seq=batter_seq)
-                    used_clip_ids.add(clip_id)
-
-                    ev_text = str(db_ev.get("event_text") or "")
-                    res_short = str(mc.get("result_short") or mc.get("official_result_zh") or "")
-                    ev_type = normalize_event_type(res_short, ev_text, role="batting")
-                    rbi = parse_rbi(ev_text, event_type=ev_type)
-                    tags = derive_tags(ev_type, rbi, ev_text, role="batting")
-
-                    raw_start_s = float(mc["clip_start_sec"]) if mc.get("clip_start_sec") is not None else None
-                    raw_end_s = float(mc["clip_end_sec"]) if mc.get("clip_end_sec") is not None else None
-                    hl_t, hl_d, pub_t, pub_d, clip_conf, seg_ref = _resolve_clip_timing_and_segment(
-                        pa_id_norm=pa_id_norm,
-                        folder_name=folder_name,
-                        video_source=video_source,
-                        timing_conf=timing_conf,
-                        raw_start_s=raw_start_s,
-                        raw_end_s=raw_end_s,
-                        segs_by_pa_id=segs_by_pa_id,
-                        all_manifest_pa_durs=all_manifest_pa_durs,
-                        whole_game_rel=whole_game_rel,
-                        whole_game_cum_map=whole_game_cum_map,
-                    )
-
-                    inn_label = _format_half_short(*hk)
-                    desc_full = ev_text or res_short or ev_type
-                    res_ev = (
-                        _classify_event_text(res_short, "batting")
-                        if (ev_text and res_short)
-                        else None
-                    )
-                    if res_ev is not None and res_ev != ev_type:
-                        desc_short = _shorten_desc(summarize_pa_result(ev_text), max_len=28)
-                    else:
-                        desc_short = _shorten_desc(res_short or desc_full, max_len=28)
-
-                    _append_clip_record(
-                        clip_id=clip_id,
-                        uid=uid,
-                        masked=masked,
-                        pa_id_norm=pa_id_norm,
-                        pa_index_int=pa_index_int,
-                        inn_label=inn_label,
-                        role="batting",
-                        pos_zh=None,
-                        ev_type=ev_type,
-                        rbi=rbi,
-                        tags=tags,
-                        desc_full=desc_full,
-                        desc_short=desc_short,
-                        raw_vid=raw_vid,
-                        raw_start_s=raw_start_s,
-                        raw_end_s=raw_end_s,
-                        hl_t=hl_t,
-                        hl_d=hl_d,
-                        pub_t=pub_t,
-                        pub_d=pub_d,
-                        clip_conf=clip_conf,
-                        seg_ref=seg_ref,
-                    )
+                        _append_clip_record(
+                            clip_id=br_clip_id,
+                            uid=r_uid,
+                            masked=r_masked,
+                            pa_id_norm="",
+                            pa_index_int=None,
+                            inn_label=inn_label_br,
+                            role="baserunning",
+                            pos_zh=None,
+                            ev_type=br_ev_type,
+                            rbi=0,
+                            tags=br_tags,
+                            desc_full=ev_txt_br,
+                            desc_short=br_desc_short,
+                            raw_vid=raw_vid,
+                            raw_start_s=raw_start_br,
+                            raw_end_s=raw_end_br,
+                            hl_t=None,
+                            hl_d=pub_d_br,
+                            pub_t=pub_t_br,
+                            pub_d=pub_d_br,
+                            clip_conf="exact",
+                            seg_ref=br_seg_ref,
+                            clip_yt_override=yt_override,
+                            clip_yt_source=clip_yt_source,
+                        )
             else:
                 # 海盜守備半局（對手進攻）：歸戶投球與所有參與守備野手
+                if not half_pas:
+                    continue
                 opp_db_pas = half_pas
                 if not m_half_items:
                     continue
@@ -1828,10 +2157,16 @@ def build_highlights_index(
                             seg_ref=seg_ref,
                         )
 
-    # 確保各球員 highlights 依時間排序確定性輸出
+    # 確保各球員 highlights 依日期／場次／局數／秒數確定性排序（支援同場跨來源跑壘片段穿插）
     for uid, p_obj in public_players.items():
         p_obj["highlights"].sort(
-            key=lambda h: (public_games[h["g"]]["date"], int(h["g"]), h["t"], h["clip_id"])
+            key=lambda h: (
+                public_games[h["g"]]["date"],
+                int(h["g"]),
+                _parse_inn_sort_key(str(h.get("inn") or "")),
+                h["t"],
+                h["clip_id"],
+            )
         )
 
     # 若時長側車檔有實質更新（本機模式），原子寫出
@@ -1970,6 +2305,7 @@ def build_highlights_index(
         "clips_batting": clips_batting_count,
         "clips_pitching": clips_pitching_count,
         "clips_defense": clips_defense_count,
+        "clips_baserunning": clips_baserunning_count,
         "clips_unmatched": len(unmatched_rows),
         "duration_drift_warnings": duration_drift_warnings,
         "segment_shift_reconciled": segment_shift_reconciled,
@@ -2004,6 +2340,12 @@ def main() -> int:
     parser.add_argument("--roster", type=str, default=str(DEFAULT_PUBLIC_ROSTER_PATH))
     parser.add_argument("--local-roster", type=str, default=str(DEFAULT_LOCAL_ROSTER_PATH))
     parser.add_argument("--player-reels", type=str, default=str(DEFAULT_PLAYER_REELS_PATH))
+    parser.add_argument(
+        "--baserunning-compilations",
+        type=str,
+        default=str(DEFAULT_BASERUNNING_COMPILATIONS_PATH),
+        help="選填跑壘合輯母片公開對照表 JSON（預設 config/baserunning_compilations.json）",
+    )
     parser.add_argument("--durations-manifest", type=str, default=str(DEFAULT_DURATIONS_MANIFEST_PATH))
     parser.add_argument("--highlights-cache", type=str, default=str(DEFAULT_HIGHLIGHTS_CACHE_PATH))
     parser.add_argument("--public-output", type=str, default=str(DEFAULT_PUBLIC_OUTPUT_PATH))
@@ -2012,6 +2354,12 @@ def main() -> int:
     parser.add_argument("--player-clips-json", type=str, default=str(DEFAULT_PLAYER_CLIPS_JSON_PATH))
     parser.add_argument("--storage", choices=["auto", "local", "rclone", "offline"], default="auto")
     parser.add_argument("--local-root", type=str, default=str(DEFAULT_LOCAL_HIGHLIGHTS_ROOT))
+    parser.add_argument(
+        "--raw-videos-dir",
+        type=str,
+        default=None,
+        help="選配完整比賽原片目錄（供獨立跑壘 baserunning 切片填入 raw_video_slice）",
+    )
     parser.add_argument("--offline-public-only", action="store_true")
     parser.add_argument("--refresh-durations", action="store_true")
     parser.add_argument("--probe-workers", type=int, default=16)
@@ -2067,8 +2415,14 @@ def main() -> int:
             private_output_path=Path(args.private_output),
             unmatched_csv_path=Path(args.unmatched_output),
             player_clips_json_path=Path(args.player_clips_json),
+            baserunning_compilations_path=(
+                Path(args.baserunning_compilations)
+                if args.baserunning_compilations
+                else None
+            ),
             storage_mode=args.storage,
             local_root=Path(args.local_root),
+            raw_videos_root=Path(args.raw_videos_dir) if args.raw_videos_dir else None,
             offline_public_only=args.offline_public_only,
             refresh_durations=args.refresh_durations,
             probe_workers=args.probe_workers,

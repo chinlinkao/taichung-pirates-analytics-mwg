@@ -14,15 +14,47 @@ import sqlite3
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any
+from typing import Any, Optional
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from src.db import DEFAULT_DB_PATH
 from src.export_json import DEFAULT_GAMEDAY_DIR, get_readonly_connection, resolve_pirate_side
+from tools.player_reel.models import make_clip_id
 
 COACH_PITCH_UID = "coach_pitch_888"
 CLIPS_SCHEMA_VERSION = "1.0.0"
 DEFAULT_CLIPS_OUTPUT_PATH = Path("web/public/data/player-clips.json")
+DEFAULT_BASERUNNING_COMPILATIONS_PATH = Path("config/baserunning_compilations.json")
+
+
+def _load_baserunning_compilations(path: Optional[Path | str]) -> dict[str, dict[str, Any]]:
+    """讀取跑壘合輯母片公開對照表（clip_id -> {yt_id, start_s, ...}）。"""
+    if not path:
+        return {}
+    p = Path(path)
+    if not p.is_file():
+        return {}
+    try:
+        data = json.loads(p.read_text(encoding="utf-8-sig"))
+    except (OSError, json.JSONDecodeError):
+        return {}
+    clips_raw = data.get("clips") if isinstance(data, dict) else None
+    if not isinstance(clips_raw, dict):
+        return {}
+    out: dict[str, dict[str, Any]] = {}
+    for cid, entry in clips_raw.items():
+        if not isinstance(entry, dict):
+            continue
+        yt_id = str(entry.get("yt_id") or "").strip()
+        start_val = entry.get("start_s")
+        if not yt_id or start_val is None:
+            continue
+        try:
+            float(start_val)
+        except (TypeError, ValueError):
+            continue
+        out[str(cid)] = dict(entry)
+    return out
 
 
 def fmt_mmss(sec: int) -> str:
@@ -38,8 +70,10 @@ def fmt_mmss(sec: int) -> str:
 def build_clips_dataset(
     conn: sqlite3.Connection,
     gameday_dir: Path = DEFAULT_GAMEDAY_DIR,
+    baserunning_compilations_path: Optional[Path | str] = DEFAULT_BASERUNNING_COMPILATIONS_PATH,
 ) -> dict[str, Any]:
     """組裝第五頁籤靜態 JSON 資料結構（按 player_uid 索引）。"""
+    br_comp_map = _load_baserunning_compilations(baserunning_compilations_path)
     rows = conn.execute(
         """
         SELECT pvc.id, pvc.match_id, pvc.player_uid, pvc.video_id, pvc.clip_type,
@@ -92,7 +126,21 @@ def build_clips_dataset(
     for r in rows:
         uid = str(r["player_uid"])
         match_id = int(r["match_id"])
+        ctype = str(r["clip_type"])
         vid = str(r["video_id"])
+        start_sec = int(r["start_sec"])
+        if ctype == "baserunning" and br_comp_map:
+            br_clip_id = make_clip_id(
+                match_id,
+                role="baserunning",
+                inning=int(r["inning"]),
+                half_side=str(r["half_side"]),
+                event_index=int(r["event_index"]),
+            )
+            comp_entry = br_comp_map.get(br_clip_id)
+            if comp_entry is not None:
+                vid = str(comp_entry["yt_id"])
+                start_sec = int(round(float(comp_entry["start_s"])))
         match_ids_covered.add(match_id)
         video_ids_covered.add(vid)
         if r["match_date_iso"]:
@@ -150,10 +198,10 @@ def build_clips_dataset(
                 "batting_clips": [],
                 "pitching_clips": [],
                 "fielding_clips": [],
+                "baserunning_clips": [],
             }
             p_entry["matches_map"][match_id] = m_entry
 
-        start_sec = int(r["start_sec"])
         half_label = f"{r['inning']}局{'上' if r['half_side'] == 'TOP' else '下'}"
         clip_obj = {
             "id": int(r["id"]),
@@ -171,13 +219,14 @@ def build_clips_dataset(
             "confidence": conf,
         }
 
-        ctype = r["clip_type"]
         if ctype == "batting":
             m_entry["batting_clips"].append(clip_obj)
         elif ctype == "pitching":
             m_entry["pitching_clips"].append(clip_obj)
         elif ctype == "fielding":
             m_entry["fielding_clips"].append(clip_obj)
+        elif ctype == "baserunning":
+            m_entry["baserunning_clips"].append(clip_obj)
 
     formatted_players: dict[str, dict[str, Any]] = {}
     for uid in sorted(players_by_uid.keys()):
@@ -191,6 +240,7 @@ def build_clips_dataset(
             "total_batting": sum(len(m["batting_clips"]) for m in matches_list),
             "total_pitching": sum(len(m["pitching_clips"]) for m in matches_list),
             "total_fielding": sum(len(m["fielding_clips"]) for m in matches_list),
+            "total_baserunning": sum(len(m["baserunning_clips"]) for m in matches_list),
             "matches": matches_list,
         }
 
@@ -237,7 +287,7 @@ def normalize_clips_payload(data: dict[str, Any]) -> dict[str, Any]:
                         norm_matches.append(match)
                         continue
                     m_copy = dict(match)
-                    for clip_key in ("batting_clips", "pitching_clips", "fielding_clips"):
+                    for clip_key in ("batting_clips", "pitching_clips", "fielding_clips", "baserunning_clips"):
                         clip_list = m_copy.get(clip_key)
                         if isinstance(clip_list, list):
                             m_copy[clip_key] = [
@@ -257,11 +307,16 @@ def export_clips_json(
     db_path: Path | str = DEFAULT_DB_PATH,
     output_path: Path | str = DEFAULT_CLIPS_OUTPUT_PATH,
     gameday_dir: Path | str = DEFAULT_GAMEDAY_DIR,
+    baserunning_compilations_path: Optional[Path | str] = DEFAULT_BASERUNNING_COMPILATIONS_PATH,
 ) -> Path:
     """從唯讀 SQLite 資料庫匯出 player-clips.json（內容無實質異動時略過覆寫）。"""
     conn = get_readonly_connection(db_path)
     try:
-        dataset = build_clips_dataset(conn, gameday_dir=Path(gameday_dir))
+        dataset = build_clips_dataset(
+            conn,
+            gameday_dir=Path(gameday_dir),
+            baserunning_compilations_path=baserunning_compilations_path,
+        )
     finally:
         conn.close()
 

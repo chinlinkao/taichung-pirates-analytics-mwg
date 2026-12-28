@@ -470,12 +470,17 @@ def test_season_sharding_build_determinism_and_privacy_gate(tmp_path: Path) -> N
                 "name": "乙〇",
                 "jersey": "2",
                 "reels": [],
-                "highlights": [{"clip_id": "99_PA01_defense_F6", "g": "99", "pa": "PA_01", "role": "defense", "ev": "PUTOUT", "t": 1, "d": 10}],
+                "highlights": [
+                    {"clip_id": "99_PA01_defense_F6", "g": "99", "pa": "PA_01", "role": "defense", "ev": "PUTOUT", "t": 1, "d": 10},
+                    {"clip_id": "99_EV1T_02_baserunning", "g": "99", "pa": "", "inn": "1上", "role": "baserunning", "ev": "SB", "yt": "RAW99", "t": 30, "d": 10},
+                ],
             },
         },
     }
     dedup_meta, _ = build_season_shards(sample_doc)
-    assert dedup_meta["games"]["99"]["clip_count"] == 1
+    assert dedup_meta["games"]["99"]["clip_count"] == 2
+    assert dedup_meta["players"]["B"]["counts"]["baserunning"] == 1
+    assert dedup_meta["players"]["B"]["counts"]["defense"] == 1
 
     # 隱私與體積閘道必須自動掃描 web/public/data/highlights_meta.json 與 highlights_YYYY.json
     fake_repo = tmp_path / "repo"

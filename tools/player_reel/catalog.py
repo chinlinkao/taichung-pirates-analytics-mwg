@@ -35,6 +35,15 @@ IMPACT_WEIGHTS: dict[str, int] = {
     "PUTOUT": 28,
     "FIELD": 15,
     "ERR_FIELD": 5,
+    # 跑壘
+    "SB": 35,
+    "WP_PB": 18,
+    "ERR_ADV": 15,
+    "BR_OTHER": 10,
+    "CS": 4,
+    "PO_OUT": 4,
+    "EARLY_LEAVE": 4,
+    "BR_OUT": 4,
 }
 
 _RBI_PATTERNS = (
@@ -107,6 +116,23 @@ def _classify_event_text(text: str, role: ClipRole) -> Optional[str]:
             return "PUTOUT"
         return None
 
+    if role == "baserunning":
+        if "盜壘失敗" in cleaned or ("盜" in cleaned and any(k in cleaned for k in ("失敗", "出局", "觸殺"))):
+            return "CS"
+        if "提早離壘" in cleaned:
+            return "EARLY_LEAVE"
+        if "牽制" in cleaned and any(k in cleaned for k in ("出局", "觸殺", "刺殺", "夾殺")):
+            return "PO_OUT"
+        if any(k in cleaned for k in ("盜二壘", "盜三壘", "盜本壘", "盜壘")):
+            return "SB"
+        if any(k in cleaned for k in ("出局", "觸殺", "封殺", "刺殺", "夾殺", "妨礙")):
+            return "BR_OUT"
+        if "暴投" in cleaned or "捕逸" in cleaned:
+            return "WP_PB"
+        if "失誤" in cleaned:
+            return "ERR_ADV"
+        return "BR_OTHER"
+
     # batting
     if "全壘打" in cleaned:
         return "HR"
@@ -173,6 +199,8 @@ def normalize_event_type(
         return "PITCH"
     if role == "defense":
         return "FIELD"
+    if role == "baserunning":
+        return "BR_OTHER"
     return "OUT"
 
 
@@ -238,6 +266,22 @@ def derive_tags(
             _add("defense_out")
         if event_type == "ERR_FIELD":
             _add("error")
+        return tags
+
+    if role == "baserunning":
+        if event_type == "SB":
+            _add("stolen_base")
+        elif event_type == "CS":
+            _add("caught_stealing")
+            _add("baserunning_out")
+        elif event_type in ("PO_OUT", "EARLY_LEAVE", "BR_OUT"):
+            _add("baserunning_out")
+        elif event_type == "WP_PB":
+            _add("wp_pb")
+        elif event_type == "ERR_ADV":
+            _add("error_advance")
+        if "得分" in text:
+            _add("run_scored")
         return tags
 
     # batting

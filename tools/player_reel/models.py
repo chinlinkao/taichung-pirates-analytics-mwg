@@ -26,8 +26,8 @@ DEFENSE_POS_CODES: dict[str, str] = {
 }
 _VALID_F_CODES = frozenset(DEFENSE_POS_CODES.values())
 
-SegmentKind = Literal["single_file", "split_subparts", "multi_pa_slice", "whole_game_slice"]
-ClipRole = Literal["batting", "pitching", "defense"]
+SegmentKind = Literal["single_file", "split_subparts", "multi_pa_slice", "whole_game_slice", "raw_video_slice"]
+ClipRole = Literal["batting", "pitching", "defense", "baserunning"]
 TimingConfidence = Literal["exact", "estimated"]
 ReelMode = Literal["fast", "showcase"]
 ReelAspect = Literal["16:9", "9:16"]

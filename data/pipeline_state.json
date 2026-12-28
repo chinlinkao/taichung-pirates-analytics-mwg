@@ -2,37 +2,37 @@
   "schema_version": "1.0",
   "repository": "chinlinkao/taichung-pirates-analytics-mwg",
   "release_tag": "data-latest",
-  "revision": 64,
-  "updated_at": "2026-12-28T19:35:26+08:00",
-  "updated_by": "github-actions:sync-highlights",
+  "revision": 65,
+  "updated_at": "2026-12-29T00:23:39+08:00",
+  "updated_by": "local:baserunning-clips",
   "assets": {
     "db": {
       "local_path": "data/pirates.db",
-      "asset_name": "pirates-r000064-ae9a8b99.db.gz",
+      "asset_name": "pirates-r000065-719fdc76.db.gz",
       "codec": "gzip",
-      "raw_sha256": "ae9a8b993823a3c06536b3868d54f0a6cc941da06dfee21974def6d41386ecea",
-      "raw_bytes": 5570560,
-      "gzip_sha256": "a3c265badbfa4346f21c3f1910b79997c500926da6368e277fac75926f3e8248",
-      "gzip_bytes": 1470387,
-      "content_fingerprint": "4e128064fc4e55fadd5214eb483f134dc9249de8733ed51d754a0aab244a6354",
-      "updated_at": "2026-12-28T19:35:26+08:00",
+      "raw_sha256": "719fdc764730315cbb1516ae341a32faf0d9add088fd7483a4fc356b1228b3f7",
+      "raw_bytes": 7172096,
+      "gzip_sha256": "6a7668b527df209aa7b36548a537d062c52f2d838ac9c0fd3871524cedf6084b",
+      "gzip_bytes": 1875570,
+      "content_fingerprint": "2b52cf621151599a73666ee01eb4ac0ffac4b0f3f60efce0c363bc7eda6f5954",
+      "updated_at": "2026-12-29T00:23:39+08:00",
       "sqlite_meta": {
         "schema_tables": 16,
         "matches_count": 202,
         "players_count": 269,
-        "clips_count": 7575
+        "clips_count": 9057
       }
     },
     "durations": {
       "local_path": "data/segment_durations_manifest.json",
-      "asset_name": "segment_durations-r000063-4b326c95.json.gz",
+      "asset_name": "segment_durations-r000065-33553dec.json.gz",
       "codec": "gzip",
-      "raw_sha256": "4b326c95140715245a571d3e715648bf7e76b26d7d763d943c9f1626d1e01a81",
-      "raw_bytes": 3621918,
-      "gzip_sha256": "34040e528e3dd9ddb6885153e036d44414b2a7234628bc5473cbea988cd5152c",
-      "gzip_bytes": 219342,
-      "content_fingerprint": "d64d02286e207ce093dae59dabf68d62dcfea6563815e0ab423cee9d9ca00f7b",
-      "updated_at": "2026-12-28T18:00:53+08:00"
+      "raw_sha256": "33553dec1429f8a5a46e79ee3e80875d108037534fd5071caf5208b1d22754e9",
+      "raw_bytes": 3643749,
+      "gzip_sha256": "bf2866c453ec3621c37d7d6fe9520c9634d48baf4e2b9beeb139406a6fe73606",
+      "gzip_bytes": 220702,
+      "content_fingerprint": "7a17d78f1e82edff700d5741ba8841ba35cdae42bf33d78a6675a4442f576fcb",
+      "updated_at": "2026-12-29T00:23:39+08:00"
     }
   },
   "last_monthly_backup_tag": "data-backup-2026-12"

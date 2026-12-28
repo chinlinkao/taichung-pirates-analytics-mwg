@@ -398,6 +398,99 @@ class TestMatchEventsFixes(unittest.TestCase):
             self.assertEqual(len(games), 1)
             self.assertEqual(games[0]["match_id"], 100)
 
+    def test_baserunning_classification_and_same_name_disambiguation(self) -> None:
+        """驗證獨立跑壘事件分類、排除打席連帶得分、同隊同名上壘追蹤消歧及排除教練拋打。"""
+        from src.match_events import (
+            _infer_event_flags,
+            is_standalone_baserunning_event,
+            summarize_baserunning_result,
+        )
+
+        # 獨立 vs 連帶
+        self.assertTrue(is_standalone_baserunning_event("壘上跑者蔡〇宇盜二壘成功", event_type="runner"))
+        self.assertTrue(is_standalone_baserunning_event("壘上跑者蔡〇宇因暴投回本壘得分", event_type="runner"))
+        self.assertFalse(is_standalone_baserunning_event("壘上跑者蔡〇宇回本壘得分", event_type="runner"))
+        self.assertFalse(is_standalone_baserunning_event("壘上跑者蔡〇宇盜二壘成功", event_type="pa"))
+
+        # 標籤優先順序
+        self.assertEqual(summarize_baserunning_result("壘上跑者蔡〇宇盜二壘失敗遭觸殺出局"), "盜壘失敗")
+        self.assertEqual(summarize_baserunning_result("壘上跑者蔡〇宇盜三壘成功"), "盜三壘")
+        self.assertEqual(summarize_baserunning_result("壘上跑者蔡〇宇提早離壘出局"), "提早離壘")
+        self.assertEqual(summarize_baserunning_result("壘上跑者蔡〇宇遭投手牽制出局"), "牽制出局")
+        self.assertEqual(summarize_baserunning_result("壘上跑者蔡〇宇因暴投回本壘得分"), "暴投得分")
+        self.assertEqual(summarize_baserunning_result("壘上跑者蔡〇宇因捕逸上三壘"), "捕逸進壘")
+        self.assertEqual(summarize_baserunning_result("壘上跑者蔡〇宇因守備失誤進二壘"), "失誤進壘")
+        self.assertEqual(summarize_baserunning_result("壘上跑者蔡〇宇搶攻本壘遭觸殺出局"), "本壘觸殺")
+
+        conn = self._create_temp_db()
+        try:
+            conn.execute("INSERT INTO players (player_uid, masked_name, birth_ym) VALUES ('蔡〇宇_2015-11', '蔡〇宇', '2015-11')")
+            conn.execute("INSERT INTO players (player_uid, masked_name, birth_ym) VALUES ('蔡〇宇_2017-06', '蔡〇宇', '2017-06')")
+            conn.execute("INSERT INTO players (player_uid, masked_name, birth_ym) VALUES ('林〇豪_2015-03', '林〇豪', '2015-03')")
+            conn.execute("INSERT INTO team_rosters (team_id, player_uid, jersey_number) VALUES (4030, '蔡〇宇_2015-11', '7')")
+            conn.execute("INSERT INTO team_rosters (team_id, player_uid, jersey_number) VALUES (4030, '蔡〇宇_2017-06', '17')")
+            conn.execute("INSERT INTO team_rosters (team_id, player_uid, jersey_number) VALUES (4030, '林〇豪_2015-03', '22')")
+
+            match_meta = {"match_id": 200, "team_id": 4030, "team_name": "台中小海盜", "pirate_side": "away"}
+            record_data = {
+                "batting_by_team": {
+                    "台中小海盜": [
+                        {"masked_name": "蔡〇宇", "jersey_number": "7", "PA": 1, "AB": 0, "H": 0, "BB": 1, "SO": 0},
+                        {"masked_name": "蔡〇宇", "jersey_number": "17", "PA": 1, "AB": 1, "H": 0, "BB": 0, "SO": 1},
+                        {"masked_name": "林〇豪", "jersey_number": "22", "PA": 1, "AB": 1, "H": 1, "BB": 0, "SO": 0},
+                    ]
+                },
+                "pitching_by_team": {},
+            }
+            known = {"蔡〇宇", "林〇豪"}
+            raw_lines = [
+                "蔡〇宇選到四壞球保送上壘",
+                "壘上跑者蔡〇宇盜二壘成功",
+                "蔡〇宇遭到三振出局",
+                "壘上跑者蔡〇宇盜三壘成功",
+                "林〇豪擊出一壘安打",
+                "壘上跑者蔡〇宇回本壘得分",
+            ]
+            events = [
+                {"event_index": i + 1, "text": txt, **_infer_event_flags(txt, known)}
+                for i, txt in enumerate(raw_lines)
+            ]
+            text_data = {
+                "lineups": {
+                    "台中小海盜": [
+                        {"order": "1", "masked_name": "蔡〇宇", "position": "游"},
+                        {"order": "2", "masked_name": "蔡〇宇", "position": "左"},
+                        {"order": "3", "masked_name": "林〇豪", "position": "一"},
+                    ]
+                },
+                "half_innings": [{"half_label": "1局上", "inning": 1, "half_side": "TOP", "events": events}],
+            }
+            parsed = extract_all_players_involvement(match_meta, record_data, text_data, conn)
+            older_br = parsed["players"]["蔡〇宇_2015-11"]["baserunning_plays"]
+            younger_br = parsed["players"]["蔡〇宇_2017-06"]["baserunning_plays"]
+            # 僅收錄 2 筆獨立盜壘，且皆精準歸戶給保送上壘之蔡〇宇_2015-11（不被三振之同名覆蓋），連帶得分不重複收錄
+            self.assertEqual([x["result_short"] for x in older_br], ["盜二壘", "盜三壘"])
+            self.assertEqual(younger_br, [])
+
+            # 若缺乏前序上壘者紀錄且同隊同名，不得盲目歸戶
+            ambig_lines = ["壘上跑者蔡〇宇盜二壘成功"]
+            ambig_text = {
+                "lineups": text_data["lineups"],
+                "half_innings": [
+                    {
+                        "half_label": "2局上",
+                        "inning": 2,
+                        "half_side": "TOP",
+                        "events": [{"event_index": 1, "text": ambig_lines[0], **_infer_event_flags(ambig_lines[0], known)}],
+                    }
+                ],
+            }
+            parsed_ambig = extract_all_players_involvement(match_meta, record_data, ambig_text, conn)
+            self.assertEqual(parsed_ambig["players"]["蔡〇宇_2015-11"]["baserunning_plays"], [])
+            self.assertEqual(parsed_ambig["players"]["蔡〇宇_2017-06"]["baserunning_plays"], [])
+        finally:
+            conn.close()
+
 
 if __name__ == "__main__":
     unittest.main()

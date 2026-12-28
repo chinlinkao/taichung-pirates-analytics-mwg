@@ -67,6 +67,13 @@
   --highlight-border-light: #8b5cf6;
   --highlight-border-dark: #8b5cf6;
 
+  --baserunning-accent-light: #0f766e;
+  --baserunning-accent-dark: #2dd4bf;
+  --baserunning-soft-light: #f0fdfa;
+  --baserunning-soft-dark: #112a29;
+  --baserunning-border-light: #5eead4;
+  --baserunning-border-dark: #14b8a6;
+
   --focus-ring-light: #005fcc;
   --focus-ring-dark: #ffd45e;
 
@@ -100,6 +107,9 @@
   --color-highlight-accent: var(--highlight-accent-light);
   --color-highlight-soft: var(--highlight-soft-light);
   --color-highlight-border: var(--highlight-border-light);
+  --color-baserunning-accent: var(--baserunning-accent-light);
+  --color-baserunning-soft: var(--baserunning-soft-light);
+  --color-baserunning-border: var(--baserunning-border-light);
   --color-focus-ring: var(--focus-ring-light);
   --color-scrollbar-track: var(--scrollbar-track-light);
   --color-scrollbar-thumb: var(--scrollbar-thumb-light);
@@ -143,6 +153,9 @@
     --color-highlight-accent: var(--highlight-accent-dark);
     --color-highlight-soft: var(--highlight-soft-dark);
     --color-highlight-border: var(--highlight-border-dark);
+    --color-baserunning-accent: var(--baserunning-accent-dark);
+    --color-baserunning-soft: var(--baserunning-soft-dark);
+    --color-baserunning-border: var(--baserunning-border-dark);
     --color-focus-ring: var(--focus-ring-dark);
     --color-scrollbar-track: var(--scrollbar-track-dark);
     --color-scrollbar-thumb: var(--scrollbar-thumb-dark);
@@ -171,6 +184,9 @@
   --color-highlight-accent: var(--highlight-accent-dark);
   --color-highlight-soft: var(--highlight-soft-dark);
   --color-highlight-border: var(--highlight-border-dark);
+  --color-baserunning-accent: var(--baserunning-accent-dark);
+  --color-baserunning-soft: var(--baserunning-soft-dark);
+  --color-baserunning-border: var(--baserunning-border-dark);
   --color-focus-ring: var(--focus-ring-dark);
   --color-scrollbar-track: var(--scrollbar-track-dark);
   --color-scrollbar-thumb: var(--scrollbar-thumb-dark);
@@ -200,6 +216,9 @@
     --color-highlight-accent: light-dark(var(--highlight-accent-light), var(--highlight-accent-dark));
     --color-highlight-soft: light-dark(var(--highlight-soft-light), var(--highlight-soft-dark));
     --color-highlight-border: light-dark(var(--highlight-border-light), var(--highlight-border-dark));
+    --color-baserunning-accent: light-dark(var(--baserunning-accent-light), var(--baserunning-accent-dark));
+    --color-baserunning-soft: light-dark(var(--baserunning-soft-light), var(--baserunning-soft-dark));
+    --color-baserunning-border: light-dark(var(--baserunning-border-light), var(--baserunning-border-dark));
     --color-focus-ring: light-dark(var(--focus-ring-light), var(--focus-ring-dark));
     --color-scrollbar-track: light-dark(var(--scrollbar-track-light), var(--scrollbar-track-dark));
     --color-scrollbar-thumb: light-dark(var(--scrollbar-thumb-light), var(--scrollbar-thumb-dark));

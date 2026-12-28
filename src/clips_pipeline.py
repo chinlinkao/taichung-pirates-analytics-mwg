@@ -115,7 +115,7 @@ _VLM_METHODS: frozenset[str] = frozenset({"vlm_fallback", "vlm_cv_refined"})
 _MANUAL_ALIGN_METHODS: frozenset[str] = frozenset({"manual", "manual_override"})
 _MANIFEST_METHODS: frozenset[str] = frozenset({"gemini_manifest", "gemini_manifest_interp"})
 _GEMINI_AUTO_NOTE_PREFIX = "[gemini_manifest]"
-from src.db import DEFAULT_DB_PATH, get_db_connection, init_db
+from src.db import DEFAULT_DB_PATH, ensure_player_video_clips_schema, get_db_connection, init_db
 from src.export_clips_json import DEFAULT_CLIPS_OUTPUT_PATH, export_clips_json
 from src.match_events import fetch_and_parse_matches
 
@@ -213,6 +213,7 @@ def _sync_derived_clips_from_batting(
     batting_by_vh: dict[tuple[str, str], list[dict[str, Any]]] = {}
     fielding_by_vh: dict[tuple[str, str], list[dict[str, Any]]] = {}
     pitching_by_vh: dict[tuple[str, str], list[dict[str, Any]]] = {}
+    baserunning_by_vh: dict[tuple[str, str], list[dict[str, Any]]] = {}
     all_halves: set[tuple[str, str]] = set()
 
     for c in clips:
@@ -231,11 +232,14 @@ def _sync_derived_clips_from_batting(
             fielding_by_vh.setdefault(vh, []).append(c)
         elif ctype == "pitching":
             pitching_by_vh.setdefault(vh, []).append(c)
+        elif ctype == "baserunning":
+            baserunning_by_vh.setdefault(vh, []).append(c)
 
     for vh in all_halves:
         b_list = sorted(batting_by_vh.get(vh, []), key=lambda x: int(x["event_index"]))
         f_list = sorted(fielding_by_vh.get(vh, []), key=lambda x: int(x["event_index"]))
         p_list = sorted(pitching_by_vh.get(vh, []), key=lambda x: int(x["event_index"]))
+        br_list = sorted(baserunning_by_vh.get(vh, []), key=lambda x: int(x["event_index"]))
 
         if b_list:
             pa_windows: list[tuple[int, int, int, dict[str, Any]]] = []
@@ -299,6 +303,33 @@ def _sync_derived_clips_from_batting(
 
                 if new_sec is not None and new_sec != int(pc["start_sec"]):
                     pc["start_sec"] = int(new_sec)
+                    updated += 1
+
+            for brc in br_list:
+                if brc.get("align_method") in PROTECTED_ALIGN_METHODS or brc.get("confidence") == "high":
+                    continue
+                ev_idx = int(brc["event_index"])
+                new_sec = None
+                if ev_idx in pa_by_idx:
+                    pa_s, pa_e, _ = pa_by_idx[ev_idx]
+                    new_sec = max(0, min(pa_e, max(pa_s, pa_e - 5)))
+                else:
+                    prev_pa = [pw for pw in pa_windows if pw[0] < ev_idx]
+                    next_pa = [pw for pw in pa_windows if pw[0] > ev_idx]
+                    if prev_pa and next_pa:
+                        pe, ps, _, _ = prev_pa[-1]
+                        ne, ns, _, _ = next_pa[0]
+                        ratio = (ev_idx - pe) / max(1, ne - pe)
+                        new_sec = max(0, int(round(ps + (ns - ps) * ratio)))
+                    elif prev_pa:
+                        _, ps, pe_sec, _ = prev_pa[-1]
+                        new_sec = max(0, min(pe_sec, max(ps, pe_sec - 5)))
+                    elif next_pa:
+                        _, ns, _, _ = next_pa[0]
+                        new_sec = max(0, ns - 5)
+
+                if new_sec is not None and new_sec != int(brc["start_sec"]):
+                    brc["start_sec"] = int(new_sec)
                     updated += 1
 
         elif any(fc.get("align_method") in _MANUAL_ALIGN_METHODS for fc in f_list):
@@ -916,6 +947,7 @@ def store_player_clips_to_db(
     total = 0
     manifest_mids = manifest_match_ids or set()
     preserved_map = preserved_halves_by_match or {}
+    ensure_player_video_clips_schema(conn)
     with conn:
         for match_id, clist in clips_by_match.items():
             mid = int(match_id)

@@ -5,8 +5,9 @@
  */
 
 export type HighlightVideoSource = "highlight" | "raw";
+export type HighlightClipVideoSource = "br" | "raw";
 export type TimingConfidence = "exact" | "estimated";
-export type HighlightClipRole = "batting" | "pitching" | "defense";
+export type HighlightClipRole = "batting" | "pitching" | "defense" | "baserunning";
 export type HighlightRoleFilter = "all" | HighlightClipRole;
 
 export type ReelScope = "player" | "mixed";
@@ -36,6 +37,10 @@ export interface HighlightClipEntry {
   ev: string;
   t: number;
   d: number;
+  /** 選填覆寫影片來源 ID（如跑壘合輯母片或原完整比賽影片） */
+  yt?: string;
+  /** 選填覆寫影片來源種類（"br" 表示跑壘合輯、"raw" 表示聯盟直播原片） */
+  ys?: HighlightClipVideoSource;
   rbi?: number;
   tags?: string[];
   desc?: string;
@@ -77,6 +82,10 @@ export interface ResolvedHighlightClip {
   ev: string;
   t: number;
   d: number;
+  /** 選填覆寫影片來源 ID（如跑壘合輯母片或原完整比賽影片） */
+  yt?: string;
+  /** 選填覆寫影片來源種類（"br" 表示跑壘合輯、"raw" 表示聯盟直播原片） */
+  ys?: HighlightClipVideoSource;
   rbi: number;
   tags: string[];
   desc: string;
@@ -133,6 +142,7 @@ export type PlayerFsmState =
   | "PAUSED"
   | "ADVANCING"
   | "CLIP_ERROR"
+  | "EMBED_BLOCKED"
   | "CIRCUIT_OPEN"
   | "QUEUE_DONE"
   | "FALLBACK_LINK";
@@ -157,6 +167,11 @@ export type PlayerHighlightFilterPreset =
   | "def_catch"
   | "def_out"
   | "def_err"
+  | "br_sb"
+  | "br_cs"
+  | "br_out"
+  | "br_wp_pb"
+  | "br_err"
   | "any_err";
 
 export interface PlayerHighlightFilter {
@@ -172,6 +187,7 @@ export interface PlayerHighlightRoleCounts {
   batting: number;
   pitching: number;
   defense: number;
+  baserunning: number;
 }
 
 export interface HighlightPlayerSummary {
@@ -181,6 +197,7 @@ export interface HighlightPlayerSummary {
   batting: number;
   pitching: number;
   defense: number;
+  baserunning: number;
 }
 
 export interface HighlightShardInfo {

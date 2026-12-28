@@ -74,7 +74,7 @@ def _print_dry_run_table(
     total_dur = 0.0
     hits = 0
     trimmed_count = 0
-    role_abbr = {"batting": "bat", "pitching": "pit", "defense": "def"}
+    role_abbr = {"batting": "bat", "pitching": "pit", "defense": "def", "baserunning": "run"}
     print(f"=== DRY-RUN 預覽（共命中 {len(clips)} 支切片）===")
     print(f"{'clip_id':<24} {'角色':<4} {'日期':<11} {'對手':<12} {'事件':<9} {'RBI':>3} {'秒數':>6} {'快取':<5} {'微調'}")
     print("-" * 96)
@@ -114,7 +114,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--season", type=str, default=None)
     parser.add_argument("--date-range", type=str, default=None, help="YYYY-MM-DD:YYYY-MM-DD")
     parser.add_argument("--tournament", type=str, default=None)
-    parser.add_argument("--role", choices=["batting", "pitching", "defense", "all"], default="all")
+    parser.add_argument("--role", choices=["batting", "pitching", "defense", "baserunning", "all"], default="all")
     parser.add_argument("--events", type=str, default=None, help="逗號分隔，例如 2B,3B,HR")
     parser.add_argument("--min-rbi", type=int, default=None)
     parser.add_argument("--or-min-rbi", type=int, default=None, help="與 --events 採 OR 聯集")
@@ -159,6 +159,12 @@ def build_parser() -> argparse.ArgumentParser:
     # 儲存與除錯
     parser.add_argument("--storage", choices=["auto", "local", "rclone", "gdrive_api"], default="auto")
     parser.add_argument("--local-root", type=str, default=None)
+    parser.add_argument(
+        "--raw-videos-dir",
+        type=str,
+        default=None,
+        help="選配完整比賽原片目錄（供獨立跑壘 baserunning 切片 frame-accurate 裁切）",
+    )
     parser.add_argument("--rclone-remote", type=str, default=None)
     parser.add_argument("--gdrive-folder-id", type=str, default=None, help="GDriveAPIBackend 根資料夾 ID")
     parser.add_argument("--cache-dir", type=str, default=str(DEFAULT_CACHE_DIR))
@@ -342,6 +348,7 @@ def main(argv: Optional[list[str]] = None) -> int:
             workers=args.workers,
             keep_temp=args.keep_temp,
             clip_trims=clip_trims,
+            raw_videos_dir=args.raw_videos_dir,
             logger=logger,
         )
 

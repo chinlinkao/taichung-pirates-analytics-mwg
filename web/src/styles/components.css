@@ -1139,6 +1139,12 @@ table.data-table tbody th.is-frozen-col {
   color: var(--color-accent-text);
 }
 
+.clip-pill--baserunning {
+  border-color: var(--color-baserunning-border);
+  background: var(--color-baserunning-soft);
+  color: var(--color-baserunning-accent);
+}
+
 .clip-pill--low {
   border-style: dashed;
   opacity: 0.88;
@@ -2143,6 +2149,12 @@ dialog.highlight-drawer[data-theater="true"] .drawer-tab-panel-inner {
   border-color: color-mix(in srgb, var(--color-win) 55%, var(--color-border));
   background: color-mix(in srgb, var(--color-win) 14%, var(--color-surface));
   color: var(--color-win);
+}
+
+.reel-role-badge--baserunning {
+  border-color: var(--color-baserunning-border);
+  background: var(--color-baserunning-soft);
+  color: var(--color-baserunning-accent);
 }
 
 .reel-filter-stack {

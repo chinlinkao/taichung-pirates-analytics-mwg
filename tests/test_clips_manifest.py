@@ -1785,3 +1785,130 @@ def test_concat_timeline_manifest_splits_videos_without_mutating_cache() -> None
     assert by_key[("batting", "2局上", 1)]["start_sec"] == 82  # 330 - 248
     assert by_key[("fielding", "2局上", 2)]["video_id"] == vid2
     assert by_key[("fielding", "2局上", 2)]["start_sec"] == 147  # (400 - 248) - 5
+
+
+def test_ensure_player_video_clips_schema_migrates_idempotently(tmp_path: Path) -> None:
+    """驗證舊版僅含 3 種 clip_type CHECK 的表可原子無損遷移並支援 'baserunning'。"""
+    import sqlite3
+    from src.db import ensure_player_video_clips_schema
+
+    db_path = tmp_path / "legacy.db"
+    conn = sqlite3.connect(str(db_path))
+    conn.execute("PRAGMA foreign_keys = ON;")
+    conn.executescript(
+        """
+        CREATE TABLE matches (id INTEGER PRIMARY KEY);
+        CREATE TABLE players (player_uid TEXT PRIMARY KEY);
+        CREATE TABLE youtube_videos (video_id TEXT PRIMARY KEY);
+        CREATE TABLE player_video_clips (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            match_id INTEGER NOT NULL REFERENCES matches(id) ON DELETE CASCADE,
+            player_uid TEXT NOT NULL REFERENCES players(player_uid),
+            video_id TEXT NOT NULL REFERENCES youtube_videos(video_id) ON DELETE CASCADE,
+            clip_type TEXT NOT NULL CHECK (clip_type IN ('batting', 'pitching', 'fielding')),
+            inning INTEGER NOT NULL,
+            half_side TEXT NOT NULL CHECK (half_side IN ('TOP', 'BOT')),
+            event_index INTEGER NOT NULL,
+            label_short TEXT NOT NULL,
+            event_detail TEXT NOT NULL,
+            start_sec INTEGER NOT NULL,
+            align_method TEXT NOT NULL,
+            confidence TEXT NOT NULL CHECK (confidence IN ('high', 'medium', 'low')),
+            UNIQUE(match_id, player_uid, clip_type, inning, half_side, event_index)
+        );
+        INSERT INTO matches VALUES (1);
+        INSERT INTO players VALUES ('p1');
+        INSERT INTO youtube_videos VALUES ('vid12345678');
+        INSERT INTO player_video_clips (
+            match_id, player_uid, video_id, clip_type, inning, half_side,
+            event_index, label_short, event_detail, start_sec, align_method, confidence
+        ) VALUES (1, 'p1', 'vid12345678', 'batting', 1, 'TOP', 1, '安打', '一壘安打', 50, 'gemini_manifest', 'high');
+        """
+    )
+    conn.commit()
+    try:
+        assert ensure_player_video_clips_schema(conn) is True
+        assert ensure_player_video_clips_schema(conn) is False
+        # 既有資料零遺失
+        rows = conn.execute("SELECT clip_type, start_sec FROM player_video_clips").fetchall()
+        assert rows == [("batting", 50)]
+        # 可寫入 baserunning
+        conn.execute(
+            """
+            INSERT INTO player_video_clips (
+                match_id, player_uid, video_id, clip_type, inning, half_side,
+                event_index, label_short, event_detail, start_sec, align_method, confidence
+            ) VALUES (1, 'p1', 'vid12345678', 'baserunning', 1, 'TOP', 2, '盜二壘', '盜二壘成功', 80, 'gemini_manifest', 'high');
+            """
+        )
+        conn.commit()
+        cnt = conn.execute("SELECT COUNT(*) FROM player_video_clips WHERE clip_type = 'baserunning'").fetchone()[0]
+        assert cnt == 1
+    finally:
+        conn.close()
+
+
+def test_track_m_aligns_baserunning_anchor_and_interp() -> None:
+    """驗證 Track M 跑壘事件：命中 non_pa_event_anchors 標 high，未命中走空窗內插標 medium。"""
+    vid = "BRTRACKM001"
+    half_innings = [
+        {
+            "half_label": "1局上",
+            "inning": 1,
+            "half_side": "TOP",
+            "events": [
+                {"event_index": 1, "is_plate_appearance": True, "batter_name": "王〇明", "text": "王〇明擊出一壘安打"},
+                {"event_index": 2, "is_plate_appearance": False, "is_runner_event": True, "text": "壘上跑者王〇明盜二壘成功"},
+                {"event_index": 3, "is_plate_appearance": False, "is_runner_event": True, "text": "壘上跑者王〇明因暴投上三壘"},
+                {"event_index": 4, "is_plate_appearance": True, "batter_name": "林〇華", "text": "林〇華遭到三振出局"},
+            ],
+        }
+    ]
+    players = {
+        "p1": {
+            "masked_name": "王〇明",
+            "plate_appearances": [
+                {"half_label": "1局上", "inning": 1, "half_side": "TOP", "event_index": 1, "result_short": "一壘安打", "event_text": "王〇明擊出一壘安打", "runner_notes": []}
+            ],
+            "pitching_stints": [],
+            "fielding_plays": [],
+            "baserunning_plays": [
+                {"half_label": "1局上", "inning": 1, "half_side": "TOP", "event_index": 2, "result_short": "盜二壘", "event_text": "壘上跑者王〇明盜二壘成功"},
+                {"half_label": "1局上", "inning": 1, "half_side": "TOP", "event_index": 3, "result_short": "暴投進壘", "event_text": "壘上跑者王〇明因暴投上三壘"},
+            ],
+        },
+        "p2": {
+            "masked_name": "林〇華",
+            "plate_appearances": [
+                {"half_label": "1局上", "inning": 1, "half_side": "TOP", "event_index": 4, "result_short": "三振", "event_text": "林〇華遭到三振出局", "runner_notes": []}
+            ],
+            "pitching_stints": [],
+            "fielding_plays": [],
+            "baserunning_plays": [],
+        },
+    }
+    game = _make_sample_game(
+        match_id=301,
+        videos=[{"video_id": vid, "sort_order": 0, "duration_sec": 3600}],
+        half_innings=half_innings,
+        players=players,
+    )
+    mf = {
+        "source": vid,
+        "clips": [
+            {"inning_half_guess": "1上", "official_batter": "王〇明", "batter_enter_sec": 10.0, "clip_start_sec": 20.0, "clip_end_sec": 30.0},
+            {"inning_half_guess": "1上", "official_batter": "林〇華", "batter_enter_sec": 120.0, "clip_start_sec": 130.0, "clip_end_sec": 140.0},
+        ],
+        "non_pa_event_anchors": {
+            "1上": [{"text": "盜二壘成功", "start_sec": 60.0, "end_sec": 68.0}],
+        },
+    }
+    clips, skipped = clips_manifest.align_game_from_manifests(game, {vid: (Path("m.json"), mf)})
+    assert skipped == set()
+    br_clips = {(c["event_index"]): c for c in clips if c["clip_type"] == "baserunning"}
+    assert br_clips[2]["align_method"] == "gemini_manifest"
+    assert br_clips[2]["confidence"] == "high"
+    assert br_clips[2]["start_sec"] == 55  # 60 - 5
+    assert br_clips[3]["align_method"] == "gemini_manifest_interp"
+    assert br_clips[3]["confidence"] == "medium"
+    assert 68 <= br_clips[3]["start_sec"] <= 120

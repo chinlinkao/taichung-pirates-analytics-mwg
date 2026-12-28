@@ -175,7 +175,7 @@ export function normalizeClipsJsonText(raw: string): string | null {
       for (const player of Object.values(parsed.players)) {
         if (!player || !Array.isArray(player.matches)) continue;
         for (const match of player.matches) {
-          for (const clipKey of ["batting_clips", "pitching_clips", "fielding_clips"] as const) {
+          for (const clipKey of ["batting_clips", "pitching_clips", "fielding_clips", "baserunning_clips"] as const) {
             const list = match[clipKey];
             if (!Array.isArray(list)) continue;
             match[clipKey] = list.map((item) => {

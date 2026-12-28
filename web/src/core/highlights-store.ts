@@ -568,6 +568,7 @@ const ROLE_DEDUP_PRIORITY: Record<HighlightClipRole, number> = {
   batting: 0,
   pitching: 1,
   defense: 2,
+  baserunning: 3,
 };
 
 const BATTING_EVENT_ZH: Record<string, string> = {
@@ -603,14 +604,26 @@ const DEFENSE_EVENT_ZH: Record<string, string> = {
   FIELD: "參與守備",
 };
 
+const BASERUNNING_EVENT_ZH: Record<string, string> = {
+  SB: "盜壘成功",
+  CS: "盜壘失敗",
+  PO_OUT: "牽制出局",
+  EARLY_LEAVE: "提早離壘出局",
+  BR_OUT: "壘間出局",
+  WP_PB: "暴投／捕逸進壘",
+  ERR_ADV: "失誤進壘",
+  BR_OTHER: "跑壘事件",
+};
+
 /** 取得角色繁體中文顯示名稱 */
 export function getClipRoleLabel(role: HighlightClipRole): string {
   if (role === "pitching") return "投球";
   if (role === "defense") return "守備";
+  if (role === "baserunning") return "跑壘";
   return "打擊";
 }
 
-/** 取得片段繁體中文事件標籤（含投球／守備前綴與守位標註） */
+/** 取得片段繁體中文事件標籤（含投球／守備／跑壘前綴與守位標註） */
 export function getClipEventLabel(
   clip: Pick<ResolvedHighlightClip, "role" | "ev" | "pos">
 ): string {
@@ -622,6 +635,10 @@ export function getClipEventLabel(
     const zh = DEFENSE_EVENT_ZH[clip.ev] ?? clip.ev;
     const posPrefix = clip.pos ? `[${clip.pos}] ` : "";
     return `守備・${posPrefix}${zh}`;
+  }
+  if (clip.role === "baserunning") {
+    const zh = BASERUNNING_EVENT_ZH[clip.ev] ?? clip.ev;
+    return zh === "跑壘事件" ? "跑壘事件" : `跑壘・${zh}`;
   }
   return BATTING_EVENT_ZH[clip.ev] ?? clip.ev;
 }
@@ -689,11 +706,27 @@ function matchesPreset(
       );
     case "def_err":
       return clip.role === "defense" && clip.ev === "ERR_FIELD";
+    case "br_sb":
+      return clip.role === "baserunning" && clip.ev === "SB";
+    case "br_cs":
+      return clip.role === "baserunning" && clip.ev === "CS";
+    case "br_out":
+      return (
+        clip.role === "baserunning" &&
+        (clip.ev === "PO_OUT" ||
+          clip.ev === "EARLY_LEAVE" ||
+          clip.ev === "BR_OUT")
+      );
+    case "br_wp_pb":
+      return clip.role === "baserunning" && clip.ev === "WP_PB";
+    case "br_err":
+      return clip.role === "baserunning" && clip.ev === "ERR_ADV";
     case "any_err":
       return (
         clip.ev === "E" ||
         clip.ev === "ERR_PITCH" ||
-        clip.ev === "ERR_FIELD"
+        clip.ev === "ERR_FIELD" ||
+        clip.ev === "ERR_ADV"
       );
     default:
       return true;
@@ -870,10 +903,11 @@ export function resolveClipPlayback(
 ): EffectiveClipPlayback {
   const baseStart = Math.max(0, Number.isFinite(clip.t) ? clip.t : 0);
   const baseDur = Number.isFinite(clip.d) && clip.d > 0 ? clip.d : 10;
+  const videoId = clip.yt || clip.game.yt_id;
 
   if (!trim) {
     return {
-      videoId: clip.game.yt_id,
+      videoId,
       startSec: baseStart,
       durationSec: Math.max(MIN_TRIM_DURATION_SEC, baseDur),
       isTrimmed: false,
@@ -885,7 +919,7 @@ export function resolveClipPlayback(
   const isTrimmed = clamped.start_delta_s !== 0 || clamped.end_delta_s !== 0;
   if (!isTrimmed) {
     return {
-      videoId: clip.game.yt_id,
+      videoId,
       startSec: baseStart,
       durationSec: Math.max(MIN_TRIM_DURATION_SEC, baseDur),
       isTrimmed: false,
@@ -899,7 +933,7 @@ export function resolveClipPlayback(
     Math.round((baseDur + clamped.end_delta_s - clamped.start_delta_s) * 100) / 100
   );
   return {
-    videoId: clip.game.yt_id,
+    videoId,
     startSec,
     durationSec,
     isTrimmed: true,
@@ -947,6 +981,12 @@ export function buildYoutubeClipUrl(ytId: string, startSec: number): string {
   return `https://www.youtube.com/watch?v=${encodeURIComponent(ytId)}&t=${safeStart}s`;
 }
 
+function parseInningSortValue(inn: string): number {
+  const m = /^(\d+)\s*([上下])$/.exec((inn || "").trim());
+  if (!m?.[1] || !m[2]) return Number.MAX_SAFE_INTEGER;
+  return Number.parseInt(m[1], 10) * 2 + (m[2] === "上" ? 0 : 1);
+}
+
 function compareClipsByGameTime(
   a: ResolvedHighlightClip,
   b: ResolvedHighlightClip
@@ -956,6 +996,15 @@ function compareClipsByGameTime(
   }
   if (a.match_id !== b.match_id) {
     return a.match_id - b.match_id;
+  }
+  const ytA = a.yt || a.game.yt_id;
+  const ytB = b.yt || b.game.yt_id;
+  if (ytA !== ytB) {
+    const innA = parseInningSortValue(a.inn);
+    const innB = parseInningSortValue(b.inn);
+    if (innA !== innB) {
+      return innA - innB;
+    }
   }
   if (a.t !== b.t) {
     return a.t - b.t;
@@ -1242,7 +1291,11 @@ export class HighlightsStore {
         for (const entry of bucket.highlights) {
           if (!entry || typeof entry.clip_id !== "string") continue;
           const gameMeta: HighlightGameMeta | undefined = raw.games[entry.g];
-          if (!gameMeta || !gameMeta.yt_id) continue;
+          const ytClean =
+            typeof entry.yt === "string" && entry.yt.trim() !== ""
+              ? entry.yt.trim()
+              : undefined;
+          if (!gameMeta || !(ytClean || gameMeta.yt_id)) continue;
           const matchId = Number.parseInt(entry.g, 10);
           if (!Number.isFinite(matchId)) continue;
 
@@ -1250,6 +1303,8 @@ export class HighlightsStore {
             typeof entry.pos === "string" && entry.pos.trim() !== ""
               ? entry.pos.trim()
               : undefined;
+          const ysClean =
+            entry.ys === "br" || entry.ys === "raw" ? entry.ys : undefined;
 
           const resolved: ResolvedHighlightClip = {
             clip_id: entry.clip_id,
@@ -1262,6 +1317,8 @@ export class HighlightsStore {
             inn: entry.inn || "",
             role: entry.role || "batting",
             ...(posClean ? { pos: posClean } : {}),
+            ...(ytClean ? { yt: ytClean } : {}),
+            ...(ysClean ? { ys: ysClean } : {}),
             ev: entry.ev || "OUT",
             t: Number.isFinite(entry.t) ? entry.t : 0,
             d: Number.isFinite(entry.d) && entry.d > 0 ? entry.d : 10,
@@ -1306,7 +1363,7 @@ export class HighlightsStore {
     const nextByMatch = new Map<number, ResolvedHighlightClip[]>();
     for (const [matchId, matchMap] of nextByMatchDedup.entries()) {
       const list = [...matchMap.values()];
-      list.sort((a, b) => (a.t !== b.t ? a.t - b.t : a.clip_id.localeCompare(b.clip_id)));
+      list.sort(compareClipsByGameTime);
       nextByMatch.set(matchId, list);
     }
 
@@ -1370,8 +1427,12 @@ export class HighlightsStore {
       const batting = typeof countsRaw?.batting === "number" ? countsRaw.batting : 0;
       const pitching = typeof countsRaw?.pitching === "number" ? countsRaw.pitching : 0;
       const defense = typeof countsRaw?.defense === "number" ? countsRaw.defense : 0;
+      const baserunning =
+        typeof countsRaw?.baserunning === "number" ? countsRaw.baserunning : 0;
       const total =
-        typeof countsRaw?.total === "number" ? countsRaw.total : batting + pitching + defense;
+        typeof countsRaw?.total === "number"
+          ? countsRaw.total
+          : batting + pitching + defense + baserunning;
       const reels = Array.isArray(summary.reels)
         ? summary.reels.filter((r) => Boolean(r && typeof r.yt_id === "string" && r.yt_id))
         : [];
@@ -1383,7 +1444,7 @@ export class HighlightsStore {
         name: typeof summary.name === "string" && summary.name ? summary.name : uid,
         jersey: typeof summary.jersey === "string" ? summary.jersey : "",
         seasons,
-        counts: { total, batting, pitching, defense },
+        counts: { total, batting, pitching, defense, baserunning },
         reels,
       });
       if (reels.length > 0) {
@@ -1451,7 +1512,11 @@ export class HighlightsStore {
         if (!entry || typeof entry.clip_id !== "string") continue;
         const gameMeta: HighlightGameMeta | undefined =
           raw.games[entry.g] ?? this.dataset.games[entry.g];
-        if (!gameMeta || !gameMeta.yt_id) continue;
+        const ytClean =
+          typeof entry.yt === "string" && entry.yt.trim() !== ""
+            ? entry.yt.trim()
+            : undefined;
+        if (!gameMeta || !(ytClean || gameMeta.yt_id)) continue;
         const matchId = Number.parseInt(entry.g, 10);
         if (!Number.isFinite(matchId)) continue;
 
@@ -1459,6 +1524,8 @@ export class HighlightsStore {
           typeof entry.pos === "string" && entry.pos.trim() !== ""
             ? entry.pos.trim()
             : undefined;
+        const ysClean =
+          entry.ys === "br" || entry.ys === "raw" ? entry.ys : undefined;
 
         const resolved: ResolvedHighlightClip = {
           clip_id: entry.clip_id,
@@ -1471,6 +1538,8 @@ export class HighlightsStore {
           inn: entry.inn || "",
           role: entry.role || "batting",
           ...(posClean ? { pos: posClean } : {}),
+          ...(ytClean ? { yt: ytClean } : {}),
+          ...(ysClean ? { ys: ysClean } : {}),
           ev: entry.ev || "OUT",
           t: Number.isFinite(entry.t) ? entry.t : 0,
           d: Number.isFinite(entry.d) && entry.d > 0 ? entry.d : 10,
@@ -1518,7 +1587,7 @@ export class HighlightsStore {
         }
       }
       const list = [...matchMap.values()];
-      list.sort((a, b) => (a.t !== b.t ? a.t - b.t : a.clip_id.localeCompare(b.clip_id)));
+      list.sort(compareClipsByGameTime);
       this.clipsByMatchId.set(mid, list);
     }
 
@@ -1733,13 +1802,21 @@ export class HighlightsStore {
     let batting = 0;
     let pitching = 0;
     let defense = 0;
+    let baserunning = 0;
     for (const c of clips) {
       if (season !== null && c.game.season !== season) continue;
       if (c.role === "pitching") pitching += 1;
       else if (c.role === "defense") defense += 1;
+      else if (c.role === "baserunning") baserunning += 1;
       else batting += 1;
     }
-    return { total: batting + pitching + defense, batting, pitching, defense };
+    return {
+      total: batting + pitching + defense + baserunning,
+      batting,
+      pitching,
+      defense,
+      baserunning,
+    };
   }
 
   getPlayersWithHighlights(): HighlightPlayerSummary[] {

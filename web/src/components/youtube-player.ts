@@ -171,6 +171,11 @@ export const YOUTUBE_PLAYER_STATE = {
   CUED: 5,
 } as const;
 
+/** 判斷是否為 YouTube 禁止外部網站內嵌播放錯誤碼（101 / 150） */
+export function isEmbedBlockedError(errorCode: number | null): boolean {
+  return errorCode === 101 || errorCode === 150;
+}
+
 export class HighlightPlayerEngine {
   private adapter: YoutubePlayerAdapter | null;
   private readonly timers: EngineTimerApi;
@@ -196,6 +201,7 @@ export class HighlightPlayerEngine {
   private consecutiveErrors = 0;
   private lastErrorCode: number | null = null;
   private readonly errorClipIds = new Set<string>();
+  private readonly embedBlockedVideoIds = new Set<string>();
 
   private guardTimer: ReturnType<typeof setInterval> | null = null;
   private autoplayTimer: ReturnType<typeof setTimeout> | null = null;
@@ -294,6 +300,7 @@ export class HighlightPlayerEngine {
     this.clearTimers();
     this.queue = [...clips];
     this.errorClipIds.clear();
+    this.embedBlockedVideoIds.clear();
     this.consecutiveErrors = 0;
     this.lastErrorCode = null;
     this.awaitingSeekLanding = false;
@@ -348,6 +355,13 @@ export class HighlightPlayerEngine {
 
     if (!this.apiReady || !this.adapter) {
       this.transition("LOADING_API");
+      return;
+    }
+
+    const pbCheck = this.resolvePlayback(clip);
+    if (this.embedBlockedVideoIds.has(pbCheck.videoId)) {
+      this.errorClipIds.add(clip.clip_id);
+      this.transition("EMBED_BLOCKED");
       return;
     }
 
@@ -440,6 +454,10 @@ export class HighlightPlayerEngine {
     }
 
     const pb = this.resolvePlayback(clip);
+    if (this.embedBlockedVideoIds.has(pb.videoId)) {
+      this.transition("EMBED_BLOCKED");
+      return;
+    }
     if (this.fsmState === "AUTOPLAY_BLOCKED" && this.loadedVideoId !== pb.videoId) {
       this.playClipAt(this.currentIndex);
       return;
@@ -476,6 +494,10 @@ export class HighlightPlayerEngine {
     }
 
     const pb = this.resolvePlayback(clip);
+    if (this.embedBlockedVideoIds.has(pb.videoId)) {
+      this.transition("EMBED_BLOCKED");
+      return;
+    }
     if (this.loadedVideoId !== pb.videoId) {
       this.playClipAt(this.currentIndex);
       return;
@@ -519,6 +541,10 @@ export class HighlightPlayerEngine {
       this.consecutiveErrors = 0;
       this.lastErrorCode = null;
       this.manualResumeTried = false;
+      const curClip = this.queue[this.currentIndex];
+      if (curClip) {
+        this.embedBlockedVideoIds.delete(this.resolvePlayback(curClip).videoId);
+      }
       try {
         if (this.adapter?.isMuted?.() === false) {
           this.mutedAutoplay = false;
@@ -587,13 +613,25 @@ export class HighlightPlayerEngine {
     this.lastErrorCode = errorCode;
 
     const currentClip = this.queue[this.currentIndex];
+    const embedBlocked = isEmbedBlockedError(errorCode);
     if (currentClip) {
       this.errorClipIds.add(currentClip.clip_id);
+      if (embedBlocked) {
+        this.embedBlockedVideoIds.add(this.resolvePlayback(currentClip).videoId);
+      }
     }
 
     this.consecutiveErrors += 1;
     if (this.consecutiveErrors >= this.circuitBreakerLimit) {
       this.transition("CIRCUIT_OPEN");
+      return;
+    }
+
+    if (
+      embedBlocked &&
+      (!this.autoAdvance || this.currentIndex + 1 >= this.queue.length)
+    ) {
+      this.transition("EMBED_BLOCKED");
       return;
     }
 
@@ -672,7 +710,15 @@ export class HighlightPlayerEngine {
     this.clearAutoplayWatchdog();
     this.autoplayTimer = this.timers.setTimeout(() => {
       if (this.fsmState === "LOADING_CLIP" || this.fsmState === "BUFFERING") {
-        this.transition("AUTOPLAY_BLOCKED");
+        const currentClip = this.queue[this.currentIndex];
+        if (
+          currentClip &&
+          this.embedBlockedVideoIds.has(this.resolvePlayback(currentClip).videoId)
+        ) {
+          this.transition("EMBED_BLOCKED");
+        } else {
+          this.transition("AUTOPLAY_BLOCKED");
+        }
       }
     }, timeoutMs);
   }
@@ -1455,10 +1501,19 @@ export function createYoutubePlayerPanel(
       engine.resumeMuted();
     } else if (snap.fsmState === "AUTOPLAY_BLOCKED" || snap.fsmState === "PAUSED") {
       engine.resume();
+    } else if (snap.fsmState === "EMBED_BLOCKED") {
+      engine.next();
     } else if (snap.fsmState === "QUEUE_DONE") {
       engine.playClipAt(0);
     } else if (snap.fsmState === "CIRCUIT_OPEN") {
-      engine.playClipAt(snap.currentIndex);
+      if (
+        isEmbedBlockedError(snap.lastErrorCode) &&
+        snap.currentIndex < snap.queue.length - 1
+      ) {
+        engine.next();
+      } else {
+        engine.playClipAt(snap.currentIndex);
+      }
     }
   });
 
@@ -1476,12 +1531,17 @@ export function createYoutubePlayerPanel(
       openExtLink.hidden = false;
       noticeExternalLink.href = extUrl;
 
+      const hasClipVideoOverride = Boolean(clip.yt && clip.yt !== clip.game.yt_id);
       const sourceNote =
-        clip.game.video_source === "raw"
-          ? "原片回退"
-          : clip.game.timing_confidence === "estimated"
-            ? "約略秒數"
-            : "精準秒數";
+        clip.ys === "br"
+          ? "跑壘合輯"
+          : clip.ys === "raw" || hasClipVideoOverride
+            ? "直播原片"
+            : clip.game.video_source === "raw"
+              ? "原片回退"
+              : clip.game.timing_confidence === "estimated"
+                ? "約略秒數"
+                : "精準秒數";
       const trimNote = pb.isTrimmed ? ` · 已微調 ${formatTrimBadge(pb.trim)}` : "";
       nowPlaying.textContent =
         `第 ${snap.currentIndex + 1}/${snap.queue.length} 球：` +
@@ -1528,6 +1588,7 @@ export function createYoutubePlayerPanel(
     noticeActionBtn.hidden = true;
     noticeExternalLink.hidden = true;
     overlayBar.removeAttribute("data-state");
+    overlayBar.setAttribute("role", "status");
 
     switch (snap.fsmState) {
       case "LOADING_API":
@@ -1551,19 +1612,43 @@ export function createYoutubePlayerPanel(
           noticeExternalLink.hidden = !clip;
         }
         break;
+      case "EMBED_BLOCKED":
+        overlayBar.hidden = false;
+        overlayBar.dataset.state = "error";
+        overlayBar.setAttribute("role", "alert");
+        unmutePillBtn.hidden = true;
+        autoplayCover.hidden = true;
+        noticeText.textContent =
+          "原頻道未開放此影片在外部網站內嵌播放，請改點「外開 YouTube 觀看」或切換下一球。";
+        if (snap.currentIndex < snap.queue.length - 1) {
+          noticeActionBtn.hidden = false;
+          noticeActionBtn.textContent = "下一球 ⏭";
+        }
+        noticeExternalLink.hidden = !clip;
+        break;
       case "FALLBACK_LINK":
         overlayBar.hidden = false;
         overlayBar.dataset.state = "error";
+        overlayBar.setAttribute("role", "alert");
         noticeText.textContent = "無法載入內嵌播放器（離線或連線逾時），請改以外開觀看。";
         noticeExternalLink.hidden = !clip;
         break;
       case "CIRCUIT_OPEN":
         overlayBar.hidden = false;
         overlayBar.dataset.state = "error";
-        noticeText.textContent =
-          `連續 ${snap.consecutiveErrors} 球無法播放（錯誤碼 ${snap.lastErrorCode ?? "-"}），已暫停自動跳轉。`;
-        noticeActionBtn.hidden = false;
-        noticeActionBtn.textContent = "重試此球";
+        overlayBar.setAttribute("role", "alert");
+        if (isEmbedBlockedError(snap.lastErrorCode)) {
+          noticeText.textContent =
+            "原頻道未開放此來源影片在外部網站內嵌播放，已暫停自動跳轉；請改點「外開 YouTube 觀看」或手動切換其他球。";
+          noticeActionBtn.hidden = false;
+          noticeActionBtn.textContent =
+            snap.currentIndex < snap.queue.length - 1 ? "跳至下一球 ⏭" : "重試此球";
+        } else {
+          noticeText.textContent =
+            `連續 ${snap.consecutiveErrors} 球無法播放（錯誤碼 ${snap.lastErrorCode ?? "-"}），已暫停自動跳轉。`;
+          noticeActionBtn.hidden = false;
+          noticeActionBtn.textContent = "重試此球";
+        }
         noticeExternalLink.hidden = !clip;
         break;
       case "QUEUE_DONE":

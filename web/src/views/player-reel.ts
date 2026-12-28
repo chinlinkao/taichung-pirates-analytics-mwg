@@ -62,6 +62,7 @@ const ROLE_FILTER_DEFS: ReadonlyArray<{
   { role: "batting", label: "🏏 打擊" },
   { role: "pitching", label: "⚾ 投球" },
   { role: "defense", label: "🧤 守備" },
+  { role: "baserunning", label: "🏃 跑壘" },
 ];
 
 const SUB_PRESETS_BY_ROLE: Record<HighlightRoleFilter, readonly PresetDef[]> = {
@@ -72,6 +73,7 @@ const SUB_PRESETS_BY_ROLE: Record<HighlightRoleFilter, readonly PresetDef[]> = {
     { preset: "pitch_k", label: "投球三振" },
     { preset: "pitch_out", label: "投球出局" },
     { preset: "def_out", label: "守備出局・美技" },
+    { preset: "br_sb", label: "盜壘成功" },
     { preset: "any_err", label: "失誤" },
   ],
   batting: [
@@ -97,6 +99,14 @@ const SUB_PRESETS_BY_ROLE: Record<HighlightRoleFilter, readonly PresetDef[]> = {
     { preset: "def_putout", label: "刺殺・封殺・觸殺" },
     { preset: "def_catch", label: "飛球接殺" },
     { preset: "def_err", label: "失誤" },
+  ],
+  baserunning: [
+    { preset: "all", label: "全部跑壘" },
+    { preset: "br_sb", label: "盜壘成功" },
+    { preset: "br_cs", label: "盜壘失敗" },
+    { preset: "br_out", label: "牽制／壘間出局" },
+    { preset: "br_wp_pb", label: "暴投／捕逸進壘" },
+    { preset: "br_err", label: "失誤進壘" },
   ],
 };
 
@@ -252,25 +262,27 @@ export function createPlayerReelView(
   const profileHint = document.createElement("p");
   profileHint.className = "brand-subtitle";
   profileHint.textContent =
-    "收錄跨場單打席切片（打擊／投球／守備全收錄），可依角色與事件組合篩選並批次加入剪輯車匯出個人精華配方。";
+    "收錄跨場單打席切片與精準跑壘錨點（打擊／投球／守備／跑壘全收錄），可依角色與事件組合篩選並批次加入剪輯車匯出個人精華配方。";
   profileBanner.append(profileHeaderRow, profileHint);
 
-  // 4. 4 張 KPI 摘要卡
+  // 4. 5 張 KPI 摘要卡
   const kpiContainer = document.createElement("div");
   kpiContainer.className = "kpi-container";
   kpiContainer.hidden = true;
 
   const kpiGrid = document.createElement("div");
-  kpiGrid.className = "kpi-grid kpi-grid--four";
+  kpiGrid.className = "kpi-grid kpi-grid--five";
   const kpiTotal = createKpiCard("總精華片段數");
   const kpiBatting = createKpiCard("🏏 打擊精華數");
   const kpiPitching = createKpiCard("⚾ 投球精華數");
   const kpiDefense = createKpiCard("🧤 守備精華數");
+  const kpiBaserunning = createKpiCard("🏃 跑壘精華數");
   kpiGrid.append(
     kpiTotal.card,
     kpiBatting.card,
     kpiPitching.card,
-    kpiDefense.card
+    kpiDefense.card,
+    kpiBaserunning.card
   );
   kpiContainer.append(kpiGrid);
 
@@ -485,7 +497,7 @@ export function createPlayerReelView(
       emptyPlayerBanner.hidden = false;
       const infoP = document.createElement("p");
       infoP.textContent =
-        "此球員目前在跨場精華索引中尚無打擊、投球或守備切片紀錄。可點選下方片段最多的球員快速體驗：";
+        "此球員目前在跨場精華索引中尚無打擊、投球、守備或跑壘切片紀錄。可點選下方片段最多的球員快速體驗：";
       const quickRow = document.createElement("div");
       quickRow.className = "reel-quick-players";
       const topPlayers = highlightsStore.getPlayersWithHighlights().slice(0, 8);
@@ -537,6 +549,8 @@ export function createPlayerReelView(
     kpiPitching.subEl.textContent = "對手打席（不含教練拋打）";
     kpiDefense.valueEl.textContent = String(seasonCounts.defense);
     kpiDefense.subEl.textContent = "美技・刺殺・接殺・失誤";
+    kpiBaserunning.valueEl.textContent = String(seasonCounts.baserunning);
+    kpiBaserunning.subEl.textContent = "盜壘・暴投進壘・壘間出局";
 
     // 更新第一層角色按鈕計數與 aria-pressed
     const roleCountMap: Record<HighlightRoleFilter, number> = {
@@ -544,6 +558,7 @@ export function createPlayerReelView(
       batting: seasonCounts.batting,
       pitching: seasonCounts.pitching,
       defense: seasonCounts.defense,
+      baserunning: seasonCounts.baserunning,
     };
     for (const def of ROLE_FILTER_DEFS) {
       const btn = roleButtons.get(def.role);
