@@ -3,6 +3,7 @@
   "site_match_id": "8942",
   "league_id": 437,
   "video_ids": [
+    "2cvrxPZ4V7M",
     "VtYI_aM-0hU"
   ],
   "pirate_side": "away",
@@ -10,7 +11,7 @@
     "total_events": 65,
     "total_clips": 33,
     "linked_events": 29,
-    "error": 5,
+    "error": 0,
     "warning": 0,
     "info": 6,
     "missing_clips": 0
@@ -81,72 +82,6 @@
       "title": "官網未載明守備員，無法歸戶片段",
       "detail": "3局下 #10（壘上跑者陳〇寬在一壘遭到觸殺(牽制)出局）未寫明實際守備位置，依保守原則不猜測歸戶。",
       "pipeline_hint": "此類紀錄僅為官網文字未指名守備員（如跑者失誤或牽制），屬正常資訊標註。"
-    },
-    {
-      "rule_id": "SCOREBUG_BOUNDARY_MISMATCH",
-      "severity": "error",
-      "inning": 4,
-      "half_side": "TOP",
-      "event_index": 4,
-      "clip_ids": [
-        34309
-      ],
-      "title": "影片時間戳越界",
-      "detail": "4局上 #04 標記時間 6370s (1:46:10) 超出影片有效範圍 [0s, 5836s]。",
-      "pipeline_hint": "檢查多段影片半局切分 (_partition_halves_across_videos) 或人工覆寫秒數。"
-    },
-    {
-      "rule_id": "SCOREBUG_BOUNDARY_MISMATCH",
-      "severity": "error",
-      "inning": 4,
-      "half_side": "TOP",
-      "event_index": 5,
-      "clip_ids": [
-        34307
-      ],
-      "title": "影片時間戳越界",
-      "detail": "4局上 #05 標記時間 6425s (1:47:05) 超出影片有效範圍 [0s, 5836s]。",
-      "pipeline_hint": "檢查多段影片半局切分 (_partition_halves_across_videos) 或人工覆寫秒數。"
-    },
-    {
-      "rule_id": "SCOREBUG_BOUNDARY_MISMATCH",
-      "severity": "error",
-      "inning": 4,
-      "half_side": "TOP",
-      "event_index": 6,
-      "clip_ids": [
-        34282
-      ],
-      "title": "影片時間戳越界",
-      "detail": "4局上 #06 標記時間 6476s (1:47:56) 超出影片有效範圍 [0s, 5836s]。",
-      "pipeline_hint": "檢查多段影片半局切分 (_partition_halves_across_videos) 或人工覆寫秒數。"
-    },
-    {
-      "rule_id": "SCOREBUG_BOUNDARY_MISMATCH",
-      "severity": "error",
-      "inning": 4,
-      "half_side": "TOP",
-      "event_index": 7,
-      "clip_ids": [
-        34310
-      ],
-      "title": "影片時間戳越界",
-      "detail": "4局上 #07 標記時間 6589s (1:49:49) 超出影片有效範圍 [0s, 5836s]。",
-      "pipeline_hint": "檢查多段影片半局切分 (_partition_halves_across_videos) 或人工覆寫秒數。"
-    },
-    {
-      "rule_id": "SCOREBUG_BOUNDARY_MISMATCH",
-      "severity": "error",
-      "inning": 4,
-      "half_side": "BOT",
-      "event_index": 1,
-      "clip_ids": [
-        34288,
-        34294
-      ],
-      "title": "影片時間戳越界",
-      "detail": "4局下 #01 標記時間 6749s (1:52:29) 超出影片有效範圍 [0s, 5836s]。",
-      "pipeline_hint": "檢查多段影片半局切分 (_partition_halves_across_videos) 或人工覆寫秒數。"
     }
   ],
   "missing_clip_keys": [],

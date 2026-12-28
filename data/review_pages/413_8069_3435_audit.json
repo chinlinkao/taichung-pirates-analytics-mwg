@@ -3,14 +3,15 @@
   "site_match_id": "8069",
   "league_id": 413,
   "video_ids": [
-    "cMZuiY-0e5Y"
+    "cMZuiY-0e5Y",
+    "Rq7NTRIEx8Q"
   ],
   "pirate_side": "away",
   "summary_counts": {
     "total_events": 57,
     "total_clips": 26,
     "linked_events": 24,
-    "error": 16,
+    "error": 0,
     "warning": 0,
     "info": 4,
     "missing_clips": 2
@@ -50,58 +51,6 @@
       "pipeline_hint": "局中換投移防未記補位人選時保留空白，避免誤歸戶他人數據。"
     },
     {
-      "rule_id": "SCOREBUG_BOUNDARY_MISMATCH",
-      "severity": "error",
-      "inning": 2,
-      "half_side": "TOP",
-      "event_index": 2,
-      "clip_ids": [
-        35575
-      ],
-      "title": "影片時間戳越界",
-      "detail": "2局上 #02 標記時間 1431s (23:51) 超出影片有效範圍 [0s, 1348s]。",
-      "pipeline_hint": "檢查多段影片半局切分 (_partition_halves_across_videos) 或人工覆寫秒數。"
-    },
-    {
-      "rule_id": "SCOREBUG_BOUNDARY_MISMATCH",
-      "severity": "error",
-      "inning": 2,
-      "half_side": "TOP",
-      "event_index": 3,
-      "clip_ids": [
-        32157
-      ],
-      "title": "影片時間戳越界",
-      "detail": "2局上 #03 標記時間 1479s (24:39) 超出影片有效範圍 [0s, 1348s]。",
-      "pipeline_hint": "檢查多段影片半局切分 (_partition_halves_across_videos) 或人工覆寫秒數。"
-    },
-    {
-      "rule_id": "SCOREBUG_BOUNDARY_MISMATCH",
-      "severity": "error",
-      "inning": 2,
-      "half_side": "TOP",
-      "event_index": 5,
-      "clip_ids": [
-        32158
-      ],
-      "title": "影片時間戳越界",
-      "detail": "2局上 #05 標記時間 1680s (28:00) 超出影片有效範圍 [0s, 1348s]。",
-      "pipeline_hint": "檢查多段影片半局切分 (_partition_halves_across_videos) 或人工覆寫秒數。"
-    },
-    {
-      "rule_id": "SCOREBUG_BOUNDARY_MISMATCH",
-      "severity": "error",
-      "inning": 2,
-      "half_side": "BOT",
-      "event_index": 1,
-      "clip_ids": [
-        35574
-      ],
-      "title": "影片時間戳越界",
-      "detail": "2局下 #01 標記時間 1907s (31:47) 超出影片有效範圍 [0s, 1348s]。",
-      "pipeline_hint": "檢查多段影片半局切分 (_partition_halves_across_videos) 或人工覆寫秒數。"
-    },
-    {
       "rule_id": "MISSING_PIRATE_CLIP",
       "severity": "info",
       "inning": 2,
@@ -111,164 +60,6 @@
       "title": "因換投移防官網未載明補位人選",
       "detail": "2局下 #06（張〇均擊出球造成三壘手接球失誤上壘）涉及守位 三，但先前換投移防後官網未載明補位球員，依保守原則不猜測歸戶。",
       "pipeline_hint": "局中換投移防未記補位人選時保留空白，避免誤歸戶他人數據。"
-    },
-    {
-      "rule_id": "SCOREBUG_BOUNDARY_MISMATCH",
-      "severity": "error",
-      "inning": 2,
-      "half_side": "BOT",
-      "event_index": 9,
-      "clip_ids": [
-        32160
-      ],
-      "title": "影片時間戳越界",
-      "detail": "2局下 #09 標記時間 2510s (41:50) 超出影片有效範圍 [0s, 1348s]。",
-      "pipeline_hint": "檢查多段影片半局切分 (_partition_halves_across_videos) 或人工覆寫秒數。"
-    },
-    {
-      "rule_id": "SCOREBUG_BOUNDARY_MISMATCH",
-      "severity": "error",
-      "inning": 3,
-      "half_side": "TOP",
-      "event_index": 2,
-      "clip_ids": [
-        32146
-      ],
-      "title": "影片時間戳越界",
-      "detail": "3局上 #02 標記時間 2744s (45:44) 超出影片有效範圍 [0s, 1348s]。",
-      "pipeline_hint": "檢查多段影片半局切分 (_partition_halves_across_videos) 或人工覆寫秒數。"
-    },
-    {
-      "rule_id": "SCOREBUG_BOUNDARY_MISMATCH",
-      "severity": "error",
-      "inning": 3,
-      "half_side": "TOP",
-      "event_index": 3,
-      "clip_ids": [
-        35572
-      ],
-      "title": "影片時間戳越界",
-      "detail": "3局上 #03 標記時間 2824s (47:04) 超出影片有效範圍 [0s, 1348s]。",
-      "pipeline_hint": "檢查多段影片半局切分 (_partition_halves_across_videos) 或人工覆寫秒數。"
-    },
-    {
-      "rule_id": "SCOREBUG_BOUNDARY_MISMATCH",
-      "severity": "error",
-      "inning": 3,
-      "half_side": "TOP",
-      "event_index": 4,
-      "clip_ids": [
-        32151
-      ],
-      "title": "影片時間戳越界",
-      "detail": "3局上 #04 標記時間 2916s (48:36) 超出影片有效範圍 [0s, 1348s]。",
-      "pipeline_hint": "檢查多段影片半局切分 (_partition_halves_across_videos) 或人工覆寫秒數。"
-    },
-    {
-      "rule_id": "SCOREBUG_BOUNDARY_MISMATCH",
-      "severity": "error",
-      "inning": 3,
-      "half_side": "BOT",
-      "event_index": 1,
-      "clip_ids": [
-        32154,
-        32161,
-        32162
-      ],
-      "title": "影片時間戳越界",
-      "detail": "3局下 #01 標記時間 3231s (53:51) 超出影片有效範圍 [0s, 1348s]。",
-      "pipeline_hint": "檢查多段影片半局切分 (_partition_halves_across_videos) 或人工覆寫秒數。"
-    },
-    {
-      "rule_id": "SCOREBUG_BOUNDARY_MISMATCH",
-      "severity": "error",
-      "inning": 3,
-      "half_side": "BOT",
-      "event_index": 2,
-      "clip_ids": [
-        32149
-      ],
-      "title": "影片時間戳越界",
-      "detail": "3局下 #02 標記時間 3447s (57:27) 超出影片有效範圍 [0s, 1348s]。",
-      "pipeline_hint": "檢查多段影片半局切分 (_partition_halves_across_videos) 或人工覆寫秒數。"
-    },
-    {
-      "rule_id": "SCOREBUG_BOUNDARY_MISMATCH",
-      "severity": "error",
-      "inning": 3,
-      "half_side": "BOT",
-      "event_index": 6,
-      "clip_ids": [
-        32156
-      ],
-      "title": "影片時間戳越界",
-      "detail": "3局下 #06 標記時間 3765s (1:02:45) 超出影片有效範圍 [0s, 1348s]。",
-      "pipeline_hint": "檢查多段影片半局切分 (_partition_halves_across_videos) 或人工覆寫秒數。"
-    },
-    {
-      "rule_id": "SCOREBUG_BOUNDARY_MISMATCH",
-      "severity": "error",
-      "inning": 4,
-      "half_side": "TOP",
-      "event_index": 1,
-      "clip_ids": [
-        35571
-      ],
-      "title": "影片時間戳越界",
-      "detail": "4局上 #01 標記時間 3914s (1:05:14) 超出影片有效範圍 [0s, 1348s]。",
-      "pipeline_hint": "檢查多段影片半局切分 (_partition_halves_across_videos) 或人工覆寫秒數。"
-    },
-    {
-      "rule_id": "SCOREBUG_BOUNDARY_MISMATCH",
-      "severity": "error",
-      "inning": 4,
-      "half_side": "TOP",
-      "event_index": 2,
-      "clip_ids": [
-        32153
-      ],
-      "title": "影片時間戳越界",
-      "detail": "4局上 #02 標記時間 3956s (1:05:56) 超出影片有效範圍 [0s, 1348s]。",
-      "pipeline_hint": "檢查多段影片半局切分 (_partition_halves_across_videos) 或人工覆寫秒數。"
-    },
-    {
-      "rule_id": "SCOREBUG_BOUNDARY_MISMATCH",
-      "severity": "error",
-      "inning": 4,
-      "half_side": "TOP",
-      "event_index": 5,
-      "clip_ids": [
-        32159
-      ],
-      "title": "影片時間戳越界",
-      "detail": "4局上 #05 標記時間 4060s (1:07:40) 超出影片有效範圍 [0s, 1348s]。",
-      "pipeline_hint": "檢查多段影片半局切分 (_partition_halves_across_videos) 或人工覆寫秒數。"
-    },
-    {
-      "rule_id": "SCOREBUG_BOUNDARY_MISMATCH",
-      "severity": "error",
-      "inning": 4,
-      "half_side": "TOP",
-      "event_index": 6,
-      "clip_ids": [
-        35576
-      ],
-      "title": "影片時間戳越界",
-      "detail": "4局上 #06 標記時間 4232s (1:10:32) 超出影片有效範圍 [0s, 1348s]。",
-      "pipeline_hint": "檢查多段影片半局切分 (_partition_halves_across_videos) 或人工覆寫秒數。"
-    },
-    {
-      "rule_id": "SCOREBUG_BOUNDARY_MISMATCH",
-      "severity": "error",
-      "inning": 4,
-      "half_side": "BOT",
-      "event_index": 1,
-      "clip_ids": [
-        35577
-      ],
-      "title": "影片時間戳越界",
-      "detail": "4局下 #01 標記時間 4460s (1:14:20) 超出影片有效範圍 [0s, 1348s]。",
-      "pipeline_hint": "檢查多段影片半局切分 (_partition_halves_across_videos) 或人工覆寫秒數。"
     }
   ],
   "missing_clip_keys": [
