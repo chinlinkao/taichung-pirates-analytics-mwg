@@ -8,7 +8,10 @@ import { MAIN_TABS } from "../components/tabs";
 import type { TabId } from "../types/data";
 
 export const GA_MEASUREMENT_ID = "G-4XB8KK4G0M" as const;
-const BASE_PAGE_TITLE = "台中小海盜棒球數據庫｜2024–2026 戰情與成長看板";
+const SITE_TITLE_PREFIX = "台中小海盜棒球數據庫";
+const SITE_TITLE_SUFFIX = "戰情與成長看板";
+
+let currentYearRange = "";
 
 export type GtagFunction = (...args: unknown[]) => void;
 
@@ -29,17 +32,32 @@ const TAB_LABEL_BY_ID = new Map<TabId, string>(
   MAIN_TABS.map((item) => [item.id, item.label])
 );
 
+/** 組合網站基礎標題（可帶入資料年份區間，如 "2024–2027"） */
+export function formatBasePageTitle(yearRange = currentYearRange): string {
+  const trimmed = yearRange.trim();
+  return trimmed
+    ? `${SITE_TITLE_PREFIX}｜${trimmed} ${SITE_TITLE_SUFFIX}`
+    : `${SITE_TITLE_PREFIX}｜${SITE_TITLE_SUFFIX}`;
+}
+
+/** 設定 GA4 頁面標題所使用的動態年份區間 */
+export function setAnalyticsYearRange(yearRange: string): void {
+  currentYearRange = yearRange.trim();
+}
+
 /** 組合包含頁籤名稱的頁面標題，供 GA4 報表辨識各功能頁籤 */
-export function buildTabPageTitle(tab: TabId): string {
+export function buildTabPageTitle(tab: TabId, yearRange?: string): string {
+  const baseTitle = formatBasePageTitle(yearRange);
   const label = TAB_LABEL_BY_ID.get(tab);
-  return label ? `${label}｜${BASE_PAGE_TITLE}` : BASE_PAGE_TITLE;
+  return label ? `${label}｜${baseTitle}` : baseTitle;
 }
 
 /** 於 SPA 切換頁籤時送出 GA4 虛擬 page_view（含 ?tab=... 等查詢參數） */
 export function trackTabPageView(
   tab: TabId,
   loc?: LocationSnapshot,
-  gtagFn?: GtagFunction
+  gtagFn?: GtagFunction,
+  yearRange?: string
 ): boolean {
   const resolvedGtag =
     gtagFn ?? (typeof window !== "undefined" ? window.gtag : undefined);
@@ -52,7 +70,7 @@ export function trackTabPageView(
 
   resolvedGtag("event", "page_view", {
     send_to: GA_MEASUREMENT_ID,
-    page_title: buildTabPageTitle(tab),
+    page_title: buildTabPageTitle(tab, yearRange),
     page_location: resolvedLoc.href,
     page_path: `${resolvedLoc.pathname}${resolvedLoc.search}`,
   });

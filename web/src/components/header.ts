@@ -12,6 +12,7 @@ export type ResolvedTheme = "light" | "dark";
 export interface HeaderOptions {
   lastFetchedAt: string | null;
   activeFilterCount: number;
+  years?: readonly number[];
   manualSyncUrl?: string;
   onOpenLocalClipsUpdater?: () => void;
   onOpenReelCart?: () => void;
@@ -23,9 +24,27 @@ export interface HeaderController {
   element: HTMLElement;
   updateFilterBadge: (count: number) => void;
   updateCartBadge: (count: number, available: boolean) => void;
+  updateYears: (years: readonly number[]) => void;
   setLocalClipsUpdating: (running: boolean) => void;
   getResolvedTheme: () => ResolvedTheme;
   destroy: () => void;
+}
+
+/** 依資料年份陣列計算顯示區間（如 ""、"2024"、"2024–2027"） */
+export function formatYearRange(years: readonly number[]): string {
+  const valid = years.filter((y) => Number.isInteger(y) && y > 0);
+  if (valid.length === 0) {
+    return "";
+  }
+  const minYear = Math.min(...valid);
+  const maxYear = Math.max(...valid);
+  return minYear === maxYear ? String(minYear) : `${minYear}–${maxYear}`;
+}
+
+/** 組合頂部聯賽副標題文字（隨資料年份自動更新） */
+export function formatLeagueSubtitle(years: readonly number[]): string {
+  const range = formatYearRange(years);
+  return range ? `台中就是棒社區棒球聯賽 ${range}` : "台中就是棒社區棒球聯賽";
 }
 
 /** 將 ISO 時間格式化為台灣時間 (Asia/Taipei) */
@@ -112,7 +131,7 @@ export function createHeader(options: HeaderOptions): HeaderController {
 
   const subtitle = document.createElement("p");
   subtitle.className = "brand-subtitle";
-  subtitle.textContent = "台中就是棒社區棒球聯賽 2024–2026";
+  subtitle.textContent = formatLeagueSubtitle(options.years ?? []);
 
   titleWrap.append(h1, subtitle);
   brandGroup.append(logo, titleWrap);
@@ -342,10 +361,15 @@ export function createHeader(options: HeaderOptions): HeaderController {
   inner.append(brandGroup, actions);
   header.append(inner);
 
+  const updateYears = (years: readonly number[]): void => {
+    subtitle.textContent = formatLeagueSubtitle(years);
+  };
+
   return {
     element: header,
     updateFilterBadge,
     updateCartBadge,
+    updateYears,
     setLocalClipsUpdating,
     getResolvedTheme,
     destroy: () => {

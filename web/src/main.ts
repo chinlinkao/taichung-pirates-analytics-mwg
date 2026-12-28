@@ -14,7 +14,7 @@ import {
   countActiveFilterGroups,
   createFilterBar,
 } from "./components/filter-bar";
-import { createHeader } from "./components/header";
+import { createHeader, formatYearRange } from "./components/header";
 import { createHighlightDrawer } from "./components/highlight-drawer";
 import { createInlineReelStage } from "./components/inline-reel-stage";
 import { createTabs } from "./components/tabs";
@@ -27,7 +27,11 @@ import {
 } from "./core/filters";
 import { HighlightsStore, decodeSharedReelHash } from "./core/highlights-store";
 import { clearAdminMode, initAdminModeFromWindow } from "./core/admin-mode";
-import { trackTabPageView } from "./core/analytics";
+import {
+  formatBasePageTitle,
+  setAnalyticsYearRange,
+  trackTabPageView,
+} from "./core/analytics";
 import { AppStore } from "./core/store";
 import type { AppState, PiratesDataset, PlayerClipsDataset } from "./types/data";
 import { createLeaderboardsView } from "./views/leaderboards";
@@ -324,6 +328,7 @@ function mountApp(
       initialState.filters,
       dataset.meta.filter_options
     ),
+    years: dataset.meta.filter_options.years,
     manualSyncUrl: LOCAL_MANUAL_SYNC_URL,
     onOpenLocalClipsUpdater: import.meta.env.DEV
       ? () => {
@@ -340,6 +345,14 @@ function mountApp(
       playerProfileView.refreshTheme();
     },
   });
+
+  const syncYearRangeBranding = (years: readonly number[]): void => {
+    const yearRange = formatYearRange(years);
+    setAnalyticsYearRange(yearRange);
+    document.title = formatBasePageTitle(yearRange);
+    header.updateYears(years);
+  };
+  syncYearRangeBranding(dataset.meta.filter_options.years);
 
   const tabs = createTabs({
     initialTab: initialState.tab,
@@ -420,6 +433,7 @@ function mountApp(
               .then((freshDataset) => {
                 currentDataset = freshDataset;
                 currentIndex = createDatasetIndex(freshDataset);
+                syncYearRangeBranding(freshDataset.meta.filter_options.years);
                 renderState(store.getState());
               })
               .catch(() => {
