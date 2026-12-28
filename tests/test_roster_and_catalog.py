@@ -12,7 +12,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import pytest
 import yaml
 
-from scripts.build_highlights_index import align_half_pas, build_highlights_index
+from scripts.build_highlights_index import (
+    _reconcile_shifted_segment_pa_map,
+    align_half_pas,
+    build_highlights_index,
+)
 from scripts.check_privacy_hygiene import (
     MAX_HIGHLIGHTS_INDEX_BYTES,
     run_privacy_audit,
@@ -636,4 +640,267 @@ def test_dual_tier_size_gate_warn_and_hard_limit(tmp_path: Path) -> None:
     )
     assert any("[SIZE_LIMIT_EXCEEDED]" in v for v in violations2)
     assert MAX_HIGHLIGHTS_INDEX_BYTES == 2 * 1024 * 1024
+
+
+def test_normalize_event_type_prioritizes_official_event_text() -> None:
+    # 投球衝突：錯誤/錯位 manifest result_short 不得覆蓋官網逐球文字
+    assert (
+        normalize_event_type("揮空三振", "楊〇皚獲得敬遠四壞球保送上壘", role="pitching")
+        == "BB_PITCH"
+    )
+    assert (
+        normalize_event_type("一壘安打", "林〇丞擊出球造成二壘手接球失誤上壘", role="pitching")
+        == "ERR_PITCH"
+    )
+
+    # 打擊衝突：官網逐球文字優先
+    assert (
+        normalize_event_type("保送", "曾〇恩揮棒落空，遭到投手三振", role="batting")
+        == "SO"
+    )
+    assert (
+        normalize_event_type(
+            "一壘安打",
+            "陳〇安打擊成內野滾地球，二壘手接到後傳給一壘手刺殺打者出局",
+            role="batting",
+        )
+        == "OUT"
+    )
+
+    # 官網文字為空時仍正常退回 label_short
+    assert normalize_event_type("揮空三振", "", role="pitching") == "K_PITCH"
+    assert normalize_event_type("四壞保送", "", role="batting") == "BB"
+
+    # 避免遮罩名「〇安」+ 動詞「打」誤判為安打，以及「內野高飛必死球」誤判為觸身球
+    assert (
+        normalize_event_type("", "蘇〇安打擊成飛球遭到二壘手接殺出局", role="pitching")
+        == "OUT_PITCH"
+    )
+    assert (
+        normalize_event_type(
+            "",
+            "陳〇安打到內野的滾地球，由一壘手接到傳給補位的投手刺殺打者出局",
+            role="pitching",
+        )
+        == "OUT_PITCH"
+    )
+    assert normalize_event_type("", "被擊出安打", role="pitching") == "HIT_PITCH"
+    assert (
+        normalize_event_type("", "蔡〇宇打擊成內野高飛必死球，判定出局", role="batting")
+        == "OUT"
+    )
+    assert (
+        normalize_event_type("", "蔡〇宇打擊成內野高飛必死球，判定出局", role="pitching")
+        == "OUT_PITCH"
+    )
+
+
+def test_reconcile_shifted_segment_pa_map_skips_earliest_extra_and_remaps_multi_pa() -> None:
+    # 模擬 match_id=30：舊切片 6 PA（3 支相鄰 16.0s 單 PA + 1 支多 PA 合併段）vs 新版 5 PA
+    ordered_segs = [
+        {"basename": "part01_PA01.mp4", "rel_path": "mp4_segments/part01_PA01.mp4", "duration_s": 16.0, "cum_start_s": 0.0, "size_bytes": 100, "pa_ids": ["PA_01"]},
+        {"basename": "part02_PA02.mp4", "rel_path": "mp4_segments/part02_PA02.mp4", "duration_s": 16.0, "cum_start_s": 16.0, "size_bytes": 100, "pa_ids": ["PA_02"]},
+        {"basename": "part03_PA03.mp4", "rel_path": "mp4_segments/part03_PA03.mp4", "duration_s": 16.0, "cum_start_s": 32.0, "size_bytes": 100, "pa_ids": ["PA_03"]},
+        {"basename": "part04_PA04.mp4", "rel_path": "mp4_segments/part04_PA04.mp4", "duration_s": 12.5, "cum_start_s": 48.0, "size_bytes": 100, "pa_ids": ["PA_04"]},
+        {"basename": "part05_PA05-PA06.mp4", "rel_path": "mp4_segments/part05_PA05-PA06.mp4", "duration_s": 28.524, "cum_start_s": 60.5, "size_bytes": 200, "pa_ids": ["PA_05", "PA_06"]},
+    ]
+    manifest_clips = [
+        {"pa_id": "PA_01", "pa_index": 1, "clip_start_sec": 10.0, "clip_end_sec": 26.0},
+        {"pa_id": "PA_02", "pa_index": 2, "clip_start_sec": 30.0, "clip_end_sec": 46.0},
+        {"pa_id": "PA_03", "pa_index": 3, "clip_start_sec": 50.0, "clip_end_sec": 62.5},
+        {"pa_id": "PA_04", "pa_index": 4, "clip_start_sec": 70.0, "clip_end_sec": 84.0},
+        {"pa_id": "PA_05", "pa_index": 5, "clip_start_sec": 90.0, "clip_end_sec": 104.5},
+    ]
+
+    remapped, reconciled = _reconcile_shifted_segment_pa_map(
+        ordered_segs, manifest_clips, match_id=999
+    )
+    assert reconciled is True
+    # 同分優先略過最早的多餘切片 part01_PA01.mp4，且保留後續 cum_start_s
+    assert remapped["PA_01"][0]["basename"] == "part02_PA02.mp4"
+    assert remapped["PA_01"][0]["cum_start_s"] == 16.0
+    assert remapped["PA_02"][0]["basename"] == "part03_PA03.mp4"
+    assert remapped["PA_02"][0]["cum_start_s"] == 32.0
+    assert remapped["PA_03"][0]["basename"] == "part04_PA04.mp4"
+    assert remapped["PA_03"][0]["cum_start_s"] == 48.0
+    # 多 PA 合併段淺拷貝之 pa_ids 必須更新為新版 ["PA_04", "PA_05"]，不得汙染原 ordered_segs
+    assert remapped["PA_04"][0]["pa_ids"] == ["PA_04", "PA_05"]
+    assert remapped["PA_05"][0]["pa_ids"] == ["PA_04", "PA_05"]
+    assert remapped["PA_04"][0]["cum_start_s"] == 60.5
+    assert ordered_segs[4]["pa_ids"] == ["PA_05", "PA_06"]
+
+    # 正常無錯位場次回傳 reconciled=False 且映射不變
+    aligned_segs = [
+        {"basename": "ok01.mp4", "rel_path": "ok01.mp4", "duration_s": 16.0, "cum_start_s": 0.0, "size_bytes": 10, "pa_ids": ["PA_01"]},
+        {"basename": "ok02.mp4", "rel_path": "ok02.mp4", "duration_s": 16.0, "cum_start_s": 16.0, "size_bytes": 10, "pa_ids": ["PA_02"]},
+        {"basename": "ok03.mp4", "rel_path": "ok03.mp4", "duration_s": 12.5, "cum_start_s": 32.0, "size_bytes": 10, "pa_ids": ["PA_03"]},
+        {"basename": "ok04.mp4", "rel_path": "ok04.mp4", "duration_s": 14.0, "cum_start_s": 44.5, "size_bytes": 10, "pa_ids": ["PA_04"]},
+        {"basename": "ok05.mp4", "rel_path": "ok05.mp4", "duration_s": 14.5, "cum_start_s": 58.5, "size_bytes": 10, "pa_ids": ["PA_05"]},
+    ]
+    direct_map, reconciled2 = _reconcile_shifted_segment_pa_map(
+        aligned_segs, manifest_clips, match_id=1000
+    )
+    assert reconciled2 is False
+    assert direct_map["PA_01"][0]["basename"] == "ok01.mp4"
+
+
+def test_build_highlights_index_reconciles_shift_and_prevents_res_short_pollution(
+    tmp_path: Path,
+) -> None:
+    db_path = tmp_path / "shift.db"
+    manifests_dir = tmp_path / "manifests"
+    roster_path = tmp_path / "roster.yaml"
+    dur_path = tmp_path / "durations.json"
+
+    conn = sqlite3.connect(str(db_path))
+    conn.executescript(
+        """
+        CREATE TABLE leagues (league_id INT PRIMARY KEY, league_title TEXT, year INT, season TEXT, tournament_type TEXT, age_group TEXT, division TEXT);
+        CREATE TABLE teams (team_id INT PRIMARY KEY, league_id INT, team_name TEXT);
+        CREATE TABLE players (player_uid TEXT PRIMARY KEY, masked_name TEXT, birth_ym TEXT);
+        CREATE TABLE team_rosters (team_id INT, player_uid TEXT, jersey_number TEXT);
+        CREATE TABLE matches (id INT PRIMARY KEY, team_id INT, league_id INT, match_date_iso TEXT, away_team TEXT, home_team TEXT);
+        CREATE TABLE highlight_videos (video_id TEXT PRIMARY KEY, drive_file_name TEXT);
+        CREATE TABLE match_highlights (match_id INT, video_id TEXT, sort_order INT);
+        CREATE TABLE match_videos (match_id INT, video_id TEXT, sort_order INT);
+        CREATE TABLE match_lineups (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            match_id INT, team_id INT, player_uid TEXT, masked_name TEXT, batting_order TEXT, position TEXT
+        );
+        CREATE TABLE match_events (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            match_id INT, inning INT, half_side TEXT, event_index INT, event_type TEXT,
+            batter_uid TEXT, batter_name TEXT, pitcher_uid TEXT, pitcher_name TEXT,
+            outs_delta INT DEFAULT 0, involved_positions TEXT, event_text TEXT
+        );
+
+        INSERT INTO leagues VALUES (1, '2026春季U12大聯盟', 2026, '春季', '例行賽', 'U12', '大聯盟');
+        INSERT INTO teams VALUES (10, 1, '台中小海盜');
+        INSERT INTO players VALUES ('林〇彤_2014-12', '林〇彤', '2014-12');
+        INSERT INTO team_rosters VALUES (10, '林〇彤_2014-12', '6');
+        INSERT INTO matches VALUES (401, 10, 1, '2026-06-06', '東螺犀', '台中小海盜');
+        INSERT INTO highlight_videos VALUES ('HLvid000401', '20260606_401_RAWvid00401_test.mp4');
+        INSERT INTO match_highlights VALUES (401, 'HLvid000401', 0);
+        INSERT INTO match_videos VALUES (401, 'RAWvid00401', 0);
+        INSERT INTO match_lineups (match_id, team_id, player_uid, masked_name, batting_order, position) VALUES
+            (401, 10, '林〇彤_2014-12', '林〇彤', '1', '投');
+
+        INSERT INTO match_events (match_id, inning, half_side, event_index, event_type, batter_uid, batter_name, pitcher_uid, pitcher_name, outs_delta, involved_positions, event_text) VALUES
+            (401, 1, 'TOP', 1, 'pa', NULL, '對手甲', NULL, NULL, 1, '["投"]', '對手甲揮棒落空，遭到投手三振'),
+            (401, 1, 'TOP', 2, 'pa', NULL, '對手乙', NULL, NULL, 0, '[]', '對手乙獲得敬遠四壞球保送上壘'),
+            (401, 1, 'TOP', 3, 'pa', NULL, '對手丙', NULL, NULL, 1, '["中"]', '對手丙打擊到外野的飛球，遭到中外野手接殺出局'),
+            (401, 1, 'BOT', 1, 'pa', '林〇彤_2014-12', '林〇彤', NULL, NULL, 0, '[]', '林〇彤打擊出一壘安打'),
+            (401, 1, 'BOT', 2, 'pa', '林〇彤_2014-12', '林〇彤', NULL, NULL, 1, '[]', '林〇彤揮棒落空，遭到投手三振');
+        """
+    )
+    conn.commit()
+    conn.close()
+
+    manifests_dir.mkdir(parents=True, exist_ok=True)
+    # 新版 5 PA：故意注入衝突 res_short（PA_02 敬遠四壞標成揮空三振；PA_04 一壘安打標成揮空三振）
+    mf = {
+        "source": "https://www.youtube.com/watch?v=RAWvid00401",
+        "clips": [
+            {"pa_id": "PA_01", "pa_index": 1, "inning_half_guess": "1上", "official_batter": "對手甲", "clip_start_sec": 0.0, "clip_end_sec": 12.0, "result_short": "揮空三振"},
+            {"pa_id": "PA_02", "pa_index": 2, "inning_half_guess": "1上", "official_batter": "對手乙", "clip_start_sec": 20.0, "clip_end_sec": 33.5, "result_short": "揮空三振"},
+            {"pa_id": "PA_03", "pa_index": 3, "inning_half_guess": "1上", "official_batter": "對手丙", "clip_start_sec": 40.0, "clip_end_sec": 55.0, "result_short": "飛球出局"},
+            {"pa_id": "PA_04", "pa_index": 4, "inning_half_guess": "1下", "official_batter": "林〇彤", "clip_start_sec": 60.0, "clip_end_sec": 77.0, "result_short": "揮空三振"},
+            {"pa_id": "PA_05", "pa_index": 5, "inning_half_guess": "1下", "official_batter": "林〇彤", "clip_start_sec": 80.0, "clip_end_sec": 94.0, "result_short": "揮空三振"},
+        ],
+    }
+    (manifests_dir / "RAWvid00401.json").write_text(json.dumps(mf, ensure_ascii=False), encoding="utf-8")
+
+    roster_doc = {
+        "version": 1,
+        "players": [
+            {"player_uid": "林〇彤_2014-12", "masked_name": "林〇彤", "birth_ym": "2014-12", "jersey_numbers": ["6"], "active_seasons": [2026], "age_groups": ["U12"]},
+        ],
+    }
+    roster_path.write_text(yaml.safe_dump(roster_doc, allow_unicode=True), encoding="utf-8")
+
+    # 舊切片 6 PA：第 2 支 part02_PA02.mp4 為多餘假打席（16.0s），導致 PA_02~PA_05 全部位移 +1
+    dur_doc = {
+        "schema_version": "1.0",
+        "updated_at": "2026-12-28T00:00:00Z",
+        "games": {
+            "401": {
+                "timing_confidence": "exact",
+                "uploaded_total_duration_s": 87.5,
+                "segment_order": [
+                    "part01_PA01.mp4",
+                    "part02_PA02.mp4",
+                    "part03_PA03.mp4",
+                    "part04_PA04.mp4",
+                    "part05_PA05.mp4",
+                    "part06_PA06.mp4",
+                ],
+                "segments": {
+                    "part01_PA01.mp4": {"duration_s": 12.0, "size_bytes": 100, "pa_ids": ["PA_01"]},
+                    "part02_PA02.mp4": {"duration_s": 16.0, "size_bytes": 100, "pa_ids": ["PA_02"]},
+                    "part03_PA03.mp4": {"duration_s": 13.5, "size_bytes": 100, "pa_ids": ["PA_03"]},
+                    "part04_PA04.mp4": {"duration_s": 15.0, "size_bytes": 100, "pa_ids": ["PA_04"]},
+                    "part05_PA05.mp4": {"duration_s": 17.0, "size_bytes": 100, "pa_ids": ["PA_05"]},
+                    "part06_PA06.mp4": {"duration_s": 14.0, "size_bytes": 100, "pa_ids": ["PA_06"]},
+                },
+            }
+        },
+    }
+    dur_path.write_text(json.dumps(dur_doc, ensure_ascii=False, indent=2), encoding="utf-8")
+
+    pub_local = tmp_path / "pub_local.json"
+    pub_ci = tmp_path / "pub_ci.json"
+    m_local = build_highlights_index(
+        db_path=db_path,
+        manifests_dir=manifests_dir,
+        roster_path=roster_path,
+        local_roster_path=None,
+        player_reels_path=tmp_path / "no_reels.yaml",
+        durations_manifest_path=dur_path,
+        highlights_cache_path=tmp_path / "no_hv.json",
+        public_output_path=pub_local,
+        private_output_path=tmp_path / "priv_local.json",
+        unmatched_csv_path=tmp_path / "unmatched.csv",
+        player_clips_json_path=tmp_path / "no_pc.json",
+        storage_mode="offline",
+        local_root=tmp_path / "no_gdrive",
+        offline_public_only=False,
+    )
+    build_highlights_index(
+        db_path=db_path,
+        manifests_dir=manifests_dir,
+        roster_path=roster_path,
+        local_roster_path=None,
+        player_reels_path=tmp_path / "no_reels.yaml",
+        durations_manifest_path=dur_path,
+        highlights_cache_path=tmp_path / "no_hv.json",
+        public_output_path=pub_ci,
+        private_output_path=tmp_path / "priv_ci.json",
+        unmatched_csv_path=tmp_path / "unmatched_ci.csv",
+        player_clips_json_path=tmp_path / "no_pc.json",
+        storage_mode="offline",
+        local_root=tmp_path / "no_gdrive",
+        offline_public_only=True,
+    )
+
+    assert pub_local.read_bytes() == pub_ci.read_bytes()
+    assert m_local["segment_shift_reconciled"] == 1
+
+    doc = json.loads(pub_ci.read_text(encoding="utf-8"))
+    by_id = {h["clip_id"]: h for h in doc["players"]["林〇彤_2014-12"]["highlights"]}
+
+    # 驗證位移重對齊後的跳轉秒數與時長（保留 part02_PA02.mp4 的 16.0s 偏移）
+    assert by_id["401_PA01_pitching"]["t"] == 0 and by_id["401_PA01_pitching"]["d"] == 12.0
+    assert by_id["401_PA02_pitching"]["t"] == 28 and by_id["401_PA02_pitching"]["d"] == 13.5
+    assert by_id["401_PA03_pitching"]["t"] == 42 and by_id["401_PA03_pitching"]["d"] == 15.0
+    assert by_id["401_PA04"]["t"] == 56 or by_id["401_PA04"]["t"] == 57
+    assert by_id["401_PA04"]["d"] == 17.0
+    assert by_id["401_PA05"]["t"] == 74 and by_id["401_PA05"]["d"] == 14.0
+
+    # 驗證衝突 res_short 不得汙染 ev 與 desc
+    assert by_id["401_PA02_pitching"]["ev"] == "BB_PITCH"
+    assert by_id["401_PA04"]["ev"] == "1B"
+    assert "desc" not in by_id["401_PA04"]
+    # 一致的三振仍保留細部簡述「揮空三振」
+    assert by_id["401_PA05"]["ev"] == "SO"
+    assert by_id["401_PA05"]["desc"] == "揮空三振"
 

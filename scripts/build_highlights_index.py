@@ -47,7 +47,12 @@ from src.export_json import resolve_pirate_side
 from src.highlights_match import DEFAULT_HIGHLIGHTS_CACHE_PATH, load_highlights_cache
 from src.highlights_merge import is_main_highlight_video_filename, resolve_segment_order
 from src.match_events import summarize_pa_result
-from tools.player_reel.catalog import derive_tags, normalize_event_type, parse_rbi
+from tools.player_reel.catalog import (
+    _classify_event_text,
+    derive_tags,
+    normalize_event_type,
+    parse_rbi,
+)
 from tools.player_reel.logging_utils import format_metrics_summary
 from tools.player_reel.models import (
     ClipRecord,
@@ -564,6 +569,148 @@ def _parse_involved_positions(raw: Any) -> list[str]:
     return []
 
 
+def _reconcile_shifted_segment_pa_map(
+    ordered_segs: list[dict[str, Any]],
+    manifest_clips: list[dict[str, Any]],
+    *,
+    match_id: Any = "",
+    tol_single: float = 0.6,
+    tol_multi: float = 1.0,
+) -> tuple[dict[str, list[dict[str, Any]]], bool]:
+    """當舊切片較新版 Manifest 多出 1~3 個單 PA 且時長大面積錯位時，透過 DP 略過多餘切片重對齊。
+
+    回傳 `(segs_by_pa_id, reconciled)`；對 `ordered_segs` 與其中 dict 嚴格維持不可變，
+    重映射時一律建立淺拷貝並覆寫 `pa_ids`，同時保留原始 `cum_start_s`。
+    """
+    direct_map: dict[str, list[dict[str, Any]]] = {}
+    for s in ordered_segs:
+        for pid in s.get("pa_ids") or []:
+            direct_map.setdefault(pid, []).append(s)
+
+    # 前置條件 1：切片與 manifest 數量足夠
+    if not ordered_segs or not manifest_clips or len(manifest_clips) < 5:
+        return direct_map, False
+
+    # 前置條件 2：所有切片皆有非空 pa_ids，且無跨段重複（排除 split_subpart 如 PA03a/b）
+    seen_seg_pids: set[str] = set()
+    total_seg_pas = 0
+    for s in ordered_segs:
+        pids = s.get("pa_ids") or []
+        if not pids:
+            return direct_map, False
+        for pid in pids:
+            if pid in seen_seg_pids:
+                return direct_map, False
+            seen_seg_pids.add(pid)
+        total_seg_pas += len(pids)
+
+    # 前置條件 3：每筆 manifest clip 皆具正規化 pa_id 與有效時長 (> 0)
+    man_pa_ids: list[str] = []
+    man_durs: list[float] = []
+    man_dur_by_pa: dict[str, float] = {}
+    for rc in manifest_clips:
+        pid_n = _normalize_pa_id(rc.get("pa_id"), rc.get("pa_index"))
+        cs = rc.get("clip_start_sec")
+        ce = rc.get("clip_end_sec")
+        if not pid_n or cs is None or ce is None:
+            return direct_map, False
+        try:
+            dur = float(ce) - float(cs)
+        except (TypeError, ValueError):
+            return direct_map, False
+        if dur <= 0:
+            return direct_map, False
+        man_pa_ids.append(pid_n)
+        man_durs.append(dur)
+        man_dur_by_pa[pid_n] = dur
+
+    # 前置條件 4：切片總 PA 槽數比 manifest 多出 1~3 個
+    m_len = len(man_pa_ids)
+    delta = total_seg_pas - m_len
+    if not (1 <= delta <= 3):
+        return direct_map, False
+
+    # 前置條件 5：直接映射下失配段數 >= 3 才啟動 DP 校正
+    direct_mismatches = 0
+    for s in ordered_segs:
+        pids = s.get("pa_ids") or []
+        if not all(p in man_dur_by_pa for p in pids):
+            direct_mismatches += 1
+            continue
+        exp_d = sum(man_dur_by_pa[p] for p in pids)
+        seg_d = float(s.get("duration_s") or 0.0)
+        tol = tol_multi if len(pids) > 1 else tol_single
+        if abs(seg_d - exp_d) > tol:
+            direct_mismatches += 1
+    if direct_mismatches < 3:
+        return direct_map, False
+
+    # DP 最佳子序列對齊：同分時優先略過最早索引的單 PA 切片
+    s_len = len(ordered_segs)
+    prefix_pas = [0] * (s_len + 1)
+    for i, s in enumerate(ordered_segs):
+        prefix_pas[i + 1] = prefix_pas[i] + len(s["pa_ids"])
+
+    dp: list[dict[int, tuple[float, tuple[int, ...]]]] = [{} for _ in range(s_len + 1)]
+    dp[0][0] = (0.0, ())
+
+    for i in range(s_len):
+        sg = ordered_segs[i]
+        k = len(sg["pa_ids"])
+        seg_d = float(sg.get("duration_s") or 0.0)
+        tol = tol_multi if k > 1 else tol_single
+        for sk, (cur_err, skipped) in dp[i].items():
+            m_idx = prefix_pas[i] - sk
+            # 轉移 1：匹配當前切片（涵蓋單 PA 或多 PA 合併段）
+            if m_idx + k <= m_len:
+                exp_d = sum(man_durs[m_idx : m_idx + k])
+                err = abs(seg_d - exp_d)
+                if err <= tol:
+                    cand = (round(cur_err + err, 6), skipped)
+                    if sk not in dp[i + 1] or cand < dp[i + 1][sk]:
+                        dp[i + 1][sk] = cand
+            # 轉移 2：略過多餘單 PA 切片（保留後續 cum_start_s）
+            if sk < delta and k == 1:
+                cand_skip = (round(cur_err, 6), skipped + (i,))
+                if (sk + 1) not in dp[i + 1] or cand_skip < dp[i + 1][sk + 1]:
+                    dp[i + 1][sk + 1] = cand_skip
+
+    if delta not in dp[s_len]:
+        print(
+            f"  [SEGMENT_PA_MISMATCH_WARN] match_id={match_id} 切片 PA={total_seg_pas} "
+            f"vs manifest={m_len} (直接失配 {direct_mismatches} 段)，DP 無法收斂重對齊",
+            flush=True,
+        )
+        return direct_map, False
+
+    total_err, skipped_tuple = dp[s_len][delta]
+    skipped_set = set(skipped_tuple)
+    skipped_names = [
+        ordered_segs[idx].get("basename") or str(ordered_segs[idx].get("pa_ids"))
+        for idx in skipped_tuple
+    ]
+
+    remapped: dict[str, list[dict[str, Any]]] = {}
+    m_cursor = 0
+    for i, sg in enumerate(ordered_segs):
+        if i in skipped_set:
+            continue
+        k = len(sg["pa_ids"])
+        new_pids = man_pa_ids[m_cursor : m_cursor + k]
+        m_cursor += k
+        sg_copy = dict(sg)
+        sg_copy["pa_ids"] = new_pids
+        for pid in new_pids:
+            remapped.setdefault(pid, []).append(sg_copy)
+
+    print(
+        f"  [SEGMENT_SHIFT_RECONCILED] match_id={match_id} 略過 {len(skipped_tuple)} 支多餘切片 "
+        f"{skipped_names}（原失配 {direct_mismatches} 段，重對齊總誤差 {total_err:.3f}s）",
+        flush=True,
+    )
+    return remapped, True
+
+
 def _resolve_clip_timing_and_segment(
     *,
     pa_id_norm: str,
@@ -1059,6 +1206,7 @@ def build_highlights_index(
     games_highlight_exact = 0
     games_raw_fallback = 0
     duration_drift_warnings = 0
+    segment_shift_reconciled = 0
     manifest_any_changed = False
     folder_probe_cache: dict[str, tuple[list[dict[str, Any]], Optional[float], str]] = {}
     unsaved_changes = False
@@ -1199,12 +1347,6 @@ def build_highlights_index(
                 flush=True,
             )
 
-        # 建立 pa_id -> 對應 segments 清單映射
-        segs_by_pa_id: dict[str, list[dict[str, Any]]] = {}
-        for s in ordered_segs:
-            for pid in s["pa_ids"]:
-                segs_by_pa_id.setdefault(pid, []).append(s)
-
         primary_hl = hl_list[0] if hl_list else None
         video_source = "highlight" if primary_hl else "raw"
         yt_id = str(primary_hl["video_id"]) if primary_hl else str(matched_mvs[0]["video_id"])
@@ -1265,6 +1407,21 @@ def build_highlights_index(
                 )
                 if hk is not None:
                     m_clips_by_half.setdefault(hk, []).append((raw_vid, rc))
+
+        # 建立 pa_id -> 對應 segments 清單映射（單一影片且存在切片位移時自動 DP 重對齊）
+        if len(matched_mvs) == 1 and ordered_segs:
+            segs_by_pa_id, did_reconcile = _reconcile_shifted_segment_pa_map(
+                ordered_segs,
+                [rc for _, rc in all_manifest_clips_ordered],
+                match_id=mid,
+            )
+            if did_reconcile:
+                segment_shift_reconciled += 1
+        else:
+            segs_by_pa_id = {}
+            for s in ordered_segs:
+                for pid in s["pa_ids"]:
+                    segs_by_pa_id.setdefault(pid, []).append(s)
 
         # 計算無 PA 檔名時整場回退的累計秒數比例
         whole_game_rel = _find_uploaded_rel_path(folder_dir) if not offline_public_only else None
@@ -1483,7 +1640,15 @@ def build_highlights_index(
 
                     inn_label = _format_half_short(*hk)
                     desc_full = ev_text or res_short or ev_type
-                    desc_short = _shorten_desc(res_short or desc_full, max_len=28)
+                    res_ev = (
+                        _classify_event_text(res_short, "batting")
+                        if (ev_text and res_short)
+                        else None
+                    )
+                    if res_ev is not None and res_ev != ev_type:
+                        desc_short = _shorten_desc(summarize_pa_result(ev_text), max_len=28)
+                    else:
+                        desc_short = _shorten_desc(res_short or desc_full, max_len=28)
 
                     _append_clip_record(
                         clip_id=clip_id,
@@ -1787,6 +1952,7 @@ def build_highlights_index(
         "clips_defense": clips_defense_count,
         "clips_unmatched": len(unmatched_rows),
         "duration_drift_warnings": duration_drift_warnings,
+        "segment_shift_reconciled": segment_shift_reconciled,
         "public_json_kb": round(raw_kb, 2),
         "public_json_gzip_kb": round(gz_kb, 2),
         "sharded_output": should_shard,

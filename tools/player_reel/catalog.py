@@ -43,26 +43,28 @@ _RBI_PATTERNS = (
     re.compile(r"(\d+)\s*打點"),
 )
 
+# 避免「內野高飛必死球」誤判為觸身球，以及遮罩名「〇安」接動詞「打擊／打到／打成」誤判為安打
+_DEAD_BALL_RE = re.compile(r"(?<!必)死球")
+_BARE_HIT_RE = re.compile(r"(?<!〇)安打(?!擊|到|成)")
 
-def normalize_event_type(
-    label_short: str,
-    event_text: str = "",
-    role: ClipRole = "batting",
-) -> str:
-    """將中文結果文字映射為標準事件代碼。"""
-    text = f"{label_short or ''} {event_text or ''}".strip()
+
+def _classify_event_text(text: str, role: ClipRole) -> Optional[str]:
+    """依單一文字來源與角色映射標準事件代碼；未命中任何關鍵字時回傳 None。"""
+    cleaned = (text or "").strip()
+    if not cleaned:
+        return None
 
     if role == "pitching":
         # 順序關鍵：先判 HBP_PITCH 再判 BB_PITCH（官網「遭到觸身球保送上壘」兩詞並存），
         # 並先判 HIT_PITCH 再判 ERR_PITCH。
-        if "三振" in text:
+        if "三振" in cleaned:
             return "K_PITCH"
-        if "觸身球" in text or "死球" in text:
+        if "觸身球" in cleaned or _DEAD_BALL_RE.search(cleaned):
             return "HBP_PITCH"
-        if "四壞" in text or "故意四壞" in text or "保送" in text:
+        if "四壞" in cleaned or "故意四壞" in cleaned or "保送" in cleaned:
             return "BB_PITCH"
         if any(
-            k in text
+            k in cleaned
             for k in (
                 "全壘打",
                 "三壘安打",
@@ -71,14 +73,13 @@ def normalize_event_type(
                 "內野安打",
                 "場內安打",
                 "德州安打",
-                "安打",
             )
-        ):
+        ) or _BARE_HIT_RE.search(cleaned):
             return "HIT_PITCH"
-        if "失誤" in text or "妨礙" in text:
+        if "失誤" in cleaned or "妨礙" in cleaned:
             return "ERR_PITCH"
         if any(
-            k in text
+            k in cleaned
             for k in (
                 "出局",
                 "接殺",
@@ -93,46 +94,85 @@ def normalize_event_type(
             )
         ):
             return "OUT_PITCH"
-        return "PITCH"
+        return None
 
     if role == "defense":
-        if any(k in text for k in ("美技", "雙殺", "助殺", "阻殺", "精彩")):
+        if any(k in cleaned for k in ("美技", "雙殺", "助殺", "阻殺", "精彩")):
             return "WEB_GEM"
-        if "失誤" in text:
+        if "失誤" in cleaned:
             return "ERR_FIELD"
-        if "接殺" in text:
+        if "接殺" in cleaned:
             return "CATCH"
-        if any(k in text for k in ("刺殺", "封殺", "觸殺", "盜壘失敗")):
+        if any(k in cleaned for k in ("刺殺", "封殺", "觸殺", "盜壘失敗")):
             return "PUTOUT"
-        return "FIELD"
+        return None
 
     # batting
-    if "全壘打" in text:
+    if "全壘打" in cleaned:
         return "HR"
-    if "三壘安打" in text:
+    if "三壘安打" in cleaned:
         return "3B"
-    if "二壘安打" in text:
+    if "二壘安打" in cleaned:
         return "2B"
-    if "一壘安打" in text or "內野安打" in text or "場內安打" in text or "德州安打" in text:
+    if (
+        "一壘安打" in cleaned
+        or "內野安打" in cleaned
+        or "場內安打" in cleaned
+        or "德州安打" in cleaned
+    ):
         return "1B"
-    if "觸身球" in text or "死球" in text:
+    if "觸身球" in cleaned or _DEAD_BALL_RE.search(cleaned):
         return "HBP"
-    if "四壞" in text or "故意四壞" in text or "保送" in text:
+    if "四壞" in cleaned or "故意四壞" in cleaned or "保送" in cleaned:
         return "BB"
-    if "犧牲" in text or "高飛犧牲" in text or "觸擊推進" in text:
+    if "犧牲" in cleaned or "高飛犧牲" in cleaned or "觸擊推進" in cleaned:
         return "SF"
-    if "不死三振" in text or "三振" in text:
+    if "不死三振" in cleaned or "三振" in cleaned:
         return "SO"
-    if "雙殺" in text:
+    if "雙殺" in cleaned:
         return "OUT"
-    if "野手選擇" in text:
+    if "野手選擇" in cleaned:
         return "FC"
-    if "失誤" in text:
+    if "失誤" in cleaned:
         return "E"
-    if "突破僵局" in text:
+    if "突破僵局" in cleaned:
         return "TB"
-    if "妨礙" in text or "飛球" in text or "滾地" in text or "出局" in text or "刺殺" in text or "接殺" in text:
+    if (
+        "妨礙" in cleaned
+        or "飛球" in cleaned
+        or "滾地" in cleaned
+        or "出局" in cleaned
+        or "刺殺" in cleaned
+        or "接殺" in cleaned
+    ):
         return "OUT"
+    return None
+
+
+def normalize_event_type(
+    label_short: str,
+    event_text: str = "",
+    role: ClipRole = "batting",
+) -> str:
+    """將中文結果文字映射為標準事件代碼。
+
+    優先採信官網逐球文字 `event_text`，避免錯誤或錯位的 manifest `label_short`
+    覆蓋官網紀錄；僅當 `event_text` 為空或未命中任何關鍵字時，才退回 `label_short`。
+    """
+    if event_text and event_text.strip():
+        from_event = _classify_event_text(event_text, role)
+        if from_event is not None:
+            return from_event
+
+    if label_short and label_short.strip():
+        from_label = _classify_event_text(label_short, role)
+        if from_label is not None:
+            return from_label
+
+    if role == "pitching":
+        return "PITCH"
+    if role == "defense":
+        return "FIELD"
     return "OUT"
 
 
