@@ -140,6 +140,7 @@ function mountApp(
     onExitAdminMode: () => {
       clearAdminMode();
       playerReelView?.setAdminMode(false);
+      inlineReelStage?.setAdminMode(false);
     },
     onSwitchToInlineStage: (handoff) => {
       inlineReelStage.open(handoff);
@@ -147,6 +148,7 @@ function mountApp(
   });
   inlineReelStage = createInlineReelStage({
     store: highlightsStore,
+    isAdminMode: adminMode.enabled,
     onReturnToDrawer: (handoff) => {
       highlightDrawer.openWithQueue(
         handoff.clips,

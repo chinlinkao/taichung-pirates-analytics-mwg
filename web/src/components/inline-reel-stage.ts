@@ -38,6 +38,7 @@ export interface ReelStageHandoff {
 
 export interface InlineReelStageOptions {
   store: HighlightsStore;
+  isAdminMode?: boolean;
   onReturnToDrawer: (handoff: ReelStageHandoff) => void;
 }
 
@@ -46,6 +47,7 @@ export interface InlineReelStageController {
   open: (handoff: ReelStageHandoff) => void;
   close: () => void;
   isOpen: () => boolean;
+  setAdminMode: (enabled: boolean) => void;
   destroy: () => void;
 }
 
@@ -119,12 +121,14 @@ export function createInlineReelStage(
 
   // 狀態
   let openState = false;
+  let isAdminMode = Boolean(options.isAdminMode);
   let currentTitle = "跨場精華連播";
   let isSharedQueue = false;
   let sharedReadOnlyTrims: Record<string, ClipTrimSpec> = {};
   let sharedMissingCount = 0;
   let latestSnapshot: HighlightPlayerSnapshot | null = null;
   let lastSharedStatusMsg = "";
+  const canEditTrims = (): boolean => isAdminMode && !isSharedQueue;
 
   const getActiveClipTrim = (clipId: string): ClipTrimSpec | null => {
     if (isSharedQueue) {
@@ -356,11 +360,11 @@ export function createInlineReelStage(
       }
     },
     onAdjustCurrentTrim: (clip, delta) => {
-      if (isSharedQueue) return;
+      if (!canEditTrims()) return;
       store.adjustClipTrim(clip.clip_id, delta);
     },
     onSetCurrentPoint: (clip, boundary, currentTimeSec) => {
-      if (isSharedQueue) return;
+      if (!canEditTrims()) return;
       if (boundary === "start") {
         store.setClipTrim(
           clip.clip_id,
@@ -376,10 +380,11 @@ export function createInlineReelStage(
       }
     },
     onResetCurrentTrim: (clip) => {
-      if (isSharedQueue) return;
+      if (!canEditTrims()) return;
       store.resetClipTrim(clip.clip_id);
     },
   });
+  playerPanel.setTrimControlsHidden(!canEditTrims());
 
   const body = document.createElement("div");
   body.className = "inline-reel-body section-stack";
@@ -443,7 +448,7 @@ export function createInlineReelStage(
       sharedMissingCount = isSharedQueue ? handoff.missingCount : 0;
       sharedStatusEl.textContent = "";
       renderedQueueKey = "";
-      playerPanel.setTrimControlsHidden(isSharedQueue);
+      playerPanel.setTrimControlsHidden(!canEditTrims());
       playerPanel.engine.setAutoAdvance(handoff.autoAdvance);
       section.hidden = false;
       playerPanel.playQueue(handoff.clips, handoff.currentIndex, true, {
@@ -456,6 +461,14 @@ export function createInlineReelStage(
     },
     close,
     isOpen: () => openState,
+    setAdminMode: (enabled) => {
+      if (isAdminMode === enabled) return;
+      isAdminMode = enabled;
+      if (!enabled) {
+        playerPanel.cancelPendingTrimReplay();
+      }
+      playerPanel.setTrimControlsHidden(!canEditTrims());
+    },
     destroy: () => {
       if (typeof document !== "undefined" && typeof document.removeEventListener === "function") {
         document.removeEventListener("keydown", onEscapeTheater);

@@ -2,7 +2,7 @@
  * 線上管理員模式工具模組 (core/admin-mode.ts)
  * - 透過 `?admin=1` / `?admin=true` 啟用並記憶於 localStorage，以 `?admin=0` / `?admin=false` 或退出按鈕清除
  * - 透過 URLSearchParams 與 replaceUrl 移除 `admin` 參數，保留其他 Query 參數與 `#share_reel=...` Hash
- * - 僅控制管理員 UI（本地剪片指令與雲端發布面板）之顯示，不存放任何金鑰或後端權限
+ * - 僅控制管理員 UI（本地剪片指令、雲端發布面板、年度個人精華與精華片段秒數微調按鈕）之顯示，不存放任何金鑰或後端權限
  */
 
 import type { StorageLike } from "./highlights-store";

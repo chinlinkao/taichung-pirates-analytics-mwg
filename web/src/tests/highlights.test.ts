@@ -1691,31 +1691,48 @@ describe("純前端片段秒數微調 (ClipTrimSpec / Store / PlayerEngine / Ree
     store.hydrate(SAMPLE_DATASET);
     store.addToCart(["101_PA01", "101_PA05"]); // 原總長 15 + 12 = 27s
 
-    const cart = createReelCart({
+    const adminCart = createReelCart({
+      store,
+      onPlayCart: vi.fn(),
+      enableCloudPublish: true,
+    });
+    const adminRootEl = adminCart.element as unknown as FakeElement;
+    body.append(adminRootEl);
+
+    const adminNotice = adminRootEl.queryAll((el) => el.className === "reel-trim-notice")[0]!;
+    const adminReportEl = adminRootEl.findById("reel-cart-trim-report")!;
+    const adminSummaryEl = adminRootEl.queryAll((el) => el.className === "reel-cart-summary-text")[0]!;
+
+    expect(adminNotice.hidden).toBe(true);
+    expect(adminSummaryEl.textContent).toContain("0:27");
+
+    store.setClipTrim("101_PA01", { start_delta_s: -3, end_delta_s: 2 }); // +5s -> 總長 32s
+    adminCart.render();
+
+    expect(adminSummaryEl.textContent).toContain("0:32");
+    expect(adminNotice.hidden).toBe(false);
+    expect(adminNotice.textContent).toContain("自動寫入下載的配方檔（clip_trims）");
+    expect(adminReportEl.value).toContain("clip_id: 101_PA01");
+    expect(adminReportEl.value).toContain("起點 -3s、終點 +2s");
+    expect(
+      adminRootEl.queryAll((el) => el.className === "trim-badge" && el.textContent.includes("起-3s 終+2s"))
+    ).toHaveLength(1);
+
+    // 一般訪客模式：隱藏微調提示橫幅與「複製車內微調清單」按鈕，但仍保留預估總長與徽章
+    const guestCart = createReelCart({
       store,
       onPlayCart: vi.fn(),
       enableCloudPublish: false,
     });
-    const rootEl = cart.element as unknown as FakeElement;
-    body.append(rootEl);
-
-    const notice = rootEl.queryAll((el) => el.className === "reel-trim-notice")[0]!;
-    const reportEl = rootEl.findById("reel-cart-trim-report")!;
-    const summaryEl = rootEl.queryAll((el) => el.className === "reel-cart-summary-text")[0]!;
-
-    expect(notice.hidden).toBe(true);
-    expect(summaryEl.textContent).toContain("0:27");
-
-    store.setClipTrim("101_PA01", { start_delta_s: -3, end_delta_s: 2 }); // +5s -> 總長 32s
-    cart.render();
-
-    expect(summaryEl.textContent).toContain("0:32");
-    expect(notice.hidden).toBe(false);
-    expect(notice.textContent).toContain("自動寫入下載的配方檔（clip_trims）");
-    expect(reportEl.value).toContain("clip_id: 101_PA01");
-    expect(reportEl.value).toContain("起點 -3s、終點 +2s");
+    const guestRootEl = guestCart.element as unknown as FakeElement;
+    const guestNotice = guestRootEl.queryAll((el) => el.className === "reel-trim-notice")[0]!;
+    const guestReportEl = guestRootEl.findById("reel-cart-trim-report")!;
+    const guestSummaryEl = guestRootEl.queryAll((el) => el.className === "reel-cart-summary-text")[0]!;
+    expect(guestSummaryEl.textContent).toContain("0:32");
+    expect(guestNotice.hidden).toBe(true);
+    expect(guestReportEl.value).toBe("");
     expect(
-      rootEl.queryAll((el) => el.className === "trim-badge" && el.textContent.includes("起-3s 終+2s"))
+      guestRootEl.queryAll((el) => el.className === "trim-badge" && el.textContent.includes("起-3s 終+2s"))
     ).toHaveLength(1);
   });
 
@@ -2952,14 +2969,14 @@ describe("手機觀看播放佇列縮放改善（Phase 1 縮放平移 / Phase 2 
     expect(reqFs).toHaveBeenCalledTimes(1);
     nativePanel.destroy();
 
-    // B1. 一般模式（非分享）：進入劇院/全螢幕時隱藏剪輯微調列，退出後恢復顯示
+    // B1. 管理員模式（非分享）：進入劇院/全螢幕時隱藏剪輯微調列，退出後恢復顯示
     const store = new HighlightsStore({ storage: null });
     store.hydrate(SAMPLE_DATASET);
-    const drawer = createHighlightDrawer({ store, enableCloudPublish: false });
+    const drawer = createHighlightDrawer({ store, enableCloudPublish: true });
     const dialogEl = drawer.element as unknown as ReturnType<typeof makeZoomTestDom>["body"];
     body.append(dialogEl);
 
-    drawer.openWithQueue(makeClipsFromSample().slice(0, 2), "一般劇院測試", 0, {
+    drawer.openWithQueue(makeClipsFromSample().slice(0, 2), "管理員劇院測試", 0, {
       isSharedQueue: false,
     });
     const drawerTrimBar = dialogEl.queryAll((el) => el.className === "yt-trim-bar")[0]!;
@@ -2977,7 +2994,7 @@ describe("手機觀看播放佇列縮放改善（Phase 1 縮放平移 / Phase 2 
     expect(dialogEl.open).toBe(true);
     expect(drawerTrimBar.hidden).toBe(false);
 
-    // B2. 分享唯讀模式：退出劇院後仍維持剪輯微調列隱藏
+    // B2. 管理員模式分享唯讀：退出劇院後仍維持剪輯微調列隱藏
     drawer.openWithQueue(makeClipsFromSample().slice(0, 2), "劇院測試", 0, {
       isSharedQueue: true,
     });
@@ -2999,6 +3016,33 @@ describe("手機觀看播放佇列縮放改善（Phase 1 縮放平移 / Phase 2 
     expect(drawerZoomBtn.textContent).toBe("🔍 1×");
 
     drawer.destroy();
+
+    // B3. 一般訪客模式（enableCloudPublish: false）：非分享佇列與退出劇院時所有微調按鈕皆隱藏
+    store.setClipTrim("101_PA01", { start_delta_s: -2, end_delta_s: 1 });
+    const guestDrawer = createHighlightDrawer({ store, enableCloudPublish: false });
+    const guestDialogEl = guestDrawer.element as unknown as ReturnType<typeof makeZoomTestDom>["body"];
+    body.append(guestDialogEl);
+
+    guestDrawer.openWithQueue(makeClipsFromSample().slice(0, 2), "一般訪客佇列", 0, {
+      isSharedQueue: false,
+    });
+    const guestTrimBar = guestDialogEl.queryAll((el) => el.className === "yt-trim-bar")[0]!;
+    const guestFsBtn = guestDialogEl.queryAll((el) => el.className.includes("yt-fullscreen-btn"))[0]!;
+    expect(guestTrimBar.hidden).toBe(true);
+    expect(guestDialogEl.queryAll((el) => el.className === "queue-trim-details")).toHaveLength(0);
+    const guestCopyTrimWrap = guestDialogEl
+      .findById("queue-trim-report-source")!
+      .parentNode!.queryAll((el) => el.className === "copy")[0]!;
+    const guestClearAllBtn = guestDialogEl.queryAll(
+      (el) => el.tagName === "BUTTON" && el.textContent.includes("清除全部微調")
+    )[0]!;
+    expect(guestCopyTrimWrap.hidden).toBe(true);
+    expect(guestClearAllBtn.hidden).toBe(true);
+
+    guestFsBtn.dispatch("click");
+    guestFsBtn.dispatch("click");
+    expect(guestTrimBar.hidden).toBe(true);
+    guestDrawer.destroy();
   });
 
   it("HighlightPlayerEngine 支援 resumeStartSec 一次性續播並夾限於合法片段範圍", () => {
@@ -3688,11 +3732,12 @@ describe("線上管理員模式（?admin=1 / localStorage / 退出按鈕）", ()
     expect(() => clearAdminMode(brokenStorage)).not.toThrow();
   });
 
-  it("createHighlightDrawer 退出管理員模式後即時切回隊友畫面、保留車內片段並維持焦點", () => {
+  it("createHighlightDrawer 退出管理員模式後即時切回隊友畫面、隱藏所有微調按鈕、保留車內片段並維持焦點", () => {
     const { body, getActiveElement } = makeAdminTestDom();
     const store = new HighlightsStore({ storage: null });
     store.hydrate(SAMPLE_DATASET);
     store.addToCart(["101_PA01", "101_PA05"]);
+    store.setClipTrim("101_PA01", { start_delta_s: -2, end_delta_s: 1 });
 
     const onExitAdminMode = vi.fn();
     const drawer = createHighlightDrawer({
@@ -3703,6 +3748,25 @@ describe("線上管理員模式（?admin=1 / localStorage / 退出按鈕）", ()
     });
     const drawerEl = drawer.element as unknown as ReturnType<typeof makeAdminTestDom>["body"];
     body.append(drawerEl);
+
+    // 開啟非分享佇列後，管理員模式應顯示所有微調按鈕與清單操作
+    drawer.openWithQueue(store.getCartItems(), "管理員測試佇列", 0, {
+      isSharedQueue: false,
+    });
+    const trimBar = drawerEl.queryAll((el) => el.className === "yt-trim-bar")[0]!;
+    const clearAllTrimsBtn = drawerEl.queryAll(
+      (el) => el.tagName === "BUTTON" && el.textContent.includes("清除全部微調")
+    )[0]!;
+    const copyTrimWrap = drawerEl
+      .findById("queue-trim-report-source")!
+      .parentNode!.queryAll((el) => el.className === "copy")[0]!;
+    const cartTrimNoticeBefore = drawerEl.queryAll((el) => el.className === "reel-trim-notice")[0]!;
+
+    expect(trimBar.hidden).toBe(false);
+    expect(drawerEl.queryAll((el) => el.className === "queue-trim-details")).toHaveLength(2);
+    expect(copyTrimWrap.hidden).toBe(false);
+    expect(clearAllTrimsBtn.hidden).toBe(false);
+    expect(cartTrimNoticeBefore.hidden).toBe(false);
 
     // 啟用管理員模式時應顯示徽章、退出按鈕、雲端面板按鈕與 CLI 指令
     expect(drawerEl.queryAll((el) => el.className.includes("reel-admin-badge"))).toHaveLength(1);
@@ -3717,7 +3781,7 @@ describe("線上管理員模式（?admin=1 / localStorage / 退出按鈕）", ()
     exitBtn.click();
     expect(onExitAdminMode).toHaveBeenCalledTimes(1);
 
-    // 即時切換回隊友送件介面
+    // 即時切換回隊友送件介面，並隱藏所有秒數微調按鈕與微調提示區塊
     expect(drawerEl.queryAll((el) => el.className.includes("reel-admin-badge"))).toHaveLength(0);
     expect(drawerEl.queryAll((el) => el.className.includes("reel-admin-exit-btn"))).toHaveLength(0);
     expect(
@@ -3727,6 +3791,13 @@ describe("線上管理員模式（?admin=1 / localStorage / 退出按鈕）", ()
     expect(
       drawerEl.queryAll((el) => el.tagName === "BUTTON" && el.textContent.includes("複製精華配方（傳給管理員）"))
     ).toHaveLength(1);
+    expect(trimBar.hidden).toBe(true);
+    expect(drawerEl.queryAll((el) => el.className === "queue-trim-details")).toHaveLength(0);
+    expect(copyTrimWrap.hidden).toBe(true);
+    expect(clearAllTrimsBtn.hidden).toBe(true);
+    expect(drawerEl.findById("queue-trim-report-source")!.value).toBe("");
+    const cartTrimNoticeAfter = drawerEl.queryAll((el) => el.className === "reel-trim-notice")[0]!;
+    expect(cartTrimNoticeAfter.hidden).toBe(true);
 
     // 車內原本 2 球片段依然保留，且焦點安全移至抽屜剪輯車頁籤按鈕
     expect(store.getCartCount()).toBe(2);
@@ -3744,5 +3815,55 @@ describe("線上管理員模式（?admin=1 / localStorage / 退出按鈕）", ()
     const devEl = devDrawer.element as unknown as ReturnType<typeof makeAdminTestDom>["body"];
     expect(devEl.queryAll((el) => el.className.includes("reel-admin-exit-btn"))).toHaveLength(0);
     expect(devEl.queryAll((el) => el.className.includes("reel-admin-badge"))).toHaveLength(0);
+  });
+
+  it("createInlineReelStage 依管理員模式控制 yt-trim-bar 顯示並支援 setAdminMode(false)", () => {
+    const { body } = makeAdminTestDom();
+    const store = new HighlightsStore({ storage: null });
+    store.hydrate(SAMPLE_DATASET);
+    const clips = [store.getClipById("101_PA01")!, store.getClipById("101_PA05")!];
+
+    const guestStage = createInlineReelStage({
+      store,
+      onReturnToDrawer: () => {},
+    });
+    const guestEl = guestStage.element as unknown as ReturnType<typeof makeAdminTestDom>["body"];
+    body.append(guestEl);
+    guestStage.open({
+      clips,
+      title: "訪客頁面檢視",
+      currentIndex: 0,
+      resumeStartSec: null,
+      autoAdvance: true,
+      isSharedQueue: false,
+      sharedReadOnlyTrims: {},
+      missingCount: 0,
+    });
+    expect(guestEl.queryAll((el) => el.className === "yt-trim-bar")[0]!.hidden).toBe(true);
+    guestStage.destroy();
+
+    const adminStage = createInlineReelStage({
+      store,
+      isAdminMode: true,
+      onReturnToDrawer: () => {},
+    });
+    const adminEl = adminStage.element as unknown as ReturnType<typeof makeAdminTestDom>["body"];
+    body.append(adminEl);
+    adminStage.open({
+      clips,
+      title: "管理員頁面檢視",
+      currentIndex: 0,
+      resumeStartSec: null,
+      autoAdvance: true,
+      isSharedQueue: false,
+      sharedReadOnlyTrims: {},
+      missingCount: 0,
+    });
+    const adminTrimBar = adminEl.queryAll((el) => el.className === "yt-trim-bar")[0]!;
+    expect(adminTrimBar.hidden).toBe(false);
+
+    adminStage.setAdminMode(false);
+    expect(adminTrimBar.hidden).toBe(true);
+    adminStage.destroy();
   });
 });

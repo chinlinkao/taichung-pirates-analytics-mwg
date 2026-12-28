@@ -787,12 +787,10 @@ export function createReelCart(options: ReelCartOptions): ReelCartController {
     }
 
     const trimReport = formatTrimReportText(items, (id) => store.getClipTrim(id));
-    trimReportTextarea.value = trimReport;
-    trimNoticeBox.hidden = trimmedCountInCart === 0;
-    if (trimmedCountInCart > 0) {
-      trimNoticeText.textContent = enableCloudPublish
-        ? `車內有 ${trimmedCountInCart} 球含秒數微調，將自動寫入下載的配方檔（clip_trims），本機執行上方剪片指令或雲端剪輯皆會直接套用。往內縮短適用所有切片；單打席小檔若需往外拉長補畫面，可複製微調清單改由原始整場影片重切。`
-        : `車內有 ${trimmedCountInCart} 球含秒數微調，將自動寫入下載的配方檔（clip_trims）與送件文字，交由管理員雲端剪輯時會直接套用。往內縮短適用所有切片；單打席小檔若需往外拉長補畫面，可複製微調清單一併提供。`;
+    trimReportTextarea.value = enableCloudPublish ? trimReport : "";
+    trimNoticeBox.hidden = !enableCloudPublish || trimmedCountInCart === 0;
+    if (enableCloudPublish && trimmedCountInCart > 0) {
+      trimNoticeText.textContent = `車內有 ${trimmedCountInCart} 球含秒數微調，將自動寫入下載的配方檔（clip_trims），本機執行上方剪片指令或雲端剪輯皆會直接套用。往內縮短適用所有切片；單打席小檔若需往外拉長補畫面，可複製微調清單改由原始整場影片重切。`;
     }
 
     const hasItems = items.length > 0;
