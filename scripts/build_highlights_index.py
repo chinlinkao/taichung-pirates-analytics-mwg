@@ -396,17 +396,37 @@ def _resolve_folder_segments(
                             }
                             manifest_changed = True
 
-        # 探測 uploaded/<folder>.mp4 總長以偵測漂移
+        # 探測 uploaded/<folder>.mp4 總長以偵測漂移（分段有異動或與舊總長誤差 > 2.0s 時自動重探）
         up_dir = folder_dir / "uploaded"
         if allow_probe and up_dir.is_dir():
             up_mp4s = sorted(
                 [p for p in up_dir.iterdir() if p.is_file() and is_main_highlight_video_filename(p.name)]
             )
-            if up_mp4s and (refresh_durations or uploaded_total_dur is None):
+            probed_seg_sum: Optional[float] = None
+            if ordered_names and all(
+                (cached_segs.get(name) or {}).get("duration_s") is not None
+                and float((cached_segs.get(name) or {})["duration_s"]) > 0
+                for name in ordered_names
+            ):
+                probed_seg_sum = sum(
+                    float(cached_segs[name]["duration_s"]) for name in ordered_names
+                )
+            should_probe_uploaded = (
+                refresh_durations
+                or uploaded_total_dur is None
+                or manifest_changed
+                or (
+                    probed_seg_sum is not None
+                    and abs(probed_seg_sum - float(uploaded_total_dur)) > 2.0
+                )
+            )
+            if up_mp4s and should_probe_uploaded:
                 dur, _ = _probe_duration_safe(up_mp4s[0])
                 if dur is not None and dur > 0:
-                    uploaded_total_dur = round(float(dur), 3)
-                    manifest_changed = True
+                    new_up_dur = round(float(dur), 3)
+                    if uploaded_total_dur != new_up_dur:
+                        uploaded_total_dur = new_up_dur
+                        manifest_changed = True
     else:
         # 離線模式（--offline-public-only）：完全依賴側車檔 cached_segs 順序與已存 pa_ids（缺漏才退回檔名解析）
         if cached_segs:

@@ -1196,7 +1196,12 @@ def test_boundary_truncation_rejects_middle_half_or_non_contiguous_or_late_head(
             {"inning_half_guess": "2上", "official_batter": "C3", "clip_start_sec": 240},
         ],
     }
-    assert clips_manifest.check_game_manifest_eligibility(g_mid, {vid: (Path("m.json"), mf_mid)}, allow_partial_halves=True)[0] is False
+    assert clips_manifest.check_game_manifest_eligibility(g_mid, {vid: (Path("m.json"), mf_mid)}, allow_partial_halves=False)[0] is False
+    ok_mid, reason_mid, details_mid = clips_manifest.check_game_manifest_eligibility(g_mid, {vid: (Path("m.json"), mf_mid)}, allow_partial_halves=True)
+    assert ok_mid is True, reason_mid
+    assert details_mid["skipped_halves"] == {(1, "BOT")}
+    assert details_mid["head_truncated_halves"] == set()
+    assert details_mid["tail_truncated_halves"] == set()
 
     # (b) 非連續截斷（首局只對到 2, 4, 6）
     g_head = _make_sample_game(
@@ -1583,3 +1588,200 @@ def test_head_truncation_single_last_batter_with_multiple_halves() -> None:
         assert bat_by_idx[i]["confidence"] == "low"
     assert bat_by_idx[4]["align_method"] == "gemini_manifest"
     assert bat_by_idx[4]["confidence"] == "high"
+
+
+def test_named_mismatched_half_skips_and_preserves_db_while_upgrading_full_halves(tmp_path: Path) -> None:
+    """有姓名殘缺半局（only 模式）：歸入 skipped_halves 保留 DB 舊三軌紀錄，其餘完整半局升級 gemini_manifest。"""
+    db_path = tmp_path / "pirates.db"
+    _init_minimal_clip_db(db_path)
+
+    vid = "XegkC7ILcrs"
+
+    def _mk_h(inn: int, hs: str, label: str, names: list[str]) -> dict[str, Any]:
+        return {
+            "half_label": label,
+            "inning": inn,
+            "half_side": hs,
+            "events": [
+                {"event_index": i, "is_plate_appearance": True, "batter_name": nm, "text": f"{nm} 打席"}
+                for i, nm in enumerate(names, start=1)
+            ],
+        }
+
+    half_innings = [
+        _mk_h(1, "TOP", "1局上", ["甲1", "甲2", "甲3", "甲4", "甲5", "甲6", "甲7", "甲8"]),
+        _mk_h(1, "BOT", "1局下", ["乙1", "乙2"]),  # 全漏
+        _mk_h(2, "TOP", "2局上", ["王〇明", "林〇華"]),
+        _mk_h(2, "BOT", "2局下", ["林〇華", "王〇明"]),
+    ]
+    players = {
+        "王〇明_2015-05": {
+            "masked_name": "王〇明",
+            "plate_appearances": [
+                {"half_label": "1局上", "inning": 1, "half_side": "TOP", "event_index": 1, "result_short": "GO", "event_text": "甲1", "runner_notes": []},
+                {"half_label": "2局上", "inning": 2, "half_side": "TOP", "event_index": 1, "result_short": "1B", "event_text": "2上1", "runner_notes": []},
+                {"half_label": "2局下", "inning": 2, "half_side": "BOT", "event_index": 2, "result_short": "K", "event_text": "2下2", "runner_notes": []},
+            ],
+            "pitching_stints": [],
+            "fielding_plays": [],
+        },
+        "林〇華_2015-08": {
+            "masked_name": "林〇華",
+            "plate_appearances": [
+                {"half_label": "1局下", "inning": 1, "half_side": "BOT", "event_index": 1, "result_short": "1B", "event_text": "乙1", "runner_notes": []},
+                {"half_label": "2局上", "inning": 2, "half_side": "TOP", "event_index": 2, "result_short": "BB", "event_text": "2上2", "runner_notes": []},
+                {"half_label": "2局下", "inning": 2, "half_side": "BOT", "event_index": 1, "result_short": "FO", "event_text": "2下1", "runner_notes": []},
+            ],
+            "pitching_stints": [],
+            "fielding_plays": [],
+        },
+    }
+    game = _make_sample_game(
+        match_id=157,
+        videos=[{"video_id": vid, "sort_order": 0, "duration_sec": 3600}],
+        half_innings=half_innings,
+        players=players,
+    )
+    # 模擬 ID=162：1上非連續收錄 1,5,6 棒 (3/8=38%) + 1下全漏 + 2上/2下完整
+    mf = {
+        "source": vid,
+        "clips": [
+            {"inning_half_guess": "1上", "official_batter": "甲1", "clip_start_sec": 10},
+            {"inning_half_guess": "1上", "official_batter": "甲5", "clip_start_sec": 80},
+            {"inning_half_guess": "1上", "official_batter": "甲6", "clip_start_sec": 140},
+            {"inning_half_guess": "2上", "official_batter": "王〇明", "batter_enter_sec": 300, "clip_start_sec": 320},
+            {"inning_half_guess": "2上", "official_batter": "林〇華", "batter_enter_sec": 360, "clip_start_sec": 380},
+            {"inning_half_guess": "2下", "official_batter": "林〇華", "batter_enter_sec": 500, "clip_start_sec": 520},
+            {"inning_half_guess": "2下", "official_batter": "王〇明", "batter_enter_sec": 560, "clip_start_sec": 580},
+        ],
+    }
+    manifests = {vid: (Path("m.json"), mf)}
+
+    assert clips_manifest.check_game_manifest_eligibility(game, manifests, allow_partial_halves=False)[0] is False
+    ok_p, reason, details = clips_manifest.check_game_manifest_eligibility(game, manifests, allow_partial_halves=True)
+    assert ok_p is True, reason
+    assert details["skipped_halves"] == {(1, "TOP"), (1, "BOT")}
+
+    clips, skipped = clips_manifest.align_game_from_manifests(game, manifests, allow_partial_halves=True)
+    assert skipped == {(1, "TOP"), (1, "BOT")}
+
+    conn = sqlite3.connect(db_path)
+    conn.execute("PRAGMA foreign_keys = ON;")
+    conn.executemany(
+        "INSERT INTO player_video_clips (match_id, player_uid, video_id, clip_type, inning, half_side, event_index, label_short, event_detail, start_sec, align_method, confidence) "
+        "VALUES (157, ?, 'XegkC7ILcrs', 'batting', ?, ?, ?, 'OLD', '舊三軌', ?, ?, 'high')",
+        [
+            ("王〇明_2015-05", 1, "TOP", 1, 15, "bracket_interp"),
+            ("林〇華_2015-08", 1, "BOT", 1, 200, "dual_track"),
+            ("王〇明_2015-05", 2, "TOP", 1, 290, "dual_track"),
+            ("林〇華_2015-08", 2, "TOP", 2, 350, "scorebug_half_interp"),
+        ],
+    )
+    conn.commit()
+    clips_pipeline.store_player_clips_to_db(
+        conn,
+        {157: clips},
+        preserved_halves_by_match={157: skipped},
+        manifest_match_ids={157},
+    )
+    rows = conn.execute(
+        "SELECT player_uid, inning, half_side, event_index, start_sec, align_method FROM player_video_clips WHERE match_id=157 "
+        "ORDER BY inning, CASE WHEN half_side='TOP' THEN 0 ELSE 1 END, event_index"
+    ).fetchall()
+    conn.close()
+    assert rows == [
+        ("王〇明_2015-05", 1, "TOP", 1, 15, "bracket_interp"),
+        ("林〇華_2015-08", 1, "BOT", 1, 200, "dual_track"),
+        ("王〇明_2015-05", 2, "TOP", 1, 300, "gemini_manifest"),
+        ("林〇華_2015-08", 2, "TOP", 2, 360, "gemini_manifest"),
+        ("林〇華_2015-08", 2, "BOT", 1, 500, "gemini_manifest"),
+        ("王〇明_2015-05", 2, "BOT", 2, 560, "gemini_manifest"),
+    ]
+
+
+def test_concat_timeline_manifest_splits_videos_without_mutating_cache() -> None:
+    """雙段合併時間軸 Manifest 應自動拆分映射至各原片 video_id 與相對秒數，且重複呼叫冪等不竄改快取。"""
+    vid1 = "PART1VID001"
+    vid2 = "PART2VID002"
+    half_innings = [
+        {
+            "half_label": "1局上",
+            "inning": 1,
+            "half_side": "TOP",
+            "events": [
+                {"event_index": 1, "is_plate_appearance": True, "batter_name": "王〇明", "text": "王〇明 1B"},
+                {"event_index": 2, "is_plate_appearance": True, "batter_name": "林〇華", "text": "林〇華 GO"},
+            ],
+        },
+        {
+            "half_label": "2局上",
+            "inning": 2,
+            "half_side": "TOP",
+            "events": [
+                {"event_index": 1, "is_plate_appearance": True, "batter_name": "王〇明", "text": "王〇明 2B"},
+                {"event_index": 2, "is_plate_appearance": False, "is_runner_event": True, "text": "盜壘遭到阻殺", "involved_positions": ["捕"]},
+            ],
+        },
+    ]
+    players = {
+        "王〇明_2015-05": {
+            "masked_name": "王〇明",
+            "plate_appearances": [
+                {"half_label": "1局上", "inning": 1, "half_side": "TOP", "event_index": 1, "result_short": "1B", "event_text": "1上1", "runner_notes": []},
+                {"half_label": "2局上", "inning": 2, "half_side": "TOP", "event_index": 1, "result_short": "2B", "event_text": "2上1", "runner_notes": []},
+            ],
+            "pitching_stints": [],
+            "fielding_plays": [
+                {"half_label": "2局上", "inning": 2, "half_side": "TOP", "event_index": 2, "position": "捕", "role": "阻殺", "event_text": "盜壘阻殺"},
+            ],
+        },
+        "林〇華_2015-08": {
+            "masked_name": "林〇華",
+            "plate_appearances": [
+                {"half_label": "1局上", "inning": 1, "half_side": "TOP", "event_index": 2, "result_short": "GO", "event_text": "1上2", "runner_notes": []},
+            ],
+            "pitching_stints": [],
+            "fielding_plays": [],
+        },
+    }
+    game = _make_sample_game(
+        match_id=162,
+        videos=[
+            {"video_id": vid1, "sort_order": 0, "duration_sec": 248},
+            {"video_id": vid2, "sort_order": 1, "duration_sec": 4581},
+        ],
+        half_innings=half_innings,
+        players=players,
+    )
+    mf = {
+        "source": vid1,
+        "clips": [
+            {"inning_half_guess": "1上", "official_batter": "王〇明", "batter_enter_sec": 10.0, "clip_start_sec": 20.0, "clip_end_sec": 30.0},
+            {"inning_half_guess": "1上", "official_batter": "林〇華", "batter_enter_sec": 100.0, "clip_start_sec": 120.0, "clip_end_sec": 130.0},
+            {"inning_half_guess": "2上", "official_batter": "王〇明", "batter_enter_sec": 330.0, "clip_start_sec": 348.0, "clip_end_sec": 360.0},
+        ],
+        "non_pa_event_anchors": {
+            "2上": [{"text": "盜壘遭到阻殺", "start_sec": 400.0, "end_sec": 410.0}],
+        },
+    }
+    manifests = {vid1: (Path("m.json"), mf)}
+
+    # 連續呼叫兩次驗證冪等性且原始快取 dict 未被修改
+    clips_1, skipped_1 = clips_manifest.align_game_from_manifests(game, manifests, allow_partial_halves=True)
+    clips_2, skipped_2 = clips_manifest.align_game_from_manifests(game, manifests, allow_partial_halves=True)
+    assert skipped_1 == set()
+    assert skipped_2 == set()
+    assert clips_1 == clips_2
+    assert mf["clips"][2]["clip_start_sec"] == 348.0
+    assert mf["clips"][2]["batter_enter_sec"] == 330.0
+    assert mf["non_pa_event_anchors"]["2上"][0]["start_sec"] == 400.0
+
+    by_key = {(c["clip_type"], c["half_label"], c["event_index"]): c for c in clips_1}
+    assert by_key[("batting", "1局上", 1)]["video_id"] == vid1
+    assert by_key[("batting", "1局上", 1)]["start_sec"] == 10
+    assert by_key[("batting", "1局上", 2)]["video_id"] == vid1
+    assert by_key[("batting", "1局上", 2)]["start_sec"] == 100
+    assert by_key[("batting", "2局上", 1)]["video_id"] == vid2
+    assert by_key[("batting", "2局上", 1)]["start_sec"] == 82  # 330 - 248
+    assert by_key[("fielding", "2局上", 2)]["video_id"] == vid2
+    assert by_key[("fielding", "2局上", 2)]["start_sec"] == 147  # (400 - 248) - 5

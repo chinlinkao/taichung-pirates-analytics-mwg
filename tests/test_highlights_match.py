@@ -331,6 +331,23 @@ class TestHighlightsMatch(unittest.TestCase):
                 )
                 writer.writerow(["ignore", "HL_IGNORED", "", "", "測試忽略"])
 
+            # 預先寫入一筆不在註冊表內之舊孤兒列與一筆已忽略影片關聯，驗證配對重跑時會自動清除且不觸發外鍵錯誤
+            seed_conn = get_db_connection(db_path)
+            with seed_conn:
+                seed_conn.execute(
+                    """
+                    INSERT INTO highlight_videos (video_id, drive_file_id, drive_file_name, channel_id, title, url, privacy_status)
+                    VALUES ('HL_STALE_ORPHAN', 'drv_old', 'old.mp4', 'UC1', '舊孤兒影片', 'https://www.youtube.com/watch?v=HL_STALE_ORPHAN', 'unlisted');
+                    """
+                )
+                seed_conn.execute(
+                    """
+                    INSERT INTO match_highlights (match_id, video_id, label, match_confidence, match_source, sort_order)
+                    VALUES (160, 'HL_STALE_ORPHAN', '賽事精華', 100.0, 'auto', 0);
+                    """
+                )
+            seed_conn.close()
+
             stats = match_and_store_highlights(
                 db_path=db_path,
                 cache_path=cache_path,
@@ -344,6 +361,13 @@ class TestHighlightsMatch(unittest.TestCase):
             # 驗證既有 match_videos 完整保留未受影響，且海盜內戰雙視角同步綁定
             conn = get_db_connection(db_path)
             try:
+                hl_vids_in_db = {
+                    r[0] for r in conn.execute("SELECT video_id FROM highlight_videos;").fetchall()
+                }
+                self.assertEqual(len(hl_vids_in_db), 3)
+                self.assertNotIn("HL_IGNORED", hl_vids_in_db)
+                self.assertNotIn("HL_STALE_ORPHAN", hl_vids_in_db)
+
                 mv_cnt = conn.execute("SELECT COUNT(*) FROM match_videos;").fetchone()[0]
                 self.assertEqual(mv_cnt, 4)
 

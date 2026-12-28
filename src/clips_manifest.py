@@ -513,10 +513,77 @@ def _is_half_substantive(hi: dict[str, Any]) -> bool:
     )
 
 
+def _build_concat_segments_if_applicable(
+    all_videos: Optional[list[dict[str, Any]]],
+    matched_videos: list[dict[str, Any]],
+    manifests_by_vid: dict[str, tuple[Path, dict[str, Any]]],
+) -> Optional[list[tuple[str, int, float, float]]]:
+    """若單一 Manifest 使用多段原片合併後之累計時間軸，回傳各段 `(video_id, sort_order, offset_sec, end_sec)`。"""
+    if not all_videos or len(all_videos) < 2 or len(matched_videos) != 1:
+        return None
+    durs: list[float] = []
+    for v in all_videos:
+        d = _to_float_or_none(v.get("duration_sec"))
+        if d is None or d <= 0:
+            return None
+        durs.append(d)
+
+    matched_vid = str(matched_videos[0].get("video_id") or "")
+    matched_dur = _to_float_or_none(matched_videos[0].get("duration_sec"))
+    if matched_dur is None or matched_dur <= 0:
+        return None
+
+    _, payload = manifests_by_vid[matched_vid]
+    max_sec: Optional[float] = None
+    for raw_c in payload.get("clips") or []:
+        if not isinstance(raw_c, dict):
+            continue
+        for key in ("clip_start_sec", "clip_end_sec"):
+            val = _to_float_or_none(raw_c.get(key))
+            if val is not None:
+                max_sec = val if max_sec is None else max(max_sec, val)
+    raw_npa = payload.get("non_pa_event_anchors")
+    if isinstance(raw_npa, dict):
+        for npa_list in raw_npa.values():
+            if not isinstance(npa_list, list):
+                continue
+            for it in npa_list:
+                if not isinstance(it, dict):
+                    continue
+                for key in ("start_sec", "end_sec"):
+                    val = _to_float_or_none(it.get(key))
+                    if val is not None:
+                        max_sec = val if max_sec is None else max(max_sec, val)
+
+    total_dur = sum(durs)
+    if max_sec is None or max_sec <= matched_dur + 15.0 or max_sec > total_dur + 60.0:
+        return None
+
+    segments: list[tuple[str, int, float, float]] = []
+    cursor = 0.0
+    for idx, (v, d) in enumerate(zip(all_videos, durs)):
+        segments.append((str(v.get("video_id") or ""), idx, cursor, cursor + d))
+        cursor += d
+    return segments
+
+
+def _map_sec_to_segment(
+    sec: float,
+    segments: list[tuple[str, int, float, float]],
+) -> tuple[str, int, float]:
+    """依累計秒數找出所屬原片分段 `(video_id, sort_order, offset_sec)`。"""
+    for vid, sort_idx, offset_sec, end_sec in segments:
+        if sec < end_sec:
+            return vid, sort_idx, offset_sec
+    last_vid, last_idx, last_offset, _ = segments[-1]
+    return last_vid, last_idx, last_offset
+
+
 def _merge_cross_video_halves(
     matched_videos: list[dict[str, Any]],
     manifests_by_vid: dict[str, tuple[Path, dict[str, Any]]],
     db_pas_by_half: dict[tuple[int, str], list[dict[str, Any]]],
+    all_videos: Optional[list[dict[str, Any]]] = None,
 ) -> tuple[
     dict[tuple[int, str], list[dict[str, Any]]],
     dict[tuple[int, str], list[dict[str, Any]]],
@@ -525,7 +592,20 @@ def _merge_cross_video_halves(
 
     若 Part 1 尾端與 Part 2 開頭重疊收錄同一打席（同 `official_batter` 且總數超過 `db_pas`），
     優先保留具備 `batter_enter_sec` 者（次之保留較早 `sort_order` 影片）並印 `[WARN]`。
+    若僅單一影片具有 Manifest 且採用多段合併累計時間軸，則自動淺拷貝拆分映射回對應原片 `video_id` 與相對秒數。
     """
+    concat_segments = _build_concat_segments_if_applicable(
+        all_videos,
+        matched_videos,
+        manifests_by_vid,
+    )
+    if concat_segments:
+        print(
+            "  [INFO] 偵測到多段合併時間軸 Manifest，自動拆分映射至各原片分段："
+            + ", ".join(f"{vid}[{int(off)}s..{int(end)}s]" for vid, _, off, end in concat_segments),
+            flush=True,
+        )
+
     compound_clips_by_half: dict[tuple[int, str], list[dict[str, Any]]] = {}
     compound_npa_by_half: dict[tuple[int, str], list[dict[str, Any]]] = {}
 
@@ -542,11 +622,22 @@ def _merge_cross_video_halves(
             hkey = _get_clip_half_key(raw_c)
             if hkey is None:
                 continue
+            target_vid = vid
+            target_order = order_idx
+            clip_obj: dict[str, Any] = raw_c
+            if concat_segments is not None:
+                target_vid, target_order, offset_sec = _map_sec_to_segment(cs, concat_segments)
+                clip_obj = dict(raw_c)
+                if offset_sec > 0.0:
+                    for key in ("clip_start_sec", "clip_end_sec", "batter_enter_sec"):
+                        val = _to_float_or_none(raw_c.get(key))
+                        if val is not None:
+                            clip_obj[key] = max(0.0, val - offset_sec)
             clips_in_vid.setdefault(hkey, []).append(
                 {
-                    "video_id": vid,
-                    "sort_order": order_idx,
-                    "clip": raw_c,
+                    "video_id": target_vid,
+                    "sort_order": target_order,
+                    "clip": clip_obj,
                 }
             )
 
@@ -600,11 +691,22 @@ def _merge_cross_video_halves(
                     ssec = _to_float_or_none(it.get("start_sec"))
                     if ssec is None:
                         continue
+                    target_vid = vid
+                    target_order = order_idx
+                    anchor_obj: dict[str, Any] = it
+                    if concat_segments is not None:
+                        target_vid, target_order, offset_sec = _map_sec_to_segment(ssec, concat_segments)
+                        anchor_obj = dict(it)
+                        if offset_sec > 0.0:
+                            for key in ("start_sec", "end_sec"):
+                                val = _to_float_or_none(it.get(key))
+                                if val is not None:
+                                    anchor_obj[key] = max(0.0, val - offset_sec)
                     compound_npa_by_half.setdefault(hkey, []).append(
                         {
-                            "video_id": vid,
-                            "sort_order": order_idx,
-                            "anchor": it,
+                            "video_id": target_vid,
+                            "sort_order": target_order,
+                            "anchor": anchor_obj,
                         }
                     )
 
@@ -648,10 +750,15 @@ def check_game_manifest_eligibility(
     if not substantive_halves:
         return False, "官網半局無實質事件", {}
 
+    all_videos = sorted(
+        game.get("youtube_videos") or [],
+        key=lambda v: (int(v.get("sort_order") or 0), str(v.get("video_id") or "")),
+    )
     compound_clips_by_half, compound_npa_by_half = _merge_cross_video_halves(
         matched_videos,
         manifests_by_vid,
         db_pas_by_half,
+        all_videos=all_videos,
     )
     covered_halves = set(compound_clips_by_half.keys()) | set(compound_npa_by_half.keys())
     hit_sub_halves = [hk for hk in substantive_halves if hk in covered_halves]
@@ -710,7 +817,7 @@ def check_game_manifest_eligibility(
     head_truncated_halves: set[tuple[int, str]] = set()
     tail_truncated_halves: set[tuple[int, str]] = set()
     post_broadcast_halves: set[tuple[int, str]] = set()
-    skipped_nameless_halves: set[tuple[int, str]] = set()
+    skipped_mismatched_halves: set[tuple[int, str]] = set()
     duration_by_vid: dict[str, int] = {
         str(v.get("video_id") or ""): int(v["duration_sec"])
         for v in (game.get("youtube_videos") or [])
@@ -765,7 +872,7 @@ def check_game_manifest_eligibility(
                     total_db_pas -= len(d_pas) - 1
                 else:
                     skipped_halves.add(hk)
-                    skipped_nameless_halves.add(hk)
+                    skipped_mismatched_halves.add(hk)
                     total_db_pas -= len(d_pas)
                     continue
             else:
@@ -809,6 +916,11 @@ def check_game_manifest_eligibility(
                     elif is_tail_trunc:
                         tail_truncated_halves.add(hk)
                         total_db_pas -= unmatched_cnt
+                    elif allow_partial_halves:
+                        skipped_halves.add(hk)
+                        skipped_mismatched_halves.add(hk)
+                        total_db_pas -= len(d_pas)
+                        continue
                     else:
                         return (
                             False,
@@ -820,8 +932,8 @@ def check_game_manifest_eligibility(
         total_matched_pas += len(pairs)
         valid_halves_cnt += 1
 
-    # 僅在有無姓名殘缺半局被移入 skipped_halves 時檢查有效完整半局比例護欄
-    if skipped_nameless_halves and (
+    # 在有殘缺半局（含無姓名或有姓名但配對率不足）被移入 skipped_halves 時檢查有效完整半局比例護欄
+    if skipped_mismatched_halves and (
         valid_halves_cnt < 2 or (valid_halves_cnt / len(substantive_halves)) < MIN_PARTIAL_VALID_HALF_RATIO
     ):
         return (

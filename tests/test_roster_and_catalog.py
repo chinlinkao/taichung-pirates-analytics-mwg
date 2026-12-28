@@ -14,6 +14,7 @@ import yaml
 
 from scripts.build_highlights_index import (
     _reconcile_shifted_segment_pa_map,
+    _resolve_folder_segments,
     align_half_pas,
     build_highlights_index,
 )
@@ -903,4 +904,60 @@ def test_build_highlights_index_reconciles_shift_and_prevents_res_short_pollutio
     # 一致的三振仍保留細部簡述「揮空三振」
     assert by_id["401_PA05"]["ev"] == "SO"
     assert by_id["401_PA05"]["desc"] == "揮空三振"
+
+
+def test_resolve_folder_segments_reprobes_stale_uploaded_duration_on_drift(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """分段總和與快取 uploaded_total_duration_s 誤差 > 2.0s 時，免傳 refresh_durations 亦應自動重探更新。"""
+    folder = tmp_path / "20251123_7343_vZQ0u7TQ9S4_sample"
+    segs_dir = folder / "mp4_segments"
+    up_dir = folder / "uploaded"
+    segs_dir.mkdir(parents=True)
+    up_dir.mkdir(parents=True)
+
+    f1 = "20251123_7343_vZQ0u7TQ9S4_sample_part01_PA01.mp4"
+    f2 = "20251123_7343_vZQ0u7TQ9S4_sample_part02_PA02.mp4"
+    (segs_dir / f1).write_bytes(b"a" * 100)
+    (segs_dir / f2).write_bytes(b"b" * 200)
+    up_mp4 = up_dir / "20251123_7343_vZQ0u7TQ9S4_sample.mp4"
+    up_mp4.write_bytes(b"u" * 300)
+
+    durations_games: dict[str, object] = {
+        "62": {
+            "timing_confidence": "estimated",
+            "segment_order": [f1, f2],
+            "segments": {
+                f1: {"duration_s": 400.0, "size_bytes": 100, "pa_ids": ["PA_01"]},
+                f2: {"duration_s": 452.48, "size_bytes": 200, "pa_ids": ["PA_02"]},
+            },
+            "uploaded_total_duration_s": 578.392,
+        }
+    }
+
+    probed_paths: list[Path] = []
+
+    def _fake_probe(p: Path) -> tuple[float, int]:
+        probed_paths.append(p)
+        if p == up_mp4:
+            return 851.2, 300
+        raise AssertionError(f"不應重探未異動的分段：{p}")
+
+    monkeypatch.setattr("scripts.build_highlights_index._probe_duration_safe", _fake_probe)
+
+    _, uploaded_dur, timing_conf, manifest_changed = _resolve_folder_segments(
+        folder,
+        "62",
+        durations_games,  # type: ignore[arg-type]
+        allow_probe=True,
+        refresh_durations=False,
+    )
+
+    assert probed_paths == [up_mp4]
+    assert uploaded_dur == 851.2
+    assert timing_conf == "exact"
+    assert manifest_changed is True
+    assert durations_games["62"]["uploaded_total_duration_s"] == 851.2  # type: ignore[index]
+    assert durations_games["62"]["timing_confidence"] == "exact"  # type: ignore[index]
 

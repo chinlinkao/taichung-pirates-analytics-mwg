@@ -11,8 +11,8 @@
     "total_events": 87,
     "total_clips": 51,
     "linked_events": 39,
-    "error": 3,
-    "warning": 2,
+    "error": 1,
+    "warning": 1,
     "info": 3,
     "missing_clips": 0
   },
@@ -42,7 +42,7 @@
       "pipeline_hint": "檢查是否為同秒堆疊 (VLM / Scorebug 未區分相鄰打席) 或半局首投掛在首打席造成。"
     },
     {
-      "rule_id": "TIME_REVERSAL",
+      "rule_id": "HALF_SWITCH_TOO_SHORT",
       "severity": "error",
       "inning": 2,
       "half_side": "TOP",
@@ -52,9 +52,9 @@
         30597,
         30602
       ],
-      "title": "時間軸倒置異常",
-      "detail": "2局上 #01 (00:22) 早於較前事件 1局下 #05 (01:29) 達 67s。",
-      "pipeline_hint": "檢查 _sanitize_match_clips_monotonicity 與軌道 B/C 誤鎖相鄰相似姓名或幻覺句。"
+      "title": "跨半局換場間隔過短",
+      "detail": "1局下 #05 (01:29) 到 2局上 #01 (01:28) 僅相隔 -1s。",
+      "pipeline_hint": "軌道 A scorebug_half_start 常見於三出局當下計分板提前切換；若為 VLM/ASR，須加上跨半局攻守交換 >= 50s 約束。"
     },
     {
       "rule_id": "MISSING_PIRATE_CLIP",
@@ -68,32 +68,6 @@
       "pipeline_hint": "此類紀錄僅為官網文字未指名守備員（如跑者失誤或牽制），屬正常資訊標註。"
     },
     {
-      "rule_id": "RELIEVER_ENTRY_TOO_CLOSE",
-      "severity": "warning",
-      "inning": 4,
-      "half_side": "TOP",
-      "event_index": 6,
-      "clip_ids": [
-        30608
-      ],
-      "title": "中繼換投與前一事件間隔過短",
-      "detail": "4局上 #06 換投 (39:26) 距離上一事件 #01 (38:38) 僅 48s，不足以完成守備結束與換投熱身。",
-      "pipeline_hint": "軌道 A (scorebug_reliever_entry) 應設定相對前事件 >= 35~45s 的最小換投緩衝。"
-    },
-    {
-      "rule_id": "TIME_REVERSAL",
-      "severity": "error",
-      "inning": 4,
-      "half_side": "TOP",
-      "event_index": 8,
-      "clip_ids": [
-        30623
-      ],
-      "title": "時間軸倒置異常",
-      "detail": "4局上 #08 (39:07) 早於較前事件 4局上 #06 (39:26) 達 19s。",
-      "pipeline_hint": "檢查 _sanitize_match_clips_monotonicity 與軌道 B/C 誤鎖相鄰相似姓名或幻覺句。"
-    },
-    {
       "rule_id": "MISSING_PIRATE_CLIP",
       "severity": "info",
       "inning": 4,
@@ -103,27 +77,14 @@
       "title": "官網未載明守備員，無法歸戶片段",
       "detail": "4局上 #10（壘上跑者王〇煥因牽制失誤回本壘得分）未寫明實際守備位置，依保守原則不猜測歸戶。",
       "pipeline_hint": "此類紀錄僅為官網文字未指名守備員（如跑者失誤或牽制），屬正常資訊標註。"
-    },
-    {
-      "rule_id": "TIME_REVERSAL",
-      "severity": "error",
-      "inning": 5,
-      "half_side": "TOP",
-      "event_index": 10,
-      "clip_ids": [
-        30613
-      ],
-      "title": "時間軸倒置異常",
-      "detail": "5局上 #10 (1:02:26) 早於較前事件 5局上 #01 (1:02:43) 達 17s。",
-      "pipeline_hint": "檢查 _sanitize_match_clips_monotonicity 與軌道 B/C 誤鎖相鄰相似姓名或幻覺句。"
     }
   ],
   "missing_clip_keys": [],
   "pipeline_recommendations": [
     {
-      "track": "軌道 A / 中繼換投 (clips_scorebug.py)",
-      "issue": "中繼換投登板點緊貼前一守備／打席事件，忽略換投熱身與守位交替時間",
-      "suggestion": "計算 scorebug_reliever_entry 時，除計分板或打序變化外，應確保距離前一事件至少 >= 35~45s，並與換投後首位打者的首次 bs != '0-0' 球數變化對齊。"
+      "track": "軌道 A (clips_scorebug.py)",
+      "issue": "Scorebug 換局瞬間即切至下一半局，導致 scorebug_half_start 與首棒內插系統性早標",
+      "suggestion": "勿直接以計分板半局首幀 - 5s 當作開打時間；應在該半局尋找第一個好壞球變化點 (bs != '0-0') 作為實際首球錨點，且必須與上一半局最後事件或三出局點拉開至少 50~60s 攻守交替緩衝。"
     },
     {
       "track": "文字解析與守備歸戶 (match_events.py)",

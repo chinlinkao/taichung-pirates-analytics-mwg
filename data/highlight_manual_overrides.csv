@@ -1,3 +1,5 @@
 ﻿action,video_id,boxscore_url,label,note
 ignore,RllOnYPb3tk,,,舊版缺 manifest 且僅 40 PA，重跑取代
 ignore,Yng3jfYYjY8,,,舊版PA27起點晚4秒，重合併取代
+ignore,B5M3CU1ycos,,,舊版重複上傳，由 G143 正式版 6ALhKzFGZnw 取代
+ignore,Wy0sw13jAvA,,,舊版重複上傳，由 G057 正式版 Mr0QBvTqRUc 取代

@@ -771,6 +771,7 @@ def match_and_store_highlights(
     overrides = load_manual_overrides(Path(overrides_path))
 
     ignore_vids = {o["video_id"] for o in overrides if o["action"] == "ignore"}
+    active_vids = {vid for vid in videos_map.keys() if vid not in ignore_vids}
     unbind_pairs = {
         (o["video_id"], o["boxscore_url"])
         for o in overrides
@@ -785,8 +786,13 @@ def match_and_store_highlights(
         tier1_indexes = _build_tier1_indexes(conn, events)
 
         with conn:
-            # 1. 將註冊表中所有精華影片 upsert 至 highlight_videos
+            # 0. 先清空 match_highlights（解除外鍵參照，以便安全刪除 highlight_videos 舊／忽略孤兒列）
+            conn.execute("DELETE FROM match_highlights;")
+
+            # 1. 僅將非 ignore 影片 upsert 至 highlight_videos，並清除 DB 內舊／已忽略孤兒列
             for vid, v in videos_map.items():
+                if vid not in active_vids:
+                    continue
                 conn.execute(
                     """
                     INSERT INTO highlight_videos (
@@ -820,6 +826,16 @@ def match_and_store_highlights(
                         v.get("part_label"),
                         v.get("uploaded_at"),
                     ),
+                )
+
+            existing_hl_vids = [
+                str(r[0]) for r in conn.execute("SELECT video_id FROM highlight_videos;").fetchall()
+            ]
+            stale_hl_vids = [(vid,) for vid in existing_hl_vids if vid not in active_vids]
+            if stale_hl_vids:
+                conn.executemany(
+                    "DELETE FROM highlight_videos WHERE video_id = ?;",
+                    stale_hl_vids,
                 )
 
             videos_list = sorted(
@@ -892,8 +908,8 @@ def match_and_store_highlights(
             for ov in bind_overrides:
                 vid = ov["video_id"]
                 box_url = ov["boxscore_url"]
-                if vid not in videos_map:
-                    print(f"  [WARN] 精華人工覆寫 bind 找不到 video_id: {vid}")
+                if vid not in active_vids:
+                    print(f"  [WARN] 精華人工覆寫 bind 跳過不存在或已忽略之 video_id: {vid}")
                     continue
                 ev = events_by_key.get(box_url)
                 if ev is None:
@@ -918,9 +934,7 @@ def match_and_store_highlights(
                         rr["event"] = ev
                         rr["note"] = ov["note"] or "人工手動綁定"
 
-            # 2. 重建 match_highlights（嚴格隔離 match_videos 與 player_video_clips）
-            conn.execute("DELETE FROM match_highlights;")
-
+            # 2. 寫入重建之 match_highlights（嚴格隔離 match_videos 與 player_video_clips）
             total_links = 0
             matched_match_ids: set[int] = set()
             matched_video_ids: set[str] = set()
