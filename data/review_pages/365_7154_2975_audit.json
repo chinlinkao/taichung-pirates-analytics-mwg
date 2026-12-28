@@ -8,10 +8,10 @@
   "pirate_side": "home",
   "summary_counts": {
     "total_events": 66,
-    "total_clips": 36,
-    "linked_events": 33,
-    "error": 1,
-    "warning": 0,
+    "total_clips": 46,
+    "linked_events": 43,
+    "error": 5,
+    "warning": 1,
     "info": 1,
     "missing_clips": 0
   },
@@ -38,6 +38,71 @@
       ],
       "title": "時間軸倒置異常",
       "detail": "2局下 #02 (21:55) 早於較前事件 2局下 #01 (22:21) 達 26s。",
+      "pipeline_hint": "檢查 _sanitize_match_clips_monotonicity 與軌道 B/C 誤鎖相鄰相似姓名或幻覺句。"
+    },
+    {
+      "rule_id": "TIME_REVERSAL",
+      "severity": "error",
+      "inning": 2,
+      "half_side": "BOT",
+      "event_index": 4,
+      "clip_ids": [
+        30244
+      ],
+      "title": "時間軸倒置異常",
+      "detail": "2局下 #04 (23:37) 早於較前事件 2局下 #03 (25:12) 達 95s。",
+      "pipeline_hint": "檢查 _sanitize_match_clips_monotonicity 與軌道 B/C 誤鎖相鄰相似姓名或幻覺句。"
+    },
+    {
+      "rule_id": "TIME_REVERSAL",
+      "severity": "error",
+      "inning": 2,
+      "half_side": "BOT",
+      "event_index": 8,
+      "clip_ids": [
+        30219
+      ],
+      "title": "時間軸倒置異常",
+      "detail": "2局下 #08 (27:34) 早於較前事件 2局下 #07 (27:59) 達 25s。",
+      "pipeline_hint": "檢查 _sanitize_match_clips_monotonicity 與軌道 B/C 誤鎖相鄰相似姓名或幻覺句。"
+    },
+    {
+      "rule_id": "DUPLICATE_OR_STACKED_TIMESTAMP",
+      "severity": "warning",
+      "inning": 3,
+      "half_side": "BOT",
+      "event_index": 9,
+      "clip_ids": [
+        30242
+      ],
+      "title": "不同事件時間戳過近或堆疊",
+      "detail": "3局下 #09 (45:26) 與 #08 (45:21) 僅差 5s。",
+      "pipeline_hint": "檢查是否為同秒堆疊 (VLM / Scorebug 未區分相鄰打席) 或半局首投掛在首打席造成。"
+    },
+    {
+      "rule_id": "TIME_REVERSAL",
+      "severity": "error",
+      "inning": 4,
+      "half_side": "BOT",
+      "event_index": 11,
+      "clip_ids": [
+        30232
+      ],
+      "title": "時間軸倒置異常",
+      "detail": "4局下 #11 (1:09:42) 早於較前事件 4局下 #09 (1:16:01) 達 379s。",
+      "pipeline_hint": "檢查 _sanitize_match_clips_monotonicity 與軌道 B/C 誤鎖相鄰相似姓名或幻覺句。"
+    },
+    {
+      "rule_id": "TIME_REVERSAL",
+      "severity": "error",
+      "inning": 4,
+      "half_side": "BOT",
+      "event_index": 14,
+      "clip_ids": [
+        30240
+      ],
+      "title": "時間軸倒置異常",
+      "detail": "4局下 #14 (1:13:58) 早於較前事件 4局下 #13 (1:16:01) 達 123s。",
       "pipeline_hint": "檢查 _sanitize_match_clips_monotonicity 與軌道 B/C 誤鎖相鄰相似姓名或幻覺句。"
     }
   ],

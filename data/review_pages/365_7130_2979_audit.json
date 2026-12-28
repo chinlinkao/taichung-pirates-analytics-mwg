@@ -8,10 +8,10 @@
   "pirate_side": "away",
   "summary_counts": {
     "total_events": 65,
-    "total_clips": 48,
-    "linked_events": 38,
-    "error": 0,
-    "warning": 0,
+    "total_clips": 52,
+    "linked_events": 42,
+    "error": 1,
+    "warning": 2,
     "info": 3,
     "missing_clips": 0
   },
@@ -30,6 +30,19 @@
       "pipeline_hint": "前後事件皆由 gemini_manifest 直接鎖定，僅供資訊提示。"
     },
     {
+      "rule_id": "DUPLICATE_OR_STACKED_TIMESTAMP",
+      "severity": "warning",
+      "inning": 3,
+      "half_side": "TOP",
+      "event_index": 5,
+      "clip_ids": [
+        30040
+      ],
+      "title": "不同事件時間戳過近或堆疊",
+      "detail": "3局上 #05 (33:24) 與 #04 (33:23) 僅差 1s。",
+      "pipeline_hint": "檢查是否為同秒堆疊 (VLM / Scorebug 未區分相鄰打席) 或半局首投掛在首打席造成。"
+    },
+    {
       "rule_id": "MISSING_PIRATE_CLIP",
       "severity": "info",
       "inning": 3,
@@ -41,6 +54,19 @@
       "pipeline_hint": "此類紀錄僅為官網文字未指名守備員（如跑者失誤或牽制），屬正常資訊標註。"
     },
     {
+      "rule_id": "DUPLICATE_OR_STACKED_TIMESTAMP",
+      "severity": "warning",
+      "inning": 4,
+      "half_side": "TOP",
+      "event_index": 4,
+      "clip_ids": [
+        30057
+      ],
+      "title": "不同事件時間戳過近或堆疊",
+      "detail": "4局上 #04 (42:42) 與 #03 (42:50) 僅差 -8s。",
+      "pipeline_hint": "檢查是否為同秒堆疊 (VLM / Scorebug 未區分相鄰打席) 或半局首投掛在首打席造成。"
+    },
+    {
       "rule_id": "MISSING_PIRATE_CLIP",
       "severity": "info",
       "inning": 5,
@@ -50,6 +76,19 @@
       "title": "官網未載明守備員，無法歸戶片段",
       "detail": "5局下 #12（壘上跑者林〇廷在三壘遭到觸殺(牽制)出局）未寫明實際守備位置，依保守原則不猜測歸戶。",
       "pipeline_hint": "此類紀錄僅為官網文字未指名守備員（如跑者失誤或牽制），屬正常資訊標註。"
+    },
+    {
+      "rule_id": "TIME_REVERSAL",
+      "severity": "error",
+      "inning": 6,
+      "half_side": "TOP",
+      "event_index": 6,
+      "clip_ids": [
+        30058
+      ],
+      "title": "時間軸倒置異常",
+      "detail": "6局上 #06 (1:22:00) 早於較前事件 6局上 #04 (1:22:25) 達 25s。",
+      "pipeline_hint": "檢查 _sanitize_match_clips_monotonicity 與軌道 B/C 誤鎖相鄰相似姓名或幻覺句。"
     }
   ],
   "missing_clip_keys": [],

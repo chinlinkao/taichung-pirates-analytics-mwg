@@ -9,10 +9,10 @@
   "pirate_side": "home",
   "summary_counts": {
     "total_events": 108,
-    "total_clips": 58,
-    "linked_events": 51,
+    "total_clips": 61,
+    "linked_events": 54,
     "error": 1,
-    "warning": 1,
+    "warning": 3,
     "info": 0,
     "missing_clips": 0
   },
@@ -29,6 +29,32 @@
       ],
       "title": "不同事件時間戳過近或堆疊",
       "detail": "1局上 #04 (00:00) 與 #03 (00:00) 僅差 0s。",
+      "pipeline_hint": "檢查是否為同秒堆疊 (VLM / Scorebug 未區分相鄰打席) 或半局首投掛在首打席造成。"
+    },
+    {
+      "rule_id": "DUPLICATE_OR_STACKED_TIMESTAMP",
+      "severity": "warning",
+      "inning": 1,
+      "half_side": "BOT",
+      "event_index": 13,
+      "clip_ids": [
+        30680
+      ],
+      "title": "不同事件時間戳過近或堆疊",
+      "detail": "1局下 #13 (12:32) 與 #12 (12:27) 僅差 5s。",
+      "pipeline_hint": "檢查是否為同秒堆疊 (VLM / Scorebug 未區分相鄰打席) 或半局首投掛在首打席造成。"
+    },
+    {
+      "rule_id": "DUPLICATE_OR_STACKED_TIMESTAMP",
+      "severity": "warning",
+      "inning": 2,
+      "half_side": "BOT",
+      "event_index": 8,
+      "clip_ids": [
+        30674
+      ],
+      "title": "不同事件時間戳過近或堆疊",
+      "detail": "2局下 #08 (24:22) 與 #07 (24:20) 僅差 2s。",
       "pipeline_hint": "檢查是否為同秒堆疊 (VLM / Scorebug 未區分相鄰打席) 或半局首投掛在首打席造成。"
     },
     {

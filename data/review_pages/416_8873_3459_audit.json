@@ -8,10 +8,10 @@
   "pirate_side": "away",
   "summary_counts": {
     "total_events": 95,
-    "total_clips": 58,
-    "linked_events": 51,
+    "total_clips": 64,
+    "linked_events": 57,
     "error": 1,
-    "warning": 0,
+    "warning": 1,
     "info": 5,
     "missing_clips": 0
   },
@@ -83,6 +83,19 @@
       "title": "官網未載明守備員，無法歸戶片段",
       "detail": "3局下 #16（壘上跑者曾〇倫因守備失誤回本壘得分）未寫明實際守備位置，依保守原則不猜測歸戶。",
       "pipeline_hint": "此類紀錄僅為官網文字未指名守備員（如跑者失誤或牽制），屬正常資訊標註。"
+    },
+    {
+      "rule_id": "DUPLICATE_OR_STACKED_TIMESTAMP",
+      "severity": "warning",
+      "inning": 4,
+      "half_side": "TOP",
+      "event_index": 9,
+      "clip_ids": [
+        33924
+      ],
+      "title": "不同事件時間戳過近或堆疊",
+      "detail": "4局上 #09 (44:45) 與 #08 (44:42) 僅差 3s。",
+      "pipeline_hint": "檢查是否為同秒堆疊 (VLM / Scorebug 未區分相鄰打席) 或半局首投掛在首打席造成。"
     }
   ],
   "missing_clip_keys": [],

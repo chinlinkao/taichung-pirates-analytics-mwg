@@ -8,14 +8,40 @@
   "pirate_side": "away",
   "summary_counts": {
     "total_events": 91,
-    "total_clips": 27,
-    "linked_events": 25,
-    "error": 0,
-    "warning": 0,
+    "total_clips": 41,
+    "linked_events": 39,
+    "error": 1,
+    "warning": 3,
     "info": 1,
     "missing_clips": 0
   },
   "findings": [
+    {
+      "rule_id": "DUPLICATE_OR_STACKED_TIMESTAMP",
+      "severity": "warning",
+      "inning": 1,
+      "half_side": "TOP",
+      "event_index": 4,
+      "clip_ids": [
+        34990
+      ],
+      "title": "不同事件時間戳過近或堆疊",
+      "detail": "1局上 #04 (00:26) 與 #03 (00:21) 僅差 5s。",
+      "pipeline_hint": "檢查是否為同秒堆疊 (VLM / Scorebug 未區分相鄰打席) 或半局首投掛在首打席造成。"
+    },
+    {
+      "rule_id": "TIME_REVERSAL",
+      "severity": "error",
+      "inning": 1,
+      "half_side": "TOP",
+      "event_index": 7,
+      "clip_ids": [
+        34994
+      ],
+      "title": "時間軸倒置異常",
+      "detail": "1局上 #07 (00:49) 早於較前事件 1局上 #06 (01:16) 達 27s。",
+      "pipeline_hint": "檢查 _sanitize_match_clips_monotonicity 與軌道 B/C 誤鎖相鄰相似姓名或幻覺句。"
+    },
     {
       "rule_id": "MISSING_PIRATE_CLIP",
       "severity": "info",
@@ -26,6 +52,32 @@
       "title": "官網未載明守備員，無法歸戶片段",
       "detail": "2局下 #10（壘上跑者蕭〇軒在二壘遭到觸殺(牽制)出局）未寫明實際守備位置，依保守原則不猜測歸戶。",
       "pipeline_hint": "此類紀錄僅為官網文字未指名守備員（如跑者失誤或牽制），屬正常資訊標註。"
+    },
+    {
+      "rule_id": "DUPLICATE_OR_STACKED_TIMESTAMP",
+      "severity": "warning",
+      "inning": 3,
+      "half_side": "TOP",
+      "event_index": 6,
+      "clip_ids": [
+        162787
+      ],
+      "title": "不同事件時間戳過近或堆疊",
+      "detail": "3局上 #06 (51:57) 與 #05 (51:55) 僅差 2s。",
+      "pipeline_hint": "檢查是否為同秒堆疊 (VLM / Scorebug 未區分相鄰打席) 或半局首投掛在首打席造成。"
+    },
+    {
+      "rule_id": "DUPLICATE_OR_STACKED_TIMESTAMP",
+      "severity": "warning",
+      "inning": 3,
+      "half_side": "TOP",
+      "event_index": 7,
+      "clip_ids": [
+        35003
+      ],
+      "title": "不同事件時間戳過近或堆疊",
+      "detail": "3局上 #07 (52:00) 與 #06 (51:57) 僅差 3s。",
+      "pipeline_hint": "檢查是否為同秒堆疊 (VLM / Scorebug 未區分相鄰打席) 或半局首投掛在首打席造成。"
     }
   ],
   "missing_clip_keys": [],

@@ -8,14 +8,145 @@
   "pirate_side": "home",
   "summary_counts": {
     "total_events": 87,
-    "total_clips": 42,
-    "linked_events": 39,
-    "error": 0,
-    "warning": 0,
+    "total_clips": 63,
+    "linked_events": 60,
+    "error": 2,
+    "warning": 8,
     "info": 0,
     "missing_clips": 0
   },
-  "findings": [],
+  "findings": [
+    {
+      "rule_id": "TIME_REVERSAL",
+      "severity": "error",
+      "inning": 1,
+      "half_side": "BOT",
+      "event_index": 6,
+      "clip_ids": [
+        32534
+      ],
+      "title": "時間軸倒置異常",
+      "detail": "1局下 #06 (10:36) 早於較前事件 1局下 #04 (11:33) 達 57s。",
+      "pipeline_hint": "檢查 _sanitize_match_clips_monotonicity 與軌道 B/C 誤鎖相鄰相似姓名或幻覺句。"
+    },
+    {
+      "rule_id": "DUPLICATE_OR_STACKED_TIMESTAMP",
+      "severity": "warning",
+      "inning": 1,
+      "half_side": "BOT",
+      "event_index": 8,
+      "clip_ids": [
+        32538
+      ],
+      "title": "不同事件時間戳過近或堆疊",
+      "detail": "1局下 #08 (13:15) 與 #07 (13:06) 僅差 9s。",
+      "pipeline_hint": "檢查是否為同秒堆疊 (VLM / Scorebug 未區分相鄰打席) 或半局首投掛在首打席造成。"
+    },
+    {
+      "rule_id": "DUPLICATE_OR_STACKED_TIMESTAMP",
+      "severity": "warning",
+      "inning": 1,
+      "half_side": "BOT",
+      "event_index": 16,
+      "clip_ids": [
+        32551
+      ],
+      "title": "不同事件時間戳過近或堆疊",
+      "detail": "1局下 #16 (17:28) 與 #15 (17:27) 僅差 1s。",
+      "pipeline_hint": "檢查是否為同秒堆疊 (VLM / Scorebug 未區分相鄰打席) 或半局首投掛在首打席造成。"
+    },
+    {
+      "rule_id": "DUPLICATE_OR_STACKED_TIMESTAMP",
+      "severity": "warning",
+      "inning": 2,
+      "half_side": "BOT",
+      "event_index": 7,
+      "clip_ids": [
+        159825
+      ],
+      "title": "不同事件時間戳過近或堆疊",
+      "detail": "2局下 #07 (30:57) 與 #05 (30:56) 僅差 1s。",
+      "pipeline_hint": "檢查是否為同秒堆疊 (VLM / Scorebug 未區分相鄰打席) 或半局首投掛在首打席造成。"
+    },
+    {
+      "rule_id": "DUPLICATE_OR_STACKED_TIMESTAMP",
+      "severity": "warning",
+      "inning": 2,
+      "half_side": "BOT",
+      "event_index": 8,
+      "clip_ids": [
+        159826
+      ],
+      "title": "不同事件時間戳過近或堆疊",
+      "detail": "2局下 #08 (30:58) 與 #07 (30:57) 僅差 1s。",
+      "pipeline_hint": "檢查是否為同秒堆疊 (VLM / Scorebug 未區分相鄰打席) 或半局首投掛在首打席造成。"
+    },
+    {
+      "rule_id": "DUPLICATE_OR_STACKED_TIMESTAMP",
+      "severity": "warning",
+      "inning": 2,
+      "half_side": "BOT",
+      "event_index": 9,
+      "clip_ids": [
+        32539
+      ],
+      "title": "不同事件時間戳過近或堆疊",
+      "detail": "2局下 #09 (30:58) 與 #08 (30:58) 僅差 0s。",
+      "pipeline_hint": "檢查是否為同秒堆疊 (VLM / Scorebug 未區分相鄰打席) 或半局首投掛在首打席造成。"
+    },
+    {
+      "rule_id": "DUPLICATE_OR_STACKED_TIMESTAMP",
+      "severity": "warning",
+      "inning": 2,
+      "half_side": "BOT",
+      "event_index": 11,
+      "clip_ids": [
+        159791
+      ],
+      "title": "不同事件時間戳過近或堆疊",
+      "detail": "2局下 #11 (34:06) 與 #10 (34:04) 僅差 2s。",
+      "pipeline_hint": "檢查是否為同秒堆疊 (VLM / Scorebug 未區分相鄰打席) 或半局首投掛在首打席造成。"
+    },
+    {
+      "rule_id": "DUPLICATE_OR_STACKED_TIMESTAMP",
+      "severity": "warning",
+      "inning": 2,
+      "half_side": "BOT",
+      "event_index": 12,
+      "clip_ids": [
+        32541
+      ],
+      "title": "不同事件時間戳過近或堆疊",
+      "detail": "2局下 #12 (34:08) 與 #11 (34:06) 僅差 2s。",
+      "pipeline_hint": "檢查是否為同秒堆疊 (VLM / Scorebug 未區分相鄰打席) 或半局首投掛在首打席造成。"
+    },
+    {
+      "rule_id": "TIME_REVERSAL",
+      "severity": "error",
+      "inning": 2,
+      "half_side": "BOT",
+      "event_index": 20,
+      "clip_ids": [
+        32555
+      ],
+      "title": "時間軸倒置異常",
+      "detail": "2局下 #20 (37:55) 早於較前事件 2局下 #19 (38:50) 達 55s。",
+      "pipeline_hint": "檢查 _sanitize_match_clips_monotonicity 與軌道 B/C 誤鎖相鄰相似姓名或幻覺句。"
+    },
+    {
+      "rule_id": "DUPLICATE_OR_STACKED_TIMESTAMP",
+      "severity": "warning",
+      "inning": 3,
+      "half_side": "BOT",
+      "event_index": 19,
+      "clip_ids": [
+        32533
+      ],
+      "title": "不同事件時間戳過近或堆疊",
+      "detail": "3局下 #19 (1:12:19) 與 #18 (1:12:11) 僅差 8s。",
+      "pipeline_hint": "檢查是否為同秒堆疊 (VLM / Scorebug 未區分相鄰打席) 或半局首投掛在首打席造成。"
+    }
+  ],
   "missing_clip_keys": [],
   "pipeline_recommendations": []
 }

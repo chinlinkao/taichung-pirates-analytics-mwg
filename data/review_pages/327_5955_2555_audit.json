@@ -8,10 +8,10 @@
   "pirate_side": "away",
   "summary_counts": {
     "total_events": 84,
-    "total_clips": 41,
-    "linked_events": 38,
-    "error": 1,
-    "warning": 0,
+    "total_clips": 52,
+    "linked_events": 49,
+    "error": 2,
+    "warning": 2,
     "info": 6,
     "missing_clips": 0
   },
@@ -69,6 +69,32 @@
       "pipeline_hint": "檢查 match_events.py 傳向一壘刺殺參與規則之關鍵字匹配條件。"
     },
     {
+      "rule_id": "DUPLICATE_OR_STACKED_TIMESTAMP",
+      "severity": "warning",
+      "inning": 4,
+      "half_side": "TOP",
+      "event_index": 8,
+      "clip_ids": [
+        28940
+      ],
+      "title": "不同事件時間戳過近或堆疊",
+      "detail": "4局上 #08 (51:03) 與 #07 (51:00) 僅差 3s。",
+      "pipeline_hint": "檢查是否為同秒堆疊 (VLM / Scorebug 未區分相鄰打席) 或半局首投掛在首打席造成。"
+    },
+    {
+      "rule_id": "DUPLICATE_OR_STACKED_TIMESTAMP",
+      "severity": "warning",
+      "inning": 4,
+      "half_side": "TOP",
+      "event_index": 10,
+      "clip_ids": [
+        28943
+      ],
+      "title": "不同事件時間戳過近或堆疊",
+      "detail": "4局上 #10 (53:20) 與 #09 (53:19) 僅差 1s。",
+      "pipeline_hint": "檢查是否為同秒堆疊 (VLM / Scorebug 未區分相鄰打席) 或半局首投掛在首打席造成。"
+    },
+    {
       "rule_id": "MISSING_PIRATE_CLIP",
       "severity": "info",
       "inning": 4,
@@ -80,6 +106,19 @@
       "title": "傳一壘刺殺未同步產出一壘手接傳片段",
       "detail": "4局下 #04（黃〇霖打到投手方向的滾地球，投手接到傳給一壘手刺殺打者出局）已標記主要守備處理，但未同時產出 [一] 刺殺參與片段（與同場其餘傳一壘滾地標準不一致）。",
       "pipeline_hint": "檢查 match_events.py 傳向一壘刺殺參與規則之關鍵字匹配條件。"
+    },
+    {
+      "rule_id": "TIME_REVERSAL",
+      "severity": "error",
+      "inning": 5,
+      "half_side": "TOP",
+      "event_index": 9,
+      "clip_ids": [
+        28923
+      ],
+      "title": "時間軸倒置異常",
+      "detail": "5局上 #09 (1:13:16) 早於較前事件 5局上 #08 (1:13:59) 達 43s。",
+      "pipeline_hint": "檢查 _sanitize_match_clips_monotonicity 與軌道 B/C 誤鎖相鄰相似姓名或幻覺句。"
     },
     {
       "rule_id": "MISSING_PIRATE_CLIP",

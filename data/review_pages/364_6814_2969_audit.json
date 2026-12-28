@@ -8,14 +8,54 @@
   "pirate_side": "away",
   "summary_counts": {
     "total_events": 67,
-    "total_clips": 41,
-    "linked_events": 36,
-    "error": 0,
-    "warning": 0,
+    "total_clips": 55,
+    "linked_events": 50,
+    "error": 2,
+    "warning": 1,
     "info": 0,
     "missing_clips": 0
   },
-  "findings": [],
+  "findings": [
+    {
+      "rule_id": "TIME_REVERSAL",
+      "severity": "error",
+      "inning": 1,
+      "half_side": "TOP",
+      "event_index": 8,
+      "clip_ids": [
+        29617
+      ],
+      "title": "時間軸倒置異常",
+      "detail": "1局上 #08 (09:26) 早於較前事件 1局上 #07 (09:48) 達 22s。",
+      "pipeline_hint": "檢查 _sanitize_match_clips_monotonicity 與軌道 B/C 誤鎖相鄰相似姓名或幻覺句。"
+    },
+    {
+      "rule_id": "DUPLICATE_OR_STACKED_TIMESTAMP",
+      "severity": "warning",
+      "inning": 3,
+      "half_side": "TOP",
+      "event_index": 9,
+      "clip_ids": [
+        29623
+      ],
+      "title": "不同事件時間戳過近或堆疊",
+      "detail": "3局上 #09 (49:15) 與 #08 (49:14) 僅差 1s。",
+      "pipeline_hint": "檢查是否為同秒堆疊 (VLM / Scorebug 未區分相鄰打席) 或半局首投掛在首打席造成。"
+    },
+    {
+      "rule_id": "TIME_REVERSAL",
+      "severity": "error",
+      "inning": 4,
+      "half_side": "TOP",
+      "event_index": 5,
+      "clip_ids": [
+        29635
+      ],
+      "title": "時間軸倒置異常",
+      "detail": "4局上 #05 (58:18) 早於較前事件 4局上 #04 (59:47) 達 89s。",
+      "pipeline_hint": "檢查 _sanitize_match_clips_monotonicity 與軌道 B/C 誤鎖相鄰相似姓名或幻覺句。"
+    }
+  ],
   "missing_clip_keys": [],
   "pipeline_recommendations": []
 }

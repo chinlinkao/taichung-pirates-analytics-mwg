@@ -9,14 +9,53 @@
   "pirate_side": "away",
   "summary_counts": {
     "total_events": 57,
-    "total_clips": 26,
-    "linked_events": 24,
+    "total_clips": 32,
+    "linked_events": 30,
     "error": 0,
-    "warning": 0,
+    "warning": 6,
     "info": 4,
     "missing_clips": 2
   },
   "findings": [
+    {
+      "rule_id": "DUPLICATE_OR_STACKED_TIMESTAMP",
+      "severity": "warning",
+      "inning": 1,
+      "half_side": "TOP",
+      "event_index": 5,
+      "clip_ids": [
+        32150
+      ],
+      "title": "不同事件時間戳過近或堆疊",
+      "detail": "1局上 #05 (05:48) 與 #04 (05:45) 僅差 3s。",
+      "pipeline_hint": "檢查是否為同秒堆疊 (VLM / Scorebug 未區分相鄰打席) 或半局首投掛在首打席造成。"
+    },
+    {
+      "rule_id": "DUPLICATE_OR_STACKED_TIMESTAMP",
+      "severity": "warning",
+      "inning": 1,
+      "half_side": "TOP",
+      "event_index": 7,
+      "clip_ids": [
+        159269
+      ],
+      "title": "不同事件時間戳過近或堆疊",
+      "detail": "1局上 #07 (07:15) 與 #06 (07:11) 僅差 4s。",
+      "pipeline_hint": "檢查是否為同秒堆疊 (VLM / Scorebug 未區分相鄰打席) 或半局首投掛在首打席造成。"
+    },
+    {
+      "rule_id": "DUPLICATE_OR_STACKED_TIMESTAMP",
+      "severity": "warning",
+      "inning": 1,
+      "half_side": "TOP",
+      "event_index": 8,
+      "clip_ids": [
+        35570
+      ],
+      "title": "不同事件時間戳過近或堆疊",
+      "detail": "1局上 #08 (07:18) 與 #07 (07:15) 僅差 3s。",
+      "pipeline_hint": "檢查是否為同秒堆疊 (VLM / Scorebug 未區分相鄰打席) 或半局首投掛在首打席造成。"
+    },
     {
       "rule_id": "MISSING_PIRATE_CLIP",
       "severity": "info",
@@ -51,6 +90,19 @@
       "pipeline_hint": "局中換投移防未記補位人選時保留空白，避免誤歸戶他人數據。"
     },
     {
+      "rule_id": "DUPLICATE_OR_STACKED_TIMESTAMP",
+      "severity": "warning",
+      "inning": 2,
+      "half_side": "TOP",
+      "event_index": 5,
+      "clip_ids": [
+        32158
+      ],
+      "title": "不同事件時間戳過近或堆疊",
+      "detail": "2局上 #05 (05:32) 與 #04 (05:27) 僅差 5s。",
+      "pipeline_hint": "檢查是否為同秒堆疊 (VLM / Scorebug 未區分相鄰打席) 或半局首投掛在首打席造成。"
+    },
+    {
       "rule_id": "MISSING_PIRATE_CLIP",
       "severity": "info",
       "inning": 2,
@@ -60,6 +112,32 @@
       "title": "因換投移防官網未載明補位人選",
       "detail": "2局下 #06（張〇均擊出球造成三壘手接球失誤上壘）涉及守位 三，但先前換投移防後官網未載明補位球員，依保守原則不猜測歸戶。",
       "pipeline_hint": "局中換投移防未記補位人選時保留空白，避免誤歸戶他人數據。"
+    },
+    {
+      "rule_id": "DUPLICATE_OR_STACKED_TIMESTAMP",
+      "severity": "warning",
+      "inning": 4,
+      "half_side": "TOP",
+      "event_index": 4,
+      "clip_ids": [
+        159276
+      ],
+      "title": "不同事件時間戳過近或堆疊",
+      "detail": "4局上 #04 (45:07) 與 #03 (45:03) 僅差 4s。",
+      "pipeline_hint": "檢查是否為同秒堆疊 (VLM / Scorebug 未區分相鄰打席) 或半局首投掛在首打席造成。"
+    },
+    {
+      "rule_id": "DUPLICATE_OR_STACKED_TIMESTAMP",
+      "severity": "warning",
+      "inning": 4,
+      "half_side": "TOP",
+      "event_index": 5,
+      "clip_ids": [
+        32159
+      ],
+      "title": "不同事件時間戳過近或堆疊",
+      "detail": "4局上 #05 (45:12) 與 #04 (45:07) 僅差 5s。",
+      "pipeline_hint": "檢查是否為同秒堆疊 (VLM / Scorebug 未區分相鄰打席) 或半局首投掛在首打席造成。"
     }
   ],
   "missing_clip_keys": [

@@ -8,10 +8,10 @@
   "pirate_side": "home",
   "summary_counts": {
     "total_events": 93,
-    "total_clips": 35,
-    "linked_events": 32,
+    "total_clips": 45,
+    "linked_events": 42,
     "error": 1,
-    "warning": 1,
+    "warning": 2,
     "info": 3,
     "missing_clips": 2
   },
@@ -50,6 +50,19 @@
       "title": "中繼換投與前一事件間隔過短",
       "detail": "3局上 #05 換投 (52:01) 距離上一事件 #01 (51:34) 僅 27s，不足以完成守備結束與換投熱身。",
       "pipeline_hint": "軌道 A (scorebug_reliever_entry) 應設定相對前事件 >= 35~45s 的最小換投緩衝。"
+    },
+    {
+      "rule_id": "DUPLICATE_OR_STACKED_TIMESTAMP",
+      "severity": "warning",
+      "inning": 3,
+      "half_side": "BOT",
+      "event_index": 9,
+      "clip_ids": [
+        29545
+      ],
+      "title": "不同事件時間戳過近或堆疊",
+      "detail": "3局下 #09 (1:14:27) 與 #08 (1:14:26) 僅差 1s。",
+      "pipeline_hint": "檢查是否為同秒堆疊 (VLM / Scorebug 未區分相鄰打席) 或半局首投掛在首打席造成。"
     },
     {
       "rule_id": "MISSING_PIRATE_CLIP",

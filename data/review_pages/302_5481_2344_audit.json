@@ -8,10 +8,10 @@
   "pirate_side": "away",
   "summary_counts": {
     "total_events": 92,
-    "total_clips": 27,
-    "linked_events": 25,
-    "error": 0,
-    "warning": 0,
+    "total_clips": 38,
+    "linked_events": 36,
+    "error": 2,
+    "warning": 1,
     "info": 4,
     "missing_clips": 0
   },
@@ -39,6 +39,32 @@
       "pipeline_hint": "此類紀錄僅為官網文字未指名守備員（如跑者失誤或牽制），屬正常資訊標註。"
     },
     {
+      "rule_id": "TIME_REVERSAL",
+      "severity": "error",
+      "inning": 2,
+      "half_side": "TOP",
+      "event_index": 5,
+      "clip_ids": [
+        28711
+      ],
+      "title": "時間軸倒置異常",
+      "detail": "2局上 #05 (35:52) 早於較前事件 2局上 #04 (36:39) 達 47s。",
+      "pipeline_hint": "檢查 _sanitize_match_clips_monotonicity 與軌道 B/C 誤鎖相鄰相似姓名或幻覺句。"
+    },
+    {
+      "rule_id": "TIME_REVERSAL",
+      "severity": "error",
+      "inning": 2,
+      "half_side": "TOP",
+      "event_index": 11,
+      "clip_ids": [
+        28692
+      ],
+      "title": "時間軸倒置異常",
+      "detail": "2局上 #11 (43:43) 早於較前事件 2局上 #10 (44:14) 達 31s。",
+      "pipeline_hint": "檢查 _sanitize_match_clips_monotonicity 與軌道 B/C 誤鎖相鄰相似姓名或幻覺句。"
+    },
+    {
       "rule_id": "MISSING_PIRATE_CLIP",
       "severity": "info",
       "inning": 2,
@@ -59,6 +85,19 @@
       "title": "官網未載明守備員，無法歸戶片段",
       "detail": "2局下 #25（壘上跑者鄧〇恩因守備失誤回本壘得分）未寫明實際守備位置，依保守原則不猜測歸戶。",
       "pipeline_hint": "此類紀錄僅為官網文字未指名守備員（如跑者失誤或牽制），屬正常資訊標註。"
+    },
+    {
+      "rule_id": "DUPLICATE_OR_STACKED_TIMESTAMP",
+      "severity": "warning",
+      "inning": 3,
+      "half_side": "TOP",
+      "event_index": 8,
+      "clip_ids": [
+        28708
+      ],
+      "title": "不同事件時間戳過近或堆疊",
+      "detail": "3局上 #08 (1:27:11) 與 #07 (1:27:10) 僅差 1s。",
+      "pipeline_hint": "檢查是否為同秒堆疊 (VLM / Scorebug 未區分相鄰打席) 或半局首投掛在首打席造成。"
     }
   ],
   "missing_clip_keys": [],

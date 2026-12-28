@@ -8,14 +8,40 @@
   "pirate_side": "away",
   "summary_counts": {
     "total_events": 77,
-    "total_clips": 17,
-    "linked_events": 17,
+    "total_clips": 21,
+    "linked_events": 21,
     "error": 0,
-    "warning": 0,
+    "warning": 3,
     "info": 2,
     "missing_clips": 0
   },
   "findings": [
+    {
+      "rule_id": "DUPLICATE_OR_STACKED_TIMESTAMP",
+      "severity": "warning",
+      "inning": 1,
+      "half_side": "TOP",
+      "event_index": 4,
+      "clip_ids": [
+        29390
+      ],
+      "title": "不同事件時間戳過近或堆疊",
+      "detail": "1局上 #04 (03:12) 與 #03 (03:05) 僅差 7s。",
+      "pipeline_hint": "檢查是否為同秒堆疊 (VLM / Scorebug 未區分相鄰打席) 或半局首投掛在首打席造成。"
+    },
+    {
+      "rule_id": "DUPLICATE_OR_STACKED_TIMESTAMP",
+      "severity": "warning",
+      "inning": 1,
+      "half_side": "TOP",
+      "event_index": 6,
+      "clip_ids": [
+        29391
+      ],
+      "title": "不同事件時間戳過近或堆疊",
+      "detail": "1局上 #06 (04:46) 與 #05 (04:42) 僅差 4s。",
+      "pipeline_hint": "檢查是否為同秒堆疊 (VLM / Scorebug 未區分相鄰打席) 或半局首投掛在首打席造成。"
+    },
     {
       "rule_id": "MISSING_PIRATE_CLIP",
       "severity": "info",
@@ -26,6 +52,19 @@
       "title": "官網未載明守備員，無法歸戶片段",
       "detail": "1局下 #23（壘上跑者林〇鍇因牽制失誤回本壘得分）未寫明實際守備位置，依保守原則不猜測歸戶。",
       "pipeline_hint": "此類紀錄僅為官網文字未指名守備員（如跑者失誤或牽制），屬正常資訊標註。"
+    },
+    {
+      "rule_id": "DUPLICATE_OR_STACKED_TIMESTAMP",
+      "severity": "warning",
+      "inning": 2,
+      "half_side": "TOP",
+      "event_index": 7,
+      "clip_ids": [
+        29397
+      ],
+      "title": "不同事件時間戳過近或堆疊",
+      "detail": "2局上 #07 (33:10) 與 #06 (33:03) 僅差 7s。",
+      "pipeline_hint": "檢查是否為同秒堆疊 (VLM / Scorebug 未區分相鄰打席) 或半局首投掛在首打席造成。"
     },
     {
       "rule_id": "MISSING_PIRATE_CLIP",

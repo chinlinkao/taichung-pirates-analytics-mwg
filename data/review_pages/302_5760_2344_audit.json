@@ -9,8 +9,8 @@
   "pirate_side": "away",
   "summary_counts": {
     "total_events": 76,
-    "total_clips": 28,
-    "linked_events": 26,
+    "total_clips": 36,
+    "linked_events": 34,
     "error": 1,
     "warning": 2,
     "info": 3,

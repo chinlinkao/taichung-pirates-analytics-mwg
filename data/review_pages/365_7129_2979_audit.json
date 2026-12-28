@@ -8,10 +8,10 @@
   "pirate_side": "home",
   "summary_counts": {
     "total_events": 66,
-    "total_clips": 24,
-    "linked_events": 22,
-    "error": 0,
-    "warning": 0,
+    "total_clips": 28,
+    "linked_events": 26,
+    "error": 1,
+    "warning": 2,
     "info": 2,
     "missing_clips": 0
   },
@@ -28,6 +28,19 @@
       "pipeline_hint": "此類紀錄僅為官網文字未指名守備員（如跑者失誤或牽制），屬正常資訊標註。"
     },
     {
+      "rule_id": "TIME_REVERSAL",
+      "severity": "error",
+      "inning": 1,
+      "half_side": "BOT",
+      "event_index": 4,
+      "clip_ids": [
+        30014
+      ],
+      "title": "時間軸倒置異常",
+      "detail": "1局下 #04 (25:51) 早於較前事件 1局下 #03 (26:08) 達 17s。",
+      "pipeline_hint": "檢查 _sanitize_match_clips_monotonicity 與軌道 B/C 誤鎖相鄰相似姓名或幻覺句。"
+    },
+    {
       "rule_id": "MISSING_PIRATE_CLIP",
       "severity": "info",
       "inning": 2,
@@ -37,6 +50,32 @@
       "title": "官網未載明守備員，無法歸戶片段",
       "detail": "2局上 #06（壘上跑者郭〇逸因守備失誤上到三壘）未寫明實際守備位置，依保守原則不猜測歸戶。",
       "pipeline_hint": "此類紀錄僅為官網文字未指名守備員（如跑者失誤或牽制），屬正常資訊標註。"
+    },
+    {
+      "rule_id": "DUPLICATE_OR_STACKED_TIMESTAMP",
+      "severity": "warning",
+      "inning": 3,
+      "half_side": "BOT",
+      "event_index": 4,
+      "clip_ids": [
+        30015
+      ],
+      "title": "不同事件時間戳過近或堆疊",
+      "detail": "3局下 #04 (1:15:11) 與 #03 (1:15:06) 僅差 5s。",
+      "pipeline_hint": "檢查是否為同秒堆疊 (VLM / Scorebug 未區分相鄰打席) 或半局首投掛在首打席造成。"
+    },
+    {
+      "rule_id": "DUPLICATE_OR_STACKED_TIMESTAMP",
+      "severity": "warning",
+      "inning": 3,
+      "half_side": "BOT",
+      "event_index": 10,
+      "clip_ids": [
+        30023
+      ],
+      "title": "不同事件時間戳過近或堆疊",
+      "detail": "3局下 #10 (1:21:20) 與 #09 (1:21:19) 僅差 1s。",
+      "pipeline_hint": "檢查是否為同秒堆疊 (VLM / Scorebug 未區分相鄰打席) 或半局首投掛在首打席造成。"
     }
   ],
   "missing_clip_keys": [],

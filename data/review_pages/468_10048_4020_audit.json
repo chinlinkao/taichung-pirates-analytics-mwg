@@ -8,9 +8,9 @@
   "pirate_side": "home",
   "summary_counts": {
     "total_events": 80,
-    "total_clips": 39,
-    "linked_events": 33,
-    "error": 2,
+    "total_clips": 49,
+    "linked_events": 43,
+    "error": 3,
     "warning": 0,
     "info": 1,
     "missing_clips": 0
@@ -27,6 +27,19 @@
       ],
       "title": "時間軸倒置異常",
       "detail": "1局下 #02 (00:10) 早於較前事件 1局上 #03 (03:24) 達 194s。",
+      "pipeline_hint": "檢查 _sanitize_match_clips_monotonicity 與軌道 B/C 誤鎖相鄰相似姓名或幻覺句。"
+    },
+    {
+      "rule_id": "TIME_REVERSAL",
+      "severity": "error",
+      "inning": 2,
+      "half_side": "BOT",
+      "event_index": 6,
+      "clip_ids": [
+        54828
+      ],
+      "title": "時間軸倒置異常",
+      "detail": "2局下 #06 (36:31) 早於較前事件 2局下 #05 (36:53) 達 22s。",
       "pipeline_hint": "檢查 _sanitize_match_clips_monotonicity 與軌道 B/C 誤鎖相鄰相似姓名或幻覺句。"
     },
     {

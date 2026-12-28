@@ -8,14 +8,27 @@
   "pirate_side": "away",
   "summary_counts": {
     "total_events": 83,
-    "total_clips": 29,
-    "linked_events": 28,
-    "error": 0,
+    "total_clips": 33,
+    "linked_events": 32,
+    "error": 2,
     "warning": 0,
     "info": 8,
     "missing_clips": 2
   },
   "findings": [
+    {
+      "rule_id": "TIME_REVERSAL",
+      "severity": "error",
+      "inning": 1,
+      "half_side": "TOP",
+      "event_index": 7,
+      "clip_ids": [
+        29688
+      ],
+      "title": "時間軸倒置異常",
+      "detail": "1局上 #07 (10:55) 早於較前事件 1局上 #06 (11:32) 達 37s。",
+      "pipeline_hint": "檢查 _sanitize_match_clips_monotonicity 與軌道 B/C 誤鎖相鄰相似姓名或幻覺句。"
+    },
     {
       "rule_id": "MISSING_PIRATE_CLIP",
       "severity": "info",
@@ -103,6 +116,19 @@
       "title": "因換投移防官網未載明補位人選",
       "detail": "4局下 #05（壘上跑者陳〇琦在本壘遭到捕手觸殺出局）涉及守位 捕，但先前換投移防後官網未載明補位球員，依保守原則不猜測歸戶。",
       "pipeline_hint": "局中換投移防未記補位人選時保留空白，避免誤歸戶他人數據。"
+    },
+    {
+      "rule_id": "TIME_REVERSAL",
+      "severity": "error",
+      "inning": 5,
+      "half_side": "TOP",
+      "event_index": 6,
+      "clip_ids": [
+        29699
+      ],
+      "title": "時間軸倒置異常",
+      "detail": "5局上 #06 (1:27:14) 早於較前事件 5局上 #05 (1:28:53) 達 99s。",
+      "pipeline_hint": "檢查 _sanitize_match_clips_monotonicity 與軌道 B/C 誤鎖相鄰相似姓名或幻覺句。"
     }
   ],
   "missing_clip_keys": [

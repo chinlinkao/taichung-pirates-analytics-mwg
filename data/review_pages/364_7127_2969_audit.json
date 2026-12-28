@@ -8,14 +8,27 @@
   "pirate_side": "home",
   "summary_counts": {
     "total_events": 79,
-    "total_clips": 32,
-    "linked_events": 30,
-    "error": 1,
+    "total_clips": 39,
+    "linked_events": 37,
+    "error": 2,
     "warning": 0,
     "info": 2,
     "missing_clips": 0
   },
   "findings": [
+    {
+      "rule_id": "TIME_REVERSAL",
+      "severity": "error",
+      "inning": 1,
+      "half_side": "BOT",
+      "event_index": 5,
+      "clip_ids": [
+        156669
+      ],
+      "title": "時間軸倒置異常",
+      "detail": "1局下 #05 (20:43) 早於較前事件 1局下 #04 (21:14) 達 31s。",
+      "pipeline_hint": "檢查 _sanitize_match_clips_monotonicity 與軌道 B/C 誤鎖相鄰相似姓名或幻覺句。"
+    },
     {
       "rule_id": "RELIEVER_ENTRY_TOO_CLOSE",
       "severity": "error",

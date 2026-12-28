@@ -8,10 +8,10 @@
   "pirate_side": "home",
   "summary_counts": {
     "total_events": 90,
-    "total_clips": 66,
-    "linked_events": 56,
+    "total_clips": 72,
+    "linked_events": 62,
     "error": 0,
-    "warning": 0,
+    "warning": 5,
     "info": 3,
     "missing_clips": 0
   },
@@ -48,6 +48,71 @@
       "title": "官網未載明守備員，無法歸戶片段",
       "detail": "1局上 #13（壘上跑者林〇徹因守備失誤回本壘得分）未寫明實際守備位置，依保守原則不猜測歸戶。",
       "pipeline_hint": "此類紀錄僅為官網文字未指名守備員（如跑者失誤或牽制），屬正常資訊標註。"
+    },
+    {
+      "rule_id": "DUPLICATE_OR_STACKED_TIMESTAMP",
+      "severity": "warning",
+      "inning": 1,
+      "half_side": "BOT",
+      "event_index": 13,
+      "clip_ids": [
+        31804
+      ],
+      "title": "不同事件時間戳過近或堆疊",
+      "detail": "1局下 #13 (14:26) 與 #12 (14:25) 僅差 1s。",
+      "pipeline_hint": "檢查是否為同秒堆疊 (VLM / Scorebug 未區分相鄰打席) 或半局首投掛在首打席造成。"
+    },
+    {
+      "rule_id": "DUPLICATE_OR_STACKED_TIMESTAMP",
+      "severity": "warning",
+      "inning": 3,
+      "half_side": "BOT",
+      "event_index": 5,
+      "clip_ids": [
+        158793
+      ],
+      "title": "不同事件時間戳過近或堆疊",
+      "detail": "3局下 #05 (43:52) 與 #04 (43:50) 僅差 2s。",
+      "pipeline_hint": "檢查是否為同秒堆疊 (VLM / Scorebug 未區分相鄰打席) 或半局首投掛在首打席造成。"
+    },
+    {
+      "rule_id": "DUPLICATE_OR_STACKED_TIMESTAMP",
+      "severity": "warning",
+      "inning": 3,
+      "half_side": "BOT",
+      "event_index": 6,
+      "clip_ids": [
+        158794
+      ],
+      "title": "不同事件時間戳過近或堆疊",
+      "detail": "3局下 #06 (43:52) 與 #05 (43:52) 僅差 0s。",
+      "pipeline_hint": "檢查是否為同秒堆疊 (VLM / Scorebug 未區分相鄰打席) 或半局首投掛在首打席造成。"
+    },
+    {
+      "rule_id": "DUPLICATE_OR_STACKED_TIMESTAMP",
+      "severity": "warning",
+      "inning": 3,
+      "half_side": "BOT",
+      "event_index": 7,
+      "clip_ids": [
+        31787
+      ],
+      "title": "不同事件時間戳過近或堆疊",
+      "detail": "3局下 #07 (43:57) 與 #06 (43:52) 僅差 5s。",
+      "pipeline_hint": "檢查是否為同秒堆疊 (VLM / Scorebug 未區分相鄰打席) 或半局首投掛在首打席造成。"
+    },
+    {
+      "rule_id": "DUPLICATE_OR_STACKED_TIMESTAMP",
+      "severity": "warning",
+      "inning": 3,
+      "half_side": "BOT",
+      "event_index": 12,
+      "clip_ids": [
+        31806
+      ],
+      "title": "不同事件時間戳過近或堆疊",
+      "detail": "3局下 #12 (45:42) 與 #11 (45:40) 僅差 2s。",
+      "pipeline_hint": "檢查是否為同秒堆疊 (VLM / Scorebug 未區分相鄰打席) 或半局首投掛在首打席造成。"
     }
   ],
   "missing_clip_keys": [],

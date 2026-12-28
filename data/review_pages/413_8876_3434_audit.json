@@ -8,10 +8,10 @@
   "pirate_side": "away",
   "summary_counts": {
     "total_events": 79,
-    "total_clips": 26,
-    "linked_events": 24,
+    "total_clips": 40,
+    "linked_events": 38,
     "error": 0,
-    "warning": 5,
+    "warning": 16,
     "info": 2,
     "missing_clips": 0
   },
@@ -34,12 +34,51 @@
       "severity": "warning",
       "inning": 1,
       "half_side": "TOP",
+      "event_index": 4,
+      "clip_ids": [
+        161583
+      ],
+      "title": "不同事件時間戳過近或堆疊",
+      "detail": "1局上 #04 (00:00) 與 #03 (00:00) 僅差 0s。",
+      "pipeline_hint": "檢查是否為同秒堆疊 (VLM / Scorebug 未區分相鄰打席) 或半局首投掛在首打席造成。"
+    },
+    {
+      "rule_id": "DUPLICATE_OR_STACKED_TIMESTAMP",
+      "severity": "warning",
+      "inning": 1,
+      "half_side": "TOP",
+      "event_index": 5,
+      "clip_ids": [
+        161584
+      ],
+      "title": "不同事件時間戳過近或堆疊",
+      "detail": "1局上 #05 (00:00) 與 #04 (00:00) 僅差 0s。",
+      "pipeline_hint": "檢查是否為同秒堆疊 (VLM / Scorebug 未區分相鄰打席) 或半局首投掛在首打席造成。"
+    },
+    {
+      "rule_id": "DUPLICATE_OR_STACKED_TIMESTAMP",
+      "severity": "warning",
+      "inning": 1,
+      "half_side": "TOP",
       "event_index": 6,
       "clip_ids": [
         34063
       ],
       "title": "不同事件時間戳過近或堆疊",
-      "detail": "1局上 #06 (00:00) 與 #03 (00:00) 僅差 0s。",
+      "detail": "1局上 #06 (00:00) 與 #05 (00:00) 僅差 0s。",
+      "pipeline_hint": "檢查是否為同秒堆疊 (VLM / Scorebug 未區分相鄰打席) 或半局首投掛在首打席造成。"
+    },
+    {
+      "rule_id": "DUPLICATE_OR_STACKED_TIMESTAMP",
+      "severity": "warning",
+      "inning": 1,
+      "half_side": "TOP",
+      "event_index": 7,
+      "clip_ids": [
+        161590
+      ],
+      "title": "不同事件時間戳過近或堆疊",
+      "detail": "1局上 #07 (00:00) 與 #06 (00:00) 僅差 0s。",
       "pipeline_hint": "檢查是否為同秒堆疊 (VLM / Scorebug 未區分相鄰打席) 或半局首投掛在首打席造成。"
     },
     {
@@ -52,7 +91,20 @@
         34067
       ],
       "title": "不同事件時間戳過近或堆疊",
-      "detail": "1局上 #08 (00:00) 與 #06 (00:00) 僅差 0s。",
+      "detail": "1局上 #08 (00:00) 與 #07 (00:00) 僅差 0s。",
+      "pipeline_hint": "檢查是否為同秒堆疊 (VLM / Scorebug 未區分相鄰打席) 或半局首投掛在首打席造成。"
+    },
+    {
+      "rule_id": "DUPLICATE_OR_STACKED_TIMESTAMP",
+      "severity": "warning",
+      "inning": 1,
+      "half_side": "TOP",
+      "event_index": 9,
+      "clip_ids": [
+        161594
+      ],
+      "title": "不同事件時間戳過近或堆疊",
+      "detail": "1局上 #09 (00:00) 與 #08 (00:00) 僅差 0s。",
       "pipeline_hint": "檢查是否為同秒堆疊 (VLM / Scorebug 未區分相鄰打席) 或半局首投掛在首打席造成。"
     },
     {
@@ -65,11 +117,50 @@
         34069
       ],
       "title": "不同事件時間戳過近或堆疊",
-      "detail": "1局上 #10 (00:00) 與 #08 (00:00) 僅差 0s。",
+      "detail": "1局上 #10 (00:00) 與 #09 (00:00) 僅差 0s。",
       "pipeline_hint": "檢查是否為同秒堆疊 (VLM / Scorebug 未區分相鄰打席) 或半局首投掛在首打席造成。"
     },
     {
-      "rule_id": "MULTI_EVENT_COMPRESSION",
+      "rule_id": "DUPLICATE_OR_STACKED_TIMESTAMP",
+      "severity": "warning",
+      "inning": 1,
+      "half_side": "TOP",
+      "event_index": 11,
+      "clip_ids": [
+        161591
+      ],
+      "title": "不同事件時間戳過近或堆疊",
+      "detail": "1局上 #11 (00:00) 與 #10 (00:00) 僅差 0s。",
+      "pipeline_hint": "檢查是否為同秒堆疊 (VLM / Scorebug 未區分相鄰打席) 或半局首投掛在首打席造成。"
+    },
+    {
+      "rule_id": "DUPLICATE_OR_STACKED_TIMESTAMP",
+      "severity": "warning",
+      "inning": 1,
+      "half_side": "TOP",
+      "event_index": 12,
+      "clip_ids": [
+        161595
+      ],
+      "title": "不同事件時間戳過近或堆疊",
+      "detail": "1局上 #12 (00:00) 與 #11 (00:00) 僅差 0s。",
+      "pipeline_hint": "檢查是否為同秒堆疊 (VLM / Scorebug 未區分相鄰打席) 或半局首投掛在首打席造成。"
+    },
+    {
+      "rule_id": "DUPLICATE_OR_STACKED_TIMESTAMP",
+      "severity": "warning",
+      "inning": 1,
+      "half_side": "TOP",
+      "event_index": 13,
+      "clip_ids": [
+        161598
+      ],
+      "title": "不同事件時間戳過近或堆疊",
+      "detail": "1局上 #13 (00:00) 與 #12 (00:00) 僅差 0s。",
+      "pipeline_hint": "檢查是否為同秒堆疊 (VLM / Scorebug 未區分相鄰打席) 或半局首投掛在首打席造成。"
+    },
+    {
+      "rule_id": "DUPLICATE_OR_STACKED_TIMESTAMP",
       "severity": "warning",
       "inning": 1,
       "half_side": "TOP",
@@ -77,9 +168,61 @@
       "clip_ids": [
         34071
       ],
-      "title": "跨多個跑壘事件時間過緊",
-      "detail": "1局上 #10 (00:00) 到 #14 (00:00) 間隔 3 個跑壘事件卻僅差 0s。",
-      "pipeline_hint": "建議複核跑壘推進／暴投／得分之間的實際時間跨度。"
+      "title": "不同事件時間戳過近或堆疊",
+      "detail": "1局上 #14 (00:00) 與 #13 (00:00) 僅差 0s。",
+      "pipeline_hint": "檢查是否為同秒堆疊 (VLM / Scorebug 未區分相鄰打席) 或半局首投掛在首打席造成。"
+    },
+    {
+      "rule_id": "DUPLICATE_OR_STACKED_TIMESTAMP",
+      "severity": "warning",
+      "inning": 1,
+      "half_side": "TOP",
+      "event_index": 16,
+      "clip_ids": [
+        161605
+      ],
+      "title": "不同事件時間戳過近或堆疊",
+      "detail": "1局上 #16 (00:35) 與 #15 (00:34) 僅差 1s。",
+      "pipeline_hint": "檢查是否為同秒堆疊 (VLM / Scorebug 未區分相鄰打席) 或半局首投掛在首打席造成。"
+    },
+    {
+      "rule_id": "DUPLICATE_OR_STACKED_TIMESTAMP",
+      "severity": "warning",
+      "inning": 1,
+      "half_side": "TOP",
+      "event_index": 18,
+      "clip_ids": [
+        34076
+      ],
+      "title": "不同事件時間戳過近或堆疊",
+      "detail": "1局上 #18 (00:36) 與 #16 (00:35) 僅差 1s。",
+      "pipeline_hint": "檢查是否為同秒堆疊 (VLM / Scorebug 未區分相鄰打席) 或半局首投掛在首打席造成。"
+    },
+    {
+      "rule_id": "DUPLICATE_OR_STACKED_TIMESTAMP",
+      "severity": "warning",
+      "inning": 1,
+      "half_side": "TOP",
+      "event_index": 20,
+      "clip_ids": [
+        34077
+      ],
+      "title": "不同事件時間戳過近或堆疊",
+      "detail": "1局上 #20 (02:27) 與 #19 (02:22) 僅差 5s。",
+      "pipeline_hint": "檢查是否為同秒堆疊 (VLM / Scorebug 未區分相鄰打席) 或半局首投掛在首打席造成。"
+    },
+    {
+      "rule_id": "DUPLICATE_OR_STACKED_TIMESTAMP",
+      "severity": "warning",
+      "inning": 1,
+      "half_side": "TOP",
+      "event_index": 28,
+      "clip_ids": [
+        34060
+      ],
+      "title": "不同事件時間戳過近或堆疊",
+      "detail": "1局上 #28 (07:05) 與 #26 (06:56) 僅差 9s。",
+      "pipeline_hint": "檢查是否為同秒堆疊 (VLM / Scorebug 未區分相鄰打席) 或半局首投掛在首打席造成。"
     },
     {
       "rule_id": "MISSING_PIRATE_CLIP",
@@ -106,11 +249,6 @@
   ],
   "missing_clip_keys": [],
   "pipeline_recommendations": [
-    {
-      "track": "軌道 C (clips_vlm_fallback.py)",
-      "issue": "Scorebug 缺漏半局的 VLM 定位未強制檢查跨多打席最小物理耗時",
-      "suggestion": "在 VLM 後處理與 DP 路徑約束中，若兩筆鎖定事件之間隔了 k 個未鎖定打席，強制要求時間差 >= (k + 1) * 25s，避免相鄰數個事件被壓縮在同一格九宮格時間窗內。"
-    },
     {
       "track": "文字解析與守備歸戶 (match_events.py)",
       "issue": "局中換投／守備異動後未追蹤最新守位，且部分傳一壘刺殺未統一產生一壘手接傳參與片段",

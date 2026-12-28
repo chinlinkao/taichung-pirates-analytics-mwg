@@ -8,14 +8,40 @@
   "pirate_side": "away",
   "summary_counts": {
     "total_events": 91,
-    "total_clips": 36,
-    "linked_events": 34,
+    "total_clips": 39,
+    "linked_events": 37,
     "error": 2,
-    "warning": 0,
+    "warning": 3,
     "info": 7,
     "missing_clips": 0
   },
   "findings": [
+    {
+      "rule_id": "DUPLICATE_OR_STACKED_TIMESTAMP",
+      "severity": "warning",
+      "inning": 1,
+      "half_side": "TOP",
+      "event_index": 4,
+      "clip_ids": [
+        29289
+      ],
+      "title": "不同事件時間戳過近或堆疊",
+      "detail": "1局上 #04 (01:23) 與 #03 (01:16) 僅差 7s。",
+      "pipeline_hint": "檢查是否為同秒堆疊 (VLM / Scorebug 未區分相鄰打席) 或半局首投掛在首打席造成。"
+    },
+    {
+      "rule_id": "DUPLICATE_OR_STACKED_TIMESTAMP",
+      "severity": "warning",
+      "inning": 1,
+      "half_side": "TOP",
+      "event_index": 7,
+      "clip_ids": [
+        29294
+      ],
+      "title": "不同事件時間戳過近或堆疊",
+      "detail": "1局上 #07 (03:50) 與 #06 (03:46) 僅差 4s。",
+      "pipeline_hint": "檢查是否為同秒堆疊 (VLM / Scorebug 未區分相鄰打席) 或半局首投掛在首打席造成。"
+    },
     {
       "rule_id": "MISSING_PIRATE_CLIP",
       "severity": "info",
@@ -88,6 +114,19 @@
       "title": "傳一壘刺殺未同步產出一壘手接傳片段",
       "detail": "2局下 #21（曾〇羲打擊成內野滾地球，二壘手接到後傳給一壘手刺殺打者出局）已標記主要守備處理，但未同時產出 [一] 刺殺參與片段（與同場其餘傳一壘滾地標準不一致）。",
       "pipeline_hint": "檢查 match_events.py 傳向一壘刺殺參與規則之關鍵字匹配條件。"
+    },
+    {
+      "rule_id": "DUPLICATE_OR_STACKED_TIMESTAMP",
+      "severity": "warning",
+      "inning": 3,
+      "half_side": "TOP",
+      "event_index": 6,
+      "clip_ids": [
+        29299
+      ],
+      "title": "不同事件時間戳過近或堆疊",
+      "detail": "3局上 #06 (36:32) 與 #05 (36:36) 僅差 -4s。",
+      "pipeline_hint": "檢查是否為同秒堆疊 (VLM / Scorebug 未區分相鄰打席) 或半局首投掛在首打席造成。"
     },
     {
       "rule_id": "MISSING_PIRATE_CLIP",

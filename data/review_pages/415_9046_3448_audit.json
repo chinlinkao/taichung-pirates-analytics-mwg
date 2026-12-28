@@ -8,14 +8,27 @@
   "pirate_side": "away",
   "summary_counts": {
     "total_events": 82,
-    "total_clips": 36,
-    "linked_events": 34,
-    "error": 3,
+    "total_clips": 45,
+    "linked_events": 43,
+    "error": 4,
     "warning": 1,
     "info": 1,
     "missing_clips": 1
   },
   "findings": [
+    {
+      "rule_id": "TIME_REVERSAL",
+      "severity": "error",
+      "inning": 1,
+      "half_side": "TOP",
+      "event_index": 6,
+      "clip_ids": [
+        34536
+      ],
+      "title": "時間軸倒置異常",
+      "detail": "1局上 #06 (02:10) 早於較前事件 1局上 #05 (03:26) 達 76s。",
+      "pipeline_hint": "檢查 _sanitize_match_clips_monotonicity 與軌道 B/C 誤鎖相鄰相似姓名或幻覺句。"
+    },
     {
       "rule_id": "MISSING_PIRATE_CLIP",
       "severity": "info",

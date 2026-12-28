@@ -8,9 +8,9 @@
   "pirate_side": "away",
   "summary_counts": {
     "total_events": 61,
-    "total_clips": 26,
-    "linked_events": 24,
-    "error": 0,
+    "total_clips": 31,
+    "linked_events": 29,
+    "error": 1,
     "warning": 0,
     "info": 2,
     "missing_clips": 0
@@ -37,6 +37,19 @@
       "title": "官網未載明守備員，無法歸戶片段",
       "detail": "2局下 #10（壘上跑者吳〇綸因守備失誤上到二壘）未寫明實際守備位置，依保守原則不猜測歸戶。",
       "pipeline_hint": "此類紀錄僅為官網文字未指名守備員（如跑者失誤或牽制），屬正常資訊標註。"
+    },
+    {
+      "rule_id": "TIME_REVERSAL",
+      "severity": "error",
+      "inning": 3,
+      "half_side": "TOP",
+      "event_index": 11,
+      "clip_ids": [
+        33829
+      ],
+      "title": "時間軸倒置異常",
+      "detail": "3局上 #11 (1:20:37) 早於較前事件 3局上 #10 (1:21:17) 達 40s。",
+      "pipeline_hint": "檢查 _sanitize_match_clips_monotonicity 與軌道 B/C 誤鎖相鄰相似姓名或幻覺句。"
     }
   ],
   "missing_clip_keys": [],

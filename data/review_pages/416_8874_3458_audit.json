@@ -8,10 +8,10 @@
   "pirate_side": "home",
   "summary_counts": {
     "total_events": 95,
-    "total_clips": 44,
-    "linked_events": 41,
+    "total_clips": 48,
+    "linked_events": 45,
     "error": 1,
-    "warning": 0,
+    "warning": 1,
     "info": 4,
     "missing_clips": 0
   },
@@ -61,6 +61,19 @@
       "title": "跨多打席事件時間嚴重壓縮",
       "detail": "3局上 #10 (36:43) 到 #13 (37:22) 中間隔了 1 個完整打席與 1 個跑壘/其他事件，但時間僅差 39s。",
       "pipeline_hint": "軌道 C (VLM) 或軌道 A 內插未加入跨打席物理耗時下限 (skipped_pa + 1) * 25s。"
+    },
+    {
+      "rule_id": "DUPLICATE_OR_STACKED_TIMESTAMP",
+      "severity": "warning",
+      "inning": 3,
+      "half_side": "BOT",
+      "event_index": 14,
+      "clip_ids": [
+        161476
+      ],
+      "title": "不同事件時間戳過近或堆疊",
+      "detail": "3局下 #14 (45:09) 與 #13 (45:06) 僅差 3s。",
+      "pipeline_hint": "檢查是否為同秒堆疊 (VLM / Scorebug 未區分相鄰打席) 或半局首投掛在首打席造成。"
     },
     {
       "rule_id": "MISSING_PIRATE_CLIP",

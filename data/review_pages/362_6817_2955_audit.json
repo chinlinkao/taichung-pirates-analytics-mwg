@@ -8,10 +8,10 @@
   "pirate_side": "home",
   "summary_counts": {
     "total_events": 65,
-    "total_clips": 38,
-    "linked_events": 33,
-    "error": 1,
-    "warning": 0,
+    "total_clips": 50,
+    "linked_events": 45,
+    "error": 2,
+    "warning": 3,
     "info": 0,
     "missing_clips": 0
   },
@@ -28,6 +28,58 @@
       "title": "跨多打席事件時間嚴重壓縮",
       "detail": "1局上 #01 (00:00) 到 #05 (00:08) 中間隔了 2 個完整打席與 1 個跑壘/其他事件，但時間僅差 8s。",
       "pipeline_hint": "軌道 C (VLM) 或軌道 A 內插未加入跨打席物理耗時下限 (skipped_pa + 1) * 25s。"
+    },
+    {
+      "rule_id": "DUPLICATE_OR_STACKED_TIMESTAMP",
+      "severity": "warning",
+      "inning": 2,
+      "half_side": "BOT",
+      "event_index": 17,
+      "clip_ids": [
+        29647
+      ],
+      "title": "不同事件時間戳過近或堆疊",
+      "detail": "2局下 #17 (33:50) 與 #16 (33:55) 僅差 -5s。",
+      "pipeline_hint": "檢查是否為同秒堆疊 (VLM / Scorebug 未區分相鄰打席) 或半局首投掛在首打席造成。"
+    },
+    {
+      "rule_id": "DUPLICATE_OR_STACKED_TIMESTAMP",
+      "severity": "warning",
+      "inning": 2,
+      "half_side": "BOT",
+      "event_index": 22,
+      "clip_ids": [
+        29661
+      ],
+      "title": "不同事件時間戳過近或堆疊",
+      "detail": "2局下 #22 (36:53) 與 #21 (36:46) 僅差 7s。",
+      "pipeline_hint": "檢查是否為同秒堆疊 (VLM / Scorebug 未區分相鄰打席) 或半局首投掛在首打席造成。"
+    },
+    {
+      "rule_id": "DUPLICATE_OR_STACKED_TIMESTAMP",
+      "severity": "warning",
+      "inning": 3,
+      "half_side": "BOT",
+      "event_index": 6,
+      "clip_ids": [
+        29642
+      ],
+      "title": "不同事件時間戳過近或堆疊",
+      "detail": "3局下 #06 (53:10) 與 #05 (53:13) 僅差 -3s。",
+      "pipeline_hint": "檢查是否為同秒堆疊 (VLM / Scorebug 未區分相鄰打席) 或半局首投掛在首打席造成。"
+    },
+    {
+      "rule_id": "TIME_REVERSAL",
+      "severity": "error",
+      "inning": 4,
+      "half_side": "BOT",
+      "event_index": 7,
+      "clip_ids": [
+        29665
+      ],
+      "title": "時間軸倒置異常",
+      "detail": "4局下 #07 (1:13:10) 早於較前事件 4局下 #06 (1:13:57) 達 47s。",
+      "pipeline_hint": "檢查 _sanitize_match_clips_monotonicity 與軌道 B/C 誤鎖相鄰相似姓名或幻覺句。"
     }
   ],
   "missing_clip_keys": [],

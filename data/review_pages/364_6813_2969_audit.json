@@ -8,10 +8,10 @@
   "pirate_side": "home",
   "summary_counts": {
     "total_events": 84,
-    "total_clips": 39,
-    "linked_events": 32,
-    "error": 1,
-    "warning": 3,
+    "total_clips": 57,
+    "linked_events": 50,
+    "error": 5,
+    "warning": 4,
     "info": 0,
     "missing_clips": 1
   },
@@ -60,6 +60,45 @@
       "pipeline_hint": "檢查 _sanitize_match_clips_monotonicity 與軌道 B/C 誤鎖相鄰相似姓名或幻覺句。"
     },
     {
+      "rule_id": "TIME_REVERSAL",
+      "severity": "error",
+      "inning": 2,
+      "half_side": "BOT",
+      "event_index": 5,
+      "clip_ids": [
+        29598
+      ],
+      "title": "時間軸倒置異常",
+      "detail": "2局下 #05 (19:36) 早於較前事件 2局下 #04 (20:26) 達 50s。",
+      "pipeline_hint": "檢查 _sanitize_match_clips_monotonicity 與軌道 B/C 誤鎖相鄰相似姓名或幻覺句。"
+    },
+    {
+      "rule_id": "DUPLICATE_OR_STACKED_TIMESTAMP",
+      "severity": "warning",
+      "inning": 2,
+      "half_side": "BOT",
+      "event_index": 9,
+      "clip_ids": [
+        29570
+      ],
+      "title": "不同事件時間戳過近或堆疊",
+      "detail": "2局下 #09 (23:06) 與 #08 (23:03) 僅差 3s。",
+      "pipeline_hint": "檢查是否為同秒堆疊 (VLM / Scorebug 未區分相鄰打席) 或半局首投掛在首打席造成。"
+    },
+    {
+      "rule_id": "TIME_REVERSAL",
+      "severity": "error",
+      "inning": 2,
+      "half_side": "BOT",
+      "event_index": 18,
+      "clip_ids": [
+        29584
+      ],
+      "title": "時間軸倒置異常",
+      "detail": "2局下 #18 (26:17) 早於較前事件 2局下 #17 (27:40) 達 83s。",
+      "pipeline_hint": "檢查 _sanitize_match_clips_monotonicity 與軌道 B/C 誤鎖相鄰相似姓名或幻覺句。"
+    },
+    {
       "rule_id": "MISSING_PIRATE_CLIP",
       "severity": "warning",
       "inning": 3,
@@ -69,6 +108,32 @@
       "title": "海盜守備動作缺少影片片段",
       "detail": "3局上 #15 含明確海盜守備處理（壘上跑者謝〇禾在本壘遭到投手觸殺出局），但資料庫無對應 fielding 片段。",
       "pipeline_hint": "檢查 match_events.py 是否漏抓守位關鍵字或守備員歸戶異常。"
+    },
+    {
+      "rule_id": "TIME_REVERSAL",
+      "severity": "error",
+      "inning": 3,
+      "half_side": "BOT",
+      "event_index": 13,
+      "clip_ids": [
+        29599
+      ],
+      "title": "時間軸倒置異常",
+      "detail": "3局下 #13 (52:42) 早於較前事件 3局下 #12 (53:34) 達 52s。",
+      "pipeline_hint": "檢查 _sanitize_match_clips_monotonicity 與軌道 B/C 誤鎖相鄰相似姓名或幻覺句。"
+    },
+    {
+      "rule_id": "TIME_REVERSAL",
+      "severity": "error",
+      "inning": 4,
+      "half_side": "BOT",
+      "event_index": 8,
+      "clip_ids": [
+        29601
+      ],
+      "title": "時間軸倒置異常",
+      "detail": "4局下 #08 (1:07:46) 早於較前事件 4局下 #07 (1:09:54) 達 128s。",
+      "pipeline_hint": "檢查 _sanitize_match_clips_monotonicity 與軌道 B/C 誤鎖相鄰相似姓名或幻覺句。"
     }
   ],
   "missing_clip_keys": [

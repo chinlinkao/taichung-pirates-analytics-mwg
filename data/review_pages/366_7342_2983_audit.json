@@ -8,14 +8,40 @@
   "pirate_side": "away",
   "summary_counts": {
     "total_events": 84,
-    "total_clips": 42,
-    "linked_events": 38,
+    "total_clips": 50,
+    "linked_events": 46,
     "error": 0,
-    "warning": 0,
+    "warning": 6,
     "info": 3,
     "missing_clips": 0
   },
   "findings": [
+    {
+      "rule_id": "DUPLICATE_OR_STACKED_TIMESTAMP",
+      "severity": "warning",
+      "inning": 1,
+      "half_side": "TOP",
+      "event_index": 8,
+      "clip_ids": [
+        31058
+      ],
+      "title": "不同事件時間戳過近或堆疊",
+      "detail": "1局上 #08 (04:12) 與 #07 (04:11) 僅差 1s。",
+      "pipeline_hint": "檢查是否為同秒堆疊 (VLM / Scorebug 未區分相鄰打席) 或半局首投掛在首打席造成。"
+    },
+    {
+      "rule_id": "DUPLICATE_OR_STACKED_TIMESTAMP",
+      "severity": "warning",
+      "inning": 1,
+      "half_side": "TOP",
+      "event_index": 13,
+      "clip_ids": [
+        31068
+      ],
+      "title": "不同事件時間戳過近或堆疊",
+      "detail": "1局上 #13 (06:28) 與 #12 (06:25) 僅差 3s。",
+      "pipeline_hint": "檢查是否為同秒堆疊 (VLM / Scorebug 未區分相鄰打席) 或半局首投掛在首打席造成。"
+    },
     {
       "rule_id": "MISSING_PIRATE_CLIP",
       "severity": "info",
@@ -37,6 +63,58 @@
       "title": "官網未載明守備員，無法歸戶片段",
       "detail": "1局下 #15（壘上跑者蔡〇辰因守備失誤上到二壘）未寫明實際守備位置，依保守原則不猜測歸戶。",
       "pipeline_hint": "此類紀錄僅為官網文字未指名守備員（如跑者失誤或牽制），屬正常資訊標註。"
+    },
+    {
+      "rule_id": "DUPLICATE_OR_STACKED_TIMESTAMP",
+      "severity": "warning",
+      "inning": 3,
+      "half_side": "TOP",
+      "event_index": 4,
+      "clip_ids": [
+        157948
+      ],
+      "title": "不同事件時間戳過近或堆疊",
+      "detail": "3局上 #04 (36:17) 與 #03 (36:15) 僅差 2s。",
+      "pipeline_hint": "檢查是否為同秒堆疊 (VLM / Scorebug 未區分相鄰打席) 或半局首投掛在首打席造成。"
+    },
+    {
+      "rule_id": "DUPLICATE_OR_STACKED_TIMESTAMP",
+      "severity": "warning",
+      "inning": 3,
+      "half_side": "TOP",
+      "event_index": 5,
+      "clip_ids": [
+        31053
+      ],
+      "title": "不同事件時間戳過近或堆疊",
+      "detail": "3局上 #05 (36:20) 與 #04 (36:17) 僅差 3s。",
+      "pipeline_hint": "檢查是否為同秒堆疊 (VLM / Scorebug 未區分相鄰打席) 或半局首投掛在首打席造成。"
+    },
+    {
+      "rule_id": "DUPLICATE_OR_STACKED_TIMESTAMP",
+      "severity": "warning",
+      "inning": 3,
+      "half_side": "TOP",
+      "event_index": 9,
+      "clip_ids": [
+        31060
+      ],
+      "title": "不同事件時間戳過近或堆疊",
+      "detail": "3局上 #09 (37:42) 與 #08 (37:37) 僅差 5s。",
+      "pipeline_hint": "檢查是否為同秒堆疊 (VLM / Scorebug 未區分相鄰打席) 或半局首投掛在首打席造成。"
+    },
+    {
+      "rule_id": "DUPLICATE_OR_STACKED_TIMESTAMP",
+      "severity": "warning",
+      "inning": 3,
+      "half_side": "TOP",
+      "event_index": 14,
+      "clip_ids": [
+        31070
+      ],
+      "title": "不同事件時間戳過近或堆疊",
+      "detail": "3局上 #14 (39:25) 與 #13 (39:21) 僅差 4s。",
+      "pipeline_hint": "檢查是否為同秒堆疊 (VLM / Scorebug 未區分相鄰打席) 或半局首投掛在首打席造成。"
     },
     {
       "rule_id": "MISSING_PIRATE_CLIP",

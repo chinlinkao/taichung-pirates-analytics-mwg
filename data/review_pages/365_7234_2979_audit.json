@@ -8,14 +8,27 @@
   "pirate_side": "away",
   "summary_counts": {
     "total_events": 66,
-    "total_clips": 34,
-    "linked_events": 32,
+    "total_clips": 38,
+    "linked_events": 36,
     "error": 0,
-    "warning": 0,
+    "warning": 1,
     "info": 2,
     "missing_clips": 0
   },
   "findings": [
+    {
+      "rule_id": "DUPLICATE_OR_STACKED_TIMESTAMP",
+      "severity": "warning",
+      "inning": 1,
+      "half_side": "TOP",
+      "event_index": 7,
+      "clip_ids": [
+        30733
+      ],
+      "title": "不同事件時間戳過近或堆疊",
+      "detail": "1局上 #07 (06:00) 與 #06 (05:55) 僅差 5s。",
+      "pipeline_hint": "檢查是否為同秒堆疊 (VLM / Scorebug 未區分相鄰打席) 或半局首投掛在首打席造成。"
+    },
     {
       "rule_id": "MISSING_PIRATE_CLIP",
       "severity": "info",

@@ -8,14 +8,66 @@
   "pirate_side": "away",
   "summary_counts": {
     "total_events": 87,
-    "total_clips": 50,
-    "linked_events": 43,
+    "total_clips": 57,
+    "linked_events": 50,
     "error": 1,
-    "warning": 0,
+    "warning": 4,
     "info": 3,
     "missing_clips": 0
   },
   "findings": [
+    {
+      "rule_id": "DUPLICATE_OR_STACKED_TIMESTAMP",
+      "severity": "warning",
+      "inning": 1,
+      "half_side": "TOP",
+      "event_index": 6,
+      "clip_ids": [
+        34779
+      ],
+      "title": "不同事件時間戳過近或堆疊",
+      "detail": "1局上 #06 (04:30) 與 #05 (04:24) 僅差 6s。",
+      "pipeline_hint": "檢查是否為同秒堆疊 (VLM / Scorebug 未區分相鄰打席) 或半局首投掛在首打席造成。"
+    },
+    {
+      "rule_id": "DUPLICATE_OR_STACKED_TIMESTAMP",
+      "severity": "warning",
+      "inning": 1,
+      "half_side": "TOP",
+      "event_index": 9,
+      "clip_ids": [
+        34786
+      ],
+      "title": "不同事件時間戳過近或堆疊",
+      "detail": "1局上 #09 (05:12) 與 #08 (05:06) 僅差 6s。",
+      "pipeline_hint": "檢查是否為同秒堆疊 (VLM / Scorebug 未區分相鄰打席) 或半局首投掛在首打席造成。"
+    },
+    {
+      "rule_id": "DUPLICATE_OR_STACKED_TIMESTAMP",
+      "severity": "warning",
+      "inning": 2,
+      "half_side": "TOP",
+      "event_index": 4,
+      "clip_ids": [
+        34770
+      ],
+      "title": "不同事件時間戳過近或堆疊",
+      "detail": "2局上 #04 (19:52) 與 #03 (19:47) 僅差 5s。",
+      "pipeline_hint": "檢查是否為同秒堆疊 (VLM / Scorebug 未區分相鄰打席) 或半局首投掛在首打席造成。"
+    },
+    {
+      "rule_id": "DUPLICATE_OR_STACKED_TIMESTAMP",
+      "severity": "warning",
+      "inning": 2,
+      "half_side": "TOP",
+      "event_index": 13,
+      "clip_ids": [
+        34797
+      ],
+      "title": "不同事件時間戳過近或堆疊",
+      "detail": "2局上 #13 (23:55) 與 #12 (23:46) 僅差 9s。",
+      "pipeline_hint": "檢查是否為同秒堆疊 (VLM / Scorebug 未區分相鄰打席) 或半局首投掛在首打席造成。"
+    },
     {
       "rule_id": "MULTI_EVENT_COMPRESSION",
       "severity": "error",

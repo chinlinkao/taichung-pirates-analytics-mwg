@@ -8,14 +8,53 @@
   "pirate_side": "away",
   "summary_counts": {
     "total_events": 90,
-    "total_clips": 55,
-    "linked_events": 51,
+    "total_clips": 61,
+    "linked_events": 57,
     "error": 0,
-    "warning": 3,
+    "warning": 8,
     "info": 3,
     "missing_clips": 2
   },
   "findings": [
+    {
+      "rule_id": "DUPLICATE_OR_STACKED_TIMESTAMP",
+      "severity": "warning",
+      "inning": 1,
+      "half_side": "TOP",
+      "event_index": 8,
+      "clip_ids": [
+        31847
+      ],
+      "title": "不同事件時間戳過近或堆疊",
+      "detail": "1局上 #08 (03:28) 與 #07 (03:21) 僅差 7s。",
+      "pipeline_hint": "檢查是否為同秒堆疊 (VLM / Scorebug 未區分相鄰打席) 或半局首投掛在首打席造成。"
+    },
+    {
+      "rule_id": "DUPLICATE_OR_STACKED_TIMESTAMP",
+      "severity": "warning",
+      "inning": 1,
+      "half_side": "TOP",
+      "event_index": 10,
+      "clip_ids": [
+        31849
+      ],
+      "title": "不同事件時間戳過近或堆疊",
+      "detail": "1局上 #10 (04:12) 與 #09 (04:12) 僅差 0s。",
+      "pipeline_hint": "檢查是否為同秒堆疊 (VLM / Scorebug 未區分相鄰打席) 或半局首投掛在首打席造成。"
+    },
+    {
+      "rule_id": "DUPLICATE_OR_STACKED_TIMESTAMP",
+      "severity": "warning",
+      "inning": 1,
+      "half_side": "TOP",
+      "event_index": 14,
+      "clip_ids": [
+        31861
+      ],
+      "title": "不同事件時間戳過近或堆疊",
+      "detail": "1局上 #14 (06:48) 與 #13 (06:44) 僅差 4s。",
+      "pipeline_hint": "檢查是否為同秒堆疊 (VLM / Scorebug 未區分相鄰打席) 或半局首投掛在首打席造成。"
+    },
     {
       "rule_id": "MISSING_PIRATE_CLIP",
       "severity": "info",
@@ -39,6 +78,19 @@
       "pipeline_hint": "檢查 match_events.py 是否漏抓守位關鍵字或守備員歸戶異常。"
     },
     {
+      "rule_id": "DUPLICATE_OR_STACKED_TIMESTAMP",
+      "severity": "warning",
+      "inning": 2,
+      "half_side": "TOP",
+      "event_index": 12,
+      "clip_ids": [
+        31858
+      ],
+      "title": "不同事件時間戳過近或堆疊",
+      "detail": "2局上 #12 (23:44) 與 #11 (23:39) 僅差 5s。",
+      "pipeline_hint": "檢查是否為同秒堆疊 (VLM / Scorebug 未區分相鄰打席) 或半局首投掛在首打席造成。"
+    },
+    {
       "rule_id": "HALF_SWITCH_TOO_SHORT",
       "severity": "warning",
       "inning": 3,
@@ -50,6 +102,19 @@
       "title": "跨半局換場間隔偏緊",
       "detail": "2局下 #14 (32:39) 到 3局上 #01 (33:45) 相隔 66s（低於 70s）。",
       "pipeline_hint": "建議點擊確認是否包含完整攻守交換與半局開打首球。"
+    },
+    {
+      "rule_id": "DUPLICATE_OR_STACKED_TIMESTAMP",
+      "severity": "warning",
+      "inning": 3,
+      "half_side": "TOP",
+      "event_index": 4,
+      "clip_ids": [
+        31828
+      ],
+      "title": "不同事件時間戳過近或堆疊",
+      "detail": "3局上 #04 (34:52) 與 #03 (34:50) 僅差 2s。",
+      "pipeline_hint": "檢查是否為同秒堆疊 (VLM / Scorebug 未區分相鄰打席) 或半局首投掛在首打席造成。"
     },
     {
       "rule_id": "MISSING_PIRATE_CLIP",

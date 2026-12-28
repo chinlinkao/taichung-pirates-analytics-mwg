@@ -8,10 +8,10 @@
   "pirate_side": "home",
   "summary_counts": {
     "total_events": 77,
-    "total_clips": 27,
-    "linked_events": 27,
+    "total_clips": 38,
+    "linked_events": 38,
     "error": 0,
-    "warning": 0,
+    "warning": 1,
     "info": 3,
     "missing_clips": 2
   },
@@ -50,6 +50,19 @@
       "title": "因換投移防官網未載明補位人選",
       "detail": "3局上 #13（謝〇恩打擊到內野的滾地球，三壘手接到後傳向一壘刺殺打者出局）涉及守位 一/三，但先前換投移防後官網未載明補位球員，依保守原則不猜測歸戶。",
       "pipeline_hint": "局中換投移防未記補位人選時保留空白，避免誤歸戶他人數據。"
+    },
+    {
+      "rule_id": "DUPLICATE_OR_STACKED_TIMESTAMP",
+      "severity": "warning",
+      "inning": 3,
+      "half_side": "BOT",
+      "event_index": 4,
+      "clip_ids": [
+        32172
+      ],
+      "title": "不同事件時間戳過近或堆疊",
+      "detail": "3局下 #04 (1:13:04) 與 #03 (1:12:57) 僅差 7s。",
+      "pipeline_hint": "檢查是否為同秒堆疊 (VLM / Scorebug 未區分相鄰打席) 或半局首投掛在首打席造成。"
     }
   ],
   "missing_clip_keys": [

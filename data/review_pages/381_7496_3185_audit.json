@@ -8,10 +8,10 @@
   "pirate_side": "away",
   "summary_counts": {
     "total_events": 218,
-    "total_clips": 117,
-    "linked_events": 106,
+    "total_clips": 124,
+    "linked_events": 113,
     "error": 0,
-    "warning": 1,
+    "warning": 4,
     "info": 5,
     "missing_clips": 1
   },
@@ -81,6 +81,45 @@
       "title": "官網未載明守備員，無法歸戶片段",
       "detail": "3局下 #10（壘上跑者鄭〇嘉因守備失誤回本壘得分）未寫明實際守備位置，依保守原則不猜測歸戶。",
       "pipeline_hint": "此類紀錄僅為官網文字未指名守備員（如跑者失誤或牽制），屬正常資訊標註。"
+    },
+    {
+      "rule_id": "DUPLICATE_OR_STACKED_TIMESTAMP",
+      "severity": "warning",
+      "inning": 4,
+      "half_side": "TOP",
+      "event_index": 11,
+      "clip_ids": [
+        31461
+      ],
+      "title": "不同事件時間戳過近或堆疊",
+      "detail": "4局上 #11 (57:44) 與 #10 (57:41) 僅差 3s。",
+      "pipeline_hint": "檢查是否為同秒堆疊 (VLM / Scorebug 未區分相鄰打席) 或半局首投掛在首打席造成。"
+    },
+    {
+      "rule_id": "DUPLICATE_OR_STACKED_TIMESTAMP",
+      "severity": "warning",
+      "inning": 5,
+      "half_side": "TOP",
+      "event_index": 16,
+      "clip_ids": [
+        31453
+      ],
+      "title": "不同事件時間戳過近或堆疊",
+      "detail": "5局上 #16 (1:15:19) 與 #15 (1:15:15) 僅差 4s。",
+      "pipeline_hint": "檢查是否為同秒堆疊 (VLM / Scorebug 未區分相鄰打席) 或半局首投掛在首打席造成。"
+    },
+    {
+      "rule_id": "DUPLICATE_OR_STACKED_TIMESTAMP",
+      "severity": "warning",
+      "inning": 7,
+      "half_side": "TOP",
+      "event_index": 9,
+      "clip_ids": [
+        31393
+      ],
+      "title": "不同事件時間戳過近或堆疊",
+      "detail": "7局上 #09 (1:49:24) 與 #08 (1:49:17) 僅差 7s。",
+      "pipeline_hint": "檢查是否為同秒堆疊 (VLM / Scorebug 未區分相鄰打席) 或半局首投掛在首打席造成。"
     }
   ],
   "missing_clip_keys": [

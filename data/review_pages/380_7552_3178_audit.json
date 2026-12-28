@@ -8,9 +8,9 @@
   "pirate_side": "home",
   "summary_counts": {
     "total_events": 64,
-    "total_clips": 44,
-    "linked_events": 39,
-    "error": 0,
+    "total_clips": 46,
+    "linked_events": 41,
+    "error": 1,
     "warning": 0,
     "info": 1,
     "missing_clips": 0
@@ -26,6 +26,19 @@
       "title": "官網未載明守備員，無法歸戶片段",
       "detail": "1局上 #12（壘上跑者林〇廷因守備失誤回本壘得分）未寫明實際守備位置，依保守原則不猜測歸戶。",
       "pipeline_hint": "此類紀錄僅為官網文字未指名守備員（如跑者失誤或牽制），屬正常資訊標註。"
+    },
+    {
+      "rule_id": "TIME_REVERSAL",
+      "severity": "error",
+      "inning": 5,
+      "half_side": "BOT",
+      "event_index": 6,
+      "clip_ids": [
+        31574
+      ],
+      "title": "時間軸倒置異常",
+      "detail": "5局下 #06 (1:19:48) 早於較前事件 5局下 #05 (1:20:25) 達 37s。",
+      "pipeline_hint": "檢查 _sanitize_match_clips_monotonicity 與軌道 B/C 誤鎖相鄰相似姓名或幻覺句。"
     }
   ],
   "missing_clip_keys": [],

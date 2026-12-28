@@ -8,14 +8,79 @@
   "pirate_side": "away",
   "summary_counts": {
     "total_events": 79,
-    "total_clips": 25,
-    "linked_events": 25,
-    "error": 0,
-    "warning": 0,
+    "total_clips": 33,
+    "linked_events": 33,
+    "error": 3,
+    "warning": 2,
     "info": 3,
     "missing_clips": 2
   },
   "findings": [
+    {
+      "rule_id": "TIME_REVERSAL",
+      "severity": "error",
+      "inning": 1,
+      "half_side": "TOP",
+      "event_index": 7,
+      "clip_ids": [
+        32268
+      ],
+      "title": "時間軸倒置異常",
+      "detail": "1局上 #07 (05:02) 早於較前事件 1局上 #06 (05:19) 達 17s。",
+      "pipeline_hint": "檢查 _sanitize_match_clips_monotonicity 與軌道 B/C 誤鎖相鄰相似姓名或幻覺句。"
+    },
+    {
+      "rule_id": "TIME_REVERSAL",
+      "severity": "error",
+      "inning": 2,
+      "half_side": "TOP",
+      "event_index": 11,
+      "clip_ids": [
+        32264
+      ],
+      "title": "時間軸倒置異常",
+      "detail": "2局上 #11 (23:48) 早於較前事件 2局上 #10 (24:34) 達 46s。",
+      "pipeline_hint": "檢查 _sanitize_match_clips_monotonicity 與軌道 B/C 誤鎖相鄰相似姓名或幻覺句。"
+    },
+    {
+      "rule_id": "DUPLICATE_OR_STACKED_TIMESTAMP",
+      "severity": "warning",
+      "inning": 2,
+      "half_side": "TOP",
+      "event_index": 13,
+      "clip_ids": [
+        32266
+      ],
+      "title": "不同事件時間戳過近或堆疊",
+      "detail": "2局上 #13 (26:03) 與 #12 (25:56) 僅差 7s。",
+      "pipeline_hint": "檢查是否為同秒堆疊 (VLM / Scorebug 未區分相鄰打席) 或半局首投掛在首打席造成。"
+    },
+    {
+      "rule_id": "DUPLICATE_OR_STACKED_TIMESTAMP",
+      "severity": "warning",
+      "inning": 2,
+      "half_side": "TOP",
+      "event_index": 17,
+      "clip_ids": [
+        32269
+      ],
+      "title": "不同事件時間戳過近或堆疊",
+      "detail": "2局上 #17 (26:46) 與 #16 (26:42) 僅差 4s。",
+      "pipeline_hint": "檢查是否為同秒堆疊 (VLM / Scorebug 未區分相鄰打席) 或半局首投掛在首打席造成。"
+    },
+    {
+      "rule_id": "TIME_REVERSAL",
+      "severity": "error",
+      "inning": 3,
+      "half_side": "TOP",
+      "event_index": 7,
+      "clip_ids": [
+        32281
+      ],
+      "title": "時間軸倒置異常",
+      "detail": "3局上 #07 (48:32) 早於較前事件 3局上 #06 (49:28) 達 56s。",
+      "pipeline_hint": "檢查 _sanitize_match_clips_monotonicity 與軌道 B/C 誤鎖相鄰相似姓名或幻覺句。"
+    },
     {
       "rule_id": "MISSING_PIRATE_CLIP",
       "severity": "info",
