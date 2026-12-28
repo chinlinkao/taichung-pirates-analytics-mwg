@@ -1,8 +1,8 @@
 # 台中小海盜棒球數據庫 — 系統架構與資料流程總覽 (ARCHITECTURE.md)
 
-> **更新日期**：2026-12-25  
+> **更新日期**：2026-12-29  
 > **專案根目錄**：`c:\Users\chinl\OneDrive\文件\就是棒MWG`  
-> **配套文件**：完整檔案清單與行數統計請參閱 [PROJECT_FILES.md](PROJECT_FILES.md)；開發規範與強制驗證閘道請參閱 [AGENTS.md](AGENTS.md)；精華自動上傳設定請參閱 [docs/HIGHLIGHTS_AUTO_UPLOAD_SETUP.md](docs/HIGHLIGHTS_AUTO_UPLOAD_SETUP.md)；新賽事自動入列 Google Sheet 與 Gemini 精華自動化設定請參閱 [docs/GEMINI_HIGHLIGHTS_AUTOMATION_SETUP.md](docs/GEMINI_HIGHLIGHTS_AUTOMATION_SETUP.md) 與 [IMPLEMENTATION_PLAN_GEMINI_HIGHLIGHTS_AUTOMATION.md](IMPLEMENTATION_PLAN_GEMINI_HIGHLIGHTS_AUTOMATION.md)；已上傳精華重切與覆蓋標準作業程序請參閱 [docs/HIGHLIGHTS_RECLIP_SOP.md](docs/HIGHLIGHTS_RECLIP_SOP.md)；Player Reel（Phase 5 / Phase 3）、雲端剪輯發布、秒數微調與隊友自助方案請參閱 [IMPLEMENTATION_PLAN_PLAYER_REEL.md](IMPLEMENTATION_PLAN_PLAYER_REEL.md)、[IMPLEMENTATION_PLAN_CLOUD_REEL_PUBLISH.md](IMPLEMENTATION_PLAN_CLOUD_REEL_PUBLISH.md)、[IMPLEMENTATION_PLAN_REEL_TRIM_LITE.md](IMPLEMENTATION_PLAN_REEL_TRIM_LITE.md)、[IMPLEMENTATION_PLAN_TEAMMATE_REEL_OPTIONS.md](IMPLEMENTATION_PLAN_TEAMMATE_REEL_OPTIONS.md) 與 [phase_5_v3_1_statcast_player_reel_spec.md](phase_5_v3_1_statcast_player_reel_spec.md)。
+> **配套文件**：完整檔案清單與行數統計請參閱 [PROJECT_FILES.md](PROJECT_FILES.md)；開發規範與強制驗證閘道請參閱 [AGENTS.md](AGENTS.md)；精華自動上傳設定請參閱 [docs/HIGHLIGHTS_AUTO_UPLOAD_SETUP.md](docs/HIGHLIGHTS_AUTO_UPLOAD_SETUP.md)；新賽事自動入列 Google Sheet 與 Gemini 精華自動化設定請參閱 [docs/GEMINI_HIGHLIGHTS_AUTOMATION_SETUP.md](docs/GEMINI_HIGHLIGHTS_AUTOMATION_SETUP.md) 與 [IMPLEMENTATION_PLAN_GEMINI_HIGHLIGHTS_AUTOMATION.md](IMPLEMENTATION_PLAN_GEMINI_HIGHLIGHTS_AUTOMATION.md)；已上傳精華重切與覆蓋標準作業程序請參閱 [docs/HIGHLIGHTS_RECLIP_SOP.md](docs/HIGHLIGHTS_RECLIP_SOP.md)；跑壘片段分類與三季合輯打包計畫請參閱 [IMPLEMENTATION_PLAN_BASERUNNING_CLIPS.md](IMPLEMENTATION_PLAN_BASERUNNING_CLIPS.md)；Player Reel（Phase 5 / Phase 3）、雲端剪輯發布、秒數微調與隊友自助方案請參閱 [IMPLEMENTATION_PLAN_PLAYER_REEL.md](IMPLEMENTATION_PLAN_PLAYER_REEL.md)、[IMPLEMENTATION_PLAN_CLOUD_REEL_PUBLISH.md](IMPLEMENTATION_PLAN_CLOUD_REEL_PUBLISH.md)、[IMPLEMENTATION_PLAN_REEL_TRIM_LITE.md](IMPLEMENTATION_PLAN_REEL_TRIM_LITE.md)、[IMPLEMENTATION_PLAN_TEAMMATE_REEL_OPTIONS.md](IMPLEMENTATION_PLAN_TEAMMATE_REEL_OPTIONS.md) 與 [phase_5_v3_1_statcast_player_reel_spec.md](phase_5_v3_1_statcast_player_reel_spec.md)。
 
 本文件以系統架構與端到端資料流視角，完整記錄「台中小海盜棒球數據庫」的**六大子系統**、跨專案 Google Sheet 三頁雙佇列自動派工閉環、三通道多段精華無損合併與防誤傳機制、多軌影片定位演算法、Player Reel 跨場個人精華與雲端發布自動登記（`build-player-reel.yml` ＋ Colab ＋ `publish_player_reel.py`）、YouTube 章節同步架構、雲端自動化與 Serverless GPU 排程、MWG 1.0 六頁籤靜態前端分層，以及 SQLite 資料庫 Schema（16 資料表 ＋ 2 生涯統計 Views）。
 
@@ -256,9 +256,9 @@ flowchart LR
 
 ```mermaid
 flowchart TD
-    ME["前置：src/match_events.py\n下載並解析 show_record.php / show_text.php\n寫入 match_lineups & match_events"] --> MODE{"--manifest-mode\n(預設 only)"}
+    ME["前置：src/match_events.py\n下載解析 show_record / show_text\n萃取攻守與獨立跑壘(同半局上壘消歧)\n寫入 match_lineups & match_events"] --> MODE{"--manifest-mode\n(預設 only)"}
 
-    MODE -->|"only / auto 且符合條件"| TM["Track M：src/clips_manifest.py\n(純標準庫、零 GPU、CI 直跑)\n跨片半局拼合 / 同名時序消歧\npre_broadcast 晚開播豁免\nskipped_halves 漏錄保護\n物理空窗內插與跨半局夾擠"]
+    MODE -->|"only / auto 且符合條件"| TM["Track M：src/clips_manifest.py\n(純標準庫、零 GPU、CI 直跑)\n跨片/雙段自動拆分 + 局部半局對齊\n跑壘錨點與空窗內插 (PRE_ROLL=5s)\npre_broadcast 豁免 & 漏錄保護"]
     MODE -->|"auto 不符合 或 off"| TA["軌道 A：src/clips_scorebug.py\nRapidOCR / WinRT OCR 計分板狀態機\n3 幀多數決清洗 + 出局分桶 + B-S 歸零\n前置緩衝 PA=5s / PITCH=5s / FIELD=12s"]
 
     TA --> TB["軌道 B-0 & B：src/clips_asr.py\nfaster-whisper 語音轉錄 + 靜音幻覺過濾\n無 Scorebug 半局語音重建\n打擊/投球/守備三通道 DP 精修\n衝突背號 -70 分 + 先發唱名跳過"]
@@ -266,7 +266,7 @@ flowchart TD
     CHECK -->|"是"| TC["軌道 C：src/clips_vlm_fallback.py\nGemini VLM 3x3 九宮格判讀 + OpenCV +-2s 微調\n(受五道防呆閘門與保護錨點約束)"]
     CHECK -->|"否"| POST
 
-    TM --> POST["統一後處理\n1. 加權 LIS 全局單調性剔除 >30s 倒置\n2. 套用人工最高優先級 player_clip_overrides.csv\n3. 冪等寫入 player_video_clips"]
+    TM --> POST["統一後處理\n1. ensure_player_video_clips_schema() (4 類 CHECK)\n2. 加權 LIS 全局單調性剔除 >30s 倒置\n3. 套用人工最高優先級 player_clip_overrides.csv\n4. 冪等寫入 player_video_clips (含 baserunning)"]
     TC --> POST
 
     POST --> AUDIT["src/audit_match_clips.py\n全場時間軸審核\n輸出 data/review_pages/ (193 檔)"]
@@ -274,8 +274,10 @@ flowchart TD
     POST --> JSON["src/export_clips_json.py\n輸出 web/public/data/player-clips.json"]
 ```
 
+- **Track M 局部半局對齊、雙段拆分與 191/191 全覆蓋（`1874c5d`）**：`src/clips_manifest.py` 新增 `_build_concat_segments_if_applicable()` 與 `_map_sec_to_segment()`，讓雙段原片與部分半局場次均能改用 `gemini_manifest` 精準對齊（達成 191/191 已完賽場次 100% 覆蓋、0 場純舊三軌）。
+- **孤兒列清理與片長漂移自動重探（`1874c5d`）**：`src/highlights_match.py` 重建配對前會先清空 `match_highlights`、略過 `ignore` 影片並刪除 `highlight_videos` 舊／已忽略孤兒列；`scripts/build_highlights_index.py` 於 `_resolve_folder_segments()` 發現分段異動或分段加總與舊總長誤差 `> 2.0s` 時自動重探 `uploaded/<folder>.mp4`，修復 `ID=62` 片長漂移與超界異常。
 - **保護錨點與五道 VLM 閘門**：`PROTECTED_ALIGN_METHODS` 永不被軌道 C 覆寫；`export_pbp_review.py` 採用永久穩定檔名 `{league_id}_{site_match_id}_{team_id}.html` 防止海盜內戰覆寫。
-- **前後端型別同步契約**：後端新增／調整 `align_method` 時，須同步更新 `web/src/types/data.ts`（`ClipAlignMethod`）與 `web/src/views/player-clips.ts`。
+- **前後端型別同步契約**：後端新增／調整 `align_method` 或 `clip_type`（含 `'baserunning'`）時，須同步更新 `web/src/types/data.ts`（`ClipAlignMethod`、`ClipType`）與 `web/src/views/player-clips.ts`。
 
 ---
 
@@ -377,8 +379,10 @@ stateDiagram-v2
 
     LOADING_CLIP --> PLAYING: "YT.PLAYING (啟動 250ms 守衛)"
     LOADING_CLIP --> AUTOPLAY_BLOCKED: ">1.8s 停在 CUED/UNSTARTED (iOS Safari)"
-    LOADING_CLIP --> CLIP_ERROR: "YT onError (100/101/150)"
+    LOADING_CLIP --> EMBED_BLOCKED: "YT onError 101/150 (isEmbedBlockedError)"
+    LOADING_CLIP --> CLIP_ERROR: "其他 YT onError (如 100)"
 
+    EMBED_BLOCKED --> LOADING_CLIP: "外開 YouTube 秒數或跳下一段"
     AUTOPLAY_BLOCKED --> PLAYING: "使用者點擊播放器 / 繼續播放"
     PLAYING --> PLAYING: "同 yt_id 下一段 seekTo 無縫跳轉"
     PLAYING --> LOADING_CLIP: "跨 yt_id 切換影片"
@@ -451,6 +455,47 @@ flowchart LR
 
 - **方案 1 訪客隔離與安全**：採原生 `TextEncoder`/`TextDecoder` URL-safe Base64 承載繁中標題與非零微調偏移（`m`），並限制編碼長度 `MAX_SHARE_REEL_HASH_LENGTH = 4000`、標題 `80` 字、片段 `300` 球。點開分享連結時，抽屜進入唯讀分享模式（`setTrimControlsHidden(true)`、`sharedReadOnlyTrims`），絕不覆寫訪客原本的 `localStorage` 剪輯車與微調狀態。
 - **方案 2 雙模式分離**：GitHub Pages 正式版（`enableCloudPublish === false`）不再顯示對一般隊友無意義的本機 Python CLI 指令，改以 `copy-button`（沿用 `bindCopyButtonContainer`）提供 LINE／Email 友善的申請摘要＋單行 `ReelRecipe v1.1` JSON，並與維護者本機 DEV 模式完全隔離。後續若申請量成長，可依計畫書評估導入方案 3A（GitHub Issue 表單＋`approved` 標籤）、方案 3B（Cloudflare Worker＋PIN＋KV 配額鎖）或方案 4（YouTube 公開來源離線剪片工具）。
+
+### 5.7 跑壘片段（`baserunning`）分類與三季合輯增量打包架構（`7c21af4`）
+依 [IMPLEMENTATION_PLAN_BASERUNNING_CLIPS.md](IMPLEMENTATION_PLAN_BASERUNNING_CLIPS.md) 完成第四種片段分類全端實作，並額外建立三季跑壘合輯增量打包管線解決外部原片禁止內嵌（YouTube Error 101/150）問題：
+
+```mermaid
+flowchart LR
+    subgraph Sources["資料源"]
+        PBP["match_events\n(獨立跑壘 + 同半局上壘消歧)"]
+        ANCH["data/gemini_manifests/\nnon_pa_event_anchors (279 筆)"]
+        RAW["本機原片目錄 /\nyt-dlp --download-sections\n(遇反 Bot 止損標 needs_cookies)"]
+    end
+
+    subgraph Tab5Flow["Tab 5：球員影片集合全量收錄"]
+        TM_BR["clips_manifest.py\n(錨點 PRE_ROLL=5s + 空窗內插)"]
+        DB_BR["player_video_clips\n(CHECK 含 baserunning)"]
+        CJ_BR["player-clips.json\n(baserunning_clips / total_baserunning)"]
+    end
+
+    subgraph CompFlow["三季跑壘合輯增量打包 (解決 101/150)"]
+        BRC["scripts/build_baserunning_compilations.py\n(720p30 ±2s 緩衝 / -c copy 漂移 <1s\n支援 --incremental 增量卷冊)"]
+        COMP_JSON["config/baserunning_compilations.json\n(2024: _c96ROFsYBc 21球\n2025: e0C4LvxGjFg 122球\n2026: xMDWhhHdGBA 136球)"]
+    end
+
+    subgraph Tab3Flow["Tab 3：跨源連播與 MP4 合成"]
+        IDX_BR["build_highlights_index.py\n(僅收錄精準錨點 279 筆\nper-clip yt 覆寫 / 局數排序)"]
+        PLAY["highlights-store.ts & youtube-player.ts\nclip.yt ?? game.yt_id\n(遇 101/150 切至 EMBED_BLOCKED 提示)"]
+        REEL["build_player_reel.py\n(--raw-videos-dir 原片裁切\n無原片優雅記入 SkippedClip)"]
+    end
+
+    PBP --> TM_BR --> DB_BR --> CJ_BR
+    ANCH --> TM_BR
+    PBP --> IDX_BR
+    ANCH --> IDX_BR
+    RAW --> BRC --> COMP_JSON --> IDX_BR
+    IDX_BR --> PLAY
+    IDX_BR --> REEL
+```
+
+- **同隊同名跑者防呆與收錄邊界**：僅收錄獨立跑壘事件（排除打席連帶回本壘得分與 `coach_pitch_888`），於進攻半局維護前序打席上壘 `player_uid` 映射精準消歧。**Tab 5（`player-clips`）** 全數列出（含錨點與物理空窗內插）；**Tab 3（`player-reel`）** 僅收錄具備 `non_pa_event_anchors` 精準起訖秒數之片段（279 筆）。
+- **跑壘合輯母片與增量卷冊模式**：`scripts/build_baserunning_compilations.py` 以 720p30 標準化並保留前後 `±2s` 緩衝供微調，`unlisted` 上傳至品牌頻道後寫入純公開註冊表 `config/baserunning_compilations.json`（已收錄 2024–2026 共 279 球）。後續新比賽可執行 `--incremental` 只打包新跑壘球數成新卷冊，不重傳既有母片。
+- **跨影片來源無縫播放與禁嵌記憶**：`highlights_index.json` 以選填欄位 `yt?: string` 覆寫單筆跑壘切片來源（優先指向合輯母片，既有 PA 切片零額外位元組開銷）；前端 `youtube-player.ts` 內建 `isEmbedBlockedError()` 與 `embedBlockedVideoIds` 記憶，遇 Error 101/150 時進入 `EMBED_BLOCKED` 狀態顯示友善提示與外開 YouTube 秒數連結。
 
 ---
 
@@ -599,7 +644,7 @@ sequenceDiagram
 - **防止重複計數與安全降級**：由於 `AppStore` 採 `history.replaceState` 切換頁籤，不會觸發瀏覽器重新載入；`main.ts` 於初始掛載時以 `lastTrackedTab = initialState.tab` 避免重複送出首屏 `page_view`，僅在 `state.tab` 實際變更後由 `analytics.ts` 補送含 `?tab=...` 路徑與對應分頁標題之事件。若 `window.gtag` 不存在（如單元測試或遭廣告封鎖器擋下），`trackTabPageView()` 會安全略過回傳 `false`。
 
 ### 前端工程規範與六頁籤配置
-- **頁籤順序（`web/src/components/tabs.ts` `MAIN_TABS`）**：① 賽程戰果與對手分析（`opponents`）→ ② 球員影片集合（`clips`）→ ③ **精華影音剪輯（`reel`，獨立分頁；含打擊「全壘打」子篩選與「新到舊／舊到新」排序）** → ④ 球員跨屆成長檔案（`player`）→ ⑤ 投打排行榜（`leaderboards`）→ ⑥ 分隊戰情總覽（`overview`）。預設選中球員為 `黃〇越_2016-11`。
+- **頁籤順序（`web/src/components/tabs.ts` `MAIN_TABS`）**：① 賽程戰果與對手分析（`opponents`）→ ② 球員影片集合（`clips`，5 格 KPI、支援「僅跑壘」篩選、「跑壘影片連結」欄與 CSV 匯出）→ ③ **精華影音剪輯（`reel`，獨立分頁；5 格 KPI、含 `🏃 跑壘` 6 子篩選、打擊「全壘打」子篩選與「新到舊／舊到新」排序）** → ④ 球員跨屆成長檔案（`player`）→ ⑤ 投打排行榜（`leaderboards`）→ ⑥ 分隊戰情總覽（`overview`）。預設選中球員為 `黃〇越_2016-11`；播放器遇到 YouTube Error 101/150 會切入 `EMBED_BLOCKED` 友善提示並記憶禁嵌影片 ID。
 - **本機 DEV 與公開模式分離**：`reel-cart.ts` 透過 `enableCloudPublish: import.meta.env.DEV` 控管——本機 DEV 模式顯示「雲端剪輯上傳 YT」面板（含 `CLOUD_REEL_WORKFLOW_URL`、`COLAB_REEL_NOTEBOOK_URL`）與本機 CLI 指令預覽；正式部署至 GitHub Pages 時自動隱藏上述開發者區塊，改顯示隊友 3 步驟送件卡（複製精華配方摘要＋下載 JSON 配方檔），並於兩種模式皆提供 `#share_reel=` 連播分享連結。
 - **Baseline Widely available、IME 安全與 URL 同步**：亮暗模式以 Design Tokens 切換；行動端使用原生 `<dialog>` 附 Safari fallback；中文搜尋處理 `composition*` / `isComposing`；URL Query 雙向同步頁籤、篩選、`uid` 與 ERA 局數制。
 
@@ -647,7 +692,7 @@ erDiagram
 | :--- | :--- | :--- |
 | Python 解析／入庫／匯出 | `.venv\Scripts\python.exe src/verify.py` | 驗證外鍵、同名隔離、出局數換算、0 局責失保留、海盜內戰視角與排除教練拋打 |
 | Python 靜態 JSON 匯出 | `.venv\Scripts\python.exe src/export_json.py` | 重新產出 `web/public/data/pirates.json` 並內建 SQLite Views 基準值 |
-| Player Reel、雲端發布與隱私閘道 | `.venv\Scripts\python.exe scripts/check_privacy_hygiene.py` 及 `pytest tests/test_roster_and_catalog.py tests/test_player_reel_e2e.py tests/test_chapters_validator.py tests/test_phase3_scale.py tests/test_player_reel_publish.py` | 驗證隱私黑名單、反向真名掃描、雙索引位元一致、播放清單建立、真名淨化登記、雙通道回退與 Phase 3 分片 |
+| Player Reel、跑壘合輯、雲端發布與隱私閘道 | `.venv\Scripts\python.exe scripts/check_privacy_hygiene.py` 及 `pytest tests/test_roster_and_catalog.py tests/test_player_reel_e2e.py tests/test_baserunning_compilations.py tests/test_chapters_validator.py tests/test_phase3_scale.py tests/test_player_reel_publish.py` | 驗證隱私黑名單、反向真名掃描、雙索引位元一致、跑壘合輯增量卷冊與反 Bot 止損、播放清單建立、真名淨化登記、雙通道回退與 Phase 3 分片 |
 | 精華自動化、合併與改期去重 | `.venv\Scripts\python.exe -m pytest tests/test_highlights_merge.py tests/test_highlights_sync.py tests/test_highlights_match.py tests/test_batch_queue_enqueue.py tests/test_phase3_automation.py tests/test_parse_matches.py` | 驗證三層排序、碎段防誤傳、雙分頁聯集去重、workflow/GAS 契約與官網改期原地更新 |
 | 影片多軌與 Track M 管線 | `.venv\Scripts\python.exe -m pytest tests/test_asr_half_anchor.py tests/test_clips_p1.py tests/test_vlm_fallback.py tests/test_youtube_match.py tests/test_clips_manifest.py` | 離線單元測試與防呆契約驗證 |
 | Colab Notebook JSON 語法 | `.venv\Scripts\python.exe -m json.tool notebooks/colab_highlights_merge.ipynb > $null` 與 `colab_player_reel_publish.ipynb` | 確保 Notebook v4 JSON 結構合法 |

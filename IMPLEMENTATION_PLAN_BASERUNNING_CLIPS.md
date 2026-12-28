@@ -1,5 +1,7 @@
 # 實作計畫：球員頁面／個人精華新增 `baserunning`（跑壘）片段分類
 
+> **實作狀態**：已依三項預設決策完成實作（commit `7c21af4`），並於「跑壘片段實作2」延伸落地三季跑壘合輯增量打包管線（`scripts/build_baserunning_compilations.py` ＋ `config/baserunning_compilations.json`，2024–2026 共 279 球）與 YouTube IFrame Error 101/150 `EMBED_BLOCKED` 友善提示。
+
 ## 1. 目標說明與現況數據盤點
 
 本計畫旨在為台中小海盜棒球數據庫的兩大球員影音場域——**Tab 5「球員影片集合（`player-clips`）」**與**Tab 3「精華影音剪輯／個人精華（`player-reel`）」**——完整新增第四種片段分類 **`baserunning`（跑壘）**，收錄盜壘成功、盜壘失敗、牽制出局、提早離壘出局、其他壘間觸殺／封殺出局、暴投／捕逸進壘得分、失誤進壘等獨立跑壘事件。
