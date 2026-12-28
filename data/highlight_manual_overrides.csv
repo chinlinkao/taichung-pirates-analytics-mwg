@@ -1,2 +1,3 @@
 ﻿action,video_id,boxscore_url,label,note
 ignore,RllOnYPb3tk,,,舊版缺 manifest 且僅 40 PA，重跑取代
+ignore,Yng3jfYYjY8,,,舊版PA27起點晚4秒，重合併取代

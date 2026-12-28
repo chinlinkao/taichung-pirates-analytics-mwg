@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "updated_at": "2026-12-28T07:35:01Z",
+  "updated_at": "2026-12-28T07:48:03Z",
   "videos": {
     "ChHOF5wt_6A": {
       "video_id": "ChHOF5wt_6A",
@@ -201,7 +201,7 @@
     "Yng3jfYYjY8": {
       "video_id": "Yng3jfYYjY8",
       "drive_file_id": "1XYPU3OqimttLaJJKpdQnB1jWhtvRr5Eu",
-      "drive_file_name": "20261107_9825_CaC1hDNpx2A_【臺中U10_大聯盟】G14_種子棒球學校_vs_台中小海盜.mp4",
+      "drive_file_name": null,
       "parent_folder_name": "20261107_9825_CaC1hDNpx2A_【臺中U10_大聯盟】G14_種子棒球學校_vs_台中小海盜",
       "channel_id": "UCO1r585Go1bAsMtptACjEbw",
       "title": "【2026秋季 U10】種子棒球學校 vs 台中小海盜 賽事精華",
@@ -2577,6 +2577,20 @@
       "match_date_hint": "2025-11-01",
       "part_label": null,
       "uploaded_at": "2026-12-28T07:35:01Z"
+    },
+    "H4ArXo0EXPQ": {
+      "video_id": "H4ArXo0EXPQ",
+      "drive_file_id": "local:20261107_9825_CaC1hDNpx2A_【臺中U10_大聯盟】G14_種子棒球學校_vs_台中小海盜/20261107_9825_CaC1hDNpx2A_【臺中U10_大聯盟】G14_種子棒球學校_vs_台中小海盜.mp4",
+      "drive_file_name": "20261107_9825_CaC1hDNpx2A_【臺中U10_大聯盟】G14_種子棒球學校_vs_台中小海盜.mp4",
+      "parent_folder_name": "20261107_9825_CaC1hDNpx2A_【臺中U10_大聯盟】G14_種子棒球學校_vs_台中小海盜",
+      "channel_id": "UCO1r585Go1bAsMtptACjEbw",
+      "title": "【2026秋季 U10】種子棒球學校 vs 台中小海盜 賽事精華",
+      "url": "https://www.youtube.com/watch?v=H4ArXo0EXPQ",
+      "privacy_status": "unlisted",
+      "duration_sec": null,
+      "match_date_hint": "2026-11-07",
+      "part_label": null,
+      "uploaded_at": "2026-12-28T07:48:03Z"
     }
   }
 }
