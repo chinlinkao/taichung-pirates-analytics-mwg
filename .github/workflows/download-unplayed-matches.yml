@@ -155,7 +155,7 @@ jobs:
             "${EXTRA_ARGS[@]}"
 
       - name: Cookie 失效／360p 降級自動告警（單一 Issue 防洗版）
-        if: always() && hashFiles(format('{0}/yt_alert.json', runner.temp)) != ''
+        if: always()
         uses: actions/github-script@v7
         with:
           script: |
