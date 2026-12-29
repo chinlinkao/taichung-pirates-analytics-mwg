@@ -3,7 +3,7 @@
 > **整理時間**：2026-12-29  
 > **專案根目錄**：`c:\Users\chinl\OneDrive\文件\就是棒MWG`  
 > **配套文件**：系統架構、六大子系統流程圖與資料庫 ER 圖請參閱 [ARCHITECTURE.md](ARCHITECTURE.md)；開發規範與強制驗證閘道請參閱 [AGENTS.md](AGENTS.md)；Player Reel 與雲端剪輯發布計畫請參閱 [IMPLEMENTATION_PLAN_PLAYER_REEL.md](IMPLEMENTATION_PLAN_PLAYER_REEL.md) 與 [IMPLEMENTATION_PLAN_CLOUD_REEL_PUBLISH.md](IMPLEMENTATION_PLAN_CLOUD_REEL_PUBLISH.md)；跑壘片段分類與三季合輯打包計畫請參閱 [IMPLEMENTATION_PLAN_BASERUNNING_CLIPS.md](IMPLEMENTATION_PLAN_BASERUNNING_CLIPS.md)；新賽事自動入列 Google Sheet 與精華自動化設定請參閱 [docs/GEMINI_HIGHLIGHTS_AUTOMATION_SETUP.md](docs/GEMINI_HIGHLIGHTS_AUTOMATION_SETUP.md)；已上傳精華重切與覆蓋標準作業程序請參閱 [docs/HIGHLIGHTS_RECLIP_SOP.md](docs/HIGHLIGHTS_RECLIP_SOP.md)。  
-> **技術架構**：Python 3.11+ 賽事數據／Google Sheet 三頁雙佇列自動入列／三通道多段精華無損合併與上傳／四模式球員影片定位／Player Reel 個人精華產生器、雙雲端發布自動登記與 YouTube 章節同步管線 ＋ Gemini App 雲端雙技能封裝包（`gemini_skills/` 2 支 ZIP）＋ SQLite（16 資料表 ＋ 2 生涯統計 Views）＋ GitHub Actions（4 Workflows）/ Google Apps Script / Google Colab（4 Notebooks）＋ Vite / Vanilla TypeScript / MWG 1.0 六頁籤戰情看板與 GameDay 靜態複盤網頁
+> **技術架構**：Python 3.11+ 賽事數據／Google Sheet 三頁雙佇列自動入列／三通道多段精華無損合併與上傳／四模式球員影片定位／Player Reel 個人精華產生器、雙雲端發布自動登記與 YouTube 章節同步管線 ＋ Meta Muse Secure VM 比賽影片自動下載器（`muse-unplayed-downloader/`）＋ Gemini App 雲端雙技能封裝包（`gemini_skills/` 2 支 ZIP）＋ SQLite（16 資料表 ＋ 2 生涯統計 Views）＋ GitHub Actions（4 Workflows）/ Google Apps Script / Google Colab（4 Notebooks）＋ Vite / Vanilla TypeScript / MWG 1.0 六頁籤戰情看板與 GameDay 靜態複盤網頁
 
 ---
 
@@ -29,6 +29,7 @@
 | 自動化測試（`tests/` 31 檔 ＋ `web/src/tests/` 4 檔） | 35 | 24,110 行（Python 18,988L ＋ TypeScript 5,122L） | 全數已追蹤 |
 | Notebooks 與操作手冊（`notebooks/` 4 檔 ＋ `docs/` 4 檔） | 8 | 2,298 行（125.5 KB） | 全數已追蹤 |
 | Gemini App 技能封裝包（`gemini_skills/`） | 18 | 8,951 行（425.4 KB；含 2 支 ZIP 封裝包與對應解壓目錄） | 全數已追蹤 |
+| Meta Muse 比賽影片下載器與輔助工具（`muse-unplayed-downloader/`） | 17 | 5,283 行（226.2 KB；不含忽略之 `work/backup/` 與執行期產物） | 全數已追蹤（`work/backup/`、`downloads/`、`.secure/` 等忽略） |
 | CI/CD 工作流程（`.github/workflows/`） | 4 | 1,217 行（49.9 KB） | 全數已追蹤 |
 | 前端組態、外掛與靜態 JSON（`web/` 根目錄 6 檔 ＋ `favicon.svg` ＋ `public/data/` 3 檔） | 10 | 組態與外掛 2,630+ 行；含球季分片 `highlights_{2024,2025,2026,meta}.json` | 全數已追蹤（`node_modules/`、`dist/`、`.vite/` 忽略） |
 | 前端原始碼（`web/src/`，不含測試） | 32 | 19,583 行（604.3 KB） | 全數已追蹤（含 `core/clipboard-copy.ts`、`core/analytics.ts`、`core/admin-mode.ts`、`components/inline-reel-stage.ts`） |
@@ -39,7 +40,7 @@
 | 專案技能庫（`.agents/skills/`） | 216 | 2.07 MB（4 套技能） | 全數已追蹤 |
 | 本地快取與成品輸出（`.gitignore` 忽略） | 1,036 | 約 2,666.4 MB（含 `.cache/player_reel/` 1,444.9 MB、`data/audios_export/` 1,019.5 MB、`outputs/reels/` 17.2 MB） | `.gitignore` 忽略 |
 
-> 目前 Git 儲存庫共追蹤 **1,011** 個檔案；另有 `.gitignore` 忽略之本地快取／實驗／輸出檔案。
+> 目前 Git 儲存庫共追蹤 **1,033** 個檔案；另有 `.gitignore` 忽略之本地快取／實驗／輸出檔案。
 
 ---
 
@@ -102,6 +103,27 @@
 ├── gemini_skills/                        # [版控] Gemini App 雲端技能封裝包 (2 ZIP / 110.0 KB)
 │   ├── baseball-pa-batch-dispatcher.zip  #   外層雙佇列單場隔離調度與狀態回寫技能 (7.5 KB)
 │   └── baseball-pa-highlight-clipper-gemini-vm.zip # 內層 Stage 0–3 剪輯與 16 道硬卡控核心技能 (102.5 KB)
+├── muse-unplayed-downloader/             # [版控] Meta Muse Secure VM 比賽影片自動下載與輔助剪輯套件 (17 檔 / 226.2 KB)
+│   ├── .gitignore                        #   以 work/* + 白名單納管核心代理與測試檔，忽略備份與執行期產物
+│   ├── README.md                         #   Meta Muse Secure VM 部署與維運手冊
+│   ├── SKILL.md                          #   Meta Muse Agent Skill 定義與執行 SOP
+│   ├── requirements.txt                  #   Python 依賴清單（yt-dlp>=2025.1.15）
+│   ├── pirates-unplayed-downloader-daily_cron_2330.md # 每日 23:30 台北時間排程與 Drive 同步規格（已去敏）
+│   ├── unplayed_match_downloader.py      #   主下載器：Releases DB 同步、三來源探測、雙路線續傳與同場合併
+│   ├── clip_inside_park_hr.py            #   逐字稿關鍵字＋播報鏈回溯式場內全壘打剪輯器
+│   ├── clip_inside_park_hr.md            #   場內全壘打剪輯器處理邏輯說明（已去敏）
+│   ├── make_highlights.py                #   記分板 OCR＋逐字稿＋動作爆發段錨定精華剪輯器
+│   ├── make_highlights.md                #   精華自動剪輯器程式邏輯說明
+│   ├── downloads/                        #   [忽略] 比賽影片下載輸出與報告目錄
+│   └── work/
+│       ├── home_chain_proxy.py           #   本機鏈式代理（127.0.0.1:18899 → tunnel → Tailscale → NAS）
+│       ├── home-proxy-setup.md           #   Tailscale + Synology DS224+ 家裡網路出口部署指南（已去敏）
+│       ├── test_guard.py                 #   360p 格式降級守門測試
+│       ├── test_home_proxy.py            #   家裡代理隧道與出口 IP 測試
+│       ├── test_homeproxy_route.py       #   單支影片走家裡代理下載路線測試
+│       ├── test_resume.py                #   已合併暫存檔直接驗收寫入測試
+│       ├── test_resume2.py               #   真實下載中斷與斷點續傳驗證腳本
+│       └── backup/                       #   [忽略] 本機歷史版本備份（8 份）
 ├── notebooks/
 │   ├── colab_clips_auto_sync.ipynb       # [版控] 全雲端 Colab GPU + Muse 影片自動同步發布 (13 cells)
 │   ├── colab_highlights_merge.ipynb      # [版控] Colab 免費 CPU 多段精華一鍵批次合併 (13 cells)
@@ -454,6 +476,30 @@
 > - 文件：`SKILL.md`（217L / 49.3 KB）、`baseball_pa_highlight_clipper_architecture.md`（286L / 28.0 KB）
 > - 腳本（`scripts/`，13 支）：`config.py`（693L）、`download_drive_source.py`（110L）、`download_hq_source.py`（89L）、`parse_myscore_pbp.py`（237L）、`stage0_prepare_and_proxy.py`（1,030L）、`stage0_vm_proxy.py`（125L）、`stage1_visual_zoom_and_frames.py`（340L）、`stage15_validate_and_contact_sheet.py`（542L）、`stage16_official_reconcile.py`（1,174L）、`stage2a_render_1080p60.py`（53L）、`stage2a_render_highlights.py`（404L）、`stage2b_slowmo_mechanics.py`（55L）、`stage3_lossless_segment.py`（325L）
 
+#### 3.5.2 Meta Muse 比賽影片下載與輔助剪輯套件（`muse-unplayed-downloader/`，17 檔 / 全數已追蹤）
+
+部署於 Meta Muse Secure VM 的獨立（Standalone）比賽影片每日自動下載套件，並隨附家裡網路出口鏈式代理、驗證測試腳本與兩支實驗剪輯工具；納入版控前已完成目錄攤平與去敏（球員姓名遮罩為「〇」、個人 Tailscale IP／Drive 資料夾 ID／Muse `chat_id` 與 `device_id` 改為環境變數或佔位符）。
+
+| 檔案路徑 | 行數 / 大小 | 職責說明與關鍵特性 |
+| :--- | :---: | :--- |
+| `muse-unplayed-downloader/.gitignore` | 12L / 0.2 KB | 採 `work/*` ＋ `!work/...` 反向白名單納管鏈式代理、設定指南與 5 支測試腳本；忽略 `work/backup/`（本機保留 8 份歷史備份）、`downloads/`、`.secure/`、`.venv/`、`*.log` 與 `cookies*.txt` |
+| `muse-unplayed-downloader/unplayed_match_downloader.py` | 3,483L / 136.2 KB | **主下載器**：讀取 `data/pipeline_state.json` 自 GitHub Releases `data-latest` 同步並驗證 gzip／解壓後 SHA-256 DB；匯整三來源目標（DB 3 小時前未開賽場次 ＋ 即時 YouTube 探測 `work/live_yt_cache.json` ＋ 近 2 天頻道新片掃描與 14 天 `channel_scan_pending.json`）；雙下載路線（家裡網路出口 `--home-proxy` 優先，失敗自動切直連＋cookies 備援，共用可續傳 `work/staging/` 與 360p 降級守門）；同場多影片依 `sort_order` 自動 `ffmpeg` 合併（標記 `merged_from`）；`ffprobe` 雙軌驗收並產出 `download_manifest.json` 與 UTF-8-SIG `unplayed_matches_report.csv` |
+| `muse-unplayed-downloader/pirates-unplayed-downloader-daily_cron_2330.md` | 36L / 7.6 KB | 每日 23:30 台北時間（對應家裡 Synology NAS 23:00–02:00 電源排程）Muse Cron 執行與 Google Drive `pirates_baseball/videos` 同步規格（已去敏，Drive ID／NAS IP／Muse ID 改為佔位符） |
+| `muse-unplayed-downloader/README.md` | 157L / 8.9 KB | Meta Muse Secure VM 部署、手動執行、排程與 Cookies 安全設定維運手冊 |
+| `muse-unplayed-downloader/SKILL.md` | 65L / 3.6 KB | Meta Muse Agent Skill 定義（`pirates-unplayed-match-downloader`）與執行 SOP |
+| `muse-unplayed-downloader/requirements.txt` | 1L / 18 B | 最小 Python 依賴清單（`yt-dlp>=2025.1.15`） |
+| `muse-unplayed-downloader/clip_inside_park_hr.py` | 241L / 10.3 KB | 逐字稿關鍵字（含 ASR 誤聽變體）＋播報鏈回溯式場內全壘打自動剪輯器，產出獨立片段、驗證幀與報告 JSON |
+| `muse-unplayed-downloader/clip_inside_park_hr.md` | 93L / 5.3 KB | 場內全壘打剪輯器處理流程、防坑說明與實測結果文件（未成年球員姓名已遮罩） |
+| `muse-unplayed-downloader/make_highlights.py` | 587L / 25.9 KB | 記分板 OCR 狀態機＋逐字稿＋本壘區動作爆發段錨定之「每打席最後一個 play」精華自動剪輯器 |
+| `muse-unplayed-downloader/make_highlights.md` | 156L / 9.8 KB | 精華自動剪輯器 5 步邏輯、狀態一致性修正與調校限制說明 |
+| `muse-unplayed-downloader/work/home_chain_proxy.py` | 115L / 3.5 KB | 家裡網路出口本機鏈式代理（`127.0.0.1:18899` → Muse tunnel proxy `3130` → Tailscale → NAS `proxy.py:8899`），透過 `MUSE_NAS_PROXY_HOST` / `MUSE_NAS_PROXY_PORT` 讀取位址與埠號 |
+| `muse-unplayed-downloader/work/home-proxy-setup.md` | 101L / 6.3 KB | Tailscale ＋ Synology DS224+（Container Manager `proxy.py`）家裡網路出口部署指南（VM Tailscale IP 已去敏） |
+| `muse-unplayed-downloader/work/test_guard.py` | 50L / 2.2 KB | 360p 格式降級守門單元與即時測試腳本 |
+| `muse-unplayed-downloader/work/test_home_proxy.py` | 40L / 1.4 KB | tunnel → NAS 代理隧道與出口 IP 連通性測試腳本（讀取 `MUSE_NAS_PROXY_HOST` / `MUSE_NAS_PROXY_PORT`） |
+| `muse-unplayed-downloader/work/test_homeproxy_route.py` | 14L / 0.4 KB | 單支影片經本機鏈式代理下載路線驗證腳本 |
+| `muse-unplayed-downloader/work/test_resume.py` | 39L / 1.5 KB | 已合併暫存檔免重抓直接驗收寫入測試腳本 |
+| `muse-unplayed-downloader/work/test_resume2.py` | 93L / 3.0 KB | 真實下載中斷後保留 `.part` 並從斷點續傳驗證腳本 |
+
 ---
 
 ### 3.6 前端戰情看板與本機開發外掛（`web/`）
@@ -664,6 +710,10 @@ flowchart LR
         CLOUD -.-> Sub2
         CLOUD -.-> Sub3
         CLOUD -.-> Sub4
+        MUSE["Meta Muse 比賽下載器\n(muse-unplayed-downloader/)"]
+        DB -.->|"Releases data-latest"| MUSE
+        YT -.->|"家裡出口/直連備援"| MUSE
+        MUSE -->|"原片與報告"| GDV["Google Drive\npirates_baseball/videos"]
     end
 
     subgraph Sub6["MWG 1.0 六頁籤靜態前端 (web/)"]

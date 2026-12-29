@@ -1,0 +1,12 @@
+# 忽略執行期產物、本機備份與機密憑證
+work/*
+!work/home_chain_proxy.py
+!work/home-proxy-setup.md
+!work/test_*.py
+downloads/
+.secure/
+.venv/
+__pycache__/
+*.pyc
+*.log
+cookies*.txt
