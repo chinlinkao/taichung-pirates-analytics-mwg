@@ -57,7 +57,11 @@ _AUTH_OR_BOT_KEYWORDS = (
     "cookies",
     "login required",
 )
-_FORMAT_DEGRADED_KEYWORD = "360p 合併格式"
+_FORMAT_DEGRADED_KEYWORDS = (
+    "360p 合併格式",
+    "requested format is not available",
+    "only images are available",
+)
 
 
 def sanitize_secret(text: str, secrets: Iterable[Optional[str]]) -> str:
@@ -521,7 +525,7 @@ def detect_cookie_or_bot_alert(
         detail = str(rec.get("detail") or "")
         lowered = detail.lower()
         is_auth = any(kw in lowered for kw in _AUTH_OR_BOT_KEYWORDS)
-        is_deg = _FORMAT_DEGRADED_KEYWORD in detail
+        is_deg = any(kw in lowered for kw in _FORMAT_DEGRADED_KEYWORDS)
         if is_auth or is_deg:
             vid = str(rec.get("video_id") or "")
             if vid and vid not in affected_ids:

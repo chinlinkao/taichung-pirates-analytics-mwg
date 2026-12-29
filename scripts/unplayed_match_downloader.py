@@ -2129,8 +2129,14 @@ def _is_youtube_bot_or_auth_error(text: str) -> bool:
 
 
 def _is_format_degraded_error(text: str) -> bool:
-    """偵測 YouTube 僅回傳 360p 合併格式之降級守門錯誤。"""
-    return "360p 合併格式" in (text or "")
+    """偵測 YouTube 僅回傳 360p 合併格式、純圖片或無可用格式之降級錯誤。"""
+    raw = text or ""
+    lowered = raw.lower()
+    return (
+        "360p 合併格式" in raw
+        or "requested format is not available" in lowered
+        or "only images are available" in lowered
+    )
 
 
 def load_existing_inventory(path: Optional[Path]) -> tuple[set[str], dict[str, int]]:
@@ -2264,15 +2270,20 @@ def _probe_video_only_formats(
     try:
         proc = subprocess.run(cmd, capture_output=True, text=True, timeout=120)
     except Exception as exc:
-        return {"heights": [], "error": f"格式探測執行例外 ({exc})"}
+        return {"heights": [], "error": f"格式探測執行例外 ({exc})", "warnings": []}
+    diag_lines = [
+        ln.strip()
+        for ln in (proc.stderr or "").splitlines()
+        if any(tok in ln for tok in ("WARNING:", "ERROR:", "[pot", "[jsc"))
+    ][:8]
     if proc.returncode != 0:
         tail = _extract_ytdlp_error_tail(proc.stderr, proc.stdout, proc.returncode)
-        return {"heights": [], "error": tail}
+        return {"heights": [], "error": tail, "warnings": diag_lines}
     try:
         info = json.loads(proc.stdout)
     except Exception:
-        return {"heights": [], "error": "格式 JSON 解析失敗"}
-    return {"heights": _video_only_heights(info), "error": None}
+        return {"heights": [], "error": "格式 JSON 解析失敗", "warnings": diag_lines}
+    return {"heights": _video_only_heights(info), "error": None, "warnings": diag_lines}
 
 
 def _video_only_heights(info: dict[str, Any]) -> list[int]:
@@ -2411,10 +2422,14 @@ def download_single_video(
             pot_server_url=pot_server_url,
         )
         if fmt_probe["error"]:
+            for _diag in fmt_probe.get("warnings") or []:
+                _log(f"    -> [diag] {_diag}")
             last_error = f"格式探測失敗 ({fmt_probe['error']})"
             _log(f"    -> {last_error}")
             continue
         if not fmt_probe["heights"]:
+            for _diag in fmt_probe.get("warnings") or []:
+                _log(f"    -> [diag] {_diag}")
             last_error = (
                 "YouTube 僅回傳 360p 合併格式、無純視訊分流"
                 "（疑似 player API 403 降級），跳過本次下載以免鎖死低畫質，留待下次重試"

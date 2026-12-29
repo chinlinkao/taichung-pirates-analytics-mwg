@@ -158,6 +158,23 @@ def test_load_existing_inventory(tmp_path: Path) -> None:
         == "ERROR: [youtube] AbCdEfGhIj1: Sign in to confirm you're not a bot"
     )
     assert dl_mod._extract_ytdlp_error_tail("", "null\n", 1) == "exit=1"
+    assert dl_mod._is_format_degraded_error("Requested format is not available") is True
+    assert dl_mod._is_format_degraded_error("Only images are available for download") is True
+    assert dl_mod._is_format_degraded_error("network timeout") is False
+    alert_fmt = sync_mod.detect_cookie_or_bot_alert(
+        {
+            "summary": {"auth_or_bot_failures": 0, "format_degraded_failures": 0},
+            "videos": [
+                {
+                    "video_id": "FmtVid12345",
+                    "status": "failed",
+                    "detail": "ERROR: [youtube] FmtVid12345: Requested format is not available",
+                }
+            ],
+        }
+    )
+    assert alert_fmt["should_alert"] is True
+    assert alert_fmt["format_degraded_failures"] == 1
     inv_file = tmp_path / "inv.json"
     inv_file.write_text(
         json.dumps(
