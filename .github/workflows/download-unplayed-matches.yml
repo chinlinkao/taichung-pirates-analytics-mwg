@@ -1,0 +1,228 @@
+name: 自動下載未開賽比賽影片至 Google Drive
+
+on:
+  # 每天台灣時間 10:15 (UTC 02:15，接在 09:41 update-data 之後) 與 23:30 (UTC 15:30) 各執行一次
+  schedule:
+    - cron: "15 2 * * *"
+    - cron: "30 15 * * *"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "僅預檢清單與 Drive 防重比對，不實際下載與上傳"
+        required: false
+        type: boolean
+        default: false
+      max_downloads:
+        description: "單輪最多新下載支數（保護 Runner 14GB 磁碟）"
+        required: false
+        type: string
+        default: "6"
+      hours_before:
+        description: "篩選執行當下幾小時以前之未開賽場次"
+        required: false
+        type: string
+        default: "3"
+      channel_scan_days:
+        description: "官方頻道新片掃描回溯天數"
+        required: false
+        type: string
+        default: "2"
+      as_of:
+        description: "選填：覆寫台灣基準時間（如 2026-12-28 23:30）"
+        required: false
+        type: string
+        default: ""
+      skip_upload:
+        description: "僅下載與合併驗證，不上傳 Google Drive"
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  issues: write
+
+# 獨立群組：本工作流對 Git 與 Releases 皆唯讀，不阻塞主資料管線 data-pipeline
+concurrency:
+  group: "unplayed-video-downloader"
+  cancel-in-progress: false
+
+jobs:
+  download-unplayed:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - name: 檢出專案程式碼
+        uses: actions/checkout@v7
+        with:
+          ref: main
+
+      - name: 設定 Python 3.12
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: "pip"
+          cache-dependency-path: |
+            requirements-highlights.txt
+
+      - name: 設定 Node.js 20（供 yt-dlp 解 YouTube n challenge）
+        uses: actions/setup-node@v7
+        with:
+          node-version: "20"
+
+      - name: 安裝 ffmpeg 與 Python 依賴（含 PO Token 插件）
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg
+          python -m pip install -U pip
+          pip install -r requirements-highlights.txt
+          pip install -U "yt-dlp>=2025.1.15" bgutil-ytdlp-pot-provider
+
+      - name: 拉取最新 SQLite 資料庫（ADR-01 Releases data-latest）
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          python scripts/state_store.py pull --assets db
+
+      - name: 啟動 bgutil-ytdlp-pot-provider Docker 服務
+        id: pot
+        run: |
+          set +e
+          docker run -d --name bgutil-provider -p 127.0.0.1:4416:4416 \
+            brainicism/bgutil-ytdlp-pot-provider:latest
+          READY=false
+          for i in $(seq 1 15); do
+            if curl -fsS http://127.0.0.1:4416/ping >/dev/null 2>&1; then
+              READY=true
+              break
+            fi
+            sleep 2
+          done
+          if [ "$READY" = "true" ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+            echo "PO Token 服務已就緒：http://127.0.0.1:4416"
+          else
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::bgutil-ytdlp-pot-provider 啟動或健康檢查逾時，將降級繼續嘗試（受 360p 守門保護）"
+          fi
+
+      - name: 安全解碼 YT_COOKIES_BASE64 至暫存檔
+        id: cookies
+        env:
+          YT_COOKIES_BASE64: ${{ secrets.YT_COOKIES_BASE64 }}
+          COOKIE_FILE: ${{ runner.temp }}/yt_cookies.txt
+        run: |
+          if [ -z "$YT_COOKIES_BASE64" ]; then
+            echo "::error::未設定 Repository Secret YT_COOKIES_BASE64"
+            exit 1
+          fi
+          umask 077
+          python -c "import base64, os, pathlib; pathlib.Path(os.environ['COOKIE_FILE']).write_bytes(base64.b64decode(os.environ['YT_COOKIES_BASE64'].strip()))" \
+            || { echo "::error::YT_COOKIES_BASE64 Base64 解碼失敗"; exit 1; }
+          echo "path=${COOKIE_FILE}" >> "$GITHUB_OUTPUT"
+
+      - name: 執行下載與 Google Drive 同步
+        id: run_dl
+        env:
+          GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+          GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+          GOOGLE_REFRESH_TOKEN: ${{ secrets.GOOGLE_REFRESH_TOKEN }}
+          GDRIVE_VIDEOS_FOLDER_ID: ${{ secrets.GDRIVE_VIDEOS_FOLDER_ID }}
+          COOKIES_PATH: ${{ steps.cookies.outputs.path }}
+          INPUT_DRY_RUN: ${{ inputs.dry_run }}
+          INPUT_SKIP_UPLOAD: ${{ inputs.skip_upload }}
+          INPUT_AS_OF: ${{ inputs.as_of }}
+          INPUT_MAX_DOWNLOADS: ${{ inputs.max_downloads || '6' }}
+          INPUT_HOURS_BEFORE: ${{ inputs.hours_before || '3' }}
+          INPUT_CHANNEL_SCAN_DAYS: ${{ inputs.channel_scan_days || '2' }}
+        run: |
+          EXTRA_ARGS=()
+          if [ "$INPUT_DRY_RUN" = "true" ]; then EXTRA_ARGS+=(--dry-run); fi
+          if [ "$INPUT_SKIP_UPLOAD" = "true" ]; then EXTRA_ARGS+=(--skip-upload); fi
+          if [ -n "$INPUT_AS_OF" ]; then EXTRA_ARGS+=(--as-of "$INPUT_AS_OF"); fi
+          python scripts/sync_unplayed_videos_to_drive.py \
+            --db-path data/pirates.db \
+            --cookies "$COOKIES_PATH" \
+            --pot-server-url http://127.0.0.1:4416 \
+            --max-downloads "$INPUT_MAX_DOWNLOADS" \
+            --hours-before "$INPUT_HOURS_BEFORE" \
+            --channel-scan-days "$INPUT_CHANNEL_SCAN_DAYS" \
+            --min-free-gb 2.0 \
+            --work-dir "${RUNNER_TEMP}/unplayed_dl_work" \
+            --output-dir "${RUNNER_TEMP}/unplayed_dl_out" \
+            --alert-json "${RUNNER_TEMP}/yt_alert.json" \
+            "${EXTRA_ARGS[@]}"
+
+      - name: Cookie 失效／360p 降級自動告警（單一 Issue 防洗版）
+        if: always() && hashFiles(format('{0}/yt_alert.json', runner.temp)) != ''
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            const alertPath = `${process.env.RUNNER_TEMP}/yt_alert.json`;
+            if (!fs.existsSync(alertPath)) return;
+            const alert = JSON.parse(fs.readFileSync(alertPath, 'utf8'));
+            if (!alert.should_alert) return;
+
+            const label = 'yt-cookies-alert';
+            try {
+              await github.rest.issues.getLabel({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                name: label,
+              });
+            } catch (err) {
+              if (err && err.status === 404) {
+                await github.rest.issues.createLabel({
+                  owner: context.repo.owner,
+                  repo: context.repo.repo,
+                  name: label,
+                  color: 'd93f0b',
+                  description: 'YT_COOKIES_BASE64 可能失效或觸發 YouTube 風控／360p 降級告警',
+                });
+              }
+            }
+
+            const title = '[告警] GitHub Actions YT_COOKIES_BASE64 可能失效或觸發風控';
+            const body = [
+              `偵測時間：${alert.detected_at_taipei}`,
+              `執行紀錄：${process.env.GITHUB_SERVER_URL}/${process.env.GITHUB_REPOSITORY}/actions/runs/${process.env.GITHUB_RUN_ID}`,
+              `認證/風控失敗支數：${alert.auth_or_bot_failures}`,
+              `360p 格式降級守門支數：${alert.format_degraded_failures}`,
+              `受影響 video_id：${(alert.affected_video_ids || []).join(', ') || '無'}`,
+              '',
+              '### 建議處置',
+              '1. 以專用小號開啟無痕視窗登入 YouTube。',
+              '2. 前往 `https://www.youtube.com/robots.txt` 匯出 Netscape 格式 `cookies.txt`。',
+              '3. 直接關閉無痕視窗（**切勿點擊登出**）。',
+              '4. 轉為單行 Base64 後更新 Repository Secret `YT_COOKIES_BASE64`，完成後關閉本 Issue。',
+            ].join('\n');
+
+            const openIssues = await github.rest.issues.listForRepo({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              state: 'open',
+              labels: label,
+            });
+            if (openIssues.data.length > 0) {
+              await github.rest.issues.createComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: openIssues.data[0].number,
+                body,
+              });
+            } else {
+              await github.rest.issues.create({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                title,
+                body,
+                labels: [label],
+              });
+            }
+
+      - name: 清理暫存 Cookie 與 Docker 容器
+        if: always()
+        run: |
+          rm -f "${RUNNER_TEMP}/yt_cookies.txt" "${RUNNER_TEMP}/yt_alert.json"
+          docker rm -f bgutil-provider >/dev/null 2>&1 || true

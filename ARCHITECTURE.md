@@ -2,7 +2,7 @@
 
 > **更新日期**：2026-12-29  
 > **專案根目錄**：`c:\Users\chinl\OneDrive\文件\就是棒MWG`  
-> **配套文件**：完整檔案清單與行數統計請參閱 [PROJECT_FILES.md](PROJECT_FILES.md)；開發規範與強制驗證閘道請參閱 [AGENTS.md](AGENTS.md)；精華自動上傳設定請參閱 [docs/HIGHLIGHTS_AUTO_UPLOAD_SETUP.md](docs/HIGHLIGHTS_AUTO_UPLOAD_SETUP.md)；新賽事自動入列 Google Sheet 與 Gemini 精華自動化設定請參閱 [docs/GEMINI_HIGHLIGHTS_AUTOMATION_SETUP.md](docs/GEMINI_HIGHLIGHTS_AUTOMATION_SETUP.md) 與 [IMPLEMENTATION_PLAN_GEMINI_HIGHLIGHTS_AUTOMATION.md](IMPLEMENTATION_PLAN_GEMINI_HIGHLIGHTS_AUTOMATION.md)；已上傳精華重切與覆蓋標準作業程序請參閱 [docs/HIGHLIGHTS_RECLIP_SOP.md](docs/HIGHLIGHTS_RECLIP_SOP.md)；跑壘片段分類與三季合輯打包計畫請參閱 [IMPLEMENTATION_PLAN_BASERUNNING_CLIPS.md](IMPLEMENTATION_PLAN_BASERUNNING_CLIPS.md)；Player Reel（Phase 5 / Phase 3）、雲端剪輯發布、秒數微調與隊友自助方案請參閱 [IMPLEMENTATION_PLAN_PLAYER_REEL.md](IMPLEMENTATION_PLAN_PLAYER_REEL.md)、[IMPLEMENTATION_PLAN_CLOUD_REEL_PUBLISH.md](IMPLEMENTATION_PLAN_CLOUD_REEL_PUBLISH.md)、[IMPLEMENTATION_PLAN_REEL_TRIM_LITE.md](IMPLEMENTATION_PLAN_REEL_TRIM_LITE.md)、[IMPLEMENTATION_PLAN_TEAMMATE_REEL_OPTIONS.md](IMPLEMENTATION_PLAN_TEAMMATE_REEL_OPTIONS.md) 與 [phase_5_v3_1_statcast_player_reel_spec.md](phase_5_v3_1_statcast_player_reel_spec.md)。
+> **配套文件**：完整檔案清單與行數統計請參閱 [PROJECT_FILES.md](PROJECT_FILES.md)；開發規範與強制驗證閘道請參閱 [AGENTS.md](AGENTS.md)；GitHub Actions 純 `cookies.txt`＋PO Token 未開賽影片下載方案請參閱 [IMPLEMENTATION_PLAN_GHA_UNPLAYED_DOWNLOADER.md](IMPLEMENTATION_PLAN_GHA_UNPLAYED_DOWNLOADER.md)；精華自動上傳設定請參閱 [docs/HIGHLIGHTS_AUTO_UPLOAD_SETUP.md](docs/HIGHLIGHTS_AUTO_UPLOAD_SETUP.md)；新賽事自動入列 Google Sheet 與 Gemini 精華自動化設定請參閱 [docs/GEMINI_HIGHLIGHTS_AUTOMATION_SETUP.md](docs/GEMINI_HIGHLIGHTS_AUTOMATION_SETUP.md) 與 [IMPLEMENTATION_PLAN_GEMINI_HIGHLIGHTS_AUTOMATION.md](IMPLEMENTATION_PLAN_GEMINI_HIGHLIGHTS_AUTOMATION.md)；已上傳精華重切與覆蓋標準作業程序請參閱 [docs/HIGHLIGHTS_RECLIP_SOP.md](docs/HIGHLIGHTS_RECLIP_SOP.md)；跑壘片段分類與三季合輯打包計畫請參閱 [IMPLEMENTATION_PLAN_BASERUNNING_CLIPS.md](IMPLEMENTATION_PLAN_BASERUNNING_CLIPS.md)；Player Reel（Phase 5 / Phase 3）、雲端剪輯發布、秒數微調與隊友自助方案請參閱 [IMPLEMENTATION_PLAN_PLAYER_REEL.md](IMPLEMENTATION_PLAN_PLAYER_REEL.md)、[IMPLEMENTATION_PLAN_CLOUD_REEL_PUBLISH.md](IMPLEMENTATION_PLAN_CLOUD_REEL_PUBLISH.md)、[IMPLEMENTATION_PLAN_REEL_TRIM_LITE.md](IMPLEMENTATION_PLAN_REEL_TRIM_LITE.md)、[IMPLEMENTATION_PLAN_TEAMMATE_REEL_OPTIONS.md](IMPLEMENTATION_PLAN_TEAMMATE_REEL_OPTIONS.md) 與 [phase_5_v3_1_statcast_player_reel_spec.md](phase_5_v3_1_statcast_player_reel_spec.md)。
 
 本文件以系統架構與端到端資料流視角，完整記錄「台中小海盜棒球數據庫」的**六大子系統**、跨專案 Google Sheet 三頁雙佇列自動派工閉環、三通道多段精華無損合併與防誤傳機制、多軌影片定位演算法、Player Reel 跨場個人精華與雲端發布自動登記（`build-player-reel.yml` ＋ Colab ＋ `publish_player_reel.py`）、YouTube 章節同步架構、雲端自動化排程、MWG 1.0 六頁籤靜態前端分層，以及 SQLite 資料庫 Schema（16 資料表 ＋ 2 生涯統計 Views）。
 
@@ -18,7 +18,7 @@
 | **2. 新賽事入列、Gemini App 技能派工、三通道精華無損合併與上傳閉環** | `src/batch_queue_enqueue.py`、`gemini_skills/*.zip`、`src/highlights_merge.py`、`src/highlights_sync.py`、`src/highlights_match.py`、`notebooks/colab_highlights_merge.ipynb` | GitHub Actions / Gemini App VM / Colab 免費 CPU / GAS / 本機 `.venv` | 線上 Google Sheet `new_games_queue` (`N001+`)、`{folder_name}.mp4`、`pa_clips_manifest.json`、`data/highlight_videos.json`、`data/gemini_manifests/`、`match_highlights` 表 | `update-data.yml` 條件式入列 / Gmail Monitor 觸發 `gemini_skills/` / `sync-highlights.yml` 每 3 小時排程 / GAS (`trigger_sync_highlights.gs`) / Colab 一鍵批次 |
 | **3. 球員影片片段多軌定位與 GameDay** | `src/match_events.py`、`src/clips_{manifest,scorebug,asr,vlm_fallback,pipeline}.py`、`src/{audit_match_clips,export_pbp_review,export_clips_json}.py` | Track M：輕量 CI；Track A/B/C：GPU / 本機 | `player_video_clips`、`data/review_pages/`、`web/public/gameday/*.html` (191 場)、`web/public/data/player-clips.json` | CI Track M（預設 `only`） / Colab / 本機 Vite 外掛 |
 | **4. Player Reel 跨場個人精華、雲端發布與 YouTube 章節同步** | `config/*.yaml`、`tools/player_reel/*.py`（含 `registry.py`）、`scripts/{build_highlights_index,build_player_reel,publish_player_reel,check_privacy_hygiene,sync_yt_chapters}.py`、`.github/workflows/build-player-reel.yml`、`notebooks/colab_player_reel_publish.ipynb` | CI（離線索引＋隱私稽核＋雲端發布）；Colab（GPU 剪輯備份）；本機 CLI | `data/segment_durations_manifest.json`、`web/public/data/highlights_index.json`（與分片）、`config/player_reels.yaml`、`"Pirates Player Reels"` 播放清單、`data/yt_chapter_backfill_state.json`、`outputs/reels/` | 本機 DEV 剪輯車複製配方 → Actions / Colab 雲端發布 / 本機 CLI 合成與章節回填 |
-| **5. 雲端排程與本機編排** | `.github/workflows/*.yml` (4 支)、`scripts/cloud_clips_update.py`、`scripts/gas/trigger_*.gs`、`notebooks/*.ipynb` (4 支)、`muse-unplayed-downloader/`、`web/vite-plugin-local-clips.ts` | GitHub Actions / Colab / GAS / Meta Muse Secure VM / 本機 DEV | 推送 `main` 分支、備份快取與每日 23:30 未開賽原片至 Google Drive、觸發 Pages 部署 | 排程 / `workflow_dispatch` / GAS 事件 / Muse Cron 23:30 / 本機瀏覽器視窗 |
+| **5. 雲端排程與本機編排** | `.github/workflows/*.yml` (5 支)、`scripts/{cloud_clips_update,unplayed_match_downloader,sync_unplayed_videos_to_drive}.py`、`scripts/gas/trigger_*.gs`、`notebooks/*.ipynb` (4 支)、`muse-unplayed-downloader/`、`web/vite-plugin-local-clips.ts` | GitHub Actions / Colab / GAS / Meta Muse Secure VM / 本機 DEV | 推送 `main` 分支、備份快取與未開賽原片至 Google Drive、觸發 Pages 部署 | 排程 / `workflow_dispatch` / GAS 事件 / Muse Cron 23:30 / 本機瀏覽器視窗 |
 | **6. MWG 1.0 六頁籤靜態前端戰情看板** | `web/index.html`、`web/src/{main,types,core,components,views,styles}` | 使用者瀏覽器（GitHub Pages 純靜態託管） | 六大戰情頁籤、跨場連播抽屜、挑片車（DEV 含雲端發布面板）、URL Query 分享連結、CSV 匯出、GA4 流量與頁籤追蹤 | 每次 `main` 分支推送前端或數據異動自動建置部署 |
 
 ```mermaid
@@ -39,7 +39,7 @@ flowchart TB
         P2B["子系統二 B：三通道無損合併 + 上傳 + 去敏同步 (highlights_merge/sync/match)"]
         P3["子系統三：多軌影片定位與 GameDay (clips_pipeline.py)"]
         P4["子系統四：Player Reel 雙索引、雲端發布登記與章節同步"]
-        P5["子系統五：排程與雲端編排 (4 Workflows / GAS / 4 Colab / Vite)"]
+        P5["子系統五：排程與雲端編排 (5 Workflows / GAS / 4 Colab / Vite)"]
     end
 
     subgraph Storage["版控儲存與靜態產出層 (ADR-01 狀態快照分層)"]
@@ -77,6 +77,7 @@ flowchart TB
     YT -->|"家裡出口/直連備援"| MUSE_VM
     MUSE_VM -->|"原片 + manifest + csv"| GD_MUSE
     GD_MUSE --> P5
+    P5 -.->|"download-unplayed-matches.yml\n(cookies + PO Token)"| GD_MUSE
     MAN --> P3
     P5 --> P1
     P5 --> P2B
@@ -505,7 +506,7 @@ flowchart LR
 
 ## 六、子系統五：雲端自動化排程與本機開發更新
 
-專案已擴展為 **4 支 GitHub Actions 工作流程**與 **4 支 Google Colab Notebooks**，搭配雙 GAS 觸發器與本機 Vite 開發外掛，最終統一收斂至 `main` 分支部署 GitHub Pages。
+專案已擴展為 **5 支 GitHub Actions 工作流程**與 **4 支 Google Colab Notebooks**，搭配雙 GAS 觸發器與本機 Vite 開發外掛，最終統一收斂至 `main` 分支部署 GitHub Pages（`download-unplayed-matches.yml` 對 Git 與 Releases 皆唯讀，僅寫入 Google Drive 與告警 Issue）。
 
 ```mermaid
 flowchart LR
@@ -513,11 +514,15 @@ flowchart LR
         GAS1["GAS: trigger_update_data.gs"] --> W1["update-data.yml\n(每日 09:41 + 入列新賽)"]
         GAS2["GAS: trigger_sync_highlights.gs"] --> W2["sync-highlights.yml\n(每 3 小時排程 + merge_only\n+ 離線索引與隱私稽核)"]
         DEVUI["本機 DEV 剪輯車\n(複製 recipe_json)"] --> W4["build-player-reel.yml\n(雲端剪輯 + YT 上傳 + 登記)"]
+        SCHED_DL["每日 10:15 / 23:30\n(或手動觸發)"] --> W5["download-unplayed-matches.yml\n(純 cookies + PO Token\n唯讀 Git → 上傳 Drive)"]
         DEVUI --> COLAB_REEL["Colab GPU/CPU\ncolab_player_reel_publish.ipynb"]
         COLAB_GPU["Colab GPU\ncolab_pipeline_runner.ipynb /\ncolab_clips_auto_sync.ipynb"]
         COLAB_CPU["Colab 免費 CPU\ncolab_highlights_merge.ipynb"]
         LOCAL["本機 Vite 開發外掛\nvite-plugin-local-clips.ts"]
     end
+
+    W5 --> GDV_DL["Google Drive\npirates_baseball/videos"]
+    W5 -.->|"認證/360p 降級告警"| ISS["GitHub Issue\n(yt-cookies-alert)"]
 
     COLAB_GPU --> CCU["scripts/cloud_clips_update.py"]
     COLAB_CPU -.->|"選配 GITHUB_PAT"| W2
@@ -536,7 +541,7 @@ flowchart LR
     DW --> PAGES["GitHub Pages 線上看板"]
 ```
 
-- **Concurrency 互斥群組**：`update-data.yml`、`sync-highlights.yml` 與 `build-player-reel.yml` 共用 `data-pipeline`（`cancel-in-progress: false`），杜絕併發覆寫 GitHub Releases `data-latest` 狀態快照、`data/pipeline_state.json` 或 `web/public/data/highlights_*.json`；`deploy-web.yml` 使用 `pages`。
+- **Concurrency 互斥群組**：`update-data.yml`、`sync-highlights.yml` 與 `build-player-reel.yml` 共用 `data-pipeline`（`cancel-in-progress: false`），杜絕併發覆寫 GitHub Releases `data-latest` 狀態快照、`data/pipeline_state.json` 或 `web/public/data/highlights_*.json`；`download-unplayed-matches.yml` 對 Git 與 Releases 皆唯讀，故採獨立群組 `unplayed-video-downloader`（`cancel-in-progress: false`），不阻塞主資料管線；`deploy-web.yml` 使用 `pages`。
 - **ADR-01 狀態快照分層卸載**：高頻異動之二進位 `data/pirates.db` 與 `data/segment_durations_manifest.json` 已移出 Git 追蹤，改存於 GitHub Releases Rolling Tag `data-latest`（Copy-on-Write 不可變檔名，保留近 5 版）＋ 自動月度冷備份 `data-backup-YYYY-MM`；Git `main` 僅追蹤輕量指標 `data/pipeline_state.json`，由純標準庫 `scripts/state_store.py` 統一管理拉取、推送、去重、驟降保護與樂觀併發控制。
 - **分片檔存在性與空提交防護（`2ea0000`）**：`sync-highlights.yml` 與 `build-player-reel.yml` 皆會檢查選配分片檔（`highlights_meta.json`、`highlights_[0-9]{4}.json`）是否真實存在及已追蹤刪除清單，並以 `git diff --cached --quiet` 防止空提交。
 - **避免 CI 迴圈部署**：GitHub Actions 自動提交訊息附加 `[skip ci]`，改由 `workflow_call` 顯式呼叫 `deploy-web.yml`。
@@ -564,6 +569,15 @@ flowchart LR
 4. **雙路線容錯下載與續傳守門**：主路線透過 `work/home_chain_proxy.py`（`127.0.0.1:18899`）→ Muse tunnel proxy（`3130`）→ Tailscale → 家裡 NAS `proxy.py`（`8899`，免 cookies，環境變數 `MUSE_NAS_PROXY_HOST`／`MUSE_NAS_PROXY_PORT` 設定）；重試用盡或逾 02:00 NAS 關機後自動降級為直連＋cookies 備援，兩路線共用可續傳暫存 `work/staging/<video_id>/` 並受 360p 格式降級守門與 `ffprobe` 雙軌驗收保護。
 5. **同場多連結合併與 Drive 同步**：同一場比賽綁定多個 YouTube 連結時，依 `sort_order` 下載並以 `ffmpeg` 合併為單檔（`manifest` 記錄 `merged_from`）；透過 `hatch_gws_cli` 僅上傳完整／合併檔與 `download_manifest.json`、`unplayed_matches_report.csv` 至 Google Drive `pirates_baseball/videos`，分段不重複上傳。
 6. **隨附獨立實驗剪輯工具**：目錄內另附 `clip_inside_park_hr.py`（主播逐字稿關鍵字＋播報鏈回溯式場內全壘打剪輯）與 `make_highlights.py`（記分板 OCR 狀態機＋逐字稿＋本壘區動作爆發段錨定之「每打席最後一個 play」精華剪輯）。
+
+### 6.2 GitHub Actions 純 `cookies.txt`＋PO Token 未開賽影片下載管線（替代 Muse VM 方案）
+
+依 [IMPLEMENTATION_PLAN_GHA_UNPLAYED_DOWNLOADER.md](IMPLEMENTATION_PLAN_GHA_UNPLAYED_DOWNLOADER.md)（M1–M3 已完成實作），為避免與既有 `muse-unplayed-downloader/` 混淆，整套雲端方案獨立建置於主專案 `scripts/` 與 `.github/workflows/`，無須 Tailscale 或連回家裡 NAS 代理：
+
+- **三檔分離架構**：
+  - `scripts/unplayed_match_downloader.py`：獨立雲端下載核心，保留 DB 未開賽場次／即時探測／近 2 天頻道新片掃描、360p 降級守門、`ffprobe` 雙軌驗收與同場多影片依 `sort_order` 自動合併；新增 `--existing-video-ids-file` 遠端防重、`--pot-server-url` 透傳、`--max-new-downloads`（不截斷進行中合併組）、`--min-free-gb` 磁碟止損與告警分類摘要欄位（`auth_or_bot_failures`、`format_degraded_failures`）。
+  - `scripts/sync_unplayed_videos_to_drive.py`：複用 `src/highlights_sync.py` 之 OAuth 憑證與 Drive API v3（16 MB Resumable Upload），前置盤點 `GDRIVE_VIDEOS_FOLDER_ID` 並拉回 `download_manifest.json` 與 `_state/` 快取檔；僅上傳 `status == "downloaded"` 完整／合併檔（帶 `merged_from` 且大小不同時自動覆蓋舊單段檔），嚴格略過分段並於上傳後立即刪除本機 `.mp4` 釋放 Runner 磁碟。
+  - `.github/workflows/download-unplayed-matches.yml`：每日台灣時間 `10:15`（UTC `02:15`）與 `23:30`（UTC `15:30`）排程執行，採最小權限（`contents: read`、`issues: write`）、啟動 Docker `brainicism/bgutil-ytdlp-pot-provider:latest`（`127.0.0.1:4416`）抵抗機房 IP 360p 降級、`umask 077` 安全解碼 `YT_COOKIES_BASE64`，並於 `if: always()` 步驟強制清理暫存與容器；若偵測到認證／風控或 360p 降級，自動以單一 GitHub Issue（label: `yt-cookies-alert`）告警提醒更換 Cookie。
 
 ---
 

@@ -13,6 +13,7 @@
 > - 雲端剪輯上傳 YT 並自動登記個人精華實行計畫：[IMPLEMENTATION_PLAN_CLOUD_REEL_PUBLISH.md](IMPLEMENTATION_PLAN_CLOUD_REEL_PUBLISH.md)  
 > - 隊友自助挑選與剪輯精華四方案計畫（方案 1、2 已實作）：[IMPLEMENTATION_PLAN_TEAMMATE_REEL_OPTIONS.md](IMPLEMENTATION_PLAN_TEAMMATE_REEL_OPTIONS.md)  
 > - 跑壘片段（`baserunning`）分類與三季合輯打包計畫：[IMPLEMENTATION_PLAN_BASERUNNING_CLIPS.md](IMPLEMENTATION_PLAN_BASERUNNING_CLIPS.md)
+> - GitHub Actions 純 `cookies.txt`＋PO Token 未開賽影片下載實作方案：[IMPLEMENTATION_PLAN_GHA_UNPLAYED_DOWNLOADER.md](IMPLEMENTATION_PLAN_GHA_UNPLAYED_DOWNLOADER.md)
 
 ---
 
@@ -131,17 +132,18 @@ npx modern-web-guidance@latest legacy-scan ./web/src
 完整 2026-12-22 檔案清單、行數統計與各模組職責請見 [PROJECT_FILES.md](PROJECT_FILES.md)。
 
 ```text
-├── .github/workflows/                 # 4 支自動化工作流程
+├── .github/workflows/                 # 5 支自動化工作流程
 │   ├── update-data.yml                #   每日 09:41 同步賽果、Track M、GameDay 與新場次入列 Sheet
 │   ├── sync-highlights.yml            #   每 3 小時排程＋手動精華無損合併、上傳與看板更新
 │   ├── build-player-reel.yml          #   手動雲端剪輯個人精華、上傳 YT 並自動登記清單
+│   ├── download-unplayed-matches.yml  #   每日 10:15/23:30 純 cookies+PO Token 下載未開賽影片至 Drive
 │   └── deploy-web.yml                 #   建置 web/ 並部署 GitHub Pages
 ├── config/                            # Player Reel 設定、公開遮罩名冊與跑壘合輯對照表（4 檔）
 ├── docs/                              # 操作設定手冊、重切 SOP 與 Phase 5 盤點筆記（4 檔）
 ├── gemini_skills/                     # Gemini App 雲端雙技能 ZIP 封裝包（2 檔：調度器與 Stage 0–3 剪輯核心）
 ├── muse-unplayed-downloader/          # Meta Muse Secure VM 比賽影片每日下載器、鏈式代理與輔助剪輯工具（17 檔，已去敏）
 ├── notebooks/                         # Colab GPU 辨識、全雲端同步、免費 CPU 合併與個人精華發布 (4 檔)
-├── scripts/                           # 雙索引、狀態快照 (state_store.py)、個人精華/發布 CLI、隱私稽核、章節同步、GAS
+├── scripts/                           # 雙索引、狀態快照 (state_store.py)、未開賽影片雲端下載同步引擎、個人精華/發布 CLI、隱私稽核、章節同步、GAS
 │   └── gas/                           #   雙 GAS 觸發器（trigger_update_data / trigger_sync_highlights）
 ├── tools/player_reel/                 # Phase 5 / Phase 3 個人精華產生器、智慧構圖與登記核心套件（13 檔）
 ├── src/                               # Python 後端模組（24 檔）
@@ -150,7 +152,7 @@ npx modern-web-guidance@latest legacy-scan ./web/src
 │   ├── batch_queue_enqueue.py / highlights_merge.py / highlights_sync.py / highlights_match.py
 │   ├── match_events.py / clips_manifest.py / clips_scorebug.py / clips_asr.py
 │   └── clips_vlm_fallback.py / clips_pipeline.py / import_gemini_manifest.py / audit_match_clips.py / export_pbp_review.py / export_clips_json.py
-├── tests/                             # Python 離線單元與整合測試（31 檔）
+├── tests/                             # Python 離線單元與整合測試（32 檔）
 ├── data/                              # pipeline_state.json (Git 指標)、章節狀態、種子 CSV、Manifest 與審核報表（pirates.db 與時長側車卸載至 GitHub Releases）
 ├── web/                               # MWG 1.0 現代靜態前端（Vite + Vanilla TypeScript）
 │   ├── vite.config.ts                 #   base: "./" 相容 GitHub Pages 子路徑部署
@@ -192,3 +194,5 @@ npx modern-web-guidance@latest legacy-scan ./web/src
    - **線上網址**：https://chinlinkao.github.io/taichung-pirates-analytics-mwg/
 8. **Meta Muse Secure VM 每日未開賽影片下載（`muse-unplayed-downloader/`）**：
    - 每日 **台灣時間 23:30** 排程執行（對齊家裡 NAS 23:00–02:00 開機窗）：讀取 `data/pipeline_state.json` 自 GitHub Releases `data-latest` 同步並驗證 DB → 整合三來源探測（DB 3 小時前未開賽場次、即時 YouTube 探測、近 2 天頻道新片掃描）→ 以家裡網路出口鏈式代理為主路線（失敗自動切直連＋cookies 備援，支援斷點續傳與同場多影片合併）下載最高畫質原片並同步至 Google Drive `pirates_baseball/videos`。詳見 `muse-unplayed-downloader/README.md` 與 `pirates-unplayed-downloader-daily_cron_2330.md`。
+9. **GitHub Actions 純 `cookies.txt`＋PO Token 未開賽影片下載（[.github/workflows/download-unplayed-matches.yml](.github/workflows/download-unplayed-matches.yml)）**：
+   - 獨立於 `muse-unplayed-downloader/`（無須 Tailscale 或家裡 NAS 代理），每日 **台灣時間 10:15 與 23:30** 排程執行：自 Releases 拉取 DB → 啟動 Docker `bgutil-ytdlp-pot-provider` 抗 360p 降級 → 安全解碼 `YT_COOKIES_BASE64` → 由 `scripts/sync_unplayed_videos_to_drive.py` 呼叫 `scripts/unplayed_match_downloader.py` 完成遠端 Drive 防重、下載、同場多連結合併與覆蓋上傳至 `GDRIVE_VIDEOS_FOLDER_ID`；若遇 Cookie 失效或 360p 降級則自動以 `yt-cookies-alert` Issue 告警。詳見 [IMPLEMENTATION_PLAN_GHA_UNPLAYED_DOWNLOADER.md](IMPLEMENTATION_PLAN_GHA_UNPLAYED_DOWNLOADER.md)。
