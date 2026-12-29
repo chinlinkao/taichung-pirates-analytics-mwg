@@ -624,6 +624,43 @@ table.data-table tbody th.is-frozen-col {
   box-shadow: 4px 0 8px -4px rgb(16 24 40 / 0.18);
 }
 
+table.data-table tfoot th,
+table.data-table tfoot td {
+  padding: 0.6rem 0.75rem;
+  border-block-start: 2px solid var(--color-border);
+  background: var(--color-surface-muted);
+  color: var(--color-text);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+table.data-table tfoot th {
+  text-align: start;
+}
+
+table.data-table tfoot th.align-center,
+table.data-table tfoot td.align-center {
+  text-align: center;
+}
+
+table.data-table tfoot th.align-end,
+table.data-table tfoot td.align-end {
+  text-align: end;
+}
+
+table.data-table tfoot th.is-sticky-col {
+  position: sticky;
+  inset-inline-start: 0;
+  z-index: 1;
+  border-inline-end: 1px solid var(--color-border);
+  background: var(--color-surface-muted);
+}
+
+table.data-table tfoot th.is-frozen-col {
+  border-inline-end: 2px solid var(--color-border);
+  box-shadow: 4px 0 8px -4px rgb(16 24 40 / 0.18);
+}
+
 /* 8. 球員搜尋 Combobox */
 .combobox-wrap {
   position: relative;

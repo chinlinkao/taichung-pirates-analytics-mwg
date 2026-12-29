@@ -8,6 +8,12 @@ import {
   DEFAULT_MATCH_COLUMN_KEYS,
   buildExternalLinkItems,
 } from "../views/opponents";
+import {
+  BATTING_SEASON_COLUMNS,
+  buildBattingTotalFooterRow,
+  buildPitchingSeasonColumns,
+  buildPitchingTotalFooterRow,
+} from "../views/player-profile";
 import { buildCsvContent, escapeCsvCell } from "../core/csv";
 import {
   computeBattingLeaderboard,
@@ -19,6 +25,7 @@ import {
   getFilteredTeamIds,
   getPlayerHistory,
   getSelectablePlayers,
+  type PlayerSeasonPitchingRow,
 } from "../core/filters";
 import {
   calcAvg,
@@ -818,5 +825,251 @@ describe("賽程戰果與對手分析表格欄位順序與拖曳重排工具", (
       highlightVideos: [],
     };
     expect(buildExternalLinkItems(emptyRow)).toEqual([]);
+  });
+
+  it("score 與 outcome 欄位有比分時顯示 X : Y，缺值時顯示「待更新」", () => {
+    const scoreCol = MATCH_COLUMNS.find((c) => c.key === "score");
+    const outcomeCol = MATCH_COLUMNS.find((c) => c.key === "outcome");
+    expect(scoreCol).toBeDefined();
+    expect(outcomeCol).toBeDefined();
+
+    const baseRow: MatchViewRow = {
+      id: 2,
+      teamId: 4046,
+      leagueId: 471,
+      year: 2026,
+      season: "秋季",
+      ageGroup: "U12",
+      leagueTitle: "測試聯賽",
+      teamName: "台中小海盜(白)",
+      matchDate: "12/13",
+      matchDateIso: "2026-12-13",
+      matchTime: "09:00",
+      awayTeam: "台中小海盜(白)",
+      homeTeam: "測試對手",
+      awayScore: 5,
+      homeScore: 2,
+      pirateSide: "away",
+      opponentTeam: "測試對手",
+      myScore: 5,
+      oppScore: 2,
+      outcome: "W",
+      venue: "文山球場",
+      boxscoreUrl: null,
+      pbpUrl: null,
+      summaryUrl: null,
+      gamedayUrl: null,
+      youtubeVideos: [],
+      highlightVideos: [],
+    };
+
+    expect(scoreCol?.renderCell(baseRow)).toBe("5 : 2");
+    expect(
+      scoreCol?.renderCell({
+        ...baseRow,
+        awayScore: null,
+        homeScore: null,
+        myScore: null,
+        oppScore: null,
+        outcome: null,
+      })
+    ).toBe("待更新");
+    expect(
+      scoreCol?.renderCell({
+        ...baseRow,
+        myScore: 5,
+        oppScore: null,
+        outcome: null,
+      })
+    ).toBe("待更新");
+    expect(
+      scoreCol?.renderCell({
+        ...baseRow,
+        myScore: null,
+        oppScore: 2,
+        outcome: null,
+      })
+    ).toBe("待更新");
+    expect(
+      outcomeCol?.renderCell({
+        ...baseRow,
+        awayScore: null,
+        homeScore: null,
+        myScore: null,
+        oppScore: null,
+        outcome: null,
+      })
+    ).toBe("待更新");
+  });
+});
+
+describe("球員跨屆成長檔案歷屆明細表總計列", () => {
+  it("打擊歷屆明細表總計：空陣列回傳 null，多季累加與生涯排行榜一致且涵蓋全部欄位", () => {
+    expect(buildBattingTotalFooterRow([])).toBeNull();
+
+    const careerRows = computeBattingLeaderboard(
+      dataset,
+      allTeamIds,
+      "career",
+      0,
+      index
+    );
+    const target = careerRows.find((r) => r.seasonsPlayed >= 2);
+    expect(target).toBeDefined();
+
+    const history = getPlayerHistory(
+      dataset,
+      target!.playerUid,
+      7,
+      allTeamIds,
+      index
+    );
+    expect(history.battingSeasons.length).toBeGreaterThanOrEqual(2);
+
+    const footer = buildBattingTotalFooterRow(history.battingSeasons);
+    expect(footer).not.toBeNull();
+
+    // 確認涵蓋全部欄位 key
+    for (const col of BATTING_SEASON_COLUMNS) {
+      expect(footer).toHaveProperty(col.key);
+    }
+
+    expect(footer?.teamName).toBe("總計");
+    expect(footer?.year).toBe("-");
+    expect(footer?.season).toBe("-");
+    expect(footer?.ageGroup).toBe("-");
+    expect(footer?.jerseyNumber).toBe("-");
+
+    expect(footer?.g).toBe(String(target!.g));
+    expect(footer?.pa).toBe(String(target!.pa));
+    expect(footer?.ab).toBe(String(target!.ab));
+    expect(footer?.h).toBe(String(target!.h));
+    expect(footer?.doubles).toBe(String(target!.doubles));
+    expect(footer?.triples).toBe(String(target!.triples));
+    expect(footer?.hr).toBe(String(target!.hr));
+    expect(footer?.rbi).toBe(String(target!.rbi));
+    expect(footer?.r).toBe(String(target!.r));
+    expect(footer?.bb).toBe(String(target!.bb));
+    expect(footer?.so).toBe(String(target!.so));
+    expect(footer?.sb).toBe(String(target!.sbTop10));
+
+    expect(footer?.avg).toBe(formatRate3(target!.avg));
+    expect(footer?.obp).toBe(formatRate3(target!.obp));
+    expect(footer?.slg).toBe(formatRate3(target!.slg));
+    expect(footer?.ops).toBe(formatRate3(target!.ops));
+  });
+
+  it("投球歷屆明細表總計：空陣列回傳 null，整數 outs 進位正確、支援 7/9 局制與 0 局責失防呆", () => {
+    expect(buildPitchingTotalFooterRow([], 7)).toBeNull();
+
+    const makeRow = (
+      overrides: Partial<PlayerSeasonPitchingRow>
+    ): PlayerSeasonPitchingRow => ({
+      team_id: 1,
+      player_uid: "test_p_2015-01",
+      jersey_number: "18",
+      w: 0,
+      l: 0,
+      sv: 0,
+      g: 1,
+      outs: 0,
+      ip_raw: "0.0",
+      ab: 0,
+      h: 0,
+      doubles: 0,
+      triples: 0,
+      hr: 0,
+      bb: 0,
+      so: 0,
+      r: 0,
+      er: 0,
+      year: 2026,
+      season: "春季",
+      ageGroup: "U12",
+      teamName: "台中小海盜(白)",
+      leagueTitle: "測試聯賽",
+      ipDisplay: "0.0",
+      era: null,
+      whip: null,
+      k7: null,
+      ...overrides,
+    });
+
+    const sampleRows = [
+      makeRow({
+        team_id: 1,
+        w: 1,
+        g: 2,
+        outs: 5,
+        ipDisplay: "1.2",
+        h: 2,
+        bb: 1,
+        so: 3,
+        r: 1,
+        er: 1,
+      }),
+      makeRow({
+        team_id: 2,
+        l: 1,
+        sv: 1,
+        g: 3,
+        outs: 5,
+        ipDisplay: "1.2",
+        h: 1,
+        bb: 2,
+        so: 2,
+        r: 3,
+        er: 2,
+      }),
+    ];
+
+    const footer7 = buildPitchingTotalFooterRow(sampleRows, 7);
+    const footer9 = buildPitchingTotalFooterRow(sampleRows, 9);
+    expect(footer7).not.toBeNull();
+    expect(footer9).not.toBeNull();
+
+    for (const col of buildPitchingSeasonColumns(7)) {
+      expect(footer7).toHaveProperty(col.key);
+    }
+
+    expect(footer7?.teamName).toBe("總計");
+    expect(footer7?.year).toBe("-");
+    expect(footer7?.season).toBe("-");
+    expect(footer7?.ageGroup).toBe("-");
+    expect(footer7?.jerseyNumber).toBe("-");
+    expect(footer7?.w).toBe("1");
+    expect(footer7?.l).toBe("1");
+    expect(footer7?.sv).toBe("1");
+    expect(footer7?.g).toBe("5");
+    // 5 + 5 = 10 outs -> 3.1 局（禁止小數 1.2 + 1.2 = 2.4）
+    expect(footer7?.ip).toBe("3.1");
+    expect(footer7?.h).toBe("3");
+    expect(footer7?.bb).toBe("3");
+    expect(footer7?.so).toBe("5");
+    expect(footer7?.r).toBe("4");
+    expect(footer7?.er).toBe("3");
+    expect(footer7?.era).toBe(formatRate2(calcEra(3, 10, 7)));
+    expect(footer9?.era).toBe(formatRate2(calcEra(3, 10, 9)));
+    expect(footer7?.whip).toBe(formatRate2(calcWhip(3, 3, 10)));
+    expect(footer7?.k7).toBe(formatRate2(calcK7(5, 10)));
+
+    // 0 局責失防呆：全為 0 局時率值顯示 '-'
+    const zeroOutsOnly = [makeRow({ outs: 0, er: 2, r: 2, h: 1, bb: 1 })];
+    const zeroFooter = buildPitchingTotalFooterRow(zeroOutsOnly, 7);
+    expect(zeroFooter?.ip).toBe("0.0");
+    expect(zeroFooter?.er).toBe("2");
+    expect(zeroFooter?.era).toBe("-");
+    expect(zeroFooter?.whip).toBe("-");
+    expect(zeroFooter?.k7).toBe("-");
+
+    // 混合 0 局責失與正常局數：必須保留 0 局的 er=2 併入總責失
+    const mixedRows = [
+      makeRow({ outs: 0, er: 2, r: 2 }),
+      makeRow({ outs: 6, er: 1, r: 1, ipDisplay: "2.0" }),
+    ];
+    const mixedFooter = buildPitchingTotalFooterRow(mixedRows, 7);
+    expect(mixedFooter?.ip).toBe("2.0");
+    expect(mixedFooter?.er).toBe("3");
+    expect(mixedFooter?.era).toBe("10.50");
   });
 });

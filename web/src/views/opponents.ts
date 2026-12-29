@@ -209,9 +209,9 @@ function createExternalLinksCell(
   return wrap;
 }
 
-function createOutcomeCell(row: MatchViewRow): Node {
+function createOutcomeCell(row: MatchViewRow): string | Node {
   if (!row.outcome) {
-    return document.createTextNode("未開賽");
+    return "待更新";
   }
   const labelMap = { W: "勝", L: "敗", T: "和" } as const;
   const span = document.createElement("span");
@@ -272,7 +272,7 @@ export const MATCH_COLUMNS: readonly TableColumn<MatchViewRow>[] = [
     renderCell: (r) =>
       r.myScore !== null && r.oppScore !== null
         ? `${r.myScore} : ${r.oppScore}`
-        : "未開賽",
+        : "待更新",
   },
   {
     key: "outcome",

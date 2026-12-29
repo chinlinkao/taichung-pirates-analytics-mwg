@@ -57,7 +57,7 @@ export interface PlayerProfileViewController {
   refreshTheme: () => void;
 }
 
-const BATTING_SEASON_COLUMNS: readonly TableColumn<PlayerSeasonBattingRow>[] = [
+export const BATTING_SEASON_COLUMNS: readonly TableColumn<PlayerSeasonBattingRow>[] = [
   { key: "teamName", label: "球隊", type: "string", stickyRowHeader: true, renderCell: (r) => r.teamName },
   { key: "year", label: "年度", type: "number", align: "end", sortValue: (r) => r.year, renderCell: (r) => String(r.year) },
   { key: "season", label: "賽季", type: "string", renderCell: (r) => r.season },
@@ -81,7 +81,7 @@ const BATTING_SEASON_COLUMNS: readonly TableColumn<PlayerSeasonBattingRow>[] = [
   { key: "ops", label: "OPS", type: "number", align: "end", sortValue: (r) => r.ops, renderCell: (r) => formatRate3(r.ops) },
 ];
 
-function buildPitchingSeasonColumns(
+export function buildPitchingSeasonColumns(
   eraInnings: EraInnings
 ): TableColumn<PlayerSeasonPitchingRow>[] {
   return [
@@ -104,6 +104,205 @@ function buildPitchingSeasonColumns(
     { key: "r", label: "失分", type: "number", align: "end", sortValue: (r) => r.r, renderCell: (r) => String(r.r) },
     { key: "er", label: "責失", type: "number", align: "end", sortValue: (r) => r.er, renderCell: (r) => String(r.er) },
   ];
+}
+
+export interface PlayerBattingTotals {
+  g: number;
+  pa: number;
+  ab: number;
+  h: number;
+  doubles: number;
+  triples: number;
+  hr: number;
+  rbi: number;
+  r: number;
+  bb: number;
+  so: number;
+  sb: number;
+  avg: number;
+  obp: number;
+  slg: number;
+  ops: number;
+}
+
+/** 彙整球員歷屆打擊出賽總計（率值一律以累計量重算，禁止對各季平均） */
+export function summarizePlayerBattingSeasons(
+  rows: readonly PlayerSeasonBattingRow[]
+): PlayerBattingTotals {
+  let g = 0;
+  let pa = 0;
+  let ab = 0;
+  let h = 0;
+  let doubles = 0;
+  let triples = 0;
+  let hr = 0;
+  let rbi = 0;
+  let r = 0;
+  let bb = 0;
+  let so = 0;
+  let sb = 0;
+
+  for (const row of rows) {
+    g += row.g;
+    pa += row.pa;
+    ab += row.ab;
+    h += row.h;
+    doubles += row.doubles;
+    triples += row.triples;
+    hr += row.hr;
+    rbi += row.rbi;
+    r += row.r;
+    bb += row.bb;
+    so += row.so;
+    sb += row.sb_top10 ?? 0;
+  }
+
+  return {
+    g,
+    pa,
+    ab,
+    h,
+    doubles,
+    triples,
+    hr,
+    rbi,
+    r,
+    bb,
+    so,
+    sb,
+    avg: calcAvg(h, ab),
+    obp: calcObp(h, ab, bb),
+    slg: calcSlg(h, doubles, triples, hr, ab),
+    ops: calcOps(h, doubles, triples, hr, ab, bb),
+  };
+}
+
+/** 建立「歷屆打擊出賽明細表」tfoot 總計列內容 */
+export function buildBattingTotalFooterRow(
+  rows: readonly PlayerSeasonBattingRow[]
+): Record<string, string> | null {
+  if (rows.length === 0) {
+    return null;
+  }
+  const t = summarizePlayerBattingSeasons(rows);
+  return {
+    teamName: "總計",
+    year: "-",
+    season: "-",
+    ageGroup: "-",
+    jerseyNumber: "-",
+    g: String(t.g),
+    pa: String(t.pa),
+    ab: String(t.ab),
+    h: String(t.h),
+    doubles: String(t.doubles),
+    triples: String(t.triples),
+    hr: String(t.hr),
+    rbi: String(t.rbi),
+    r: String(t.r),
+    bb: String(t.bb),
+    so: String(t.so),
+    sb: String(t.sb),
+    avg: formatRate3(t.avg),
+    obp: formatRate3(t.obp),
+    slg: formatRate3(t.slg),
+    ops: formatRate3(t.ops),
+  };
+}
+
+export interface PlayerPitchingTotals {
+  w: number;
+  l: number;
+  sv: number;
+  g: number;
+  outs: number;
+  ipDisplay: string;
+  h: number;
+  bb: number;
+  so: number;
+  r: number;
+  er: number;
+  era: number | null;
+  whip: number | null;
+  k7: number | null;
+}
+
+/** 彙整球員歷屆投球登板總計（以整數 outs 累加，不濾除 0 局責失） */
+export function summarizePlayerPitchingSeasons(
+  rows: readonly PlayerSeasonPitchingRow[],
+  eraInnings: EraInnings
+): PlayerPitchingTotals {
+  let w = 0;
+  let l = 0;
+  let sv = 0;
+  let g = 0;
+  let outs = 0;
+  let h = 0;
+  let bb = 0;
+  let so = 0;
+  let r = 0;
+  let er = 0;
+
+  for (const row of rows) {
+    w += row.w;
+    l += row.l;
+    sv += row.sv;
+    g += row.g;
+    outs += row.outs;
+    h += row.h;
+    bb += row.bb;
+    so += row.so;
+    r += row.r;
+    er += row.er;
+  }
+
+  return {
+    w,
+    l,
+    sv,
+    g,
+    outs,
+    ipDisplay: formatInnings(outs),
+    h,
+    bb,
+    so,
+    r,
+    er,
+    era: calcEra(er, outs, eraInnings),
+    whip: calcWhip(h, bb, outs),
+    k7: calcK7(so, outs),
+  };
+}
+
+/** 建立「歷屆投球登板明細表」tfoot 總計列內容 */
+export function buildPitchingTotalFooterRow(
+  rows: readonly PlayerSeasonPitchingRow[],
+  eraInnings: EraInnings
+): Record<string, string> | null {
+  if (rows.length === 0) {
+    return null;
+  }
+  const t = summarizePlayerPitchingSeasons(rows, eraInnings);
+  return {
+    teamName: "總計",
+    year: "-",
+    season: "-",
+    ageGroup: "-",
+    jerseyNumber: "-",
+    w: String(t.w),
+    l: String(t.l),
+    sv: String(t.sv),
+    g: String(t.g),
+    ip: t.ipDisplay,
+    era: formatRate2(t.era),
+    whip: formatRate2(t.whip),
+    k7: formatRate2(t.k7),
+    h: String(t.h),
+    bb: String(t.bb),
+    so: String(t.so),
+    r: String(t.r),
+    er: String(t.er),
+  };
 }
 
 export function createPlayerProfileView(
@@ -250,6 +449,7 @@ export function createPlayerProfileView(
     columns: BATTING_SEASON_COLUMNS,
     rows: [],
     emptyMessage: "在目前篩選條件下無此球員的打擊紀錄。",
+    buildFooterRow: buildBattingTotalFooterRow,
   });
 
   const pitchTableHost = document.createElement("div");
@@ -349,59 +549,19 @@ export function createPlayerProfileView(
       // 計算目前篩選範圍內的生涯累計摘要
       const summaryParts: string[] = [];
       if (history.battingSeasons.length > 0) {
-        let g = 0;
-        let pa = 0;
-        let ab = 0;
-        let h = 0;
-        let d = 0;
-        let t = 0;
-        let hr = 0;
-        let bb = 0;
-        for (const row of history.battingSeasons) {
-          g += row.g;
-          pa += row.pa;
-          ab += row.ab;
-          h += row.h;
-          d += row.doubles;
-          t += row.triples;
-          hr += row.hr;
-          bb += row.bb;
-        }
-        const avg = calcAvg(h, ab);
-        const obp = calcObp(h, ab, bb);
-        const slg = calcSlg(h, d, t, hr, ab);
-        const ops = calcOps(h, d, t, hr, ab, bb);
+        const batTotals = summarizePlayerBattingSeasons(history.battingSeasons);
         summaryParts.push(
-          `打擊累計（${history.battingSeasons.length} 隊次）：${g}G / ${pa}PA / ${h}H / ${hr}HR，AVG ${formatRate3(avg)} / OBP ${formatRate3(obp)} / SLG ${formatRate3(slg)} / OPS ${formatRate3(ops)}`
+          `打擊累計（${history.battingSeasons.length} 隊次）：${batTotals.g}G / ${batTotals.pa}PA / ${batTotals.h}H / ${batTotals.hr}HR，AVG ${formatRate3(batTotals.avg)} / OBP ${formatRate3(batTotals.obp)} / SLG ${formatRate3(batTotals.slg)} / OPS ${formatRate3(batTotals.ops)}`
         );
       }
 
       if (history.pitchingSeasons.length > 0) {
-        let g = 0;
-        let w = 0;
-        let l = 0;
-        let sv = 0;
-        let outs = 0;
-        let h = 0;
-        let bb = 0;
-        let so = 0;
-        let er = 0;
-        for (const row of history.pitchingSeasons) {
-          g += row.g;
-          w += row.w;
-          l += row.l;
-          sv += row.sv;
-          outs += row.outs;
-          h += row.h;
-          bb += row.bb;
-          so += row.so;
-          er += row.er;
-        }
-        const era = calcEra(er, outs, eraInnings);
-        const whip = calcWhip(h, bb, outs);
-        const k7 = calcK7(so, outs);
+        const pitchTotals = summarizePlayerPitchingSeasons(
+          history.pitchingSeasons,
+          eraInnings
+        );
         summaryParts.push(
-          `投球累計（${history.pitchingSeasons.length} 隊次）：${g}G / ${formatInnings(outs)} IP / ${w}W-${l}L-${sv}SV，ERA(${eraInnings}局) ${formatRate2(era)} / WHIP ${formatRate2(whip)} / K/7 ${formatRate2(k7)}`
+          `投球累計（${history.pitchingSeasons.length} 隊次）：${pitchTotals.g}G / ${pitchTotals.ipDisplay} IP / ${pitchTotals.w}W-${pitchTotals.l}L-${pitchTotals.sv}SV，ERA(${eraInnings}局) ${formatRate2(pitchTotals.era)} / WHIP ${formatRate2(pitchTotals.whip)} / K/7 ${formatRate2(pitchTotals.k7)}`
         );
       }
 
@@ -515,6 +675,8 @@ export function createPlayerProfileView(
           columns: buildPitchingSeasonColumns(eraInnings),
           rows: history.pitchingSeasons,
           emptyMessage: "在目前篩選條件下無此球員的投球紀錄。",
+          buildFooterRow: (rows) =>
+            buildPitchingTotalFooterRow(rows, eraInnings),
         });
         pitchTableHost.replaceChildren(pitchingTable.element);
       } else {

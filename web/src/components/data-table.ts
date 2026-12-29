@@ -38,6 +38,10 @@ export interface DataTableOptions<T> {
   initialColumnOrder?: readonly string[] | null;
   /** 欄位順序異動時觸發 */
   onColumnOrderChange?: (columnKeys: string[]) => void;
+  /** 選配表尾總計列產生器（回傳各欄位 key 對應內容；空資料或回傳 null 時不顯示 tfoot） */
+  buildFooterRow?: (
+    rows: readonly T[]
+  ) => Readonly<Record<string, string | Node>> | null;
 }
 
 export interface DataTableController<T> {
@@ -370,6 +374,7 @@ export function createDataTable<T>(
   thead.append(headRow);
 
   const tbody = document.createElement("tbody");
+  const tfoot = document.createElement("tfoot");
   const statusEl = document.createElement("div");
   statusEl.className = "sr-only";
   statusEl.setAttribute("role", "status");
@@ -600,7 +605,7 @@ export function createDataTable<T>(
 
     moveChildBefore(headRow, movingTh, refTh);
 
-    for (const row of Array.from(tbody.rows)) {
+    for (const row of [...Array.from(tbody.rows), ...Array.from(tfoot.rows)]) {
       const movingCell = row.cells[fromIndex];
       const refCell =
         beforeIndex !== null ? row.cells[beforeIndex] ?? null : null;
@@ -682,7 +687,7 @@ export function createDataTable<T>(
       }
     }
 
-    for (const row of Array.from(tbody.rows)) {
+    for (const row of [...Array.from(tbody.rows), ...Array.from(tfoot.rows)]) {
       const cells = Array.from(row.cells);
       for (const col of nextCols) {
         const oldIdx = prevIndexByKey.get(col.key);
@@ -1262,9 +1267,65 @@ export function createDataTable<T>(
     }
   }
 
+  const renderFooter = (rowsData: readonly T[]): void => {
+    tfoot.replaceChildren();
+    if (!options.buildFooterRow || rowsData.length === 0) {
+      tfoot.remove();
+      return;
+    }
+
+    const footerCells = options.buildFooterRow(rowsData);
+    if (!footerCells) {
+      tfoot.remove();
+      return;
+    }
+
+    const tr = document.createElement("tr");
+    tr.className = "table-total-row";
+
+    for (const col of orderedColumns) {
+      const cell = col.stickyRowHeader
+        ? document.createElement("th")
+        : document.createElement("td");
+
+      if (col.stickyRowHeader && cell instanceof HTMLTableCellElement) {
+        cell.scope = "row";
+        const isColLocked = reorderable && col.locked === true;
+        if (!reorderable || isColLocked) {
+          cell.classList.add("is-sticky-col");
+        }
+        if (isColLocked) {
+          cell.classList.add("is-frozen-col");
+        }
+      }
+      if (col.align === "center") {
+        cell.classList.add("align-center");
+      } else if (col.align === "end") {
+        cell.classList.add("align-end");
+      }
+
+      const value = footerCells[col.key];
+      if (value === undefined) {
+        cell.textContent = "-";
+      } else if (typeof value === "string") {
+        cell.textContent = value;
+      } else {
+        cell.append(value);
+      }
+
+      tr.append(cell);
+    }
+
+    tfoot.append(tr);
+    if (!tfoot.isConnected) {
+      table.append(tfoot);
+    }
+  };
+
   const renderBody = (rowsData: readonly T[]): void => {
     tbody.replaceChildren();
     if (rowsData.length === 0) {
+      renderFooter([]);
       wrapper.hidden = true;
       emptyBox.hidden = false;
       return;
@@ -1321,6 +1382,7 @@ export function createDataTable<T>(
     }
 
     tbody.append(fragment);
+    renderFooter(rowsData);
 
     // 套用目前選定的排序狀態（若有）
     if (currentSort) {
