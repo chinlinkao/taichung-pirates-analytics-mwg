@@ -112,8 +112,8 @@ npm run dev
 .venv\Scripts\python.exe src/verify.py
 .venv\Scripts\python.exe src/export_json.py
 
-# Python 離線單元測試（影片多軌 / Track M / 精華合併與自動化 / Player Reel 雲端發布 / 改期去重）
-.venv\Scripts\python.exe -m pytest tests/test_asr_half_anchor.py tests/test_clips_p1.py tests/test_vlm_fallback.py tests/test_youtube_match.py tests/test_clips_manifest.py tests/test_highlights_match.py tests/test_highlights_merge.py tests/test_highlights_sync.py tests/test_batch_queue_enqueue.py tests/test_phase3_automation.py tests/test_parse_matches.py tests/test_roster_and_catalog.py tests/test_player_reel_e2e.py tests/test_chapters_validator.py tests/test_phase3_scale.py tests/test_player_reel_publish.py
+# Python 離線單元測試（影片多軌 / Track M / 精華合併與自動化 / Player Reel 雲端發布 / 未開賽下載 / 改期去重）
+.venv\Scripts\python.exe -m pytest tests/test_asr_half_anchor.py tests/test_clips_p1.py tests/test_vlm_fallback.py tests/test_youtube_match.py tests/test_clips_manifest.py tests/test_highlights_match.py tests/test_highlights_merge.py tests/test_highlights_sync.py tests/test_batch_queue_enqueue.py tests/test_phase3_automation.py tests/test_parse_matches.py tests/test_roster_and_catalog.py tests/test_player_reel_e2e.py tests/test_chapters_validator.py tests/test_phase3_scale.py tests/test_player_reel_publish.py tests/test_sync_unplayed_videos_to_drive.py
 .venv\Scripts\python.exe scripts/check_privacy_hygiene.py
 
 # 前端型別檢查、Vitest 測試、正式建置與 MWG 合規掃描
@@ -129,7 +129,7 @@ npx modern-web-guidance@latest legacy-scan ./web/src
 
 ## 📂 專案結構說明
 
-完整 2026-12-22 檔案清單、行數統計與各模組職責請見 [PROJECT_FILES.md](PROJECT_FILES.md)。
+完整 2026-12-29 檔案清單、行數統計與各模組職責請見 [PROJECT_FILES.md](PROJECT_FILES.md)。
 
 ```text
 ├── .github/workflows/                 # 5 支自動化工作流程
@@ -174,7 +174,7 @@ npx modern-web-guidance@latest legacy-scan ./web/src
 
 ## ☁️ 雲端自動化更新與部署
 
-本儲存庫整合四條雲端工作流程與多種執行通道：
+本儲存庫整合五條雲端工作流程與多種執行通道：
 
 1. **每日自動賽果同步與新場次入列（[.github/workflows/update-data.yml](.github/workflows/update-data.yml)）**：
    - 每天 **台灣時間 09:41（UTC 01:41）** 自動啟動（亦透過 [scripts/gas/trigger_update_data.gs](scripts/gas/trigger_update_data.gs) 補強排程延遲）：條件式增量同步去敏 Manifest → `run_pipeline.py --auto-current` → 免 GPU Track M 片段直建、`export_pbp_review.py --all` 與 `verify.py` → 條件式執行 `src/batch_queue_enqueue.py` 將新完賽文字紀錄自動入列 `new_games_queue` → **僅於有實質異動時**提交 `[skip ci]` 並透過 `workflow_call` 呼叫 `deploy-web.yml`。
@@ -195,4 +195,4 @@ npx modern-web-guidance@latest legacy-scan ./web/src
 8. **Meta Muse Secure VM 每日未開賽影片下載（`muse-unplayed-downloader/`）**：
    - 每日 **台灣時間 23:30** 排程執行（對齊家裡 NAS 23:00–02:00 開機窗）：讀取 `data/pipeline_state.json` 自 GitHub Releases `data-latest` 同步並驗證 DB → 整合三來源探測（DB 3 小時前未開賽場次、即時 YouTube 探測、近 2 天頻道新片掃描）→ 以家裡網路出口鏈式代理為主路線（失敗自動切直連＋cookies 備援，支援斷點續傳與同場多影片合併）下載最高畫質原片並同步至 Google Drive `pirates_baseball/videos`。詳見 `muse-unplayed-downloader/README.md` 與 `pirates-unplayed-downloader-daily_cron_2330.md`。
 9. **GitHub Actions 純 `cookies.txt`＋PO Token 未開賽影片下載（[.github/workflows/download-unplayed-matches.yml](.github/workflows/download-unplayed-matches.yml)）**：
-   - 獨立於 `muse-unplayed-downloader/`（無須 Tailscale 或家裡 NAS 代理），每日 **台灣時間 10:15 與 23:30** 排程執行：自 Releases 拉取 DB → 啟動 Docker `bgutil-ytdlp-pot-provider` 抗 360p 降級 → 安全解碼 `YT_COOKIES_BASE64` → 由 `scripts/sync_unplayed_videos_to_drive.py` 呼叫 `scripts/unplayed_match_downloader.py` 完成遠端 Drive 防重、下載、同場多連結合併與覆蓋上傳至 `GDRIVE_VIDEOS_FOLDER_ID`；若遇 Cookie 失效或 360p 降級則自動以 `yt-cookies-alert` Issue 告警。詳見 [IMPLEMENTATION_PLAN_GHA_UNPLAYED_DOWNLOADER.md](IMPLEMENTATION_PLAN_GHA_UNPLAYED_DOWNLOADER.md)。
+   - 獨立於 `muse-unplayed-downloader/`（無須 Tailscale 或家裡 NAS 代理），每日 **台灣時間 10:15 與 23:30** 排程執行（已通過雲端實跑驗收 Run `#52548112657`）：Python 3.12＋**Node.js 22**＋**`yt-dlp[default]`**＋`requirements-crawler.txt`/`requirements-highlights.txt` → 自 Releases 拉取 DB → 啟動 Docker `bgutil-ytdlp-pot-provider` 抗 360p 降級 → 安全解碼 `YT_COOKIES_BASE64` → 由 `scripts/sync_unplayed_videos_to_drive.py` 呼叫 `scripts/unplayed_match_downloader.py` 完成遠端 Drive 防重、下載、同場多連結合併與覆蓋上傳至 `GDRIVE_VIDEOS_FOLDER_ID`；若遇 Cookie 失效或格式降級（`360p 合併格式`／`Requested format is not available`／`Only images are available`）則自動以單一 `yt-cookies-alert` Issue 告警，收尾並輸出 `bgutil-provider` 尾段日誌。詳見 [IMPLEMENTATION_PLAN_GHA_UNPLAYED_DOWNLOADER.md](IMPLEMENTATION_PLAN_GHA_UNPLAYED_DOWNLOADER.md)。

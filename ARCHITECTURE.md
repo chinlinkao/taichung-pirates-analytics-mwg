@@ -572,12 +572,23 @@ flowchart LR
 
 ### 6.2 GitHub Actions 純 `cookies.txt`＋PO Token 未開賽影片下載管線（替代 Muse VM 方案）
 
-依 [IMPLEMENTATION_PLAN_GHA_UNPLAYED_DOWNLOADER.md](IMPLEMENTATION_PLAN_GHA_UNPLAYED_DOWNLOADER.md)（M1–M3 已完成實作），為避免與既有 `muse-unplayed-downloader/` 混淆，整套雲端方案獨立建置於主專案 `scripts/` 與 `.github/workflows/`，無須 Tailscale 或連回家裡 NAS 代理：
+依 [IMPLEMENTATION_PLAN_GHA_UNPLAYED_DOWNLOADER.md](IMPLEMENTATION_PLAN_GHA_UNPLAYED_DOWNLOADER.md)（M1–M3 已完成實作並通過雲端實跑驗收 Run `#52548112657`，進入 M4 觀察期），為避免與既有 `muse-unplayed-downloader/` 混淆，整套雲端方案獨立建置於主專案 `scripts/` 與 `.github/workflows/`，無須 Tailscale 或連回家裡 NAS 代理：
+
+```mermaid
+flowchart LR
+    TRIG["每日 10:15 / 23:30 台北時間\n或手動 workflow_dispatch\n(獨立 unplayed-video-downloader 群組)"] --> ENV["環境初始化\nPython 3.12 + Node.js 22 + ffmpeg\nrequirements-crawler + highlights\nyt-dlp[default] + bgutil 插件"]
+    ENV --> DB["ADR-01 拉取資料庫\nstate_store.py pull --assets db\n(Releases data-latest)"]
+    DB --> POT["啟動 Docker bgutil-provider\n(127.0.0.1:4416 /ping)\n+ umask 077 解碼 YT_COOKIES_BASE64"]
+    POT --> PRE["sync_unplayed_videos_to_drive.py\n前置盤點 Drive 既有 .mp4\n拉回 manifest 與 _state/ 快取"]
+    PRE --> DL["unplayed_match_downloader.py\n遠端防重 + 三來源探測\n高畫質探測 ([diag] 與降級守門)\nffprobe 驗收 + concat_copy 合併"]
+    DL --> UP["16 MB Resumable Upload\n上傳新片/覆蓋異動合併檔 (略過分段)\n即刪本機 .mp4 + 回存報告與 _state/"]
+    UP --> CLEAN["if: always() 條件式維護\n單一 yt-cookies-alert Issue\n+ bgutil-provider 尾段日誌\n並清理暫存與容器"]
+```
 
 - **三檔分離架構**：
-  - `scripts/unplayed_match_downloader.py`：獨立雲端下載核心，保留 DB 未開賽場次／即時探測／近 2 天頻道新片掃描、360p 降級守門、`ffprobe` 雙軌驗收與同場多影片依 `sort_order` 自動合併；新增 `--existing-video-ids-file` 遠端防重、`--pot-server-url` 透傳、`--max-new-downloads`（不截斷進行中合併組）、`--min-free-gb` 磁碟止損與告警分類摘要欄位（`auth_or_bot_failures`、`format_degraded_failures`）。
-  - `scripts/sync_unplayed_videos_to_drive.py`：複用 `src/highlights_sync.py` 之 OAuth 憑證與 Drive API v3（16 MB Resumable Upload），前置盤點 `GDRIVE_VIDEOS_FOLDER_ID` 並拉回 `download_manifest.json` 與 `_state/` 快取檔；僅上傳 `status == "downloaded"` 完整／合併檔（帶 `merged_from` 且大小不同時自動覆蓋舊單段檔），嚴格略過分段並於上傳後立即刪除本機 `.mp4` 釋放 Runner 磁碟。
-  - `.github/workflows/download-unplayed-matches.yml`：每日台灣時間 `10:15`（UTC `02:15`）與 `23:30`（UTC `15:30`）排程執行，採最小權限（`contents: read`、`issues: write`）、啟動 Docker `brainicism/bgutil-ytdlp-pot-provider:latest`（`127.0.0.1:4416`）抵抗機房 IP 360p 降級、`umask 077` 安全解碼 `YT_COOKIES_BASE64`，並於 `if: always()` 步驟強制清理暫存與容器；若偵測到認證／風控或 360p 降級，自動以單一 GitHub Issue（label: `yt-cookies-alert`）告警提醒更換 Cookie。
+  - `scripts/unplayed_match_downloader.py`：獨立雲端下載核心，保留 DB 未開賽場次／即時探測／近 2 天頻道新片掃描、360p 降級守門、`ffprobe` 雙軌驗收與同場多影片依 `sort_order` 自動合併；新增 `--existing-video-ids-file` 遠端防重、`--pot-server-url` 透傳、`--max-new-downloads`（不截斷進行中合併組）、`--min-free-gb` 磁碟止損、`_extract_ytdlp_error_tail()`（優先取 `stderr` `ERROR:` 行避開 `stdout` 尾行 `null`）、擴充 `_is_format_degraded_error()`（涵蓋 `360p 合併格式`、`Requested format is not available`、`Only images are available`）、格式探測失敗／降級 `[diag]` 診斷日誌，以及告警分類摘要欄位（`auth_or_bot_failures`、`format_degraded_failures`）。
+  - `scripts/sync_unplayed_videos_to_drive.py`：複用 `src/highlights_sync.py` 之 OAuth 憑證與 Drive API v3（16 MB Resumable Upload），前置盤點 `GDRIVE_VIDEOS_FOLDER_ID` 並拉回 `download_manifest.json` 與 `_state/` 快取檔；僅上傳 `status == "downloaded"` 完整／合併檔（帶 `merged_from` 且大小不同時自動覆蓋舊單段檔），嚴格略過分段並於上傳後立即刪除本機 `.mp4` 釋放 Runner 磁碟；並以 `_FORMAT_DEGRADED_KEYWORDS` 同步偵測 `360p 合併格式`、`Requested format is not available` 與 `Only images are available`。
+  - `.github/workflows/download-unplayed-matches.yml`：每日台灣時間 `10:15`（UTC `02:15`）與 `23:30`（UTC `15:30`）排程執行，採最小權限（`contents: read`、`issues: write`）、**Node.js 22**、`requirements-crawler.txt`＋`requirements-highlights.txt`＋**`yt-dlp[default]`**、啟動 Docker `brainicism/bgutil-ytdlp-pot-provider:latest`（`127.0.0.1:4416`）抵抗機房 IP 360p 降級、`umask 077` 安全解碼 `YT_COOKIES_BASE64`；告警步驟採 `if: always()`（移除不支援 `runner.temp` 的 `hashFiles` 並自動建立 `yt-cookies-alert` 標籤）提醒更換 Cookie，收尾步驟於 `if: always()` 輸出 `docker logs --tail 40 bgutil-provider` 尾段日誌並強制清理暫存與容器。
 
 ---
 
@@ -734,6 +745,7 @@ erDiagram
 | Player Reel、跑壘合輯、雲端發布與隱私閘道 | `.venv\Scripts\python.exe scripts/check_privacy_hygiene.py` 及 `pytest tests/test_roster_and_catalog.py tests/test_player_reel_e2e.py tests/test_baserunning_compilations.py tests/test_chapters_validator.py tests/test_phase3_scale.py tests/test_player_reel_publish.py` | 驗證隱私黑名單、反向真名掃描、雙索引位元一致、跑壘合輯增量卷冊與反 Bot 止損、播放清單建立、真名淨化登記、雙通道回退與 Phase 3 分片 |
 | 精華自動化、合併與改期去重 | `.venv\Scripts\python.exe -m pytest tests/test_highlights_merge.py tests/test_highlights_sync.py tests/test_highlights_match.py tests/test_batch_queue_enqueue.py tests/test_phase3_automation.py tests/test_parse_matches.py` | 驗證三層排序、碎段防誤傳、雙分頁聯集去重、workflow/GAS 契約與官網改期原地更新 |
 | 影片多軌與 Track M 管線 | `.venv\Scripts\python.exe -m pytest tests/test_asr_half_anchor.py tests/test_clips_p1.py tests/test_vlm_fallback.py tests/test_youtube_match.py tests/test_clips_manifest.py` | 離線單元測試與防呆契約驗證 |
+| GitHub Actions 未開賽影片下載與 Drive 同步 | `.venv\Scripts\python.exe -m pytest tests/test_sync_unplayed_videos_to_drive.py` | 驗證遠端 Drive 防重、PO Token 透傳、`yt-dlp` `stderr` 錯誤擷取、格式降級分類告警、合併組覆蓋與分段略過規則及 Workflow YAML 契約 |
 | Colab Notebook JSON 語法 | `.venv\Scripts\python.exe -m json.tool notebooks/colab_highlights_merge.ipynb > $null` 與 `colab_player_reel_publish.ipynb` | 確保 Notebook v4 JSON 結構合法 |
 | 前端 `web/` 程式（含 `highlights.test.ts`、`analytics.test.ts`） | `cd web && npm run typecheck && npm test && npm run build` | TypeScript 零錯誤、Vitest（含 GA4 頁籤追蹤、IFrame FSM、挑片車、雲端發布面板與 SQLite Views 對齊）全過、Vite 正式打包通過 |
 | 前端 MWG 合規檢查 | `npx modern-web-guidance@latest legacy-scan ./web/src` | 確保無過時或不合規之 Web 寫法 |
