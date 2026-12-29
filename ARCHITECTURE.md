@@ -4,7 +4,7 @@
 > **專案根目錄**：`c:\Users\chinl\OneDrive\文件\就是棒MWG`  
 > **配套文件**：完整檔案清單與行數統計請參閱 [PROJECT_FILES.md](PROJECT_FILES.md)；開發規範與強制驗證閘道請參閱 [AGENTS.md](AGENTS.md)；精華自動上傳設定請參閱 [docs/HIGHLIGHTS_AUTO_UPLOAD_SETUP.md](docs/HIGHLIGHTS_AUTO_UPLOAD_SETUP.md)；新賽事自動入列 Google Sheet 與 Gemini 精華自動化設定請參閱 [docs/GEMINI_HIGHLIGHTS_AUTOMATION_SETUP.md](docs/GEMINI_HIGHLIGHTS_AUTOMATION_SETUP.md) 與 [IMPLEMENTATION_PLAN_GEMINI_HIGHLIGHTS_AUTOMATION.md](IMPLEMENTATION_PLAN_GEMINI_HIGHLIGHTS_AUTOMATION.md)；已上傳精華重切與覆蓋標準作業程序請參閱 [docs/HIGHLIGHTS_RECLIP_SOP.md](docs/HIGHLIGHTS_RECLIP_SOP.md)；跑壘片段分類與三季合輯打包計畫請參閱 [IMPLEMENTATION_PLAN_BASERUNNING_CLIPS.md](IMPLEMENTATION_PLAN_BASERUNNING_CLIPS.md)；Player Reel（Phase 5 / Phase 3）、雲端剪輯發布、秒數微調與隊友自助方案請參閱 [IMPLEMENTATION_PLAN_PLAYER_REEL.md](IMPLEMENTATION_PLAN_PLAYER_REEL.md)、[IMPLEMENTATION_PLAN_CLOUD_REEL_PUBLISH.md](IMPLEMENTATION_PLAN_CLOUD_REEL_PUBLISH.md)、[IMPLEMENTATION_PLAN_REEL_TRIM_LITE.md](IMPLEMENTATION_PLAN_REEL_TRIM_LITE.md)、[IMPLEMENTATION_PLAN_TEAMMATE_REEL_OPTIONS.md](IMPLEMENTATION_PLAN_TEAMMATE_REEL_OPTIONS.md) 與 [phase_5_v3_1_statcast_player_reel_spec.md](phase_5_v3_1_statcast_player_reel_spec.md)。
 
-本文件以系統架構與端到端資料流視角，完整記錄「台中小海盜棒球數據庫」的**六大子系統**、跨專案 Google Sheet 三頁雙佇列自動派工閉環、三通道多段精華無損合併與防誤傳機制、多軌影片定位演算法、Player Reel 跨場個人精華與雲端發布自動登記（`build-player-reel.yml` ＋ Colab ＋ `publish_player_reel.py`）、YouTube 章節同步架構、雲端自動化與 Serverless GPU 排程、MWG 1.0 六頁籤靜態前端分層，以及 SQLite 資料庫 Schema（16 資料表 ＋ 2 生涯統計 Views）。
+本文件以系統架構與端到端資料流視角，完整記錄「台中小海盜棒球數據庫」的**六大子系統**、跨專案 Google Sheet 三頁雙佇列自動派工閉環、三通道多段精華無損合併與防誤傳機制、多軌影片定位演算法、Player Reel 跨場個人精華與雲端發布自動登記（`build-player-reel.yml` ＋ Colab ＋ `publish_player_reel.py`）、YouTube 章節同步架構、雲端自動化排程、MWG 1.0 六頁籤靜態前端分層，以及 SQLite 資料庫 Schema（16 資料表 ＋ 2 生涯統計 Views）。
 
 ---
 
@@ -16,9 +16,9 @@
 | :--- | :--- | :--- | :--- | :--- |
 | **1. 核心賽事數據與賽程影片配對** | `run_pipeline.py`、`src/{discovery,fetch,parse,youtube_sync,youtube_match,verify,export_json}.py` | GitHub Actions / 本機 `.venv` | `data/pirates.db`、`data/youtube_videos.json`、`web/public/data/pirates.json` | 每日 09:41 排程 / GAS (`trigger_update_data.gs`) / 手動 / `update_all.bat` |
 | **2. 新賽事入列、Gemini App 技能派工、三通道精華無損合併與上傳閉環** | `src/batch_queue_enqueue.py`、`gemini_skills/*.zip`、`src/highlights_merge.py`、`src/highlights_sync.py`、`src/highlights_match.py`、`notebooks/colab_highlights_merge.ipynb` | GitHub Actions / Gemini App VM / Colab 免費 CPU / GAS / 本機 `.venv` | 線上 Google Sheet `new_games_queue` (`N001+`)、`{folder_name}.mp4`、`pa_clips_manifest.json`、`data/highlight_videos.json`、`data/gemini_manifests/`、`match_highlights` 表 | `update-data.yml` 條件式入列 / Gmail Monitor 觸發 `gemini_skills/` / `sync-highlights.yml` 每 3 小時排程 / GAS (`trigger_sync_highlights.gs`) / Colab 一鍵批次 |
-| **3. 球員影片片段多軌定位與 GameDay** | `src/match_events.py`、`src/clips_{manifest,scorebug,asr,vlm_fallback,pipeline}.py`、`src/{audit_match_clips,export_pbp_review,export_clips_json}.py` | Track M：輕量 CI；Track A/B/C：GPU / 本機 | `player_video_clips`、`data/review_pages/`、`web/public/gameday/*.html` (191 場)、`web/public/data/player-clips.json` | CI Track M（預設 `only`） / Modal L4 GPU / Colab / 本機 Vite 外掛 |
+| **3. 球員影片片段多軌定位與 GameDay** | `src/match_events.py`、`src/clips_{manifest,scorebug,asr,vlm_fallback,pipeline}.py`、`src/{audit_match_clips,export_pbp_review,export_clips_json}.py` | Track M：輕量 CI；Track A/B/C：GPU / 本機 | `player_video_clips`、`data/review_pages/`、`web/public/gameday/*.html` (191 場)、`web/public/data/player-clips.json` | CI Track M（預設 `only`） / Colab / 本機 Vite 外掛 |
 | **4. Player Reel 跨場個人精華、雲端發布與 YouTube 章節同步** | `config/*.yaml`、`tools/player_reel/*.py`（含 `registry.py`）、`scripts/{build_highlights_index,build_player_reel,publish_player_reel,check_privacy_hygiene,sync_yt_chapters}.py`、`.github/workflows/build-player-reel.yml`、`notebooks/colab_player_reel_publish.ipynb` | CI（離線索引＋隱私稽核＋雲端發布）；Colab（GPU 剪輯備份）；本機 CLI | `data/segment_durations_manifest.json`、`web/public/data/highlights_index.json`（與分片）、`config/player_reels.yaml`、`"Pirates Player Reels"` 播放清單、`data/yt_chapter_backfill_state.json`、`outputs/reels/` | 本機 DEV 剪輯車複製配方 → Actions / Colab 雲端發布 / 本機 CLI 合成與章節回填 |
-| **5. 雲端排程、Serverless GPU 與本機編排** | `.github/workflows/*.yml` (5 支)、`scripts/{modal_clips_scheduler,cloud_clips_update}.py`、`scripts/gas/trigger_*.gs`、`notebooks/*.ipynb` (4 支)、`web/vite-plugin-local-clips.ts` | GitHub Actions / Modal / Colab / GAS / 本機 DEV | 推送 `main` 分支、備份快取至 Google Drive、觸發 Pages 部署 | 排程 / `workflow_dispatch` / GAS 事件 / 本機瀏覽器視窗 |
+| **5. 雲端排程與本機編排** | `.github/workflows/*.yml` (4 支)、`scripts/cloud_clips_update.py`、`scripts/gas/trigger_*.gs`、`notebooks/*.ipynb` (4 支)、`web/vite-plugin-local-clips.ts` | GitHub Actions / Colab / GAS / 本機 DEV | 推送 `main` 分支、備份快取至 Google Drive、觸發 Pages 部署 | 排程 / `workflow_dispatch` / GAS 事件 / 本機瀏覽器視窗 |
 | **6. MWG 1.0 六頁籤靜態前端戰情看板** | `web/index.html`、`web/src/{main,types,core,components,views,styles}` | 使用者瀏覽器（GitHub Pages 純靜態託管） | 六大戰情頁籤、跨場連播抽屜、挑片車（DEV 含雲端發布面板）、URL Query 分享連結、CSV 匯出、GA4 流量與頁籤追蹤 | 每次 `main` 分支推送前端或數據異動自動建置部署 |
 
 ```mermaid
@@ -38,7 +38,7 @@ flowchart TB
         P2B["子系統二 B：三通道無損合併 + 上傳 + 去敏同步 (highlights_merge/sync/match)"]
         P3["子系統三：多軌影片定位與 GameDay (clips_pipeline.py)"]
         P4["子系統四：Player Reel 雙索引、雲端發布登記與章節同步"]
-        P5["子系統五：排程與 GPU 編排 (5 Workflows / GAS / Modal / 4 Colab / Vite)"]
+        P5["子系統五：排程與雲端編排 (4 Workflows / GAS / 4 Colab / Vite)"]
     end
 
     subgraph Storage["版控儲存與靜態產出層 (ADR-01 狀態快照分層)"]
@@ -499,9 +499,9 @@ flowchart LR
 
 ---
 
-## 六、子系統五：雲端自動化排程、Serverless GPU 與本機開發更新
+## 六、子系統五：雲端自動化排程與本機開發更新
 
-專案已擴展為 **5 支 GitHub Actions 工作流程**與 **4 支 Google Colab Notebooks**，搭配雙 GAS 觸發器、Modal Serverless GPU 與本機 Vite 開發外掛，最終統一收斂至 `main` 分支部署 GitHub Pages。
+專案已擴展為 **4 支 GitHub Actions 工作流程**與 **4 支 Google Colab Notebooks**，搭配雙 GAS 觸發器與本機 Vite 開發外掛，最終統一收斂至 `main` 分支部署 GitHub Pages。
 
 ```mermaid
 flowchart LR
@@ -510,14 +510,12 @@ flowchart LR
         GAS2["GAS: trigger_sync_highlights.gs"] --> W2["sync-highlights.yml\n(每 3 小時排程 + merge_only\n+ 離線索引與隱私稽核)"]
         DEVUI["本機 DEV 剪輯車\n(複製 recipe_json)"] --> W4["build-player-reel.yml\n(雲端剪輯 + YT 上傳 + 登記)"]
         DEVUI --> COLAB_REEL["Colab GPU/CPU\ncolab_player_reel_publish.ipynb"]
-        W3["trigger-modal-clips.yml\n(手動 dispatch)"] --> MODAL["Modal 兩階段排程\n1. CPU 守門 (09:50)\n2. 按需 L4 GPU Worker"]
         COLAB_GPU["Colab GPU\ncolab_pipeline_runner.ipynb /\ncolab_clips_auto_sync.ipynb"]
         COLAB_CPU["Colab 免費 CPU\ncolab_highlights_merge.ipynb"]
         LOCAL["本機 Vite 開發外掛\nvite-plugin-local-clips.ts"]
     end
 
-    MODAL --> CCU["scripts/cloud_clips_update.py"]
-    COLAB_GPU --> CCU
+    COLAB_GPU --> CCU["scripts/cloud_clips_update.py"]
     COLAB_CPU -.->|"選配 GITHUB_PAT"| W2
 
     W1 -->|"commit [skip ci]"| MAIN["GitHub main 分支"]
@@ -534,11 +532,11 @@ flowchart LR
     DW --> PAGES["GitHub Pages 線上看板"]
 ```
 
-- **Concurrency 互斥群組**：`update-data.yml`、`sync-highlights.yml` 與 `build-player-reel.yml` 共用 `data-pipeline`（`cancel-in-progress: false`），杜絕併發覆寫 GitHub Releases `data-latest` 狀態快照、`data/pipeline_state.json` 或 `web/public/data/highlights_*.json`；`deploy-web.yml` 使用 `pages`、`trigger-modal-clips.yml` 使用 `modal-clips-trigger`。
+- **Concurrency 互斥群組**：`update-data.yml`、`sync-highlights.yml` 與 `build-player-reel.yml` 共用 `data-pipeline`（`cancel-in-progress: false`），杜絕併發覆寫 GitHub Releases `data-latest` 狀態快照、`data/pipeline_state.json` 或 `web/public/data/highlights_*.json`；`deploy-web.yml` 使用 `pages`。
 - **ADR-01 狀態快照分層卸載**：高頻異動之二進位 `data/pirates.db` 與 `data/segment_durations_manifest.json` 已移出 Git 追蹤，改存於 GitHub Releases Rolling Tag `data-latest`（Copy-on-Write 不可變檔名，保留近 5 版）＋ 自動月度冷備份 `data-backup-YYYY-MM`；Git `main` 僅追蹤輕量指標 `data/pipeline_state.json`，由純標準庫 `scripts/state_store.py` 統一管理拉取、推送、去重、驟降保護與樂觀併發控制。
 - **分片檔存在性與空提交防護（`2ea0000`）**：`sync-highlights.yml` 與 `build-player-reel.yml` 皆會檢查選配分片檔（`highlights_meta.json`、`highlights_[0-9]{4}.json`）是否真實存在及已追蹤刪除清單，並以 `git diff --cached --quiet` 防止空提交。
 - **避免 CI 迴圈部署**：GitHub Actions 自動提交訊息附加 `[skip ci]`，改由 `workflow_call` 顯式呼叫 `deploy-web.yml`。
-- **Modal 兩階段省費與本機開發隔離**：Modal 每日 09:50 先以 CPU 守門零流量檢查，必要時才啟動 L4 GPU 並於 `finally` 以 `rclone copy --update` 回寫；`vite-plugin-local-clips.ts` 僅 `apply: "serve"` 且限 `127.0.0.1` / `::1`。
+- **本機開發隔離**：`vite-plugin-local-clips.ts` 僅 `apply: "serve"` 且限 `127.0.0.1` / `::1`。
 
 ---
 

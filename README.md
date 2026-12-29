@@ -131,17 +131,16 @@ npx modern-web-guidance@latest legacy-scan ./web/src
 完整 2026-12-22 檔案清單、行數統計與各模組職責請見 [PROJECT_FILES.md](PROJECT_FILES.md)。
 
 ```text
-├── .github/workflows/                 # 5 支自動化工作流程
+├── .github/workflows/                 # 4 支自動化工作流程
 │   ├── update-data.yml                #   每日 09:41 同步賽果、Track M、GameDay 與新場次入列 Sheet
 │   ├── sync-highlights.yml            #   每 3 小時排程＋手動精華無損合併、上傳與看板更新
 │   ├── build-player-reel.yml          #   手動雲端剪輯個人精華、上傳 YT 並自動登記清單
-│   ├── trigger-modal-clips.yml        #   手動觸發 Modal Serverless GPU 雲端管線
 │   └── deploy-web.yml                 #   建置 web/ 並部署 GitHub Pages
 ├── config/                            # Player Reel 設定、公開遮罩名冊與跑壘合輯對照表（4 檔）
 ├── docs/                              # 操作設定手冊、重切 SOP 與 Phase 5 盤點筆記（4 檔）
 ├── gemini_skills/                     # Gemini App 雲端雙技能 ZIP 封裝包（2 檔：調度器與 Stage 0–3 剪輯核心）
 ├── notebooks/                         # Colab GPU 辨識、全雲端同步、免費 CPU 合併與個人精華發布 (4 檔)
-├── scripts/                           # 雙索引、狀態快照 (state_store.py)、個人精華/發布 CLI、隱私稽核、章節同步、Modal、GAS
+├── scripts/                           # 雙索引、狀態快照 (state_store.py)、個人精華/發布 CLI、隱私稽核、章節同步、GAS
 │   └── gas/                           #   雙 GAS 觸發器（trigger_update_data / trigger_sync_highlights）
 ├── tools/player_reel/                 # Phase 5 / Phase 3 個人精華產生器、智慧構圖與登記核心套件（13 檔）
 ├── src/                               # Python 後端模組（24 檔）
@@ -150,7 +149,7 @@ npx modern-web-guidance@latest legacy-scan ./web/src
 │   ├── batch_queue_enqueue.py / highlights_merge.py / highlights_sync.py / highlights_match.py
 │   ├── match_events.py / clips_manifest.py / clips_scorebug.py / clips_asr.py
 │   └── clips_vlm_fallback.py / clips_pipeline.py / import_gemini_manifest.py / audit_match_clips.py / export_pbp_review.py / export_clips_json.py
-├── tests/                             # Python 離線單元與整合測試（32 檔）
+├── tests/                             # Python 離線單元與整合測試（31 檔）
 ├── data/                              # pipeline_state.json (Git 指標)、章節狀態、種子 CSV、Manifest 與審核報表（pirates.db 與時長側車卸載至 GitHub Releases）
 ├── web/                               # MWG 1.0 現代靜態前端（Vite + Vanilla TypeScript）
 │   ├── vite.config.ts                 #   base: "./" 相容 GitHub Pages 子路徑部署
@@ -170,7 +169,7 @@ npx modern-web-guidance@latest legacy-scan ./web/src
 
 ---
 
-## ☁️ 雲端自動化更新、Serverless GPU 與部署
+## ☁️ 雲端自動化更新與部署
 
 本儲存庫整合四條雲端工作流程與多種執行通道：
 
@@ -181,8 +180,8 @@ npx modern-web-guidance@latest legacy-scan ./web/src
    - 已啟用**每 3 小時自動排程（`17 */3 * * *`）**，並搭配 [scripts/gas/trigger_sync_highlights.gs](scripts/gas/trigger_sync_highlights.gs) 雙分頁聯掃事件觸發與手動 `workflow_dispatch`（支援 `auto_merge_segments`、`merge_only`、`writeback_sheet`、`max_uploads=25`、`dry_run`、`subfolder`、`match_only`、`manifests_only`、`run_track_m_clips` 等選項），完成 Google Drive 無損合併、碎段防誤傳過濾、上傳 YouTube、回寫 Sheet `Q`/`R` 欄、三層配對、Track M、GameDay 精華膠囊同步、**離線重建 `highlights_index.json`（含球季分片支援）與 `check_privacy_hygiene.py` 強制隱私稽核**後按異動提交並部署。
 3. **雲端個人精華剪輯與自動登記（[.github/workflows/build-player-reel.yml](.github/workflows/build-player-reel.yml) & `notebooks/colab_player_reel_publish.ipynb`）**：
    - 本機開發模式開啟看板時，在剪輯車點擊「☁️ 雲端剪輯上傳 YT」可複製精簡 `recipe_json`，貼至 GitHub Actions `build-player-reel.yml`（免設額外密鑰）或 Google Colab（支援 T4/L4 GPU 與 Drive 備份），自動完成剪輯、上傳 YT（預設 `unlisted`＋`"Pirates Player Reels"` 播放清單）、真名遮罩淨化登記 `config/player_reels.yaml`、隱私稽核並部署 GitHub Pages。
-4. **Modal Serverless GPU 與 Google Colab 雲端辨識**：
-   - [scripts/modal_clips_scheduler.py](scripts/modal_clips_scheduler.py) 採用兩階段極致省費架構：每日 09:50 先以 CPU 守門零流量檢查是否有新影片需啟動 GPU（可走 Track M 或無新片則近乎零成本），需要時才喚起 L4 GPU Worker；亦可透過 [.github/workflows/trigger-modal-clips.yml](.github/workflows/trigger-modal-clips.yml) 手動觸發或使用 `notebooks/colab_clips_auto_sync.ipynb` 於 Google Colab 執行。
+4. **Google Colab 雲端辨識**：
+   - 可使用 `notebooks/colab_clips_auto_sync.ipynb` 於 Google Colab 執行雲端影片辨識與同步。
 5. **開發模式限定本機更新入口**：
    - 本機以 `run_web_dev.bat`（或 `npm run dev`）開啟看板時，會動態載入 `local-clips-updater.ts` 與 `vite-plugin-local-clips.ts`（僅限 `127.0.0.1` / `::1`），顯示 GitHub Actions 手動更新捷徑，並於挑片車啟用「☁️ 雲端剪輯上傳 YT」面板；正式建置部署至 GitHub Pages 時會自動隱藏／Tree-Shake 移除。
 6. **本機開發同步提醒**：
