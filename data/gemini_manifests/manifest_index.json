@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "updated_at": "2026-12-29T04:04:46Z",
+  "updated_at": "2026-12-29T05:04:30Z",
   "files": {
     "1lLeU9v4Tv3PsG_AUMwXeEGQkLtufmCnT": {
       "drive_file_id": "1lLeU9v4Tv3PsG_AUMwXeEGQkLtufmCnT",
@@ -1693,6 +1693,15 @@
       "modified_time": "2026-12-29T03:36:03.601Z",
       "md5_checksum": "60b2abcd0c842b4a5556efa3645d0cc5",
       "synced_at": "2026-12-29T04:04:46Z"
+    },
+    "1ZqyooJbAwkTsWJlGlXC3Isq_f3IsJmOT": {
+      "drive_file_id": "1ZqyooJbAwkTsWJlGlXC3Isq_f3IsJmOT",
+      "video_id": "WH5WBJRhg0Q",
+      "parent_folder_name": "20261226_10279_WH5WBJRhg0Q_【臺中U10_小聯盟】G29_台中小海盜白_vs_台中戰狼",
+      "size_bytes": 117077,
+      "modified_time": "2026-12-29T04:36:53.198Z",
+      "md5_checksum": "e0a60a710574f36675f11f6de35386cf",
+      "synced_at": "2026-12-29T05:04:30Z"
     }
   }
 }
