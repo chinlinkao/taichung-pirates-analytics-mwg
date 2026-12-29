@@ -2206,6 +2206,28 @@ def ensure_home_chain_proxy(proxy_url: str) -> bool:
     return False
 
 
+def _extract_ytdlp_error_tail(
+    stderr: Optional[str],
+    stdout: Optional[str],
+    returncode: int,
+) -> str:
+    """從 yt-dlp 失敗輸出抽取具診斷意義之錯誤訊息（優先取 stderr ERROR 行，避開 stdout 結尾 null）。"""
+    stderr_lines = [ln.strip() for ln in (stderr or "").splitlines() if ln.strip()]
+    error_lines = [ln for ln in stderr_lines if "ERROR:" in ln]
+    if error_lines:
+        return error_lines[-1]
+    if stderr_lines:
+        return stderr_lines[-1]
+    stdout_lines = [
+        ln.strip()
+        for ln in (stdout or "").splitlines()
+        if ln.strip() and ln.strip().lower() != "null"
+    ]
+    if stdout_lines:
+        return stdout_lines[-1]
+    return f"exit={returncode}"
+
+
 def _probe_video_only_formats(
     video_id: str,
     working_cookies: Optional[Path] = None,
@@ -2244,9 +2266,7 @@ def _probe_video_only_formats(
     except Exception as exc:
         return {"heights": [], "error": f"格式探測執行例外 ({exc})"}
     if proc.returncode != 0:
-        raw_out = (proc.stderr or "") + "\n" + (proc.stdout or "")
-        err_lines = [ln.strip() for ln in raw_out.splitlines() if ln.strip()]
-        tail = err_lines[-1] if err_lines else f"exit={proc.returncode}"
+        tail = _extract_ytdlp_error_tail(proc.stderr, proc.stdout, proc.returncode)
         return {"heights": [], "error": tail}
     try:
         info = json.loads(proc.stdout)
@@ -2421,8 +2441,7 @@ def download_single_video(
 
         if proc.returncode != 0:
             raw_out = (proc.stderr or "") + "\n" + (proc.stdout or "")
-            err_lines = [ln.strip() for ln in raw_out.splitlines() if ln.strip()]
-            tail = err_lines[-1] if err_lines else f"exit={proc.returncode}"
+            tail = _extract_ytdlp_error_tail(proc.stderr, proc.stdout, proc.returncode)
             last_error = f"yt-dlp 下載失敗 ({tail})"
             if _is_youtube_bot_or_auth_error(raw_out):
                 last_error += "；建議匯出無痕視窗 cookies.txt 並設定 YT_COOKIES_BASE64 或 --cookies"

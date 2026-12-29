@@ -149,6 +149,15 @@ class _FakeDriveService:
 
 
 def test_load_existing_inventory(tmp_path: Path) -> None:
+    assert (
+        dl_mod._extract_ytdlp_error_tail(
+            "WARNING: something\nERROR: [youtube] AbCdEfGhIj1: Sign in to confirm you're not a bot",
+            "null\n",
+            1,
+        )
+        == "ERROR: [youtube] AbCdEfGhIj1: Sign in to confirm you're not a bot"
+    )
+    assert dl_mod._extract_ytdlp_error_tail("", "null\n", 1) == "exit=1"
     inv_file = tmp_path / "inv.json"
     inv_file.write_text(
         json.dumps(
