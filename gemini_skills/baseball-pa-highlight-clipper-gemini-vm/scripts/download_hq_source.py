@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Standalone HQ Source Downloader & Multi-URL / Multi-File Auto-Merger (for Stage 1 background download).
+Standalone HQ Source Downloader & Multi-URL / Multi-File Auto-Merger (for Stage 1 sequential HQ preparation).
 
 Accepts either:
   - `--url`: 1 or more YouTube URLs (space-separated or comma/newline-separated),

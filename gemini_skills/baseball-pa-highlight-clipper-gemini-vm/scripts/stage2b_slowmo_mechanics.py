@@ -5,6 +5,7 @@ needs_deep_mechanics=true in pa_clips_manifest.json.
 
 from __future__ import annotations
 
+import argparse
 import json
 import subprocess
 from pathlib import Path
@@ -53,3 +54,29 @@ def export_slowmo_clips(
         outputs.append(out_mp4)
         print(f"  Saved {out_mp4.name}")
     return outputs
+
+
+def main() -> None:
+    p = argparse.ArgumentParser(
+        description="Stage 2B (Optional): Extract 0.25x slow-motion clips for PAs flagged needs_deep_mechanics=true"
+    )
+    p.add_argument("--hq-video", type=Path, required=True, help="Path to HQ source video")
+    p.add_argument("--manifest", type=Path, required=True, help="Path to pa_clips_manifest.json")
+    p.add_argument("--out-dir", type=Path, required=True, help="Output directory (creates slowmo_mechanics/ subfolder)")
+    p.add_argument("--encoder", type=str, default="libx264", help="Video encoder (default libx264)")
+    p.add_argument("--slow-factor", type=float, default=4.0, help="Slow-motion PTS multiplier (default 4.0 = 0.25x)")
+    p.add_argument("--max-clips", type=int, default=10, help="Maximum number of slow-motion clips to export (default 10)")
+    args = p.parse_args()
+
+    export_slowmo_clips(
+        hq_video=args.hq_video.resolve(),
+        manifest_path=args.manifest.resolve(),
+        out_dir=args.out_dir.resolve(),
+        encoder=args.encoder,
+        slow_factor=args.slow_factor,
+        max_clips=args.max_clips,
+    )
+
+
+if __name__ == "__main__":
+    main()
