@@ -19,7 +19,7 @@ describe("GA4 頁籤切換追蹤模組", () => {
   it("buildTabPageTitle 應組合對應頁籤標題與主站名稱", () => {
     const title = buildTabPageTitle("player");
     expect(title).toContain("球員跨屆成長檔案");
-    expect(title).toContain("台中小海盜棒球數據庫");
+    expect(title).toContain("台中小海盜棒球影像數據庫");
   });
 
   it("formatYearRange 與 formatLeagueSubtitle 應依合法年份自動計算區間", () => {
@@ -38,14 +38,14 @@ describe("GA4 頁籤切換追蹤模組", () => {
   });
 
   it("formatBasePageTitle 與 setAnalyticsYearRange 應同步更新標題與 GA4 page_title", () => {
-    expect(formatBasePageTitle()).toBe("台中小海盜棒球數據庫｜戰情與成長看板");
+    expect(formatBasePageTitle()).toBe("台中小海盜棒球影像數據庫｜戰情與成長看板");
 
     setAnalyticsYearRange("2024–2027");
     expect(formatBasePageTitle()).toBe(
-      "台中小海盜棒球數據庫｜2024–2027 戰情與成長看板"
+      "台中小海盜棒球影像數據庫｜2024–2027 戰情與成長看板"
     );
     expect(buildTabPageTitle("player")).toBe(
-      "👤 球員跨屆成長檔案｜台中小海盜棒球數據庫｜2024–2027 戰情與成長看板"
+      "👤 球員跨屆成長檔案｜台中小海盜棒球影像數據庫｜2024–2027 戰情與成長看板"
     );
 
     const mockGtag = vi.fn();

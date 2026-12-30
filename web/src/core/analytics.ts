@@ -8,7 +8,7 @@ import { MAIN_TABS } from "../components/tabs";
 import type { TabId } from "../types/data";
 
 export const GA_MEASUREMENT_ID = "G-4XB8KK4G0M" as const;
-const SITE_TITLE_PREFIX = "台中小海盜棒球數據庫";
+const SITE_TITLE_PREFIX = "台中小海盜棒球影像數據庫";
 const SITE_TITLE_SUFFIX = "戰情與成長看板";
 
 let currentYearRange = "";

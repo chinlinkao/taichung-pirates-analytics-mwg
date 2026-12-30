@@ -127,7 +127,7 @@ export function createHeader(options: HeaderOptions): HeaderController {
 
   const h1 = document.createElement("h1");
   h1.className = "brand-title";
-  h1.textContent = "台中小海盜棒球數據庫";
+  h1.textContent = "台中小海盜棒球影像數據庫";
 
   const subtitle = document.createElement("p");
   subtitle.className = "brand-subtitle";

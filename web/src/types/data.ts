@@ -1,5 +1,5 @@
 /**
- * 台中小海盜棒球數據庫 — 前端資料契約與狀態型別定義
+ * 台中小海盜棒球影像數據庫 — 前端資料契約與狀態型別定義
  * 嚴格對應 src/export_json.py 匯出的 web/public/data/pirates.json Schema
  */
 

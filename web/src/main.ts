@@ -1,5 +1,5 @@
 /**
- * 台中小海盜棒球數據庫 — 應用程式進入點 (main.ts)
+ * 台中小海盜棒球影像數據庫 — 應用程式進入點 (main.ts)
  * - 讀取純靜態資料 ./data/pirates.json（零外部寫入）
  * - 協調 Header、FilterBar、Tabs 與四大戰情視圖
  * - 雙向同步 URL Query，支援分享連結直接定位球員成長曲線與 ERA 局數制
