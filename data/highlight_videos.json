@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "updated_at": "2026-12-30T03:05:21Z",
+  "updated_at": "2026-12-30T04:05:51Z",
   "videos": {
     "ChHOF5wt_6A": {
       "video_id": "ChHOF5wt_6A",
@@ -2661,6 +2661,20 @@
       "match_date_hint": "2026-12-25",
       "part_label": null,
       "uploaded_at": "2026-12-30T03:05:21Z"
+    },
+    "WGeMzWrz7bg": {
+      "video_id": "WGeMzWrz7bg",
+      "drive_file_id": "1S3L6D8QgSpa5B5wl9-JRUw79dcRIDEmq",
+      "drive_file_name": "20261225_10272_6sN3l86GleQ_【臺中U15】G30_台中戰狼_vs_台中海盜.mp4",
+      "parent_folder_name": "20261225_10272_6sN3l86GleQ_【臺中U15】G30_台中戰狼_vs_台中海盜",
+      "channel_id": "UCO1r585Go1bAsMtptACjEbw",
+      "title": "【2026秋季 U15】台中戰狼 vs 台中海盜 賽事精華",
+      "url": "https://www.youtube.com/watch?v=WGeMzWrz7bg",
+      "privacy_status": "unlisted",
+      "duration_sec": null,
+      "match_date_hint": "2026-12-25",
+      "part_label": null,
+      "uploaded_at": "2026-12-30T04:05:51Z"
     }
   }
 }
