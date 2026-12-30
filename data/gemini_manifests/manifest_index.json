@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "updated_at": "2026-12-30T04:05:08Z",
+  "updated_at": "2026-12-30T05:34:38Z",
   "files": {
     "1lLeU9v4Tv3PsG_AUMwXeEGQkLtufmCnT": {
       "drive_file_id": "1lLeU9v4Tv3PsG_AUMwXeEGQkLtufmCnT",
@@ -1720,6 +1720,15 @@
       "modified_time": "2026-12-30T03:37:54.658Z",
       "md5_checksum": "ef47f85f4f89e9742ab2102fc078f0bf",
       "synced_at": "2026-12-30T04:05:08Z"
+    },
+    "1VC_I9NQ1EBpB3Xuo6_bO_j0AcdMzRQle": {
+      "drive_file_id": "1VC_I9NQ1EBpB3Xuo6_bO_j0AcdMzRQle",
+      "video_id": "5z8fhfgcLlU",
+      "parent_folder_name": "20261226_10281_5z8fhfgcLlU_【臺中U10_小聯盟】G30_IT洲際虎_vs_台中小海盜白",
+      "size_bytes": 91164,
+      "modified_time": "2026-12-30T05:01:06.977Z",
+      "md5_checksum": "43434932551496b52b34c6868ac2e9f2",
+      "synced_at": "2026-12-30T05:34:38Z"
     }
   }
 }

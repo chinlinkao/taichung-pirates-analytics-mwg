@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "updated_at": "2026-12-30T04:05:51Z",
+  "updated_at": "2026-12-30T05:35:02Z",
   "videos": {
     "ChHOF5wt_6A": {
       "video_id": "ChHOF5wt_6A",
@@ -2675,6 +2675,20 @@
       "match_date_hint": "2026-12-25",
       "part_label": null,
       "uploaded_at": "2026-12-30T04:05:51Z"
+    },
+    "zOBxUiI3txE": {
+      "video_id": "zOBxUiI3txE",
+      "drive_file_id": "1J_4OzKLZMfS5q8j1dPFCTv4bHRjTUmvn",
+      "drive_file_name": "20261226_10281_5z8fhfgcLlU_【臺中U10_小聯盟】G30_IT洲際虎_vs_台中小海盜白.mp4",
+      "parent_folder_name": "20261226_10281_5z8fhfgcLlU_【臺中U10_小聯盟】G30_IT洲際虎_vs_台中小海盜白",
+      "channel_id": "UCO1r585Go1bAsMtptACjEbw",
+      "title": "【2026秋季 U10】IT洲際虎 vs 台中小海盜(白) 賽事精華",
+      "url": "https://www.youtube.com/watch?v=zOBxUiI3txE",
+      "privacy_status": "unlisted",
+      "duration_sec": null,
+      "match_date_hint": "2026-12-26",
+      "part_label": null,
+      "uploaded_at": "2026-12-30T05:35:02Z"
     }
   }
 }
