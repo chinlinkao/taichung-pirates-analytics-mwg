@@ -1,0 +1,459 @@
+{
+  "match_id": 10298,
+  "site_match_id": "10272",
+  "league_id": 466,
+  "video_ids": [],
+  "pirate_side": "home",
+  "summary_counts": {
+    "total_events": 78,
+    "total_clips": 0,
+    "linked_events": 0,
+    "error": 0,
+    "warning": 27,
+    "info": 0,
+    "missing_clips": 27
+  },
+  "findings": [
+    {
+      "rule_id": "MISSING_PIRATE_CLIP",
+      "severity": "warning",
+      "inning": 1,
+      "half_side": "TOP",
+      "event_index": 2,
+      "clip_ids": [],
+      "title": "海盜守備動作缺少影片片段",
+      "detail": "1局上 #02 含明確海盜守備處理（莊〇諭打擊成飛球遭到三壘手接殺出局），但資料庫無對應 fielding 片段。",
+      "pipeline_hint": "檢查 match_events.py 是否漏抓守位關鍵字或守備員歸戶異常。"
+    },
+    {
+      "rule_id": "MISSING_PIRATE_CLIP",
+      "severity": "warning",
+      "inning": 1,
+      "half_side": "TOP",
+      "event_index": 3,
+      "clip_ids": [],
+      "title": "海盜守備動作缺少影片片段",
+      "detail": "1局上 #03 含明確海盜守備處理（陳〇丹打擊成飛球遭到一壘手接殺出局），但資料庫無對應 fielding 片段。",
+      "pipeline_hint": "檢查 match_events.py 是否漏抓守位關鍵字或守備員歸戶異常。"
+    },
+    {
+      "rule_id": "MISSING_PIRATE_CLIP",
+      "severity": "warning",
+      "inning": 1,
+      "half_side": "BOT",
+      "event_index": 2,
+      "clip_ids": [],
+      "title": "海盜打席缺少影片片段",
+      "detail": "1局下 #02 為海盜隊打席（李〇柏揮棒落空，遭到投手三振），但資料庫未產出 batting 片段。",
+      "pipeline_hint": "檢查 match_events.py 打者歸戶 (player_uid) 或影片配對覆蓋範圍。"
+    },
+    {
+      "rule_id": "MISSING_PIRATE_CLIP",
+      "severity": "warning",
+      "inning": 1,
+      "half_side": "BOT",
+      "event_index": 3,
+      "clip_ids": [],
+      "title": "海盜打席缺少影片片段",
+      "detail": "1局下 #03 為海盜隊打席（黃〇誠獲得四壞球保送上壘），但資料庫未產出 batting 片段。",
+      "pipeline_hint": "檢查 match_events.py 打者歸戶 (player_uid) 或影片配對覆蓋範圍。"
+    },
+    {
+      "rule_id": "MISSING_PIRATE_CLIP",
+      "severity": "warning",
+      "inning": 1,
+      "half_side": "BOT",
+      "event_index": 5,
+      "clip_ids": [],
+      "title": "海盜打席缺少影片片段",
+      "detail": "1局下 #05 為海盜隊打席（黃〇珽打擊成飛球遭到投手接殺出局），但資料庫未產出 batting 片段。",
+      "pipeline_hint": "檢查 match_events.py 打者歸戶 (player_uid) 或影片配對覆蓋範圍。"
+    },
+    {
+      "rule_id": "MISSING_PIRATE_CLIP",
+      "severity": "warning",
+      "inning": 1,
+      "half_side": "BOT",
+      "event_index": 6,
+      "clip_ids": [],
+      "title": "海盜打席缺少影片片段",
+      "detail": "1局下 #06 為海盜隊打席（簡〇承打到投手方向的滾地球，投手接到傳給一壘手刺殺打者出局），但資料庫未產出 batting 片段。",
+      "pipeline_hint": "檢查 match_events.py 打者歸戶 (player_uid) 或影片配對覆蓋範圍。"
+    },
+    {
+      "rule_id": "MISSING_PIRATE_CLIP",
+      "severity": "warning",
+      "inning": 2,
+      "half_side": "TOP",
+      "event_index": 5,
+      "clip_ids": [],
+      "title": "海盜守備動作缺少影片片段",
+      "detail": "2局上 #05 含明確海盜守備處理（劉〇逵打擊成飛球遭到游擊手接殺出局），但資料庫無對應 fielding 片段。",
+      "pipeline_hint": "檢查 match_events.py 是否漏抓守位關鍵字或守備員歸戶異常。"
+    },
+    {
+      "rule_id": "MISSING_PIRATE_CLIP",
+      "severity": "warning",
+      "inning": 2,
+      "half_side": "TOP",
+      "event_index": 7,
+      "clip_ids": [],
+      "title": "海盜守備動作缺少影片片段",
+      "detail": "2局上 #07 含明確海盜守備處理（王〇騰擊出球造成三壘手接球失誤上壘），但資料庫無對應 fielding 片段。",
+      "pipeline_hint": "檢查 match_events.py 是否漏抓守位關鍵字或守備員歸戶異常。"
+    },
+    {
+      "rule_id": "MISSING_PIRATE_CLIP",
+      "severity": "warning",
+      "inning": 2,
+      "half_side": "TOP",
+      "event_index": 9,
+      "clip_ids": [],
+      "title": "海盜守備動作缺少影片片段",
+      "detail": "2局上 #09 含明確海盜守備處理（莊〇諭擊出球造成游擊手接球失誤上壘），但資料庫無對應 fielding 片段。",
+      "pipeline_hint": "檢查 match_events.py 是否漏抓守位關鍵字或守備員歸戶異常。"
+    },
+    {
+      "rule_id": "MISSING_PIRATE_CLIP",
+      "severity": "warning",
+      "inning": 2,
+      "half_side": "TOP",
+      "event_index": 20,
+      "clip_ids": [],
+      "title": "海盜守備動作缺少影片片段",
+      "detail": "2局上 #20 含明確海盜守備處理（詹〇恩打擊成內野滾地球，二壘手接到後傳給一壘手刺殺打者出局），但資料庫無對應 fielding 片段。",
+      "pipeline_hint": "檢查 match_events.py 是否漏抓守位關鍵字或守備員歸戶異常。"
+    },
+    {
+      "rule_id": "MISSING_PIRATE_CLIP",
+      "severity": "warning",
+      "inning": 2,
+      "half_side": "BOT",
+      "event_index": 1,
+      "clip_ids": [],
+      "title": "海盜打席缺少影片片段",
+      "detail": "2局下 #01 為海盜隊打席（陳〇皓打擊出一壘安打），但資料庫未產出 batting 片段。",
+      "pipeline_hint": "檢查 match_events.py 打者歸戶 (player_uid) 或影片配對覆蓋範圍。"
+    },
+    {
+      "rule_id": "MISSING_PIRATE_CLIP",
+      "severity": "warning",
+      "inning": 2,
+      "half_side": "BOT",
+      "event_index": 3,
+      "clip_ids": [],
+      "title": "海盜打席缺少影片片段",
+      "detail": "2局下 #03 為海盜隊打席（鄧〇榕獲得四壞球保送上壘），但資料庫未產出 batting 片段。",
+      "pipeline_hint": "檢查 match_events.py 打者歸戶 (player_uid) 或影片配對覆蓋範圍。"
+    },
+    {
+      "rule_id": "MISSING_PIRATE_CLIP",
+      "severity": "warning",
+      "inning": 2,
+      "half_side": "BOT",
+      "event_index": 5,
+      "clip_ids": [],
+      "title": "海盜打席缺少影片片段",
+      "detail": "2局下 #05 為海盜隊打席（林〇霆揮棒落空，遭到投手三振），但資料庫未產出 batting 片段。",
+      "pipeline_hint": "檢查 match_events.py 打者歸戶 (player_uid) 或影片配對覆蓋範圍。"
+    },
+    {
+      "rule_id": "MISSING_PIRATE_CLIP",
+      "severity": "warning",
+      "inning": 2,
+      "half_side": "BOT",
+      "event_index": 6,
+      "clip_ids": [],
+      "title": "海盜打席缺少影片片段",
+      "detail": "2局下 #06 為海盜隊打席（張〇泰揮棒落空，遭到投手三振），但資料庫未產出 batting 片段。",
+      "pipeline_hint": "檢查 match_events.py 打者歸戶 (player_uid) 或影片配對覆蓋範圍。"
+    },
+    {
+      "rule_id": "MISSING_PIRATE_CLIP",
+      "severity": "warning",
+      "inning": 3,
+      "half_side": "TOP",
+      "event_index": 4,
+      "clip_ids": [],
+      "title": "海盜守備動作缺少影片片段",
+      "detail": "3局上 #04 含明確海盜守備處理（王〇騰打到一壘方向的滾地球，一壘手接到後踩一壘刺殺打者出局），但資料庫無對應 fielding 片段。",
+      "pipeline_hint": "檢查 match_events.py 是否漏抓守位關鍵字或守備員歸戶異常。"
+    },
+    {
+      "rule_id": "MISSING_PIRATE_CLIP",
+      "severity": "warning",
+      "inning": 3,
+      "half_side": "BOT",
+      "event_index": 1,
+      "clip_ids": [],
+      "title": "海盜打席缺少影片片段",
+      "detail": "3局下 #01 為海盜隊打席（沈〇霖打擊出一壘安打），但資料庫未產出 batting 片段。",
+      "pipeline_hint": "檢查 match_events.py 打者歸戶 (player_uid) 或影片配對覆蓋範圍。"
+    },
+    {
+      "rule_id": "MISSING_PIRATE_CLIP",
+      "severity": "warning",
+      "inning": 3,
+      "half_side": "BOT",
+      "event_index": 3,
+      "clip_ids": [],
+      "title": "海盜打席缺少影片片段",
+      "detail": "3局下 #03 為海盜隊打席（李〇柏打擊出一壘安打），但資料庫未產出 batting 片段。",
+      "pipeline_hint": "檢查 match_events.py 打者歸戶 (player_uid) 或影片配對覆蓋範圍。"
+    },
+    {
+      "rule_id": "MISSING_PIRATE_CLIP",
+      "severity": "warning",
+      "inning": 3,
+      "half_side": "BOT",
+      "event_index": 4,
+      "clip_ids": [],
+      "title": "海盜打席缺少影片片段",
+      "detail": "3局下 #04 為海盜隊打席（黃〇誠擊出飛球形成高飛犧牲打，帶有1分打點），但資料庫未產出 batting 片段。",
+      "pipeline_hint": "檢查 match_events.py 打者歸戶 (player_uid) 或影片配對覆蓋範圍。"
+    },
+    {
+      "rule_id": "MISSING_PIRATE_CLIP",
+      "severity": "warning",
+      "inning": 3,
+      "half_side": "BOT",
+      "event_index": 6,
+      "clip_ids": [],
+      "title": "海盜打席缺少影片片段",
+      "detail": "3局下 #06 為海盜隊打席（黃〇珽打擊成飛球遭到二壘手接殺出局），但資料庫未產出 batting 片段。",
+      "pipeline_hint": "檢查 match_events.py 打者歸戶 (player_uid) 或影片配對覆蓋範圍。"
+    },
+    {
+      "rule_id": "MISSING_PIRATE_CLIP",
+      "severity": "warning",
+      "inning": 3,
+      "half_side": "BOT",
+      "event_index": 8,
+      "clip_ids": [],
+      "title": "海盜打席缺少影片片段",
+      "detail": "3局下 #08 為海盜隊打席（簡〇承打擊到內野的滾地球，三壘手接到後傳向一壘刺殺打者出局），但資料庫未產出 batting 片段。",
+      "pipeline_hint": "檢查 match_events.py 打者歸戶 (player_uid) 或影片配對覆蓋範圍。"
+    },
+    {
+      "rule_id": "MISSING_PIRATE_CLIP",
+      "severity": "warning",
+      "inning": 4,
+      "half_side": "TOP",
+      "event_index": 3,
+      "clip_ids": [],
+      "title": "海盜守備動作缺少影片片段",
+      "detail": "4局上 #03 含明確海盜守備處理（陳〇丹打到投手方向的滾地球，投手接到傳給一壘手刺殺打者出局），但資料庫無對應 fielding 片段。",
+      "pipeline_hint": "檢查 match_events.py 是否漏抓守位關鍵字或守備員歸戶異常。"
+    },
+    {
+      "rule_id": "MISSING_PIRATE_CLIP",
+      "severity": "warning",
+      "inning": 4,
+      "half_side": "BOT",
+      "event_index": 1,
+      "clip_ids": [],
+      "title": "海盜打席缺少影片片段",
+      "detail": "4局下 #01 為海盜隊打席（郭〇煜獲得四壞球保送上壘），但資料庫未產出 batting 片段。",
+      "pipeline_hint": "檢查 match_events.py 打者歸戶 (player_uid) 或影片配對覆蓋範圍。"
+    },
+    {
+      "rule_id": "MISSING_PIRATE_CLIP",
+      "severity": "warning",
+      "inning": 4,
+      "half_side": "BOT",
+      "event_index": 2,
+      "clip_ids": [],
+      "title": "海盜打席缺少影片片段",
+      "detail": "4局下 #02 為海盜隊打席（陳〇昕打擊到內野的滾地球，投手接到選擇傳給游擊手使跑者出局，打者靠野手選擇上壘），但資料庫未產出 batting 片段。",
+      "pipeline_hint": "檢查 match_events.py 打者歸戶 (player_uid) 或影片配對覆蓋範圍。"
+    },
+    {
+      "rule_id": "MISSING_PIRATE_CLIP",
+      "severity": "warning",
+      "inning": 4,
+      "half_side": "BOT",
+      "event_index": 4,
+      "clip_ids": [],
+      "title": "海盜打席缺少影片片段",
+      "detail": "4局下 #04 為海盜隊打席（林〇霆靠不死三振上壘），但資料庫未產出 batting 片段。",
+      "pipeline_hint": "檢查 match_events.py 打者歸戶 (player_uid) 或影片配對覆蓋範圍。"
+    },
+    {
+      "rule_id": "MISSING_PIRATE_CLIP",
+      "severity": "warning",
+      "inning": 4,
+      "half_side": "BOT",
+      "event_index": 6,
+      "clip_ids": [],
+      "title": "海盜打席缺少影片片段",
+      "detail": "4局下 #06 為海盜隊打席（張〇泰打擊出一壘安打，帶有1分打點），但資料庫未產出 batting 片段。",
+      "pipeline_hint": "檢查 match_events.py 打者歸戶 (player_uid) 或影片配對覆蓋範圍。"
+    },
+    {
+      "rule_id": "MISSING_PIRATE_CLIP",
+      "severity": "warning",
+      "inning": 4,
+      "half_side": "BOT",
+      "event_index": 8,
+      "clip_ids": [],
+      "title": "海盜打席缺少影片片段",
+      "detail": "4局下 #08 為海盜隊打席（沈〇霖打擊成內野滾地球，投手接到球選擇使跑者出局，打者靠野選上到一壘），但資料庫未產出 batting 片段。",
+      "pipeline_hint": "檢查 match_events.py 打者歸戶 (player_uid) 或影片配對覆蓋範圍。"
+    },
+    {
+      "rule_id": "MISSING_PIRATE_CLIP",
+      "severity": "warning",
+      "inning": 4,
+      "half_side": "BOT",
+      "event_index": 10,
+      "clip_ids": [],
+      "title": "海盜打席缺少影片片段",
+      "detail": "4局下 #10 為海盜隊打席（李〇柏揮棒落空，遭到投手三振），但資料庫未產出 batting 片段。",
+      "pipeline_hint": "檢查 match_events.py 打者歸戶 (player_uid) 或影片配對覆蓋範圍。"
+    }
+  ],
+  "missing_clip_keys": [
+    [
+      1,
+      "TOP",
+      2
+    ],
+    [
+      1,
+      "TOP",
+      3
+    ],
+    [
+      1,
+      "BOT",
+      2
+    ],
+    [
+      1,
+      "BOT",
+      3
+    ],
+    [
+      1,
+      "BOT",
+      5
+    ],
+    [
+      1,
+      "BOT",
+      6
+    ],
+    [
+      2,
+      "TOP",
+      5
+    ],
+    [
+      2,
+      "TOP",
+      7
+    ],
+    [
+      2,
+      "TOP",
+      9
+    ],
+    [
+      2,
+      "TOP",
+      20
+    ],
+    [
+      2,
+      "BOT",
+      1
+    ],
+    [
+      2,
+      "BOT",
+      3
+    ],
+    [
+      2,
+      "BOT",
+      5
+    ],
+    [
+      2,
+      "BOT",
+      6
+    ],
+    [
+      3,
+      "TOP",
+      4
+    ],
+    [
+      3,
+      "BOT",
+      1
+    ],
+    [
+      3,
+      "BOT",
+      3
+    ],
+    [
+      3,
+      "BOT",
+      4
+    ],
+    [
+      3,
+      "BOT",
+      6
+    ],
+    [
+      3,
+      "BOT",
+      8
+    ],
+    [
+      4,
+      "TOP",
+      3
+    ],
+    [
+      4,
+      "BOT",
+      1
+    ],
+    [
+      4,
+      "BOT",
+      2
+    ],
+    [
+      4,
+      "BOT",
+      4
+    ],
+    [
+      4,
+      "BOT",
+      6
+    ],
+    [
+      4,
+      "BOT",
+      8
+    ],
+    [
+      4,
+      "BOT",
+      10
+    ]
+  ],
+  "pipeline_recommendations": [
+    {
+      "track": "文字解析與守備歸戶 (match_events.py)",
+      "issue": "局中換投／守備異動後未追蹤最新守位，且部分傳一壘刺殺未統一產生一壘手接傳參與片段",
+      "suggestion": "在 parse_show_text_html 與事件拆解時維護各半局即時守位映射表（換投／守備交換時即時更新），確保如 4下 換投後的新任游擊手守備接殺能正確歸戶，並統一補齊傳一壘刺殺之 [一] 參與片段。"
+    }
+  ]
+}

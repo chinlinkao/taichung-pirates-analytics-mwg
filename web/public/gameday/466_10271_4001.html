@@ -1,0 +1,902 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light dark">
+  <title>2026-12-25 台中海盜 vs 東海河馬｜逐打席文字紀錄與影片審核 (Gameday)</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+
+      --bg-light: #f6f8fb;
+      --bg-dark: #0f141c;
+      --surface-light: #ffffff;
+      --surface-dark: #18202c;
+      --surface-alt-light: #eef2f7;
+      --surface-alt-dark: #202a3a;
+      --text-light: #142030;
+      --text-dark: #e8eef6;
+      --muted-light: #516075;
+      --muted-dark: #9fb0c7;
+      --border-light: #d5deea;
+      --border-dark: #2c394d;
+      --accent-light: #0b5cab;
+      --accent-dark: #58a6ff;
+
+      --bat-bg-light: #e6f4ea;
+      --bat-bg-dark: #133521;
+      --bat-fg-light: #0e5a2b;
+      --bat-fg-dark: #7ce2a1;
+
+      --pitch-bg-light: #e8f0fe;
+      --pitch-bg-dark: #172b4d;
+      --pitch-fg-light: #13479a;
+      --pitch-fg-dark: #8ab4f8;
+
+      --field-bg-light: #f3e8fd;
+      --field-bg-dark: #331c4a;
+      --field-fg-light: #5c1e96;
+      --field-fg-dark: #d7afff;
+
+      --err-bg-light: #fdecea;
+      --err-bg-dark: #3c1618;
+      --err-fg-light: #a51d24;
+      --err-fg-dark: #ff8b92;
+
+      --warn-bg-light: #fff4e0;
+      --warn-bg-dark: #3a2a0d;
+      --warn-fg-light: #8a4b00;
+      --warn-fg-dark: #ffd07b;
+
+      --info-bg-light: #e7f3ff;
+      --info-bg-dark: #142b42;
+      --info-fg-light: #0c4d8c;
+      --info-fg-dark: #8bc7ff;
+
+      --bg: var(--bg-light);
+      --surface: var(--surface-light);
+      --surface-alt: var(--surface-alt-light);
+      --text: var(--text-light);
+      --muted: var(--muted-light);
+      --border: var(--border-light);
+      --accent: var(--accent-light);
+      --bat-bg: var(--bat-bg-light);
+      --bat-fg: var(--bat-fg-light);
+      --pitch-bg: var(--pitch-bg-light);
+      --pitch-fg: var(--pitch-fg-light);
+      --field-bg: var(--field-bg-light);
+      --field-fg: var(--field-fg-light);
+      --err-bg: var(--err-bg-light);
+      --err-fg: var(--err-fg-light);
+      --warn-bg: var(--warn-bg-light);
+      --warn-fg: var(--warn-fg-light);
+      --info-bg: var(--info-bg-light);
+      --info-fg: var(--info-fg-light);
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: var(--bg-dark);
+        --surface: var(--surface-dark);
+        --surface-alt: var(--surface-alt-dark);
+        --text: var(--text-dark);
+        --muted: var(--muted-dark);
+        --border: var(--border-dark);
+        --accent: var(--accent-dark);
+        --bat-bg: var(--bat-bg-dark);
+        --bat-fg: var(--bat-fg-dark);
+        --pitch-bg: var(--pitch-bg-dark);
+        --pitch-fg: var(--pitch-fg-dark);
+        --field-bg: var(--field-bg-dark);
+        --field-fg: var(--field-fg-dark);
+        --err-bg: var(--err-bg-dark);
+        --err-fg: var(--err-fg-dark);
+        --warn-bg: var(--warn-bg-dark);
+        --warn-fg: var(--warn-fg-dark);
+        --info-bg: var(--info-bg-dark);
+        --info-fg: var(--info-fg-dark);
+      }
+    }
+
+    @supports (color: light-dark(white, black)) {
+      :root {
+        --bg: light-dark(var(--bg-light), var(--bg-dark));
+        --surface: light-dark(var(--surface-light), var(--surface-dark));
+        --surface-alt: light-dark(var(--surface-alt-light), var(--surface-alt-dark));
+        --text: light-dark(var(--text-light), var(--text-dark));
+        --muted: light-dark(var(--muted-light), var(--muted-dark));
+        --border: light-dark(var(--border-light), var(--border-dark));
+        --accent: light-dark(var(--accent-light), var(--accent-dark));
+        --bat-bg: light-dark(var(--bat-bg-light), var(--bat-bg-dark));
+        --bat-fg: light-dark(var(--bat-fg-light), var(--bat-fg-dark));
+        --pitch-bg: light-dark(var(--pitch-bg-light), var(--pitch-bg-dark));
+        --pitch-fg: light-dark(var(--pitch-fg-light), var(--pitch-fg-dark));
+        --field-bg: light-dark(var(--field-bg-light), var(--field-bg-dark));
+        --field-fg: light-dark(var(--field-fg-light), var(--field-fg-dark));
+        --err-bg: light-dark(var(--err-bg-light), var(--err-bg-dark));
+        --err-fg: light-dark(var(--err-fg-light), var(--err-fg-dark));
+        --warn-bg: light-dark(var(--warn-bg-light), var(--warn-bg-dark));
+        --warn-fg: light-dark(var(--warn-fg-light), var(--warn-fg-dark));
+        --info-bg: light-dark(var(--info-bg-light), var(--info-bg-dark));
+        --info-fg: light-dark(var(--info-fg-light), var(--info-fg-dark));
+      }
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: "Noto Sans TC", "Microsoft JhengHei", system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+    }
+
+    .visually-hidden:where(:not(:focus-within, :active)) {
+      position: absolute !important;
+      clip-path: inset(50%) !important;
+      overflow: hidden !important;
+      width: 1px !important;
+      height: 1px !important;
+      margin: -1px !important;
+      padding: 0 !important;
+      border: 0 !important;
+      white-space: nowrap !important;
+    }
+
+    .skip-link:focus-visible {
+      position: fixed;
+      inset-block-start: 0.75rem;
+      inset-inline-start: 0.75rem;
+      z-index: 100;
+      padding: 0.5rem 0.9rem;
+      background: var(--accent);
+      color: #ffffff;
+      border-radius: 6px;
+      text-decoration: none;
+      font-weight: 700;
+    }
+
+    :where(a:any-link, button, summary, [tabindex]):focus-visible {
+      outline: 3px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    .container {
+      max-inline-size: 1360px;
+      margin-inline: auto;
+      padding: 1.25rem 1rem 3rem;
+    }
+
+    .hero-header {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding-block: 1.25rem;
+    }
+
+    .hero-inner {
+      max-inline-size: 1360px;
+      margin-inline: auto;
+      padding-inline: 1rem;
+    }
+
+    .league-kicker {
+      margin: 0 0 0.25rem;
+      color: var(--muted);
+      font-size: 0.95rem;
+      font-weight: 600;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: clamp(1.35rem, 2.5vw, 1.9rem);
+      line-height: 1.3;
+    }
+
+    .match-meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.6rem 1.2rem;
+      margin-block: 0.5rem 0.9rem;
+      color: var(--muted);
+      font-size: 0.92rem;
+    }
+
+    .ext-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+    }
+
+    .ext-pill {
+      display: inline-flex;
+      align-items: center;
+      min-block-size: 32px;
+      padding: 0.25rem 0.75rem;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface-alt);
+      color: var(--text);
+      text-decoration: none;
+      font-size: 0.88rem;
+      font-weight: 600;
+    }
+
+    .ext-pill.ext-yt {
+      background: var(--err-bg);
+      color: var(--err-fg);
+      border-color: transparent;
+    }
+
+    .ext-pill.ext-hl {
+      --hl-bg: #f5f3ff;
+      --hl-fg: #5b21b6;
+      --hl-border: #8b5cf6;
+      gap: 0.35rem;
+      background: var(--hl-bg);
+      color: var(--hl-fg);
+      border-color: var(--hl-border);
+      font-weight: 700;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      .ext-pill.ext-hl {
+        --hl-bg: #241b3a;
+        --hl-fg: #ddd6fe;
+        --hl-border: #8b5cf6;
+      }
+    }
+
+    @supports (color: light-dark(white, black)) {
+      .ext-pill.ext-hl {
+        --hl-bg: light-dark(#f5f3ff, #241b3a);
+        --hl-fg: light-dark(#5b21b6, #ddd6fe);
+        --hl-border: light-dark(#8b5cf6, #8b5cf6);
+      }
+    }
+
+    .ext-icon {
+      flex: none;
+    }
+
+    section.card-section {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.1rem 1.2rem;
+      margin-block-start: 1.25rem;
+    }
+
+    h2 {
+      margin: 0 0 0.85rem;
+      font-size: 1.2rem;
+      border-bottom: 2px solid var(--border);
+      padding-bottom: 0.45rem;
+    }
+
+    h3 {
+      margin: 0;
+      font-size: 1.05rem;
+    }
+
+    .overview-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 1rem;
+    }
+
+    @media (min-width: 960px) {
+      .overview-grid {
+        grid-template-columns: minmax(0, 1.05fr) minmax(0, 1.25fr);
+        align-items: start;
+      }
+    }
+
+    .lineups-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+      gap: 0.85rem;
+    }
+
+    .table-wrapper {
+      overflow: auto;
+      max-inline-size: 100%;
+      container-type: inline-size;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--surface);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: separate;
+      border-spacing: 0;
+      font-size: 0.9rem;
+    }
+
+    caption {
+      text-align: left;
+      font-weight: 700;
+      padding: 0.5rem 0.7rem;
+      background: var(--surface-alt);
+      border-bottom: 1px solid var(--border);
+    }
+
+    th, td {
+      padding: 0.45rem 0.6rem;
+      border-bottom: 1px solid var(--border);
+      border-right: 1px solid var(--border);
+      vertical-align: top;
+      text-align: left;
+    }
+
+    thead th {
+      position: sticky;
+      inset-block-start: 0;
+      z-index: 1;
+      background: var(--surface-alt);
+      font-weight: 700;
+    }
+
+    tbody th {
+      position: sticky;
+      inset-inline-start: 0;
+      background: var(--surface);
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .score-table th, .score-table td {
+      text-align: center;
+      white-space: nowrap;
+    }
+    .score-table th:first-child, .score-table tbody th {
+      text-align: left;
+    }
+    .score-table tfoot td {
+      text-align: left;
+      font-size: 0.85rem;
+      color: var(--muted);
+      background: var(--surface-alt);
+    }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 0.75rem;
+      margin-block-end: 1rem;
+    }
+
+    .kpi-card {
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.7rem 0.85rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.15rem;
+    }
+
+    .kpi-label {
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+
+    .kpi-value {
+      font-size: 1.45rem;
+      font-weight: 800;
+      line-height: 1.2;
+    }
+
+    .kpi-sub {
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+
+    .filter-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      margin-block-end: 0.85rem;
+    }
+
+    .filter-btn {
+      min-block-size: 32px;
+      padding: 0.25rem 0.75rem;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface-alt);
+      color: var(--text);
+      font: inherit;
+      font-size: 0.88rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .filter-btn[aria-pressed="true"] {
+      background: var(--accent);
+      color: #ffffff;
+      border-color: var(--accent);
+    }
+
+    .audit-table-wrapper {
+      max-block-size: min(520px, 75vh);
+    }
+
+    .audit-table {
+      --label-1: "半局事件";
+      --label-2: "等級";
+      --label-3: "現行時間與軌道";
+      --label-4: "異常說明";
+      --label-5: "三軌辨識根因與建議";
+    }
+
+    @container (width < 680px) {
+      .audit-table,
+      .audit-table thead,
+      .audit-table tbody,
+      .audit-table tr,
+      .audit-table th,
+      .audit-table td {
+        display: block;
+      }
+      .audit-table thead {
+        display: none;
+      }
+      .audit-table tr {
+        margin: 0.65rem;
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        overflow: hidden;
+      }
+      .audit-table tbody th {
+        position: sticky;
+        inset-block-start: 0;
+        z-index: 2;
+        background: var(--surface-alt);
+      }
+      .audit-table td {
+        border-right: none;
+      }
+      .audit-table td:nth-child(2)::before { content: var(--label-2) "："; font-weight: 700; }
+      .audit-table td:nth-child(3)::before { content: var(--label-3) "："; font-weight: 700; }
+      .audit-table td:nth-child(4)::before { content: var(--label-4) "："; font-weight: 700; display: block; }
+      .audit-table td:nth-child(5)::before { content: var(--label-5) "："; font-weight: 700; display: block; }
+    }
+
+    .sev-badge {
+      display: inline-block;
+      padding: 0.15rem 0.5rem;
+      border-radius: 6px;
+      font-size: 0.8rem;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .sev-error { background: var(--err-bg); color: var(--err-fg); }
+    .sev-warning { background: var(--warn-bg); color: var(--warn-fg); }
+    .sev-info { background: var(--info-bg); color: var(--info-fg); }
+
+    .audit-detail, .audit-hint {
+      font-size: 0.86rem;
+      color: var(--muted);
+      margin-top: 0.2rem;
+    }
+
+    .mono-cell {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.83rem;
+      white-space: nowrap;
+    }
+
+    .jump-link {
+      color: var(--accent);
+      text-decoration: none;
+      font-weight: 700;
+    }
+    .jump-link:hover { text-decoration: underline; }
+
+    .pbp-columns-header {
+      display: none;
+    }
+    @media (min-width: 900px) {
+      .pbp-columns-header {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 1rem;
+        text-align: center;
+        font-weight: 800;
+        font-size: 1.05rem;
+        margin-block-end: 0.75rem;
+        padding: 0.4rem 0;
+        background: var(--surface-alt);
+        border-radius: 8px;
+      }
+    }
+
+    .inning-row {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 1rem;
+      margin-block-end: 1.15rem;
+    }
+
+    @media (min-width: 900px) {
+      .inning-row {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    .half-card {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--surface);
+      overflow: hidden;
+    }
+
+    .half-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.45rem;
+      padding: 0.6rem 0.85rem;
+      background: var(--surface-alt);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .half-badges {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.35rem;
+      align-items: center;
+    }
+
+    .role-badge, .sb-badge {
+      display: inline-block;
+      padding: 0.12rem 0.5rem;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 700;
+    }
+
+    .role-bat { background: var(--bat-bg); color: var(--bat-fg); }
+    .role-def { background: var(--pitch-bg); color: var(--pitch-fg); }
+    .role-none { background: var(--surface); color: var(--muted); border: 1px solid var(--border); }
+    .sb-badge { background: var(--surface); color: var(--muted); border: 1px solid var(--border); }
+
+    .half-empty-note {
+      padding: 0.85rem;
+      margin: 0;
+      color: var(--muted);
+      font-size: 0.9rem;
+    }
+
+    ol.pbp-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+    }
+
+    li.pbp-event {
+      padding: 0.55rem 0.8rem;
+      border-bottom: 1px solid var(--border);
+      transition: background-color 0.25s ease;
+    }
+    li.pbp-event:last-child { border-bottom: none; }
+    li.pbp-event.has-error { border-inline-start: 4px solid var(--err-fg); background: color-mix(in srgb, var(--err-bg) 42%, transparent); }
+    li.pbp-event.has-warning { border-inline-start: 4px solid var(--warn-fg); background: color-mix(in srgb, var(--warn-bg) 38%, transparent); }
+    li.pbp-event.has-info { border-inline-start: 4px solid var(--info-fg); }
+    li.pbp-event.is-highlighted { outline: 3px solid var(--accent); outline-offset: -3px; }
+
+    .ev-line {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      gap: 0.35rem 0.5rem;
+    }
+
+    .ev-index {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.78rem;
+      color: var(--muted);
+      min-inline-size: 2.1rem;
+    }
+
+    .ev-text {
+      flex: 1 1 220px;
+    }
+
+    .ev-clips {
+      display: inline-flex;
+      flex-wrap: wrap;
+      gap: 0.35rem;
+      align-items: center;
+    }
+
+    .clip-item {
+      display: inline-flex;
+      align-items: stretch;
+      border-radius: 7px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+    }
+
+    .clip-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.3rem;
+      min-block-size: 26px;
+      padding: 0.15rem 0.55rem;
+      font-size: 0.81rem;
+      font-weight: 700;
+      text-decoration: none;
+    }
+
+    .clip-link:hover { text-decoration: underline; }
+    .clip-type-batting { background: var(--bat-bg); color: var(--bat-fg); }
+    .clip-type-pitching { background: var(--pitch-bg); color: var(--pitch-fg); }
+    .clip-type-fielding { background: var(--field-bg); color: var(--field-fg); }
+
+    .clip-meta {
+      font-weight: 500;
+      opacity: 0.9;
+      font-size: 0.76rem;
+    }
+
+    .copy-override-btn {
+      display: none;
+      min-block-size: 26px;
+      padding: 0.12rem 0.45rem;
+      border: none;
+      border-inline-start: 1px solid var(--border);
+      background: var(--surface-alt);
+      color: var(--text);
+      font: inherit;
+      font-size: 0.74rem;
+      cursor: pointer;
+    }
+
+    :root[data-debug="1"] .copy-override-btn {
+      display: inline-flex;
+      align-items: center;
+    }
+
+    .copy-override-btn:hover {
+      background: var(--accent);
+      color: #ffffff;
+    }
+
+    .missing-clip-badge {
+      display: inline-flex;
+      align-items: center;
+      min-block-size: 24px;
+      padding: 0.1rem 0.5rem;
+      border-radius: 6px;
+      background: var(--warn-bg);
+      color: var(--warn-fg);
+      font-size: 0.8rem;
+      font-weight: 700;
+    }
+
+    ul.inline-alerts {
+      list-style: none;
+      margin: 0.4rem 0 0 2.4rem;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 0.25rem;
+    }
+
+    li.inline-alert {
+      padding: 0.25rem 0.55rem;
+      border-radius: 6px;
+      font-size: 0.82rem;
+    }
+
+    details.audit-details > summary,
+    details.rec-details > summary {
+      cursor: pointer;
+      font-weight: 700;
+      padding: 0.35rem 0;
+    }
+
+    details.audit-details[open] > summary {
+      margin-block-end: 0.85rem;
+    }
+
+    ul.rec-list {
+      margin: 0.5rem 0 0;
+      padding-inline-start: 1.3rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.55rem;
+    }
+
+    .rec-suggest {
+      font-size: 0.9rem;
+      color: var(--muted);
+      margin-top: 0.15rem;
+    }
+
+    footer.page-footer {
+      margin-block-start: 1.5rem;
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.85rem;
+    }
+
+    @media (pointer: coarse) {
+      .clip-link, .copy-override-btn, .filter-btn, .ext-pill {
+        min-block-size: 36px;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      li.pbp-event { transition: none; }
+    }
+  </style>
+</head>
+<body>
+  <a href="#main-content" class="skip-link visually-hidden">跳至主要內容</a>
+
+  <header class="hero-header">
+    <div class="hero-inner">
+      <p class="league-kicker">2026 就是棒全國社區棒球秋季聯賽 【臺中U15】</p>
+      <h1 id="main-content" tabindex="-1">
+        台中海盜 6 － 9 東海河馬
+      </h1>
+      <div class="match-meta">
+        <span>比賽日期：2026-12-25 08:00</span>
+        <span>場地：烏日榮泉球場</span>
+        <span>內部編號：match_id=10297 / 官網 id=10271 (game_id=466)</span>
+      </div>
+      <nav aria-label="賽事相關外部連結" class="ext-links">
+        <a class="ext-pill" href="https://myscore.games/show_record.php?id=10271&amp;game_id=466" target="_blank" rel="noopener noreferrer">官網攻守數據</a><a class="ext-pill" href="https://myscore.games/show_text.php?id=10271&amp;game_id=466" target="_blank" rel="noopener noreferrer">官網文字紀錄</a><a class="ext-pill" href="https://myscore.games/score_book.php?id=10271&amp;game_id=466" target="_blank" rel="noopener noreferrer">官網戰況表</a><a class="ext-pill ext-yt" href="https://www.youtube.com/watch?v=fNdwtZohKIo" target="_blank" rel="noopener noreferrer">YouTube 完整賽事 (2:16:07)</a><a class="ext-pill ext-hl" href="https://www.youtube.com/watch?v=l1d64Dme6aw" target="_blank" rel="noopener noreferrer" title="【2026秋季 U15】台中海盜 vs 東海河馬 賽事精華" aria-label="賽事精華：【2026秋季 U15】台中海盜 vs 東海河馬 賽事精華（於新分頁開啟 YouTube 賽事精華）"><svg class="ext-icon" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path fill="currentColor" d="M8 1.25 9.75 6 14.5 7.75 9.75 9.5 8 14.25 6.25 9.5 1.5 7.75 6.25 6 8 1.25Zm4.75.4.55 1.45 1.45.55-1.45.55-.55 1.45-.55-1.45-1.45-.55 1.45-.55.55-1.45Z"/></svg>賽事精華</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="card-section" aria-labelledby="sec-overview">
+      <h2 id="sec-overview">賽事比數與先發打序</h2>
+      <div class="overview-grid">
+        <div><div tabindex="0" role="region" aria-labelledby="scoreboard-caption" class="table-wrapper"><table class="score-table"><caption id="scoreboard-caption">各局比數與投打總計</caption><thead><tr><th scope="col">隊伍</th><th scope="col">1</th><th scope="col">2</th><th scope="col">3</th><th scope="col">4</th><th scope="col">5</th><th scope="col">6</th><th scope="col">7</th><th scope="col">R</th><th scope="col">H</th><th scope="col">E</th></tr></thead><tbody><tr><th scope="row">台中海盜</th><td>1</td><td>0</td><td>0</td><td>1</td><td>4</td><td></td><td></td><td>6</td><td>1</td><td>3</td></tr><tr><th scope="row">東海河馬</th><td>6</td><td>1</td><td>2</td><td>0</td><td>X</td><td></td><td></td><td>9</td><td>5</td><td>3</td></tr></tbody><tfoot><tr><td colspan="11">勝利投手：神〇理央 敗戰投手：鄧〇榕 救援成功：沈〇傑 全壘打：無</td></tr></tfoot></table></div></div>
+        <div><div class="lineups-grid"><div tabindex="0" role="region" aria-labelledby="lineup-caption-0" class="table-wrapper lineup-wrapper"><table class="lineup-table"><caption id="lineup-caption-0">台中海盜 先發打序</caption><thead><tr><th scope="col">棒次</th><th scope="col">球員</th><th scope="col">守備位置</th></tr></thead><tbody><tr><th scope="row">1</th><td>李〇柏</td><td>左</td></tr><tr><th scope="row">2</th><td>沈〇霖</td><td>游</td></tr><tr><th scope="row">3</th><td>黃〇珽</td><td>捕</td></tr><tr><th scope="row">4</th><td>黃〇誠</td><td>三</td></tr><tr><th scope="row">5</th><td>鄭〇瑞</td><td>一</td></tr><tr><th scope="row">6</th><td>林〇廷</td><td>右</td></tr><tr><th scope="row">7</th><td>鄧〇榕</td><td>投</td></tr><tr><th scope="row">8</th><td>簡〇承</td><td>二</td></tr><tr><th scope="row">9</th><td>林〇霆</td><td>中</td></tr><tr><th scope="row">投手</th><td>鄧〇榕</td><td>投</td></tr></tbody></table></div><div tabindex="0" role="region" aria-labelledby="lineup-caption-1" class="table-wrapper lineup-wrapper"><table class="lineup-table"><caption id="lineup-caption-1">東海河馬 先發打序</caption><thead><tr><th scope="col">棒次</th><th scope="col">球員</th><th scope="col">守備位置</th></tr></thead><tbody><tr><th scope="row">1</th><td>林〇亘</td><td>左</td></tr><tr><th scope="row">2</th><td>楊〇佑</td><td>中</td></tr><tr><th scope="row">3</th><td>楊〇祐</td><td>一</td></tr><tr><th scope="row">4</th><td>朱〇瑋</td><td>捕</td></tr><tr><th scope="row">5</th><td>白〇亦</td><td>右</td></tr><tr><th scope="row">6</th><td>蔡〇謙</td><td>二</td></tr><tr><th scope="row">7</th><td>王〇昕</td><td>三</td></tr><tr><th scope="row">8</th><td>沈〇傑</td><td>游</td></tr><tr><th scope="row">9</th><td>神〇理央</td><td>投</td></tr><tr><th scope="row">投手</th><td>神〇理央</td><td>投</td></tr></tbody></table></div></div></div>
+      </div>
+    </section>
+
+    <section class="card-section" aria-labelledby="sec-audit">
+      <h2 id="sec-audit">全場時間軸審核總覽</h2>
+      <details class="audit-details">
+        <summary>展開全場時間軸審核總覽（事件 94 · 影片片段 55 · 錯誤 3 · 警告 3 · 提示 1）</summary>
+        <div class="kpi-grid">
+          <article class="kpi-card">
+            <span class="kpi-label">文字紀錄總事件</span>
+            <strong class="kpi-value">94</strong>
+            <span class="kpi-sub">已對應影片事件：51</span>
+          </article>
+          <article class="kpi-card">
+            <span class="kpi-label">資料庫影片片段數</span>
+            <strong class="kpi-value">55</strong>
+            <span class="kpi-sub">打擊 30 · 投球 5 · 守備 13 · 跑壘 7</span>
+          </article>
+          <article class="kpi-card">
+            <span class="kpi-label">⛔ 嚴重錯誤 (Error)</span>
+            <strong class="kpi-value">3</strong>
+            <span class="kpi-sub">物理衝突／換局過短／壓縮</span>
+          </article>
+          <article class="kpi-card">
+            <span class="kpi-label">⚠ 警告 (Warning)</span>
+            <strong class="kpi-value">3</strong>
+            <span class="kpi-sub">含早標／越界／無片段事件 0 筆</span>
+          </article>
+          <article class="kpi-card">
+            <span class="kpi-label">ℹ 一致性提示 (Info)</span>
+            <strong class="kpi-value">1</strong>
+            <span class="kpi-sub">接傳參與／細部提醒</span>
+          </article>
+        </div>
+
+        <div class="filter-toolbar" role="group" aria-label="審核等級篩選">
+          <button type="button" class="filter-btn" data-filter="all" aria-pressed="true">全部 (7)</button>
+          <button type="button" class="filter-btn" data-filter="error" aria-pressed="false">錯誤 (3)</button>
+          <button type="button" class="filter-btn" data-filter="warning" aria-pressed="false">警告 (3)</button>
+          <button type="button" class="filter-btn" data-filter="info" aria-pressed="false">提示 (1)</button>
+        </div>
+
+        <div tabindex="0" role="region" aria-labelledby="audit-table-caption" class="table-wrapper audit-table-wrapper"><table class="audit-table"><caption id="audit-table-caption">全場時間軸審核異常與提醒清單（依比賽序由第 1 局排至結束）</caption><thead><tr><th scope="col">半局事件</th><th scope="col">等級</th><th scope="col">現行時間與軌道</th><th scope="col">異常說明</th><th scope="col">三軌辨識根因與建議</th></tr></thead><tbody><tr class="audit-row sev-warning" data-severity="warning"><th scope="row"><a class="jump-link" href="#ev-1-TOP-5">1局上 #05</a></th><td><span class="sev-badge sev-warning">警告</span></td><td class="mono-cell">08:04 (gemini_manifest)</td><td><strong>不同事件時間戳過近或堆疊</strong><div class="audit-detail">1局上 #05 (08:04) 與 #04 (08:11) 僅差 -7s。</div></td><td class="audit-hint">檢查是否為同秒堆疊 (VLM / Scorebug 未區分相鄰打席) 或半局首投掛在首打席造成。</td></tr><tr class="audit-row sev-error" data-severity="error"><th scope="row"><a class="jump-link" href="#ev-1-TOP-8">1局上 #08</a></th><td><span class="sev-badge sev-error">錯誤</span></td><td class="mono-cell">10:06 (gemini_manifest)</td><td><strong>時間軸倒置異常</strong><div class="audit-detail">1局上 #08 (10:06) 早於較前事件 1局上 #07 (10:23) 達 17s。</div></td><td class="audit-hint">檢查 _sanitize_match_clips_monotonicity 與軌道 B/C 誤鎖相鄰相似姓名或幻覺句。</td></tr><tr class="audit-row sev-info" data-severity="info"><th scope="row"><a class="jump-link" href="#ev-1-BOT-3">1局下 #03</a></th><td><span class="sev-badge sev-info">提示</span></td><td class="mono-cell">無影片片段</td><td><strong>官網未載明守備員，無法歸戶片段</strong><div class="audit-detail">1局下 #03（壘上跑者林〇亘因守備失誤上到二壘）未寫明實際守備位置，依保守原則不猜測歸戶。</div></td><td class="audit-hint">此類紀錄僅為官網文字未指名守備員（如跑者失誤或牽制），屬正常資訊標註。</td></tr><tr class="audit-row sev-error" data-severity="error"><th scope="row"><a class="jump-link" href="#ev-4-TOP-7">4局上 #07</a></th><td><span class="sev-badge sev-error">錯誤</span></td><td class="mono-cell">1:29:34 (gemini_manifest)</td><td><strong>時間軸倒置異常</strong><div class="audit-detail">4局上 #07 (1:29:34) 早於較前事件 4局上 #05 (1:30:03) 達 29s。</div></td><td class="audit-hint">檢查 _sanitize_match_clips_monotonicity 與軌道 B/C 誤鎖相鄰相似姓名或幻覺句。</td></tr><tr class="audit-row sev-error" data-severity="error"><th scope="row"><a class="jump-link" href="#ev-4-TOP-10">4局上 #10</a></th><td><span class="sev-badge sev-error">錯誤</span></td><td class="mono-cell">1:32:12 (gemini_manifest)</td><td><strong>時間軸倒置異常</strong><div class="audit-detail">4局上 #10 (1:32:12) 早於較前事件 4局上 #09 (1:33:51) 達 99s。</div></td><td class="audit-hint">檢查 _sanitize_match_clips_monotonicity 與軌道 B/C 誤鎖相鄰相似姓名或幻覺句。</td></tr><tr class="audit-row sev-warning" data-severity="warning"><th scope="row"><a class="jump-link" href="#ev-5-TOP-6">5局上 #06</a></th><td><span class="sev-badge sev-warning">警告</span></td><td class="mono-cell">1:56:48 (gemini_manifest)</td><td><strong>不同事件時間戳過近或堆疊</strong><div class="audit-detail">5局上 #06 (1:56:48) 與 #05 (1:56:49) 僅差 -1s。</div></td><td class="audit-hint">檢查是否為同秒堆疊 (VLM / Scorebug 未區分相鄰打席) 或半局首投掛在首打席造成。</td></tr><tr class="audit-row sev-warning" data-severity="warning"><th scope="row"><a class="jump-link" href="#ev-5-TOP-11">5局上 #11</a></th><td><span class="sev-badge sev-warning">警告</span></td><td class="mono-cell">2:03:35 (gemini_manifest)</td><td><strong>不同事件時間戳過近或堆疊</strong><div class="audit-detail">5局上 #11 (2:03:35) 與 #10 (2:03:29) 僅差 6s。</div></td><td class="audit-hint">檢查是否為同秒堆疊 (VLM / Scorebug 未區分相鄰打席) 或半局首投掛在首打席造成。</td></tr></tbody></table></div>
+      </details>
+    </section>
+
+    <section class="card-section" aria-labelledby="sec-pbp">
+      <h2 id="sec-pbp">上下半局逐打席文字紀錄與影片連結</h2>
+      <div class="pbp-columns-header" aria-hidden="true">
+        <div>台中海盜（上半局・海盜打席）</div>
+        <div>東海河馬（下半局・海盜守備・投球）</div>
+      </div>
+      <div class="inning-row"><section class="half-card"><header class="half-header"><h3>1局上</h3><div class="half-badges"><span class="role-badge role-bat">海盜打席</span><span class="sb-badge">無 Scorebug 參考</span></div></header><ol class="pbp-list"><li id="ev-1-TOP-1" class="pbp-event"><div class="ev-line"><span class="ev-index">#01</span><span class="ev-text">先發：投手神〇理央(51)</span><span class="ev-clips"></span></div></li><li id="ev-1-TOP-2" class="pbp-event"><div class="ev-line"><span class="ev-index">#02</span><span class="ev-text">李〇柏打擊出三壘安打</span><span class="ev-clips"><span class="clip-item"><a class="clip-link clip-type-batting conf-high" href="https://www.youtube.com/watch?v=fNdwtZohKIo&amp;t=354s" target="_blank" rel="noopener noreferrer" aria-label="打擊 李〇柏 05:54（1局上，對齊方式 gemini_manifest，信心度 高信心，於新分頁開啟 YouTube 影片）"><svg class="play-icon" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" focusable="false"><path fill="currentColor" d="M4.25 3.2v9.6L12.5 8 4.25 3.2Z"/></svg><span class="clip-main">打擊 李〇柏 05:54</span><span class="clip-meta">gemini_manifest ✦ · 高信心</span></a><button type="button" class="copy-override-btn" data-csv="10297,李〇柏_2013-04,batting,1,TOP,2,fNdwtZohKIo,354," aria-label="複製 李〇柏 打擊 (05:54) 的覆寫 CSV 列">複製CSV</button></span></span></div></li><li id="ev-1-TOP-3" class="pbp-event"><div class="ev-line"><span class="ev-index">#03</span><span class="ev-text">沈〇霖打擊成飛球遭到投手接殺出局</span><span class="ev-clips"><span class="clip-item"><a class="clip-link clip-type-batting conf-high" href="https://www.youtube.com/watch?v=fNdwtZohKIo&amp;t=441s" target="_blank" rel="noopener noreferrer" aria-label="打擊 沈〇霖 07:21（1局上，對齊方式 gemini_manifest，信心度 高信心，於新分頁開啟 YouTube 影片）"><svg class="play-icon" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" focusable="false"><path fill="currentColor" d="M4.25 3.2v9.6L12.5 8 4.25 3.2Z"/></svg><span class="clip-main">打擊 沈〇霖 07:21</span><span class="clip-meta">gemini_manifest ✦ · 高信心</span></a><button type="button" class="copy-override-btn" data-csv="10297,沈〇霖_2012-01,batting,1,TOP,3,fNdwtZohKIo,441," aria-label="複製 沈〇霖 打擊 (07:21) 的覆寫 CSV 列">複製CSV</button></span></span></div></li><li id="ev-1-TOP-4" class="pbp-event"><div class="ev-line"><span class="ev-index">#04</span><span class="ev-text">壘上跑者李〇柏因暴投<u>回本壘得分</u></span><span class="ev-clips"><span class="clip-item"><a class="clip-link clip-type-baserunning conf-high" href="https://www.youtube.com/watch?v=fNdwtZohKIo&amp;t=491s" target="_blank" rel="noopener noreferrer" aria-label="跑壘 李〇柏 08:11（1局上，對齊方式 gemini_manifest，信心度 高信心，於新分頁開啟 YouTube 影片）"><svg class="play-icon" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" focusable="false"><path fill="currentColor" d="M4.25 3.2v9.6L12.5 8 4.25 3.2Z"/></svg><span class="clip-main">跑壘 李〇柏 08:11</span><span class="clip-meta">gemini_manifest ✦ · 高信心</span></a><button type="button" class="copy-override-btn" data-csv="10297,李〇柏_2013-04,baserunning,1,TOP,4,fNdwtZohKIo,491," aria-label="複製 李〇柏 跑壘 (08:11) 的覆寫 CSV 列">複製CSV</button></span></span></div></li><li id="ev-1-TOP-5" class="pbp-event has-warning"><div class="ev-line"><span class="ev-index">#05</span><span class="ev-text">黃〇珽打擊成滾地球，游擊手接到球傳向一壘刺殺打者出局</span><span class="ev-clips"><span class="clip-item"><a class="clip-link clip-type-batting conf-high" href="https://www.youtube.com/watch?v=fNdwtZohKIo&amp;t=484s" target="_blank" rel="noopener noreferrer" aria-label="打擊 黃〇珽 08:04（1局上，對齊方式 gemini_manifest，信心度 高信心，於新分頁開啟 YouTube 影片）"><svg class="play-icon" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" focusable="false"><path fill="currentColor" d="M4.25 3.2v9.6L12.5 8 4.25 3.2Z"/></svg><span class="clip-main">打擊 黃〇珽 08:04</span><span class="clip-meta">gemini_manifest ✦ · 高信心</span></a><button type="button" class="copy-override-btn" data-csv="10297,黃〇珽_2013-10,batting,1,TOP,5,fNdwtZohKIo,484," aria-label="複製 黃〇珽 打擊 (08:04) 的覆寫 CSV 列">複製CSV</button></span></span></div><ul class="inline-alerts"><li class="inline-alert sev-warning"><strong>[警告] 不同事件時間戳過近或堆疊</strong>：1局上 #05 (08:04) 與 #04 (08:11) 僅差 -7s。</li></ul></li><li id="ev-1-TOP-6" class="pbp-event"><div class="ev-line"><span class="ev-index">#06</span><span class="ev-text">黃〇誠擊出球造成三壘手接球失誤上壘</span><span class="ev-clips"><span class="clip-item"><a class="clip-link clip-type-batting conf-high" href="https://www.youtube.com/watch?v=fNdwtZohKIo&amp;t=564s" target="_blank" rel="noopener noreferrer" aria-label="打擊 黃〇誠 09:24（1局上，對齊方式 gemini_manifest，信心度 高信心，於新分頁開啟 YouTube 影片）"><svg class="play-icon" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" focusable="false"><path fill="currentColor" d="M4.25 3.2v9.6L12.5 8 4.25 3.2Z"/></svg><span class="clip-main">打擊 黃〇誠 09:24</span><span class="clip-meta">gemini_manifest ✦ · 高信心</span></a><button type="button" class="copy-override-btn" data-csv="10297,黃〇誠_2013-03,batting,1,TOP,6,fNdwtZohKIo,564," aria-label="複製 黃〇誠 打擊 (09:24) 的覆寫 CSV 列">複製CSV</button></span></span></div></li><li id="ev-1-TOP-7" class="pbp-event"><div class="ev-line"><span class="ev-index">#07</span><span class="ev-text">壘上跑者黃〇誠盜壘成功上到二壘</span><span class="ev-clips"><span class="clip-item"><a class="clip-link clip-type-baserunning conf-high" href="https://www.youtube.com/watch?v=fNdwtZohKIo&amp;t=623s" target="_blank" rel="noopener noreferrer" aria-label="跑壘 黃〇誠 10:23（1局上，對齊方式 gemini_manifest，信心度 高信心，於新分頁開啟 YouTube 影片）"><svg class="play-icon" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" focusable="false"><path fill="currentColor" d="M4.25 3.2v9.6L12.5 8 4.25 3.2Z"/></svg><span class="clip-main">跑壘 黃〇誠 10:23</span><span class="clip-meta">gemini_manifest ✦ · 高信心</span></a><button type="button" class="copy-override-btn" data-csv="10297,黃〇誠_2013-03,baserunning,1,TOP,7,fNdwtZohKIo,623," aria-label="複製 黃〇誠 跑壘 (10:23) 的覆寫 CSV 列">複製CSV</button></span></span></div></li><li id="ev-1-TOP-8" class="pbp-event has-error"><div class="ev-line"><span class="ev-index">#08</span><span class="ev-text">鄭〇瑞遭到觸身球保送上壘</span><span class="ev-clips"><span class="clip-item"><a class="clip-link clip-type-batting conf-high" href="https://www.youtube.com/watch?v=fNdwtZohKIo&amp;t=606s" target="_blank" rel="noopener noreferrer" aria-label="打擊 鄭〇瑞 10:06（1局上，對齊方式 gemini_manifest，信心度 高信心，於新分頁開啟 YouTube 影片）"><svg class="play-icon" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" focusable="false"><path fill="currentColor" d="M4.25 3.2v9.6L12.5 8 4.25 3.2Z"/></svg><span class="clip-main">打擊 鄭〇瑞 10:06</span><span class="clip-meta">gemini_manifest ✦ · 高信心</span></a><button type="button" class="copy-override-btn" data-csv="10297,鄭〇瑞_2013-02,batting,1,TOP,8,fNdwtZohKIo,606," aria-label="複製 鄭〇瑞 打擊 (10:06) 的覆寫 CSV 列">複製CSV</button></span></span></div><ul class="inline-alerts"><li class="inline-alert sev-error"><strong>[錯誤] 時間軸倒置異常</strong>：1局上 #08 (10:06) 早於較前事件 1局上 #07 (10:23) 達 17s。</li></ul></li><li id="ev-1-TOP-9" class="pbp-event"><div class="ev-line"><span class="ev-index">#09</span><span class="ev-text">林〇廷揮棒落空，遭到投手三振</span><span class="ev-clips"><span class="clip-item"><a class="clip-link clip-type-batting conf-high" href="https://www.youtube.com/watch?v=fNdwtZohKIo&amp;t=802s" target="_blank" rel="noopener noreferrer" aria-label="打擊 林〇廷 13:22（1局上，對齊方式 gemini_manifest，信心度 高信心，於新分頁開啟 YouTube 影片）"><svg class="play-icon" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" focusable="false"><path fill="currentColor" d="M4.25 3.2v9.6L12.5 8 4.25 3.2Z"/></svg><span class="clip-main">打擊 林〇廷 13:22</span><span class="clip-meta">gemini_manifest ✦ · 高信心</span></a><button type="button" class="copy-override-btn" data-csv="10297,林〇廷_2011-10,batting,1,TOP,9,fNdwtZohKIo,802," aria-label="複製 林〇廷 打擊 (13:22) 的覆寫 CSV 列">複製CSV</button></span></span></div></li></ol></section><section class="half-card"><header class="half-header"><h3>1局下</h3><div class="half-badges"><span class="role-badge role-def">海盜守備・投球</span><span class="sb-badge">無 Scorebug 參考</span></div></header><ol class="pbp-list"><li id="ev-1-BOT-1" class="pbp-event"><div class="ev-line"><span class="ev-index">#01</span><span class="ev-text">先發：投手鄧〇榕(11)</span><span class="ev-clips"><span class="clip-item"><a class="clip-link clip-type-pitching conf-high" href="https://www.youtube.com/watch?v=fNdwtZohKIo&amp;t=1141s" target="_blank" rel="noopener noreferrer" aria-label="投球 鄧〇榕 19:01（1局下，對齊方式 gemini_manifest，信心度 高信心，於新分頁開啟 YouTube 影片）"><svg class="play-icon" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" focusable="false"><path fill="currentColor" d="M4.25 3.2v9.6L12.5 8 4.25 3.2Z"/></svg><span class="clip-main">投球 鄧〇榕 19:01</span><span class="clip-meta">gemini_manifest ✦ · 高信心</span></a><button type="button" class="copy-override-btn" data-csv="10297,鄧〇榕_2013-08,pitching,1,BOT,1,fNdwtZohKIo,1141," aria-label="複製 鄧〇榕 投球 (19:01) 的覆寫 CSV 列">複製CSV</button></span></span></div></li><li id="ev-1-BOT-2" class="pbp-event"><div class="ev-line"><span class="ev-index">#02</span><span class="ev-text">林〇亘擊出球造成三壘手接球失誤上壘</span><span class="ev-clips"><span class="clip-item"><a class="clip-link clip-type-fielding conf-high" href="https://www.youtube.com/watch?v=fNdwtZohKIo&amp;t=1191s" target="_blank" rel="noopener noreferrer" aria-label="守備 黃〇誠[三] 19:51（1局下，對齊方式 gemini_manifest，信心度 高信心，於新分頁開啟 YouTube 影片）"><svg class="play-icon" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" focusable="false"><path fill="currentColor" d="M4.25 3.2v9.6L12.5 8 4.25 3.2Z"/></svg><span class="clip-main">守備 黃〇誠[三] 19:51</span><span class="clip-meta">gemini_manifest ✦ · 高信心</span></a><button type="button" class="copy-override-btn" data-csv="10297,黃〇誠_2013-03,fielding,1,BOT,2,fNdwtZohKIo,1191," aria-label="複製 黃〇誠 守備 (19:51) 的覆寫 CSV 列">複製CSV</button></span></span></div></li><li id="ev-1-BOT-3" class="pbp-event has-info"><div class="ev-line"><span class="ev-index">#03</span><span class="ev-text">壘上跑者林〇亘因守備失誤上到二壘</span><span class="ev-clips"></span></div><ul class="inline-alerts"><li class="inline-alert sev-info"><strong>[提示] 官網未載明守備員，無法歸戶片段</strong>：1局下 #03（壘上跑者林〇亘因守備失誤上到二壘）未寫明實際守備位置，依保守原則不猜測歸戶。</li></ul></li><li id="ev-1-BOT-4" class="pbp-event"><div class="ev-line"><span class="ev-index">#04</span><span class="ev-text">楊〇佑遭到觸身球保送上壘</span><span class="ev-clips"></span></div></li><li id="ev-1-BOT-5" class="pbp-event"><div class="ev-line"><span class="ev-index">#05</span><span class="ev-text">壘上跑者林〇亘盜壘成功上到三壘</span><span class="ev-clips"></span></div></li><li id="ev-1-BOT-6" class="pbp-event"><div class="ev-line"><span class="ev-index">#06</span><span class="ev-text">壘上跑者楊〇佑盜壘成功上到二壘</span><span class="ev-clips"></span></div></li><li id="ev-1-BOT-7" class="pbp-event"><div class="ev-line"><span class="ev-index">#07</span><span class="ev-text">楊〇祐獲得四壞球保送上壘</span><span class="ev-clips"></span></div></li><li id="ev-1-BOT-8" class="pbp-event"><div class="ev-line"><span class="ev-index">#08</span><span class="ev-text">朱〇瑋打擊出二壘安打，<u>帶有<b>2</b>分打點</u></span><span class="ev-clips"></span></div></li><li id="ev-1-BOT-9" class="pbp-event"><div class="ev-line"><span class="ev-index">#09</span><span class="ev-text">壘上跑者林〇亘<u>回本壘得分</u></span><span class="ev-clips"></span></div></li><li id="ev-1-BOT-10" class="pbp-event"><div class="ev-line"><span class="ev-index">#10</span><span class="ev-text">壘上跑者楊〇佑<u>回本壘得分</u></span><span class="ev-clips"></span></div></li><li id="ev-1-BOT-11" class="pbp-event"><div class="ev-line"><span class="ev-index">#11</span><span class="ev-text">白〇亦沒有出棒，遭到投手三振</span><span class="ev-clips"></span></div></li><li id="ev-1-BOT-12" class="pbp-event"><div class="ev-line"><span class="ev-index">#12</span><span class="ev-text">蔡〇謙擊出球造成三壘手傳球失誤上壘，<u>帶有<b>1</b>分打點</u></span><span class="ev-clips"><span class="clip-item"><a class="clip-link clip-type-fielding conf-high" href="https://www.youtube.com/watch?v=fNdwtZohKIo&amp;t=1566s" target="_blank" rel="noopener noreferrer" aria-label="守備 黃〇誠[三] 26:06（1局下，對齊方式 gemini_manifest，信心度 高信心，於新分頁開啟 YouTube 影片）"><svg class="play-icon" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" focusable="false"><path fill="currentColor" d="M4.25 3.2v9.6L12.5 8 4.25 3.2Z"/></svg><span class="clip-main">守備 黃〇誠[三] 26:06</span><span class="clip-meta">gemini_manifest ✦ · 高信心</span></a><button type="button" class="copy-override-btn" data-csv="10297,黃〇誠_2013-03,fielding,1,BOT,12,fNdwtZohKIo,1566," aria-label="複製 黃〇誠 守備 (26:06) 的覆寫 CSV 列">複製CSV</button></span></span></div></li><li id="ev-1-BOT-13" class="pbp-event"><div class="ev-line"><span class="ev-index">#13</span><span class="ev-text">壘上跑者楊〇祐<u>回本壘得分</u></span><span class="ev-clips"></span></div></li><li id="ev-1-BOT-14" class="pbp-event"><div class="ev-line"><span class="ev-index">#14</span><span class="ev-text">壘上跑者朱〇瑋<u>回本壘得分</u></span><span class="ev-clips"></span></div></li><li id="ev-1-BOT-15" class="pbp-event"><div class="ev-line"><span class="ev-index">#15</span><span class="ev-text">壘上跑者蔡〇謙盜壘成功上到三壘</span><span class="ev-clips"></span></div></li><li id="ev-1-BOT-16" class="pbp-event"><div class="ev-line"><span class="ev-index">#16</span><span class="ev-text">王〇昕獲得四壞球保送上壘</span><span class="ev-clips"></span></div></li><li id="ev-1-BOT-17" class="pbp-event"><div class="ev-line"><span class="ev-index">#17</span><span class="ev-text">沈〇傑打到投手方向的滾地球，投手接到傳給一壘手刺殺打者出局，<u>帶有<b>1</b>分打點</u></span><span class="ev-clips"><span class="clip-item"><a class="clip-link clip-type-fielding conf-high" href="https://www.youtube.com/watch?v=fNdwtZohKIo&amp;t=1759s" target="_blank" rel="noopener noreferrer" aria-label="守備 鄭〇瑞[一] 29:19（1局下，對齊方式 gemini_manifest，信心度 高信心，於新分頁開啟 YouTube 影片）"><svg class="play-icon" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" focusable="false"><path fill="currentColor" d="M4.25 3.2v9.6L12.5 8 4.25 3.2Z"/></svg><span class="clip-main">守備 鄭〇瑞[一] 29:19</span><span class="clip-meta">gemini_manifest ✦ · 高信心</span></a><button type="button" class="copy-override-btn" data-csv="10297,鄭〇瑞_2013-02,fielding,1,BOT,17,fNdwtZohKIo,1759," aria-label="複製 鄭〇瑞 守備 (29:19) 的覆寫 CSV 列">複製CSV</button></span><span class="clip-item"><a class="clip-link clip-type-fielding conf-high" href="https://www.youtube.com/watch?v=fNdwtZohKIo&amp;t=1759s" target="_blank" rel="noopener noreferrer" aria-label="守備 鄧〇榕[投] 29:19（1局下，對齊方式 gemini_manifest，信心度 高信心，於新分頁開啟 YouTube 影片）"><svg class="play-icon" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" focusable="false"><path fill="currentColor" d="M4.25 3.2v9.6L12.5 8 4.25 3.2Z"/></svg><span class="clip-main">守備 鄧〇榕[投] 29:19</span><span class="clip-meta">gemini_manifest ✦ · 高信心</span></a><button type="button" class="copy-override-btn" data-csv="10297,鄧〇榕_2013-08,fielding,1,BOT,17,fNdwtZohKIo,1759," aria-label="複製 鄧〇榕 守備 (29:19) 的覆寫 CSV 列">複製CSV</button></span></span></div></li><li id="ev-1-BOT-18" class="pbp-event"><div class="ev-line"><span class="ev-index">#18</span><span class="ev-text">壘上跑者蔡〇謙<u>回本壘得分</u></span><span class="ev-clips"></span></div></li><li id="ev-1-BOT-19" class="pbp-event"><div class="ev-line"><span class="ev-index">#19</span><span class="ev-text">壘上跑者王〇昕因捕逸<u>回本壘得分</u></span><span class="ev-clips"></span></div></li><li id="ev-1-BOT-20" class="pbp-event"><div class="ev-line"><span class="ev-index">#20</span><span class="ev-text">神〇理央沒有出棒，遭到投手三振</span><span class="ev-clips"></span></div></li></ol></section></div><div class="inning-row"><section class="half-card"><header class="half-header"><h3>2局上</h3><div class="half-badges"><span class="role-badge role-bat">海盜打席</span><span class="sb-badge">無 Scorebug 參考</span></div></header><ol class="pbp-list"><li id="ev-2-TOP-1" class="pbp-event"><div class="ev-line"><span class="ev-index">#01</span><span class="ev-text">鄧〇榕打擊成飛球遭到三壘手接殺出局</span><span class="ev-clips"><span class="clip-item"><a class="clip-link clip-type-batting conf-high" href="https://www.youtube.com/watch?v=fNdwtZohKIo&amp;t=2040s" target="_blank" rel="noopener noreferrer" aria-label="打擊 鄧〇榕 34:00（2局上，對齊方式 gemini_manifest，信心度 高信心，於新分頁開啟 YouTube 影片）"><svg class="play-icon" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" focusable="false"><path fill="currentColor" d="M4.25 3.2v9.6L12.5 8 4.25 3.2Z"/></svg><span class="clip-main">打擊 鄧〇榕 34:00</span><span class="clip-meta">gemini_manifest ✦ · 高信心</span></a><button type="button" class="copy-override-btn" data-csv="10297,鄧〇榕_2013-08,batting,2,TOP,1,fNdwtZohKIo,2040," aria-label="複製 鄧〇榕 打擊 (34:00) 的覆寫 CSV 列">複製CSV</button></span></span></div></li><li id="ev-2-TOP-2" class="pbp-event"><div class="ev-line"><span class="ev-index">#02</span><span class="ev-text">簡〇承揮棒落空，遭到投手三振</span><span class="ev-clips"><span class="clip-item"><a class="clip-link clip-type-batting conf-high" href="https://www.youtube.com/watch?v=fNdwtZohKIo&amp;t=2100s" target="_blank" rel="noopener noreferrer" aria-label="打擊 簡〇承 35:00（2局上，對齊方式 gemini_manifest，信心度 高信心，於新分頁開啟 YouTube 影片）"><svg class="play-icon" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" focusable="false"><path fill="currentColor" d="M4.25 3.2v9.6L12.5 8 4.25 3.2Z"/></svg><span class="clip-main">打擊 簡〇承 35:00</span><span class="clip-meta">gemini_manifest ✦ · 高信心</span></a><button type="button" class="copy-override-btn" data-csv="10297,簡〇承_2014-07,batting,2,TOP,2,fNdwtZohKIo,2100," aria-label="複製 簡〇承 打擊 (35:00) 的覆寫 CSV 列">複製CSV</button></span></span></div></li><li id="ev-2-TOP-3" class="pbp-event"><div class="ev-line"><span class="ev-index">#03</span><span class="ev-text">林〇霆獲得四壞球保送上壘</span><span class="ev-clips"><span class="clip-item"><a class="clip-link clip-type-batting conf-high" href="https://www.youtube.com/watch?v=fNdwtZohKIo&amp;t=2240s" target="_blank" rel="noopener noreferrer" aria-label="打擊 林〇霆 37:20（2局上，對齊方式 gemini_manifest，信心度 高信心，於新分頁開啟 YouTube 影片）"><svg class="play-icon" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" focusable="false"><path fill="currentColor" d="M4.25 3.2v9.6L12.5 8 4.25 3.2Z"/></svg><span class="clip-main">打擊 林〇霆 37:20</span><span class="clip-meta">gemini_manifest ✦ · 高信心</span></a><button type="button" class="copy-override-btn" data-csv="10297,林〇霆_2013-09,batting,2,TOP,3,fNdwtZohKIo,2240," aria-label="複製 林〇霆 打擊 (37:20) 的覆寫 CSV 列">複製CSV</button></span></span></div></li><li id="ev-2-TOP-4" class="pbp-event"><div class="ev-line"><span class="ev-index">#04</span><span class="ev-text">李〇柏打擊到外野的飛球，遭到左外野手接殺出局</span><span class="ev-clips"><span class="clip-item"><a class="clip-link clip-type-batting conf-high" href="https://www.youtube.com/watch?v=fNdwtZohKIo&amp;t=2363s" target="_blank" rel="noopener noreferrer" aria-label="打擊 李〇柏 39:23（2局上，對齊方式 gemini_manifest，信心度 高信心，於新分頁開啟 YouTube 影片）"><svg class="play-icon" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" focusable="false"><path fill="currentColor" d="M4.25 3.2v9.6L12.5 8 4.25 3.2Z"/></svg><span class="clip-main">打擊 李〇柏 39:23</span><span class="clip-meta">gemini_manifest ✦ · 高信心</span></a><button type="button" class="copy-override-btn" data-csv="10297,李〇柏_2013-04,batting,2,TOP,4,fNdwtZohKIo,2363," aria-label="複製 李〇柏 打擊 (39:23) 的覆寫 CSV 列">複製CSV</button></span></span></div></li></ol></section><section class="half-card"><header class="half-header"><h3>2局下</h3><div class="half-badges"><span class="role-badge role-def">海盜守備・投球</span><span class="sb-badge">無 Scorebug 參考</span></div></header><ol class="pbp-list"><li id="ev-2-BOT-1" class="pbp-event"><div class="ev-line"><span class="ev-index">#01</span><span class="ev-text">林〇亘打擊出三壘安打</span><span class="ev-clips"><span class="clip-item"><a class="clip-link clip-type-pitching conf-high" href="https://www.youtube.com/watch?v=fNdwtZohKIo&amp;t=2715s" target="_blank" rel="noopener noreferrer" aria-label="投球 鄧〇榕 45:15（2局下，對齊方式 gemini_manifest，信心度 高信心，於新分頁開啟 YouTube 影片）"><svg class="play-icon" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" focusable="false"><path fill="currentColor" d="M4.25 3.2v9.6L12.5 8 4.25 3.2Z"/></svg><span class="clip-main">投球 鄧〇榕 45:15</span><span class="clip-meta">gemini_manifest ✦ · 高信心</span></a><button type="button" class="copy-override-btn" data-csv="10297,鄧〇榕_2013-08,pitching,2,BOT,1,fNdwtZohKIo,2715," aria-label="複製 鄧〇榕 投球 (45:15) 的覆寫 CSV 列">複製CSV</button></span></span></div></li><li id="ev-2-BOT-2" class="pbp-event"><div class="ev-line"><span class="ev-index">#02</span><span class="ev-text">壘上跑者林〇亘盜本壘失敗，跑者出局</span><span class="ev-clips"></span></div></li><li id="ev-2-BOT-3" class="pbp-event"><div class="ev-line"><span class="ev-index">#03</span><span class="ev-text">楊〇佑獲得四壞球保送上壘</span><span class="ev-clips"></span></div></li><li id="ev-2-BOT-4" class="pbp-event"><div class="ev-line"><span class="ev-index">#04</span><span class="ev-text">壘上跑者楊〇佑盜壘成功上到二壘</span><span class="ev-clips"></span></div></li><li id="ev-2-BOT-5" class="pbp-event"><div class="ev-line"><span class="ev-index">#05</span><span class="ev-text">楊〇祐打擊到內野的滾地球，三壘手接到後傳向一壘刺殺打者出局</span><span class="ev-clips"><span class="clip-item"><a class="clip-link clip-type-fielding conf-high" href="https://www.youtube.com/watch?v=fNdwtZohKIo&amp;t=3108s" target="_blank" rel="noopener noreferrer" aria-label="守備 黃〇誠[三] 51:48（2局下，對齊方式 gemini_manifest，信心度 高信心，於新分頁開啟 YouTube 影片）"><svg class="play-icon" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" focusable="false"><path fill="currentColor" d="M4.25 3.2v9.6L12.5 8 4.25 3.2Z"/></svg><span class="clip-main">守備 黃〇誠[三] 51:48</span><span class="clip-meta">gemini_manifest ✦ · 高信心</span></a><button type="button" class="copy-override-btn" data-csv="10297,黃〇誠_2013-03,fielding,2,BOT,5,fNdwtZohKIo,3108," aria-label="複製 黃〇誠 守備 (51:48) 的覆寫 CSV 列">複製CSV</button></span><span class="clip-item"><a class="clip-link clip-type-fielding conf-high" href="https://www.youtube.com/watch?v=fNdwtZohKIo&amp;t=3108s" target="_blank" rel="noopener noreferrer" aria-label="守備 鄭〇瑞[一] 51:48（2局下，對齊方式 gemini_manifest，信心度 高信心，於新分頁開啟 YouTube 影片）"><svg class="play-icon" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" focusable="false"><path fill="currentColor" d="M4.25 3.2v9.6L12.5 8 4.25 3.2Z"/></svg><span class="clip-main">守備 鄭〇瑞[一] 51:48</span><span class="clip-meta">gemini_manifest ✦ · 高信心</span></a><button type="button" class="copy-override-btn" data-csv="10297,鄭〇瑞_2013-02,fielding,2,BOT,5,fNdwtZohKIo,3108," aria-label="複製 鄭〇瑞 守備 (51:48) 的覆寫 CSV 列">複製CSV</button></span></span></div></li><li id="ev-2-BOT-6" class="pbp-event"><div class="ev-line"><span class="ev-index">#06</span><span class="ev-text">朱〇瑋獲得四壞球保送上壘</span><span class="ev-clips"></span></div></li><li id="ev-2-BOT-7" class="pbp-event"><div class="ev-line"><span class="ev-index">#07</span><span class="ev-text">壘上跑者朱〇瑋盜壘成功上到二壘</span><span class="ev-clips"></span></div></li><li id="ev-2-BOT-8" class="pbp-event"><div class="ev-line"><span class="ev-index">#08</span><span class="ev-text">壘上跑者楊〇佑因暴投<u>回本壘得分</u></span><span class="ev-clips"></span></div></li><li id="ev-2-BOT-9" class="pbp-event"><div class="ev-line"><span class="ev-index">#09</span><span class="ev-text">白〇亦打擊到外野的飛球，遭到中外野手接殺出局</span><span class="ev-clips"><span class="clip-item"><a class="clip-link clip-type-fielding conf-high" href="https://www.youtube.com/watch?v=fNdwtZohKIo&amp;t=3415s" target="_blank" rel="noopener noreferrer" aria-label="守備 林〇霆[中] 56:55（2局下，對齊方式 gemini_manifest，信心度 高信心，於新分頁開啟 YouTube 影片）"><svg class="play-icon" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" focusable="false"><path fill="currentColor" d="M4.25 3.2v9.6L12.5 8 4.25 3.2Z"/></svg><span class="clip-main">守備 林〇霆[中] 56:55</span><span class="clip-meta">gemini_manifest ✦ · 高信心</span></a><button type="button" class="copy-override-btn" data-csv="10297,林〇霆_2013-09,fielding,2,BOT,9,fNdwtZohKIo,3415," aria-label="複製 林〇霆 守備 (56:55) 的覆寫 CSV 列">複製CSV</button></span></span></div></li></ol></section></div><div class="inning-row"><section class="half-card"><header class="half-header"><h3>3局上</h3><div class="half-badges"><span class="role-badge role-bat">海盜打席</span><span class="sb-badge">無 Scorebug 參考</span></div></header><ol class="pbp-list"><li id="ev-3-TOP-1" class="pbp-event"><div class="ev-line"><span class="ev-index">#01</span><span class="ev-text">沈〇霖揮棒落空，遭到投手三振</span><span class="ev-clips"><span class="clip-item"><a class="clip-link clip-type-batting conf-high" href="https://www.youtube.com/watch?v=fNdwtZohKIo&amp;t=3557s" target="_blank" rel="noopener noreferrer" aria-label="打擊 沈〇霖 59:17（3局上，對齊方式 gemini_manifest，信心度 高信心，於新分頁開啟 YouTube 影片）"><svg class="play-icon" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" focusable="false"><path fill="currentColor" d="M4.25 3.2v9.6L12.5 8 4.25 3.2Z"/></svg><span class="clip-main">打擊 沈〇霖 59:17</span><span class="clip-meta">gemini_manifest ✦ · 高信心</span></a><button type="button" class="copy-override-btn" data-csv="10297,沈〇霖_2012-01,batting,3,TOP,1,fNdwtZohKIo,3557," aria-label="複製 沈〇霖 打擊 (59:17) 的覆寫 CSV 列">複製CSV</button></span></span></div></li><li id="ev-3-TOP-2" class="pbp-event"><div class="ev-line"><span class="ev-index">#02</span><span class="ev-text">黃〇珽擊成飛球遭到捕手接殺出局</span><span class="ev-clips"><span class="clip-item"><a class="clip-link clip-type-batting conf-high" href="https://www.youtube.com/watch?v=fNdwtZohKIo&amp;t=3673s" target="_blank" rel="noopener noreferrer" aria-label="打擊 黃〇珽 1:01:13（3局上，對齊方式 gemini_manifest，信心度 高信心，於新分頁開啟 YouTube 影片）"><svg class="play-icon" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" focusable="false"><path fill="currentColor" d="M4.25 3.2v9.6L12.5 8 4.25 3.2Z"/></svg><span class="clip-main">打擊 黃〇珽 1:01:13</span><span class="clip-meta">gemini_manifest ✦ · 高信心</span></a><button type="button" class="copy-override-btn" data-csv="10297,黃〇珽_2013-10,batting,3,TOP,2,fNdwtZohKIo,3673," aria-label="複製 黃〇珽 打擊 (1:01:13) 的覆寫 CSV 列">複製CSV</button></span></span></div></li><li id="ev-3-TOP-3" class="pbp-event"><div class="ev-line"><span class="ev-index">#03</span><span class="ev-text">黃〇誠打擊到內野的滾地球，三壘手接到後傳向一壘刺殺打者出局</span><span class="ev-clips"><span class="clip-item"><a class="clip-link clip-type-batting conf-high" href="https://www.youtube.com/watch?v=fNdwtZohKIo&amp;t=3707s" target="_blank" rel="noopener noreferrer" aria-label="打擊 黃〇誠 1:01:47（3局上，對齊方式 gemini_manifest，信心度 高信心，於新分頁開啟 YouTube 影片）"><svg class="play-icon" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" focusable="false"><path fill="currentColor" d="M4.25 3.2v9.6L12.5 8 4.25 3.2Z"/></svg><span class="clip-main">打擊 黃〇誠 1:01:47</span><span class="clip-meta">gemini_manifest ✦ · 高信心</span></a><button type="button" class="copy-override-btn" data-csv="10297,黃〇誠_2013-03,batting,3,TOP,3,fNdwtZohKIo,3707," aria-label="複製 黃〇誠 打擊 (1:01:47) 的覆寫 CSV 列">複製CSV</button></span></span></div></li></ol></section><section class="half-card"><header class="half-header"><h3>3局下</h3><div class="half-badges"><span class="role-badge role-def">海盜守備・投球</span><span class="sb-badge">無 Scorebug 參考</span></div></header><ol class="pbp-list"><li id="ev-3-BOT-1" class="pbp-event"><div class="ev-line"><span class="ev-index">#01</span><span class="ev-text">換投：投手陳〇昕(32)</span><span class="ev-clips"><span class="clip-item"><a class="clip-link clip-type-pitching conf-high" href="https://www.youtube.com/watch?v=fNdwtZohKIo&amp;t=3879s" target="_blank" rel="noopener noreferrer" aria-label="投球 陳〇昕 1:04:39（3局下，對齊方式 gemini_manifest，信心度 高信心，於新分頁開啟 YouTube 影片）"><svg class="play-icon" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" focusable="false"><path fill="currentColor" d="M4.25 3.2v9.6L12.5 8 4.25 3.2Z"/></svg><span class="clip-main">投球 陳〇昕 1:04:39</span><span class="clip-meta">gemini_manifest ✦ · 高信心</span></a><button type="button" class="copy-override-btn" data-csv="10297,陳〇昕_2014-01,pitching,3,BOT,1,fNdwtZohKIo,3879," aria-label="複製 陳〇昕 投球 (1:04:39) 的覆寫 CSV 列">複製CSV</button></span></span></div></li><li id="ev-3-BOT-2" class="pbp-event"><div class="ev-line"><span class="ev-index">#02</span><span class="ev-text">蔡〇謙獲得四壞球保送上壘</span><span class="ev-clips"></span></div></li><li id="ev-3-BOT-3" class="pbp-event"><div class="ev-line"><span class="ev-index">#03</span><span class="ev-text">壘上跑者蔡〇謙盜壘成功上到二壘</span><span class="ev-clips"></span></div></li><li id="ev-3-BOT-4" class="pbp-event"><div class="ev-line"><span class="ev-index">#04</span><span class="ev-text">壘上跑者蔡〇謙因捕逸上三壘</span><span class="ev-clips"></span></div></li><li id="ev-3-BOT-5" class="pbp-event"><div class="ev-line"><span class="ev-index">#05</span><span class="ev-text">王〇昕打擊成飛球遭到一壘手接殺出局</span><span class="ev-clips"><span class="clip-item"><a class="clip-link clip-type-fielding conf-high" href="https://www.youtube.com/watch?v=fNdwtZohKIo&amp;t=4239s" target="_blank" rel="noopener noreferrer" aria-label="守備 鄭〇瑞[一] 1:10:39（3局下，對齊方式 gemini_manifest，信心度 高信心，於新分頁開啟 YouTube 影片）"><svg class="play-icon" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" focusable="false"><path fill="currentColor" d="M4.25 3.2v9.6L12.5 8 4.25 3.2Z"/></svg><span class="clip-main">守備 鄭〇瑞[一] 1:10:39</span><span class="clip-meta">gemini_manifest ✦ · 高信心</span></a><button type="button" class="copy-override-btn" data-csv="10297,鄭〇瑞_2013-02,fielding,3,BOT,5,fNdwtZohKIo,4239," aria-label="複製 鄭〇瑞 守備 (1:10:39) 的覆寫 CSV 列">複製CSV</button></span></span></div></li><li id="ev-3-BOT-6" class="pbp-event"><div class="ev-line"><span class="ev-index">#06</span><span class="ev-text">沈〇傑打擊出一壘安打，<u>帶有<b>1</b>分打點</u></span><span class="ev-clips"></span></div></li><li id="ev-3-BOT-7" class="pbp-event"><div class="ev-line"><span class="ev-index">#07</span><span class="ev-text">壘上跑者蔡〇謙<u>回本壘得分</u></span><span class="ev-clips"></span></div></li><li id="ev-3-BOT-8" class="pbp-event"><div class="ev-line"><span class="ev-index">#08</span><span class="ev-text">壘上跑者沈〇傑因投手犯規進佔二壘</span><span class="ev-clips"></span></div></li><li id="ev-3-BOT-9" class="pbp-event"><div class="ev-line"><span class="ev-index">#09</span><span class="ev-text">壘上跑者沈〇傑因暴投推進上到三壘</span><span class="ev-clips"></span></div></li><li id="ev-3-BOT-10" class="pbp-event"><div class="ev-line"><span class="ev-index">#10</span><span class="ev-text">換投：投手林〇霆(77)</span><span class="ev-clips"><span class="clip-item"><a class="clip-link clip-type-pitching conf-high" href="https://www.youtube.com/watch?v=fNdwtZohKIo&amp;t=4329s" target="_blank" rel="noopener noreferrer" aria-label="投球 林〇霆 1:12:09（3局下，對齊方式 gemini_manifest，信心度 高信心，於新分頁開啟 YouTube 影片）"><svg class="play-icon" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" focusable="false"><path fill="currentColor" d="M4.25 3.2v9.6L12.5 8 4.25 3.2Z"/></svg><span class="clip-main">投球 林〇霆 1:12:09</span><span class="clip-meta">gemini_manifest ✦ · 高信心</span></a><button type="button" class="copy-override-btn" data-csv="10297,林〇霆_2013-09,pitching,3,BOT,10,fNdwtZohKIo,4329," aria-label="複製 林〇霆 投球 (1:12:09) 的覆寫 CSV 列">複製CSV</button></span></span></div></li><li id="ev-3-BOT-11" class="pbp-event"><div class="ev-line"><span class="ev-index">#11</span><span class="ev-text">神〇理央沒有出棒，遭到投手三振</span><span class="ev-clips"></span></div></li><li id="ev-3-BOT-12" class="pbp-event"><div class="ev-line"><span class="ev-index">#12</span><span class="ev-text">黃〇郡擊出球後因野手選擇上壘，跑者亦無出局，<u>帶有<b>1</b>分打點</u></span><span class="ev-clips"></span></div></li><li id="ev-3-BOT-13" class="pbp-event"><div class="ev-line"><span class="ev-index">#13</span><span class="ev-text">壘上跑者沈〇傑<u>回本壘得分</u></span><span class="ev-clips"></span></div></li><li id="ev-3-BOT-14" class="pbp-event"><div class="ev-line"><span class="ev-index">#14</span><span class="ev-text">楊〇佑打擊出二壘安打</span><span class="ev-clips"></span></div></li><li id="ev-3-BOT-15" class="pbp-event"><div class="ev-line"><span class="ev-index">#15</span><span class="ev-text">壘上跑者黃〇郡在本壘遭到捕手觸殺出局</span><span class="ev-clips"><span class="clip-item"><a class="clip-link clip-type-fielding conf-high" href="https://www.youtube.com/watch?v=fNdwtZohKIo&amp;t=4696s" target="_blank" rel="noopener noreferrer" aria-label="守備 黃〇珽[捕] 1:18:16（3局下，對齊方式 gemini_manifest，信心度 高信心，於新分頁開啟 YouTube 影片）"><svg class="play-icon" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" focusable="false"><path fill="currentColor" d="M4.25 3.2v9.6L12.5 8 4.25 3.2Z"/></svg><span class="clip-main">守備 黃〇珽[捕] 1:18:16</span><span class="clip-meta">gemini_manifest ✦ · 高信心</span></a><button type="button" class="copy-override-btn" data-csv="10297,黃〇珽_2013-10,fielding,3,BOT,15,fNdwtZohKIo,4696," aria-label="複製 黃〇珽 守備 (1:18:16) 的覆寫 CSV 列">複製CSV</button></span></span></div></li></ol></section></div><div class="inning-row"><section class="half-card"><header class="half-header"><h3>4局上</h3><div class="half-badges"><span class="role-badge role-bat">海盜打席</span><span class="sb-badge">無 Scorebug 參考</span></div></header><ol class="pbp-list"><li id="ev-4-TOP-1" class="pbp-event"><div class="ev-line"><span class="ev-index">#01</span><span class="ev-text">郭〇煜揮棒落空，遭到投手三振</span><span class="ev-clips"><span class="clip-item"><a class="clip-link clip-type-batting conf-high" href="https://www.youtube.com/watch?v=fNdwtZohKIo&amp;t=4832s" target="_blank" rel="noopener noreferrer" aria-label="打擊 郭〇煜 1:20:32（4局上，對齊方式 gemini_manifest，信心度 高信心，於新分頁開啟 YouTube 影片）"><svg class="play-icon" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" focusable="false"><path fill="currentColor" d="M4.25 3.2v9.6L12.5 8 4.25 3.2Z"/></svg><span class="clip-main">打擊 郭〇煜 1:20:32</span><span class="clip-meta">gemini_manifest ✦ · 高信心</span></a><button type="button" class="copy-override-btn" data-csv="10297,郭〇煜_2012-10,batting,4,TOP,1,fNdwtZohKIo,4832," aria-label="複製 郭〇煜 打擊 (1:20:32) 的覆寫 CSV 列">複製CSV</button></span></span></div></li><li id="ev-4-TOP-2" class="pbp-event"><div class="ev-line"><span class="ev-index">#02</span><span class="ev-text">林〇廷獲得四壞球保送上壘</span><span class="ev-clips"><span class="clip-item"><a class="clip-link clip-type-batting conf-high" href="https://www.youtube.com/watch?v=fNdwtZohKIo&amp;t=4930s" target="_blank" rel="noopener noreferrer" aria-label="打擊 林〇廷 1:22:10（4局上，對齊方式 gemini_manifest，信心度 高信心，於新分頁開啟 YouTube 影片）"><svg class="play-icon" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" focusable="false"><path fill="currentColor" d="M4.25 3.2v9.6L12.5 8 4.25 3.2Z"/></svg><span class="clip-main">打擊 林〇廷 1:22:10</span><span class="clip-meta">gemini_manifest ✦ · 高信心</span></a><button type="button" class="copy-override-btn" data-csv="10297,林〇廷_2011-10,batting,4,TOP,2,fNdwtZohKIo,4930," aria-label="複製 林〇廷 打擊 (1:22:10) 的覆寫 CSV 列">複製CSV</button></span></span></div></li><li id="ev-4-TOP-3" class="pbp-event"><div class="ev-line"><span class="ev-index">#03</span><span class="ev-text">壘上跑者林〇廷因暴投推進上到二壘</span><span class="ev-clips"><span class="clip-item"><a class="clip-link clip-type-baserunning conf-medium" href="https://www.youtube.com/watch?v=fNdwtZohKIo&amp;t=5051s" target="_blank" rel="noopener noreferrer" aria-label="跑壘 林〇廷 1:24:11（4局上，對齊方式 gemini_manifest_interp，信心度 中信心，於新分頁開啟 YouTube 影片）"><svg class="play-icon" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" focusable="false"><path fill="currentColor" d="M4.25 3.2v9.6L12.5 8 4.25 3.2Z"/></svg><span class="clip-main">跑壘 林〇廷 1:24:11</span><span class="clip-meta">gemini_manifest_interp · 中信心</span></a><button type="button" class="copy-override-btn" data-csv="10297,林〇廷_2011-10,baserunning,4,TOP,3,fNdwtZohKIo,5051," aria-label="複製 林〇廷 跑壘 (1:24:11) 的覆寫 CSV 列">複製CSV</button></span></span></div></li><li id="ev-4-TOP-4" class="pbp-event"><div class="ev-line"><span class="ev-index">#04</span><span class="ev-text">陳〇皓揮棒落空，遭到投手三振</span><span class="ev-clips"><span class="clip-item"><a class="clip-link clip-type-batting conf-high" href="https://www.youtube.com/watch?v=fNdwtZohKIo&amp;t=5106s" target="_blank" rel="noopener noreferrer" aria-label="打擊 陳〇皓 1:25:06（4局上，對齊方式 gemini_manifest，信心度 高信心，於新分頁開啟 YouTube 影片）"><svg class="play-icon" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" focusable="false"><path fill="currentColor" d="M4.25 3.2v9.6L12.5 8 4.25 3.2Z"/></svg><span class="clip-main">打擊 陳〇皓 1:25:06</span><span class="clip-meta">gemini_manifest ✦ · 高信心</span></a><button type="button" class="copy-override-btn" data-csv="10297,陳〇皓_2013-08,batting,4,TOP,4,fNdwtZohKIo,5106," aria-label="複製 陳〇皓 打擊 (1:25:06) 的覆寫 CSV 列">複製CSV</button></span></span></div></li><li id="ev-4-TOP-5" class="pbp-event"><div class="ev-line"><span class="ev-index">#05</span><span class="ev-text">壘上跑者林〇廷因捕逸上三壘</span><span class="ev-clips"><span class="clip-item"><a class="clip-link clip-type-baserunning conf-high" href="https://www.youtube.com/watch?v=fNdwtZohKIo&amp;t=5403s" target="_blank" rel="noopener noreferrer" aria-label="跑壘 林〇廷 1:30:03（4局上，對齊方式 gemini_manifest，信心度 高信心，於新分頁開啟 YouTube 影片）"><svg class="play-icon" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" focusable="false"><path fill="currentColor" d="M4.25 3.2v9.6L12.5 8 4.25 3.2Z"/></svg><span class="clip-main">跑壘 林〇廷 1:30:03</span><span class="clip-meta">gemini_manifest ✦ · 高信心</span></a><button type="button" class="copy-override-btn" data-csv="10297,林〇廷_2011-10,baserunning,4,TOP,5,fNdwtZohKIo,5403," aria-label="複製 林〇廷 跑壘 (1:30:03) 的覆寫 CSV 列">複製CSV</button></span></span></div></li><li id="ev-4-TOP-6" class="pbp-event"><div class="ev-line"><span class="ev-index">#06</span><span class="ev-text">換投：投手王〇昕(9)</span><span class="ev-clips"></span></div></li><li id="ev-4-TOP-7" class="pbp-event has-error"><div class="ev-line"><span class="ev-index">#07</span><span class="ev-text">簡〇承擊出球造成一壘手接球失誤上壘</span><span class="ev-clips"><span class="clip-item"><a class="clip-link clip-type-batting conf-high" href="https://www.youtube.com/watch?v=fNdwtZohKIo&amp;t=5374s" target="_blank" rel="noopener noreferrer" aria-label="打擊 簡〇承 1:29:34（4局上，對齊方式 gemini_manifest，信心度 高信心，於新分頁開啟 YouTube 影片）"><svg class="play-icon" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" focusable="false"><path fill="currentColor" d="M4.25 3.2v9.6L12.5 8 4.25 3.2Z"/></svg><span class="clip-main">打擊 簡〇承 1:29:34</span><span class="clip-meta">gemini_manifest ✦ · 高信心</span></a><button type="button" class="copy-override-btn" data-csv="10297,簡〇承_2014-07,batting,4,TOP,7,fNdwtZohKIo,5374," aria-label="複製 簡〇承 打擊 (1:29:34) 的覆寫 CSV 列">複製CSV</button></span></span></div><ul class="inline-alerts"><li class="inline-alert sev-error"><strong>[錯誤] 時間軸倒置異常</strong>：4局上 #07 (1:29:34) 早於較前事件 4局上 #05 (1:30:03) 達 29s。</li></ul></li><li id="ev-4-TOP-8" class="pbp-event"><div class="ev-line"><span class="ev-index">#08</span><span class="ev-text">壘上跑者林〇廷<u>回本壘得分</u></span><span class="ev-clips"></span></div></li><li id="ev-4-TOP-9" class="pbp-event"><div class="ev-line"><span class="ev-index">#09</span><span class="ev-text">壘上跑者簡〇承因牽制失誤上到二壘</span><span class="ev-clips"><span class="clip-item"><a class="clip-link clip-type-baserunning conf-high" href="https://www.youtube.com/watch?v=fNdwtZohKIo&amp;t=5631s" target="_blank" rel="noopener noreferrer" aria-label="跑壘 簡〇承 1:33:51（4局上，對齊方式 gemini_manifest，信心度 高信心，於新分頁開啟 YouTube 影片）"><svg class="play-icon" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" focusable="false"><path fill="currentColor" d="M4.25 3.2v9.6L12.5 8 4.25 3.2Z"/></svg><span class="clip-main">跑壘 簡〇承 1:33:51</span><span class="clip-meta">gemini_manifest ✦ · 高信心</span></a><button type="button" class="copy-override-btn" data-csv="10297,簡〇承_2014-07,baserunning,4,TOP,9,fNdwtZohKIo,5631," aria-label="複製 簡〇承 跑壘 (1:33:51) 的覆寫 CSV 列">複製CSV</button></span></span></div></li><li id="ev-4-TOP-10" class="pbp-event has-error"><div class="ev-line"><span class="ev-index">#10</span><span class="ev-text">林〇霆獲得四壞球保送上壘</span><span class="ev-clips"><span class="clip-item"><a class="clip-link clip-type-batting conf-high" href="https://www.youtube.com/watch?v=fNdwtZohKIo&amp;t=5532s" target="_blank" rel="noopener noreferrer" aria-label="打擊 林〇霆 1:32:12（4局上，對齊方式 gemini_manifest，信心度 高信心，於新分頁開啟 YouTube 影片）"><svg class="play-icon" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" focusable="false"><path fill="currentColor" d="M4.25 3.2v9.6L12.5 8 4.25 3.2Z"/></svg><span class="clip-main">打擊 林〇霆 1:32:12</span><span class="clip-meta">gemini_manifest ✦ · 高信心</span></a><button type="button" class="copy-override-btn" data-csv="10297,林〇霆_2013-09,batting,4,TOP,10,fNdwtZohKIo,5532," aria-label="複製 林〇霆 打擊 (1:32:12) 的覆寫 CSV 列">複製CSV</button></span></span></div><ul class="inline-alerts"><li class="inline-alert sev-error"><strong>[錯誤] 時間軸倒置異常</strong>：4局上 #10 (1:32:12) 早於較前事件 4局上 #09 (1:33:51) 達 99s。</li></ul></li><li id="ev-4-TOP-11" class="pbp-event"><div class="ev-line"><span class="ev-index">#11</span><span class="ev-text">李〇柏獲得四壞球保送上壘</span><span class="ev-clips"><span class="clip-item"><a class="clip-link clip-type-batting conf-high" href="https://www.youtube.com/watch?v=fNdwtZohKIo&amp;t=5710s" target="_blank" rel="noopener noreferrer" aria-label="打擊 李〇柏 1:35:10（4局上，對齊方式 gemini_manifest，信心度 高信心，於新分頁開啟 YouTube 影片）"><svg class="play-icon" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" focusable="false"><path fill="currentColor" d="M4.25 3.2v9.6L12.5 8 4.25 3.2Z"/></svg><span class="clip-main">打擊 李〇柏 1:35:10</span><span class="clip-meta">gemini_manifest ✦ · 高信心</span></a><button type="button" class="copy-override-btn" data-csv="10297,李〇柏_2013-04,batting,4,TOP,11,fNdwtZohKIo,5710," aria-label="複製 李〇柏 打擊 (1:35:10) 的覆寫 CSV 列">複製CSV</button></span></span></div></li><li id="ev-4-TOP-12" class="pbp-event"><div class="ev-line"><span class="ev-index">#12</span><span class="ev-text">沈〇霖打擊成飛球遭到投手接殺出局</span><span class="ev-clips"><span class="clip-item"><a class="clip-link clip-type-batting conf-high" href="https://www.youtube.com/watch?v=fNdwtZohKIo&amp;t=5899s" target="_blank" rel="noopener noreferrer" aria-label="打擊 沈〇霖 1:38:19（4局上，對齊方式 gemini_manifest，信心度 高信心，於新分頁開啟 YouTube 影片）"><svg class="play-icon" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" focusable="false"><path fill="currentColor" d="M4.25 3.2v9.6L12.5 8 4.25 3.2Z"/></svg><span class="clip-main">打擊 沈〇霖 1:38:19</span><span class="clip-meta">gemini_manifest ✦ · 高信心</span></a><button type="button" class="copy-override-btn" data-csv="10297,沈〇霖_2012-01,batting,4,TOP,12,fNdwtZohKIo,5899," aria-label="複製 沈〇霖 打擊 (1:38:19) 的覆寫 CSV 列">複製CSV</button></span></span></div></li></ol></section><section class="half-card"><header class="half-header"><h3>4局下</h3><div class="half-badges"><span class="role-badge role-def">海盜守備・投球</span><span class="sb-badge">無 Scorebug 參考</span></div></header><ol class="pbp-list"><li id="ev-4-BOT-1" class="pbp-event"><div class="ev-line"><span class="ev-index">#01</span><span class="ev-text">楊〇祐打擊出一壘安打</span><span class="ev-clips"><span class="clip-item"><a class="clip-link clip-type-pitching conf-high" href="https://www.youtube.com/watch?v=fNdwtZohKIo&amp;t=6129s" target="_blank" rel="noopener noreferrer" aria-label="投球 林〇霆 1:42:09（4局下，對齊方式 gemini_manifest，信心度 高信心，於新分頁開啟 YouTube 影片）"><svg class="play-icon" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" focusable="false"><path fill="currentColor" d="M4.25 3.2v9.6L12.5 8 4.25 3.2Z"/></svg><span class="clip-main">投球 林〇霆 1:42:09</span><span class="clip-meta">gemini_manifest ✦ · 高信心</span></a><button type="button" class="copy-override-btn" data-csv="10297,林〇霆_2013-09,pitching,4,BOT,1,fNdwtZohKIo,6129," aria-label="複製 林〇霆 投球 (1:42:09) 的覆寫 CSV 列">複製CSV</button></span></span></div></li><li id="ev-4-BOT-2" class="pbp-event"><div class="ev-line"><span class="ev-index">#02</span><span class="ev-text">朱〇瑋打擊到內野的滾地球，三壘手接到後傳向一壘刺殺打者出局</span><span class="ev-clips"><span class="clip-item"><a class="clip-link clip-type-fielding conf-high" href="https://www.youtube.com/watch?v=fNdwtZohKIo&amp;t=6334s" target="_blank" rel="noopener noreferrer" aria-label="守備 黃〇誠[三] 1:45:34（4局下，對齊方式 gemini_manifest，信心度 高信心，於新分頁開啟 YouTube 影片）"><svg class="play-icon" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" focusable="false"><path fill="currentColor" d="M4.25 3.2v9.6L12.5 8 4.25 3.2Z"/></svg><span class="clip-main">守備 黃〇誠[三] 1:45:34</span><span class="clip-meta">gemini_manifest ✦ · 高信心</span></a><button type="button" class="copy-override-btn" data-csv="10297,黃〇誠_2013-03,fielding,4,BOT,2,fNdwtZohKIo,6334," aria-label="複製 黃〇誠 守備 (1:45:34) 的覆寫 CSV 列">複製CSV</button></span><span class="clip-item"><a class="clip-link clip-type-fielding conf-high" href="https://www.youtube.com/watch?v=fNdwtZohKIo&amp;t=6334s" target="_blank" rel="noopener noreferrer" aria-label="守備 鄭〇瑞[一] 1:45:34（4局下，對齊方式 gemini_manifest，信心度 高信心，於新分頁開啟 YouTube 影片）"><svg class="play-icon" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" focusable="false"><path fill="currentColor" d="M4.25 3.2v9.6L12.5 8 4.25 3.2Z"/></svg><span class="clip-main">守備 鄭〇瑞[一] 1:45:34</span><span class="clip-meta">gemini_manifest ✦ · 高信心</span></a><button type="button" class="copy-override-btn" data-csv="10297,鄭〇瑞_2013-02,fielding,4,BOT,2,fNdwtZohKIo,6334," aria-label="複製 鄭〇瑞 守備 (1:45:34) 的覆寫 CSV 列">複製CSV</button></span></span></div></li><li id="ev-4-BOT-3" class="pbp-event"><div class="ev-line"><span class="ev-index">#03</span><span class="ev-text">白〇亦打到投手方向的滾地球，投手接到傳給一壘手刺殺打者出局</span><span class="ev-clips"><span class="clip-item"><a class="clip-link clip-type-fielding conf-high" href="https://www.youtube.com/watch?v=fNdwtZohKIo&amp;t=6412s" target="_blank" rel="noopener noreferrer" aria-label="守備 鄭〇瑞[一] 1:46:52（4局下，對齊方式 gemini_manifest，信心度 高信心，於新分頁開啟 YouTube 影片）"><svg class="play-icon" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" focusable="false"><path fill="currentColor" d="M4.25 3.2v9.6L12.5 8 4.25 3.2Z"/></svg><span class="clip-main">守備 鄭〇瑞[一] 1:46:52</span><span class="clip-meta">gemini_manifest ✦ · 高信心</span></a><button type="button" class="copy-override-btn" data-csv="10297,鄭〇瑞_2013-02,fielding,4,BOT,3,fNdwtZohKIo,6412," aria-label="複製 鄭〇瑞 守備 (1:46:52) 的覆寫 CSV 列">複製CSV</button></span><span class="clip-item"><a class="clip-link clip-type-fielding conf-high" href="https://www.youtube.com/watch?v=fNdwtZohKIo&amp;t=6412s" target="_blank" rel="noopener noreferrer" aria-label="守備 林〇霆[投] 1:46:52（4局下，對齊方式 gemini_manifest，信心度 高信心，於新分頁開啟 YouTube 影片）"><svg class="play-icon" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" focusable="false"><path fill="currentColor" d="M4.25 3.2v9.6L12.5 8 4.25 3.2Z"/></svg><span class="clip-main">守備 林〇霆[投] 1:46:52</span><span class="clip-meta">gemini_manifest ✦ · 高信心</span></a><button type="button" class="copy-override-btn" data-csv="10297,林〇霆_2013-09,fielding,4,BOT,3,fNdwtZohKIo,6412," aria-label="複製 林〇霆 守備 (1:46:52) 的覆寫 CSV 列">複製CSV</button></span></span></div></li><li id="ev-4-BOT-4" class="pbp-event"><div class="ev-line"><span class="ev-index">#04</span><span class="ev-text">蔡〇謙揮棒落空，遭到投手三振</span><span class="ev-clips"></span></div></li></ol></section></div><div class="inning-row"><section class="half-card"><header class="half-header"><h3>5局上</h3><div class="half-badges"><span class="role-badge role-bat">海盜打席</span><span class="sb-badge">無 Scorebug 參考</span></div></header><ol class="pbp-list"><li id="ev-5-TOP-1" class="pbp-event"><div class="ev-line"><span class="ev-index">#01</span><span class="ev-text">換投：投手楊〇佑(72)</span><span class="ev-clips"></span></div></li><li id="ev-5-TOP-2" class="pbp-event"><div class="ev-line"><span class="ev-index">#02</span><span class="ev-text">黃〇珽揮棒落空，遭到投手三振</span><span class="ev-clips"><span class="clip-item"><a class="clip-link clip-type-batting conf-high" href="https://www.youtube.com/watch?v=fNdwtZohKIo&amp;t=6661s" target="_blank" rel="noopener noreferrer" aria-label="打擊 黃〇珽 1:51:01（5局上，對齊方式 gemini_manifest，信心度 高信心，於新分頁開啟 YouTube 影片）"><svg class="play-icon" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" focusable="false"><path fill="currentColor" d="M4.25 3.2v9.6L12.5 8 4.25 3.2Z"/></svg><span class="clip-main">打擊 黃〇珽 1:51:01</span><span class="clip-meta">gemini_manifest ✦ · 高信心</span></a><button type="button" class="copy-override-btn" data-csv="10297,黃〇珽_2013-10,batting,5,TOP,2,fNdwtZohKIo,6661," aria-label="複製 黃〇珽 打擊 (1:51:01) 的覆寫 CSV 列">複製CSV</button></span></span></div></li><li id="ev-5-TOP-3" class="pbp-event"><div class="ev-line"><span class="ev-index">#03</span><span class="ev-text">黃〇誠獲得四壞球保送上壘</span><span class="ev-clips"><span class="clip-item"><a class="clip-link clip-type-batting conf-high" href="https://www.youtube.com/watch?v=fNdwtZohKIo&amp;t=6848s" target="_blank" rel="noopener noreferrer" aria-label="打擊 黃〇誠 1:54:08（5局上，對齊方式 gemini_manifest，信心度 高信心，於新分頁開啟 YouTube 影片）"><svg class="play-icon" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" focusable="false"><path fill="currentColor" d="M4.25 3.2v9.6L12.5 8 4.25 3.2Z"/></svg><span class="clip-main">打擊 黃〇誠 1:54:08</span><span class="clip-meta">gemini_manifest ✦ · 高信心</span></a><button type="button" class="copy-override-btn" data-csv="10297,黃〇誠_2013-03,batting,5,TOP,3,fNdwtZohKIo,6848," aria-label="複製 黃〇誠 打擊 (1:54:08) 的覆寫 CSV 列">複製CSV</button></span></span></div></li><li id="ev-5-TOP-4" class="pbp-event"><div class="ev-line"><span class="ev-index">#04</span><span class="ev-text">郭〇煜獲得四壞球保送上壘</span><span class="ev-clips"><span class="clip-item"><a class="clip-link clip-type-batting conf-high" href="https://www.youtube.com/watch?v=fNdwtZohKIo&amp;t=6908s" target="_blank" rel="noopener noreferrer" aria-label="打擊 郭〇煜 1:55:08（5局上，對齊方式 gemini_manifest，信心度 高信心，於新分頁開啟 YouTube 影片）"><svg class="play-icon" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" focusable="false"><path fill="currentColor" d="M4.25 3.2v9.6L12.5 8 4.25 3.2Z"/></svg><span class="clip-main">打擊 郭〇煜 1:55:08</span><span class="clip-meta">gemini_manifest ✦ · 高信心</span></a><button type="button" class="copy-override-btn" data-csv="10297,郭〇煜_2012-10,batting,5,TOP,4,fNdwtZohKIo,6908," aria-label="複製 郭〇煜 打擊 (1:55:08) 的覆寫 CSV 列">複製CSV</button></span></span></div></li><li id="ev-5-TOP-5" class="pbp-event"><div class="ev-line"><span class="ev-index">#05</span><span class="ev-text">壘上跑者黃〇誠盜壘成功上到三壘</span><span class="ev-clips"><span class="clip-item"><a class="clip-link clip-type-baserunning conf-high" href="https://www.youtube.com/watch?v=fNdwtZohKIo&amp;t=7009s" target="_blank" rel="noopener noreferrer" aria-label="跑壘 黃〇誠 1:56:49（5局上，對齊方式 gemini_manifest，信心度 高信心，於新分頁開啟 YouTube 影片）"><svg class="play-icon" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" focusable="false"><path fill="currentColor" d="M4.25 3.2v9.6L12.5 8 4.25 3.2Z"/></svg><span class="clip-main">跑壘 黃〇誠 1:56:49</span><span class="clip-meta">gemini_manifest ✦ · 高信心</span></a><button type="button" class="copy-override-btn" data-csv="10297,黃〇誠_2013-03,baserunning,5,TOP,5,fNdwtZohKIo,7009," aria-label="複製 黃〇誠 跑壘 (1:56:49) 的覆寫 CSV 列">複製CSV</button></span></span></div></li><li id="ev-5-TOP-6" class="pbp-event has-warning"><div class="ev-line"><span class="ev-index">#06</span><span class="ev-text">林〇廷獲得四壞球保送上壘</span><span class="ev-clips"><span class="clip-item"><a class="clip-link clip-type-batting conf-high" href="https://www.youtube.com/watch?v=fNdwtZohKIo&amp;t=7008s" target="_blank" rel="noopener noreferrer" aria-label="打擊 林〇廷 1:56:48（5局上，對齊方式 gemini_manifest，信心度 高信心，於新分頁開啟 YouTube 影片）"><svg class="play-icon" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" focusable="false"><path fill="currentColor" d="M4.25 3.2v9.6L12.5 8 4.25 3.2Z"/></svg><span class="clip-main">打擊 林〇廷 1:56:48</span><span class="clip-meta">gemini_manifest ✦ · 高信心</span></a><button type="button" class="copy-override-btn" data-csv="10297,林〇廷_2011-10,batting,5,TOP,6,fNdwtZohKIo,7008," aria-label="複製 林〇廷 打擊 (1:56:48) 的覆寫 CSV 列">複製CSV</button></span></span></div><ul class="inline-alerts"><li class="inline-alert sev-warning"><strong>[警告] 不同事件時間戳過近或堆疊</strong>：5局上 #06 (1:56:48) 與 #05 (1:56:49) 僅差 -1s。</li></ul></li><li id="ev-5-TOP-7" class="pbp-event"><div class="ev-line"><span class="ev-index">#07</span><span class="ev-text">換投：投手朱〇瑋(57)</span><span class="ev-clips"></span></div></li><li id="ev-5-TOP-8" class="pbp-event"><div class="ev-line"><span class="ev-index">#08</span><span class="ev-text">陳〇皓獲得四壞球保送上壘，<u>帶有<b>1</b>分打點</u></span><span class="ev-clips"><span class="clip-item"><a class="clip-link clip-type-batting conf-high" href="https://www.youtube.com/watch?v=fNdwtZohKIo&amp;t=7308s" target="_blank" rel="noopener noreferrer" aria-label="打擊 陳〇皓 2:01:48（5局上，對齊方式 gemini_manifest，信心度 高信心，於新分頁開啟 YouTube 影片）"><svg class="play-icon" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" focusable="false"><path fill="currentColor" d="M4.25 3.2v9.6L12.5 8 4.25 3.2Z"/></svg><span class="clip-main">打擊 陳〇皓 2:01:48</span><span class="clip-meta">gemini_manifest ✦ · 高信心</span></a><button type="button" class="copy-override-btn" data-csv="10297,陳〇皓_2013-08,batting,5,TOP,8,fNdwtZohKIo,7308," aria-label="複製 陳〇皓 打擊 (2:01:48) 的覆寫 CSV 列">複製CSV</button></span></span></div></li><li id="ev-5-TOP-9" class="pbp-event"><div class="ev-line"><span class="ev-index">#09</span><span class="ev-text">壘上跑者黃〇誠<u>回本壘得分</u></span><span class="ev-clips"></span></div></li><li id="ev-5-TOP-10" class="pbp-event"><div class="ev-line"><span class="ev-index">#10</span><span class="ev-text">壘上跑者郭〇煜因投手犯規<u>回本壘得分</u></span><span class="ev-clips"><span class="clip-item"><a class="clip-link clip-type-baserunning conf-medium" href="https://www.youtube.com/watch?v=fNdwtZohKIo&amp;t=7409s" target="_blank" rel="noopener noreferrer" aria-label="跑壘 郭〇煜 2:03:29（5局上，對齊方式 gemini_manifest_interp，信心度 中信心，於新分頁開啟 YouTube 影片）"><svg class="play-icon" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" focusable="false"><path fill="currentColor" d="M4.25 3.2v9.6L12.5 8 4.25 3.2Z"/></svg><span class="clip-main">跑壘 郭〇煜 2:03:29</span><span class="clip-meta">gemini_manifest_interp · 中信心</span></a><button type="button" class="copy-override-btn" data-csv="10297,郭〇煜_2012-10,baserunning,5,TOP,10,fNdwtZohKIo,7409," aria-label="複製 郭〇煜 跑壘 (2:03:29) 的覆寫 CSV 列">複製CSV</button></span></span></div></li><li id="ev-5-TOP-11" class="pbp-event has-warning"><div class="ev-line"><span class="ev-index">#11</span><span class="ev-text">簡〇承獲得四壞球保送上壘</span><span class="ev-clips"><span class="clip-item"><a class="clip-link clip-type-batting conf-high" href="https://www.youtube.com/watch?v=fNdwtZohKIo&amp;t=7415s" target="_blank" rel="noopener noreferrer" aria-label="打擊 簡〇承 2:03:35（5局上，對齊方式 gemini_manifest，信心度 高信心，於新分頁開啟 YouTube 影片）"><svg class="play-icon" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" focusable="false"><path fill="currentColor" d="M4.25 3.2v9.6L12.5 8 4.25 3.2Z"/></svg><span class="clip-main">打擊 簡〇承 2:03:35</span><span class="clip-meta">gemini_manifest ✦ · 高信心</span></a><button type="button" class="copy-override-btn" data-csv="10297,簡〇承_2014-07,batting,5,TOP,11,fNdwtZohKIo,7415," aria-label="複製 簡〇承 打擊 (2:03:35) 的覆寫 CSV 列">複製CSV</button></span></span></div><ul class="inline-alerts"><li class="inline-alert sev-warning"><strong>[警告] 不同事件時間戳過近或堆疊</strong>：5局上 #11 (2:03:35) 與 #10 (2:03:29) 僅差 6s。</li></ul></li><li id="ev-5-TOP-12" class="pbp-event"><div class="ev-line"><span class="ev-index">#12</span><span class="ev-text">林〇霆打擊成內野高飛必死球，判定出局</span><span class="ev-clips"><span class="clip-item"><a class="clip-link clip-type-batting conf-high" href="https://www.youtube.com/watch?v=fNdwtZohKIo&amp;t=7616s" target="_blank" rel="noopener noreferrer" aria-label="打擊 林〇霆 2:06:56（5局上，對齊方式 gemini_manifest，信心度 高信心，於新分頁開啟 YouTube 影片）"><svg class="play-icon" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" focusable="false"><path fill="currentColor" d="M4.25 3.2v9.6L12.5 8 4.25 3.2Z"/></svg><span class="clip-main">打擊 林〇霆 2:06:56</span><span class="clip-meta">gemini_manifest ✦ · 高信心</span></a><button type="button" class="copy-override-btn" data-csv="10297,林〇霆_2013-09,batting,5,TOP,12,fNdwtZohKIo,7616," aria-label="複製 林〇霆 打擊 (2:06:56) 的覆寫 CSV 列">複製CSV</button></span></span></div></li><li id="ev-5-TOP-13" class="pbp-event"><div class="ev-line"><span class="ev-index">#13</span><span class="ev-text">李〇柏獲得四壞球保送上壘，<u>帶有<b>1</b>分打點</u></span><span class="ev-clips"><span class="clip-item"><a class="clip-link clip-type-batting conf-high" href="https://www.youtube.com/watch?v=fNdwtZohKIo&amp;t=7703s" target="_blank" rel="noopener noreferrer" aria-label="打擊 李〇柏 2:08:23（5局上，對齊方式 gemini_manifest，信心度 高信心，於新分頁開啟 YouTube 影片）"><svg class="play-icon" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" focusable="false"><path fill="currentColor" d="M4.25 3.2v9.6L12.5 8 4.25 3.2Z"/></svg><span class="clip-main">打擊 李〇柏 2:08:23</span><span class="clip-meta">gemini_manifest ✦ · 高信心</span></a><button type="button" class="copy-override-btn" data-csv="10297,李〇柏_2013-04,batting,5,TOP,13,fNdwtZohKIo,7703," aria-label="複製 李〇柏 打擊 (2:08:23) 的覆寫 CSV 列">複製CSV</button></span></span></div></li><li id="ev-5-TOP-14" class="pbp-event"><div class="ev-line"><span class="ev-index">#14</span><span class="ev-text">壘上跑者林〇廷<u>回本壘得分</u></span><span class="ev-clips"></span></div></li><li id="ev-5-TOP-15" class="pbp-event"><div class="ev-line"><span class="ev-index">#15</span><span class="ev-text">沈〇霖獲得四壞球保送上壘，<u>帶有<b>1</b>分打點</u></span><span class="ev-clips"><span class="clip-item"><a class="clip-link clip-type-batting conf-high" href="https://www.youtube.com/watch?v=fNdwtZohKIo&amp;t=7816s" target="_blank" rel="noopener noreferrer" aria-label="打擊 沈〇霖 2:10:16（5局上，對齊方式 gemini_manifest，信心度 高信心，於新分頁開啟 YouTube 影片）"><svg class="play-icon" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" focusable="false"><path fill="currentColor" d="M4.25 3.2v9.6L12.5 8 4.25 3.2Z"/></svg><span class="clip-main">打擊 沈〇霖 2:10:16</span><span class="clip-meta">gemini_manifest ✦ · 高信心</span></a><button type="button" class="copy-override-btn" data-csv="10297,沈〇霖_2012-01,batting,5,TOP,15,fNdwtZohKIo,7816," aria-label="複製 沈〇霖 打擊 (2:10:16) 的覆寫 CSV 列">複製CSV</button></span></span></div></li><li id="ev-5-TOP-16" class="pbp-event"><div class="ev-line"><span class="ev-index">#16</span><span class="ev-text">壘上跑者陳〇皓<u>回本壘得分</u></span><span class="ev-clips"></span></div></li><li id="ev-5-TOP-17" class="pbp-event"><div class="ev-line"><span class="ev-index">#17</span><span class="ev-text">換投：投手沈〇傑(88)</span><span class="ev-clips"></span></div></li><li id="ev-5-TOP-18" class="pbp-event"><div class="ev-line"><span class="ev-index">#18</span><span class="ev-text">黃〇珽打擊到外野的飛球，遭到左外野手接殺出局</span><span class="ev-clips"><span class="clip-item"><a class="clip-link clip-type-batting conf-high" href="https://www.youtube.com/watch?v=fNdwtZohKIo&amp;t=8112s" target="_blank" rel="noopener noreferrer" aria-label="打擊 黃〇珽 2:15:12（5局上，對齊方式 gemini_manifest，信心度 高信心，於新分頁開啟 YouTube 影片）"><svg class="play-icon" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" focusable="false"><path fill="currentColor" d="M4.25 3.2v9.6L12.5 8 4.25 3.2Z"/></svg><span class="clip-main">打擊 黃〇珽 2:15:12</span><span class="clip-meta">gemini_manifest ✦ · 高信心</span></a><button type="button" class="copy-override-btn" data-csv="10297,黃〇珽_2013-10,batting,5,TOP,18,fNdwtZohKIo,8112," aria-label="複製 黃〇珽 打擊 (2:15:12) 的覆寫 CSV 列">複製CSV</button></span></span></div></li></ol></section><section class="half-card half-empty"><header class="half-header"><h3>5局下</h3><span class="role-badge role-none">未進行／無紀錄</span></header><p class="half-empty-note">無此半局文字紀錄。</p></section></div>
+    </section>
+
+    <section class="card-section" aria-labelledby="sec-recs">
+      <h2 id="sec-recs">對三軌影片片段辨識邏輯之檢討與改進建議</h2>
+      <details class="rec-details">
+        <summary>檢視本場審核萃取出之系統性根因與修正建議</summary>
+        <ul class="rec-list"><li><strong>文字解析與守備歸戶 (match_events.py)</strong>：局中換投／守備異動後未追蹤最新守位，且部分傳一壘刺殺未統一產生一壘手接傳參與片段。<div class="rec-suggest">建議：在 parse_show_text_html 與事件拆解時維護各半局即時守位映射表（換投／守備交換時即時更新），確保如 4下 換投後的新任游擊手守備接殺能正確歸戶，並統一補齊傳一壘刺殺之 [一] 參與片段。</div></li></ul>
+      </details>
+    </section>
+  </main>
+
+  <footer class="page-footer">
+    <p>台中小海盜數據庫 · 單場文字紀錄複刻與三軌時間軸審核頁 · 產出時間：2026-12-30 03:05 UTC</p>
+    <p>開發者除錯：於網址尾端加上 <code>?debug=1</code> 可展開審核總覽並顯示複製覆寫 CSV 按鈕。</p>
+  </footer>
+
+  <div class="visually-hidden" role="status" aria-live="polite" id="copy-status"></div>
+
+  <script>
+    (function () {
+      var isDebug = new URLSearchParams(window.location.search).get('debug') === '1';
+      if (isDebug) {
+        document.documentElement.setAttribute('data-debug', '1');
+        document.querySelectorAll('details.audit-details, details.rec-details').forEach(function (el) {
+          el.open = true;
+        });
+      }
+
+      var filterButtons = document.querySelectorAll('.filter-btn');
+      var auditRows = document.querySelectorAll('.audit-row');
+      filterButtons.forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var mode = btn.getAttribute('data-filter') || 'all';
+          filterButtons.forEach(function (other) {
+            other.setAttribute('aria-pressed', other === btn ? 'true' : 'false');
+          });
+          auditRows.forEach(function (row) {
+            var sev = row.getAttribute('data-severity');
+            row.hidden = (mode !== 'all' && sev !== mode);
+          });
+        });
+      });
+
+      var statusEl = document.getElementById('copy-status');
+      document.querySelectorAll('.copy-override-btn').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var csv = btn.getAttribute('data-csv') || '';
+          if (!csv) return;
+          var done = function () {
+            var oldText = btn.textContent;
+            btn.textContent = '已複製';
+            if (statusEl) statusEl.textContent = '已複製覆寫 CSV 列至剪貼簿：' + csv;
+            setTimeout(function () { btn.textContent = oldText; }, 1600);
+          };
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(csv).then(done).catch(function () {});
+          } else {
+            var ta = document.createElement('textarea');
+            ta.value = csv;
+            document.body.appendChild(ta);
+            ta.select();
+            try { document.execCommand('copy'); done(); } catch (e) {}
+            document.body.removeChild(ta);
+          }
+        });
+      });
+
+      document.querySelectorAll('.jump-link').forEach(function (link) {
+        link.addEventListener('click', function () {
+          var id = (link.getAttribute('href') || '').replace(/^#/, '');
+          var target = id ? document.getElementById(id) : null;
+          if (!target) return;
+          document.querySelectorAll('.pbp-event.is-highlighted').forEach(function (el) {
+            el.classList.remove('is-highlighted');
+          });
+          target.classList.add('is-highlighted');
+          setTimeout(function () { target.classList.remove('is-highlighted'); }, 2400);
+        });
+      });
+    })();
+  </script>
+</body>
+</html>
