@@ -1,0 +1,237 @@
+{
+  "source": "/tmp/baseball_pa_N009/raw_hq.mp4",
+  "video_id": "6AhLZ2oKFAk",
+  "clips": [
+    {
+      "pa_id": "PA_01",
+      "inning_half_guess": "1上",
+      "clip_start_sec": 385.0,
+      "clip_end_sec": 400.5
+    },
+    {
+      "pa_id": "PA_02",
+      "inning_half_guess": "1上",
+      "clip_start_sec": 498.0,
+      "clip_end_sec": 510.5
+    },
+    {
+      "pa_id": "PA_03",
+      "inning_half_guess": "1上",
+      "clip_start_sec": 639.0,
+      "clip_end_sec": 655.5
+    },
+    {
+      "pa_id": "PA_04",
+      "inning_half_guess": "1下",
+      "clip_start_sec": 885.0,
+      "clip_end_sec": 893.5
+    },
+    {
+      "pa_id": "PA_05",
+      "inning_half_guess": "1下",
+      "clip_start_sec": 1078.0,
+      "clip_end_sec": 1085.5
+    },
+    {
+      "pa_id": "PA_06",
+      "inning_half_guess": "1下",
+      "clip_start_sec": 1206.0,
+      "clip_end_sec": 1218.5
+    },
+    {
+      "pa_id": "PA_07",
+      "inning_half_guess": "1下",
+      "clip_start_sec": 1298.0,
+      "clip_end_sec": 1305.5
+    },
+    {
+      "pa_id": "PA_08",
+      "inning_half_guess": "1下",
+      "clip_start_sec": 1459.0,
+      "clip_end_sec": 1467.5
+    },
+    {
+      "pa_id": "PA_09",
+      "inning_half_guess": "1下",
+      "clip_start_sec": 1581.0,
+      "clip_end_sec": 1599.5
+    },
+    {
+      "pa_id": "PA_10",
+      "inning_half_guess": "1下",
+      "clip_start_sec": 1704.0,
+      "clip_end_sec": 1718.5
+    },
+    {
+      "pa_id": "PA_11",
+      "inning_half_guess": "1下",
+      "clip_start_sec": 1843.0,
+      "clip_end_sec": 1852.5
+    },
+    {
+      "pa_id": "PA_12",
+      "inning_half_guess": "2上",
+      "clip_start_sec": 2061.0,
+      "clip_end_sec": 2069.5
+    },
+    {
+      "pa_id": "PA_13",
+      "inning_half_guess": "2上",
+      "clip_start_sec": 2191.0,
+      "clip_end_sec": 2197.5
+    },
+    {
+      "pa_id": "PA_14",
+      "inning_half_guess": "2上",
+      "clip_start_sec": 2290.0,
+      "clip_end_sec": 2298.5
+    },
+    {
+      "pa_id": "PA_15",
+      "inning_half_guess": "2下",
+      "clip_start_sec": 2491.0,
+      "clip_end_sec": 2498.5
+    },
+    {
+      "pa_id": "PA_16",
+      "inning_half_guess": "2下",
+      "clip_start_sec": 2669.0,
+      "clip_end_sec": 2683.5
+    },
+    {
+      "pa_id": "PA_17",
+      "inning_half_guess": "2下",
+      "clip_start_sec": 2716.0,
+      "clip_end_sec": 2734.5
+    },
+    {
+      "pa_id": "PA_18",
+      "inning_half_guess": "2下",
+      "clip_start_sec": 2757.0,
+      "clip_end_sec": 2769.5
+    },
+    {
+      "pa_id": "PA_19",
+      "inning_half_guess": "2下",
+      "clip_start_sec": 2818.0,
+      "clip_end_sec": 2826.5
+    },
+    {
+      "pa_id": "PA_20",
+      "inning_half_guess": "2下",
+      "clip_start_sec": 2931.0,
+      "clip_end_sec": 2942.5
+    },
+    {
+      "pa_id": "PA_21",
+      "inning_half_guess": "2下",
+      "clip_start_sec": 3098.0,
+      "clip_end_sec": 3105.5
+    },
+    {
+      "pa_id": "PA_22",
+      "inning_half_guess": "2下",
+      "clip_start_sec": 3140.0,
+      "clip_end_sec": 3149.5
+    },
+    {
+      "pa_id": "PA_23",
+      "inning_half_guess": "3上",
+      "clip_start_sec": 3287.0,
+      "clip_end_sec": 3297.5
+    },
+    {
+      "pa_id": "PA_24",
+      "inning_half_guess": "3上",
+      "clip_start_sec": 3383.0,
+      "clip_end_sec": 3389.5
+    },
+    {
+      "pa_id": "PA_25",
+      "inning_half_guess": "3上",
+      "clip_start_sec": 3488.0,
+      "clip_end_sec": 3497.5
+    },
+    {
+      "pa_id": "PA_26",
+      "inning_half_guess": "3上",
+      "clip_start_sec": 3578.0,
+      "clip_end_sec": 3587.5
+    },
+    {
+      "pa_id": "PA_27",
+      "inning_half_guess": "3下",
+      "clip_start_sec": 3592.0,
+      "clip_end_sec": 3598.0
+    },
+    {
+      "pa_id": "PA_28",
+      "inning_half_guess": "3下",
+      "clip_start_sec": 3667.0,
+      "clip_end_sec": 3683.5
+    },
+    {
+      "pa_id": "PA_29",
+      "inning_half_guess": "3下",
+      "clip_start_sec": 3714.0,
+      "clip_end_sec": 3730.5
+    },
+    {
+      "pa_id": "PA_30",
+      "inning_half_guess": "3下",
+      "clip_start_sec": 3896.0,
+      "clip_end_sec": 3912.5
+    },
+    {
+      "pa_id": "PA_31",
+      "inning_half_guess": "3下",
+      "clip_start_sec": 4062.0,
+      "clip_end_sec": 4079.5
+    },
+    {
+      "pa_id": "PA_32",
+      "inning_half_guess": "3下",
+      "clip_start_sec": 4171.0,
+      "clip_end_sec": 4187.5
+    },
+    {
+      "pa_id": "PA_33",
+      "inning_half_guess": "3下",
+      "clip_start_sec": 4222.0,
+      "clip_end_sec": 4247.0
+    },
+    {
+      "pa_id": "PA_34",
+      "inning_half_guess": "3下",
+      "clip_start_sec": 4272.0,
+      "clip_end_sec": 4286.5
+    },
+    {
+      "pa_id": "PA_35",
+      "inning_half_guess": "4上",
+      "clip_start_sec": 4420.0,
+      "clip_end_sec": 4430.5
+    },
+    {
+      "pa_id": "PA_36",
+      "inning_half_guess": "4上",
+      "clip_start_sec": 4513.0,
+      "clip_end_sec": 4523.5
+    },
+    {
+      "pa_id": "PA_37",
+      "inning_half_guess": "4上",
+      "clip_start_sec": 4599.0,
+      "clip_end_sec": 4609.5
+    }
+  ],
+  "non_pa_event_anchors": {
+    "1上": [
+      {
+        "text": "壘上跑者林〇廷盜二壘失敗，跑者出局",
+        "start_sec": 594.0,
+        "end_sec": 600.0
+      }
+    ]
+  }
+}

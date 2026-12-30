@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "updated_at": "2026-12-30T10:04:37Z",
+  "updated_at": "2026-12-30T10:34:37Z",
   "files": {
     "1lLeU9v4Tv3PsG_AUMwXeEGQkLtufmCnT": {
       "drive_file_id": "1lLeU9v4Tv3PsG_AUMwXeEGQkLtufmCnT",
@@ -1738,6 +1738,15 @@
       "modified_time": "2026-12-30T09:36:10.564Z",
       "md5_checksum": "4563b5f8baeefe50bbc78621db544674",
       "synced_at": "2026-12-30T10:04:37Z"
+    },
+    "1Opy9fZlQPIQOQnSqbZ1Ep24aS1cYXreb": {
+      "drive_file_id": "1Opy9fZlQPIQOQnSqbZ1Ep24aS1cYXreb",
+      "video_id": "6AhLZ2oKFAk",
+      "parent_folder_name": "20261227_10285_6AhLZ2oKFAk_【臺中U15_】_G33_台中海盜_vs_台中向上A",
+      "size_bytes": 29449,
+      "modified_time": "2026-12-30T10:17:28.691Z",
+      "md5_checksum": "51751f538d6fa2560e1c5a89337252df",
+      "synced_at": "2026-12-30T10:34:37Z"
     }
   }
 }
