@@ -1,0 +1,74 @@
+{
+  "match_id": 10197,
+  "site_match_id": "10277",
+  "league_id": 467,
+  "video_ids": [
+    "T98KBb22UGU"
+  ],
+  "pirate_side": "home",
+  "summary_counts": {
+    "total_events": 83,
+    "total_clips": 54,
+    "linked_events": 50,
+    "error": 4,
+    "warning": 0,
+    "info": 0,
+    "missing_clips": 0
+  },
+  "findings": [
+    {
+      "rule_id": "TIME_REVERSAL",
+      "severity": "error",
+      "inning": 1,
+      "half_side": "BOT",
+      "event_index": 14,
+      "clip_ids": [
+        292697
+      ],
+      "title": "時間軸倒置異常",
+      "detail": "1局下 #14 (17:56) 早於較前事件 1局下 #13 (18:19) 達 23s。",
+      "pipeline_hint": "檢查 _sanitize_match_clips_monotonicity 與軌道 B/C 誤鎖相鄰相似姓名或幻覺句。"
+    },
+    {
+      "rule_id": "TIME_REVERSAL",
+      "severity": "error",
+      "inning": 1,
+      "half_side": "BOT",
+      "event_index": 16,
+      "clip_ids": [
+        292701
+      ],
+      "title": "時間軸倒置異常",
+      "detail": "1局下 #16 (19:16) 早於較前事件 1局下 #15 (19:34) 達 18s。",
+      "pipeline_hint": "檢查 _sanitize_match_clips_monotonicity 與軌道 B/C 誤鎖相鄰相似姓名或幻覺句。"
+    },
+    {
+      "rule_id": "TIME_REVERSAL",
+      "severity": "error",
+      "inning": 2,
+      "half_side": "BOT",
+      "event_index": 13,
+      "clip_ids": [
+        292680
+      ],
+      "title": "時間軸倒置異常",
+      "detail": "2局下 #13 (44:21) 早於較前事件 2局下 #12 (44:44) 達 23s。",
+      "pipeline_hint": "檢查 _sanitize_match_clips_monotonicity 與軌道 B/C 誤鎖相鄰相似姓名或幻覺句。"
+    },
+    {
+      "rule_id": "TIME_REVERSAL",
+      "severity": "error",
+      "inning": 3,
+      "half_side": "BOT",
+      "event_index": 10,
+      "clip_ids": [
+        292706
+      ],
+      "title": "時間軸倒置異常",
+      "detail": "3局下 #10 (1:11:06) 早於較前事件 3局下 #09 (1:12:08) 達 62s。",
+      "pipeline_hint": "檢查 _sanitize_match_clips_monotonicity 與軌道 B/C 誤鎖相鄰相似姓名或幻覺句。"
+    }
+  ],
+  "missing_clip_keys": [],
+  "pipeline_recommendations": []
+}

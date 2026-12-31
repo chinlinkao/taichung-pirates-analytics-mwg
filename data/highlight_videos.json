@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "updated_at": "2026-12-30T10:35:03Z",
+  "updated_at": "2026-12-31T03:05:10Z",
   "videos": {
     "ChHOF5wt_6A": {
       "video_id": "ChHOF5wt_6A",
@@ -2717,6 +2717,20 @@
       "match_date_hint": "2026-12-27",
       "part_label": null,
       "uploaded_at": "2026-12-30T10:35:03Z"
+    },
+    "S_gzls7ES3I": {
+      "video_id": "S_gzls7ES3I",
+      "drive_file_id": "1pAcO8E5Oz55OjqIf_ZqICcqo1hi0EhZV",
+      "drive_file_name": "20261225_10277_T98KBb22UGU_【臺中U12_大聯盟】G19_台中遊艇_vs_台中小海盜.mp4",
+      "parent_folder_name": "20261225_10277_T98KBb22UGU_【臺中U12_大聯盟】G19_台中遊艇_vs_台中小海盜",
+      "channel_id": "UCO1r585Go1bAsMtptACjEbw",
+      "title": "【2026秋季 U12】台中遊艇 vs 台中小海盜 賽事精華",
+      "url": "https://www.youtube.com/watch?v=S_gzls7ES3I",
+      "privacy_status": "unlisted",
+      "duration_sec": null,
+      "match_date_hint": "2026-12-25",
+      "part_label": null,
+      "uploaded_at": "2026-12-31T03:05:10Z"
     }
   }
 }
