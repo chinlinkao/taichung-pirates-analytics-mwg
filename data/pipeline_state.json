@@ -2,25 +2,25 @@
   "schema_version": "1.0",
   "repository": "chinlinkao/taichung-pirates-analytics-mwg",
   "release_tag": "data-latest",
-  "revision": 79,
-  "updated_at": "2026-12-31T11:05:42+08:00",
+  "revision": 80,
+  "updated_at": "2026-12-31T12:05:36+08:00",
   "updated_by": "github-actions:sync-highlights",
   "assets": {
     "db": {
       "local_path": "data/pirates.db",
-      "asset_name": "pirates-r000079-38d7c8ba.db.gz",
+      "asset_name": "pirates-r000080-f5afc79a.db.gz",
       "codec": "gzip",
-      "raw_sha256": "38d7c8baf87a821cd00fd4a53161a7490650fd0d68d61c1fdcb0454ca66db281",
+      "raw_sha256": "f5afc79aa890a92444a469031e75baa6646fd4d610070a9c270be87f66966293",
       "raw_bytes": 7172096,
-      "gzip_sha256": "9ea95540d9aae8613530395973cdf3dde54ce212b976c5483c15dbeec5589c66",
-      "gzip_bytes": 1780946,
-      "content_fingerprint": "3877e20a56d5052510db032579e61900401ad7b6be7cad0fb873016c867cb780",
-      "updated_at": "2026-12-31T11:05:42+08:00",
+      "gzip_sha256": "53d92a1ead45a6ff1c58a01ff94989985f93224376d3c574e32a1d434d70effe",
+      "gzip_bytes": 1780281,
+      "content_fingerprint": "97e30818a6ab7f53a62b2b3c40d054fedf47bf8b5f20a22d3b3e4113a8e71a48",
+      "updated_at": "2026-12-31T12:05:36+08:00",
       "sqlite_meta": {
         "schema_tables": 16,
         "matches_count": 202,
         "players_count": 269,
-        "clips_count": 9555
+        "clips_count": 9612
       }
     },
     "durations": {
